@@ -6438,6 +6438,10 @@ export type GlobalSettingsSchema = {
    * Minimum Markup Percent
    */
   minimum_markup_percent: number
+  /**
+   * Selling Price Coefficient
+   */
+  selling_price_coefficient: number
   code_sequence: CodeSequence
   /**
    * Base Currency
@@ -6479,6 +6483,10 @@ export type GlobalSettingsUpdateSchema = {
    * Minimum Markup Percent
    */
   minimum_markup_percent?: number | null
+  /**
+   * Selling Price Coefficient
+   */
+  selling_price_coefficient?: number | null
   code_sequence?: CodeSequence | null
   /**
    * Base Currency

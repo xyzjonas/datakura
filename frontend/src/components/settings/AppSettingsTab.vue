@@ -52,6 +52,11 @@
       </section>
 
       <section>
+        <h2 class="text-lg font-semibold uppercase mb-3">Koeficient prodejní ceny</h2>
+        <SellingPriceCoefficientSetting />
+      </section>
+
+      <section>
         <h2 class="text-lg font-semibold uppercase mb-3">Číslování dokladů</h2>
         <CodeSequenceSetting />
       </section>
@@ -139,6 +144,7 @@ import {
 import CodeSequenceSetting from '@/components/settings/CodeSequenceSetting.vue'
 import MinimumItemValueSetting from '@/components/settings/MinimumItemValueSetting.vue'
 import MinimumProfitSetting from '@/components/settings/MinimumProfitSetting.vue'
+import SellingPriceCoefficientSetting from '@/components/settings/SellingPriceCoefficientSetting.vue'
 import PrinterSelect from '@/components/selects/PrinterSelect.vue'
 import PrinterUpsertDialog from '@/components/settings/printers/PrinterUpsertDialog.vue'
 import { useApi } from '@/composables/use-api'
