@@ -25,6 +25,8 @@ class GlobalSettingsSchema(BaseSchema):
     minimum_item_value: float
     # 0 = no guard
     minimum_markup_percent: float
+    # purchase price * coefficient = suggested selling price, 0 = not configured
+    selling_price_coefficient: float
     code_sequence: CodeSequence
     # the currency the company does its taxes in
     base_currency: str
@@ -38,6 +40,7 @@ class GlobalSettingsUpdateSchema(Schema):
     # every field is optional - None = keep the current value
     minimum_item_value: float | None = Field(default=None, ge=0)
     minimum_markup_percent: float | None = Field(default=None, ge=0, le=100000)
+    selling_price_coefficient: float | None = Field(default=None, ge=0, le=1000)
     code_sequence: CodeSequence | None = None  # None = keep current
     base_currency: str | None = None  # changing it drops the exchange rates
     # upserts the given rates (other ones are kept)

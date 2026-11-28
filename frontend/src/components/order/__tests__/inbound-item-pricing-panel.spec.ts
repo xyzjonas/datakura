@@ -3,6 +3,7 @@ import { installQuasarPlugin } from '@quasar/quasar-app-extension-testing-unit-v
 import { Notify } from 'quasar'
 import { flushPromises, mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { setSellingPriceCoefficient } from '@/composables/use-selling-price-coefficient'
 import InboundItemPricingPanel from '../InboundItemPricingPanel.vue'
 
 installQuasarPlugin({ plugins: { Notify } })
@@ -43,6 +44,7 @@ const wrapperProps = new Map<string, unknown>()
 beforeEach(() => {
   vi.clearAllMocks()
   wrapperProps.clear()
+  setSellingPriceCoefficient(0)
 })
 
 describe('InboundItemPricingPanel', () => {
@@ -147,6 +149,50 @@ describe('InboundItemPricingPanel', () => {
 
     expect(wrapper.emitted('update:product')).toBeUndefined()
     expect(wrapper.find('[data-test="base-price-save"]').exists()).toBe(true)
+  })
+
+  describe('auto increase', () => {
+    it('is hidden while no coefficient is configured', () => {
+      expect(mountIt(110).find('[data-test="auto-increase"]').exists()).toBe(false)
+    })
+
+    it('fills the draft with new purchase price * coefficient', async () => {
+      setSellingPriceCoefficient(1.25)
+      const wrapper = mountIt(130)
+
+      await wrapper.get('[data-test="auto-increase"]').trigger('click')
+
+      const input = wrapper.get('input[data-test="base-price-input"]').element as HTMLInputElement
+      expect(input.value).toBe('162.5')
+      // sell 162.5, buy 130 -> 25 % markup
+      expect(wrapper.get('[data-test="impact-markup"]').text()).toBe('+25.0%')
+      // not saved until the user confirms
+      expect(updateBasePrice).not.toHaveBeenCalled()
+      expect(wrapper.find('[data-test="base-price-save"]').exists()).toBe(true)
+    })
+
+    it('rounds to cents', async () => {
+      setSellingPriceCoefficient(1.3333)
+      const wrapper = mountIt(100.01)
+
+      await wrapper.get('[data-test="auto-increase"]').trigger('click')
+
+      const input = wrapper.get('input[data-test="base-price-input"]').element as HTMLInputElement
+      expect(input.value).toBe('133.34')
+    })
+
+    it('is hidden once the price already equals the suggestion', () => {
+      setSellingPriceCoefficient(1.5)
+
+      // base price 150 = 100 * 1.5
+      expect(mountIt(100).find('[data-test="auto-increase"]').exists()).toBe(false)
+    })
+
+    it('is hidden without a new purchase price', () => {
+      setSellingPriceCoefficient(1.25)
+
+      expect(mountIt(0).find('[data-test="auto-increase"]').exists()).toBe(false)
+    })
   })
 
   it('renders nothing without a product', () => {

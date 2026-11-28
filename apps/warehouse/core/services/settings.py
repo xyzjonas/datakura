@@ -51,6 +51,10 @@ class SettingsService:
             settings.minimum_markup_percent = Decimal(
                 str(params.minimum_markup_percent)
             )
+        if params.selling_price_coefficient is not None:
+            settings.selling_price_coefficient = Decimal(
+                str(params.selling_price_coefficient)
+            )
         if params.code_sequence is not None:
             settings.code_sequence = params.code_sequence
         if (

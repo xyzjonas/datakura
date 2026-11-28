@@ -74,6 +74,23 @@
         @click="save"
       />
     </div>
+    <div v-if="suggestedPrice !== null" class="flex justify-end">
+      <q-btn
+        dense
+        flat
+        no-caps
+        color="primary"
+        icon="sym_o_trending_up"
+        label="Automaticky zvýšit"
+        data-test="auto-increase"
+        @click="draftBasePrice = suggestedPrice"
+      >
+        <q-tooltip>
+          {{ newPurchasePrice.toFixed(2) }} × {{ sellingPriceCoefficient }} =
+          {{ suggestedPrice.toFixed(2) }} {{ currency }}
+        </q-tooltip>
+      </q-btn>
+    </div>
     <div v-if="isDirty" class="text-xs text-gray-6 text-right" data-test="base-price-hint">
       Aktuální základní cena: {{ product.base_price.toFixed(2) }} {{ currency }}
     </div>
@@ -109,7 +126,12 @@ import {
   formatMarginPercent,
   formatMarkupPercent,
 } from '@/utils/margin'
+import {
+  loadSellingPriceCoefficient,
+  useSellingPriceCoefficient,
+} from '@/composables/use-selling-price-coefficient'
 import { isBelowMinimumProfit } from '@/utils/minimum-profit'
+import { suggestSellingPrice } from '@/utils/selling-price'
 import {
   calculatePurchasePriceDelta,
   formatDeltaAmount,
@@ -132,6 +154,8 @@ const product = defineModel<ProductSchema | undefined>('product', { required: tr
 const $q = useQuasar()
 const { onResponse } = useApi()
 const { minimumMarkupPercent, enabled } = useMinimumProfit()
+
+const { sellingPriceCoefficient, enabled: coefficientEnabled } = useSellingPriceCoefficient()
 
 const unit = computed(() => product.value?.unit ?? '')
 const currentPurchasePrice = computed(() => Number(product.value?.purchase_price ?? 0))
@@ -183,6 +207,12 @@ const belowMinimum = computed(() =>
   isBelowMinimumProfit(sellingPrice.value, props.newPurchasePrice, minimumMarkupPercent.value),
 )
 
+// only worth offering when it actually changes the price
+const suggestedPrice = computed(() => {
+  const suggested = suggestSellingPrice(props.newPurchasePrice, sellingPriceCoefficient.value)
+  return suggested !== null && Math.abs(suggested - draftNumber.value) >= 0.005 ? suggested : null
+})
+
 const saving = ref(false)
 const save = async () => {
   if (!product.value || !isDirty.value) {
@@ -207,6 +237,9 @@ const save = async () => {
 onMounted(() => {
   if (!enabled.value) {
     loadMinimumMarkupPercent().catch(() => undefined)
+  }
+  if (!coefficientEnabled.value) {
+    loadSellingPriceCoefficient().catch(() => undefined)
   }
 })
 </script>

@@ -1,3 +1,5 @@
+from decimal import Decimal
+
 import pytest
 from ninja.testing import TestClient
 
@@ -121,3 +123,37 @@ def test_update_global_settings_without_markup_keeps_it(db) -> None:
 
     assert response.status_code == 200
     assert response.json()["data"]["minimum_markup_percent"] == 20.0
+
+
+def test_get_global_settings_selling_price_coefficient_defaults_to_off(db) -> None:
+    response = TestClient(routes).get("")
+
+    assert response.json()["data"]["selling_price_coefficient"] == 0.0
+
+
+@pytest.mark.parametrize("value", [0, 0.9999, 1, 1.25, 1.3333, 1000])
+def test_update_global_settings_selling_price_coefficient(db, value) -> None:
+    response = TestClient(routes).put("", json={"selling_price_coefficient": value})
+
+    assert response.status_code == 200
+    assert response.json()["data"]["selling_price_coefficient"] == value
+    assert float(GlobalSettings.load().selling_price_coefficient) == value
+
+
+@pytest.mark.parametrize("value", [-1, -0.0001, 1000.01])
+def test_update_global_settings_rejects_invalid_selling_price_coefficient(
+    db, value
+) -> None:
+    response = TestClient(routes).put("", json={"selling_price_coefficient": value})
+
+    assert response.status_code == 422
+    assert GlobalSettings.load().selling_price_coefficient == 0
+
+
+def test_update_global_settings_without_coefficient_keeps_it(db) -> None:
+    GlobalSettingsFactory(selling_price_coefficient=Decimal("1.25"))
+
+    response = TestClient(routes).put("", json={"minimum_item_value": 3})
+
+    assert response.status_code == 200
+    assert response.json()["data"]["selling_price_coefficient"] == 1.25

@@ -447,6 +447,7 @@ def global_settings_orm_to_schema(settings: GlobalSettings) -> GlobalSettingsSch
         changed=settings.changed,
         minimum_item_value=float(settings.minimum_item_value),
         minimum_markup_percent=float(settings.minimum_markup_percent),
+        selling_price_coefficient=float(settings.selling_price_coefficient),
         code_sequence=CodeSequence(settings.code_sequence),
         base_currency=settings.base_currency,
         supported_currencies=list(SUPPORTED_CURRENCIES),

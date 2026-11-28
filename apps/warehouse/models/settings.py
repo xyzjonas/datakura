@@ -33,6 +33,12 @@ class GlobalSettings(BaseModel):
         max_digits=8, decimal_places=2, default=Decimal("0")
     )
 
+    # Multiplier turning a (new) purchase price into the suggested selling price,
+    # e.g. 1.25 = purchase price + 25 %. 0 = not configured (no suggestion).
+    selling_price_coefficient = models.DecimalField(
+        max_digits=8, decimal_places=4, default=Decimal("0")
+    )
+
     # Numbering schema of newly generated order codes
     code_sequence = models.CharField(
         max_length=10,
