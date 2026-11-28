@@ -23,7 +23,7 @@ from apps.warehouse.tests.factories.order import (
     OutboundOrderFactory,
 )
 
-migration = importlib.import_module("apps.warehouse.migrations.0112_orders_self_party")
+migration = importlib.import_module("apps.warehouse.migrations.0113_orders_self_party")
 
 
 def _create_outbound(client: TestClient, customer: Customer) -> OutboundOrder:
