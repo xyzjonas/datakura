@@ -29,7 +29,7 @@ def backfill_self_party(apps, schema_editor):
 
 class Migration(migrations.Migration):
     dependencies = [
-        ("warehouse", "0112_selling_price_coefficient"),
+        ("warehouse", "0115_backfill_invoice_audit_logs"),
     ]
 
     operations = [
