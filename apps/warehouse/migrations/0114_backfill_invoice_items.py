@@ -57,7 +57,7 @@ def backfill_invoice_items(apps, schema_editor):
 
 class Migration(migrations.Migration):
     dependencies = [
-        ("warehouse", "0112_invoice_items"),
+        ("warehouse", "0113_invoice_items"),
     ]
 
     operations = [

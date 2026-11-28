@@ -35,7 +35,7 @@ def backfill_invoice_audit_logs(apps, schema_editor):
 class Migration(migrations.Migration):
     dependencies = [
         ("contenttypes", "0002_remove_content_type_name"),
-        ("warehouse", "0113_backfill_invoice_items"),
+        ("warehouse", "0114_backfill_invoice_items"),
     ]
 
     operations = [

@@ -6,7 +6,7 @@ from django.db import migrations, models
 
 class Migration(migrations.Migration):
     dependencies = [
-        ("warehouse", "0111_norm_type_en"),
+        ("warehouse", "0112_selling_price_coefficient"),
     ]
 
     operations = [

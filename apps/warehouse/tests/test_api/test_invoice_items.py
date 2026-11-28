@@ -490,7 +490,7 @@ def test_document_total_equals_rows_with_returned_rows(db) -> None:
 def test_backfill_freezes_rows_of_existing_outbound_invoices(db) -> None:
     from importlib import import_module
 
-    migration = import_module("apps.warehouse.migrations.0113_backfill_invoice_items")
+    migration = import_module("apps.warehouse.migrations.0114_backfill_invoice_items")
     invoice = InvoiceFactory.it()
     order = OutboundOrderFactory.it(invoice=invoice, currency="CZK")
     product = StockProductFactory()

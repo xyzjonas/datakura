@@ -140,7 +140,7 @@ def test_audits_of_unknown_invoice_is_not_found(db) -> None:
 
 def test_backfill_adds_missing_creation_entries_only(db) -> None:
     migration = import_module(
-        "apps.warehouse.migrations.0114_backfill_invoice_audit_logs"
+        "apps.warehouse.migrations.0115_backfill_invoice_audit_logs"
     )
     from apps.warehouse.core.services.audit import audit_service
 
