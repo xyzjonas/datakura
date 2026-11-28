@@ -122,4 +122,54 @@ describe('ProductPricingCard', () => {
     })
     expect(modelUpdates.at(-1)).toEqual(updatedProduct)
   })
+
+  it.each([
+    ['', ['base', 'Ježek s.r.o.', 'Novák']],
+    ['jezek', ['base', 'Ježek s.r.o.']],
+    ['  NOV ', ['base', 'Novák']],
+    ['cus-2', ['base', 'Novák']],
+    ['nothing', ['base']],
+  ])('filters prices by customer name/code: "%s"', async (term, expected) => {
+    const product = {
+      code: 'P-100',
+      base_price: 100,
+      dynamic_prices: [
+        {
+          price_id: 1,
+          fixed_price: 90,
+          discount_percent: 10,
+          customer: { code: 'CUS-1', name: 'Ježek s.r.o.' },
+        },
+        {
+          price_id: 2,
+          fixed_price: 80,
+          discount_percent: 20,
+          customer: { code: 'CUS-2', name: 'Novák' },
+        },
+      ],
+    } as ProductSchema
+
+    const wrapper = mount(ProductPricingCard, {
+      props: { modelValue: product },
+      global: {
+        stubs: {
+          ForegroundPanel: { template: '<div><slot /></div>' },
+          ConfirmDialog: { template: '<div />' },
+          AddDynamicPriceDialog: { template: '<div />' },
+          UpdateDynamicPriceDialog: { template: '<div />' },
+          ProductPricingGridCard: { template: '<div />' },
+          QTable: {
+            props: ['rows', 'filter', 'filterMethod'],
+            template:
+              '<div><span v-for="r in filterMethod(rows, filter)" :key="r.price_id" data-test="row">{{ r.price_id < 0 ? "base" : r.customer.name }}</span></div>',
+          },
+          QBtn: { template: '<button />' },
+        },
+      },
+    })
+
+    ;(wrapper.vm as unknown as { search: string }).search = term
+    await wrapper.vm.$nextTick()
+    expect(wrapper.findAll('[data-test="row"]').map((n) => n.text())).toEqual(expected)
+  })
 })

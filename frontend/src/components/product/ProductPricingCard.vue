@@ -8,10 +8,28 @@
       :columns="columns"
       flat
       :pagination="{ rowsPerPage: 5 }"
+      :filter="search"
+      :filter-method="filterPrices"
       class="bg-transparent"
       no-data-label="Prodejní cena není nastavena!"
       :grid="$q.screen.lt.md"
     >
+      <template #top-right>
+        <q-input
+          v-model="search"
+          dense
+          outlined
+          clearable
+          debounce="200"
+          placeholder="Hledat zákazníka (jméno, kód)"
+          class="min-w-64"
+        >
+          <template #prepend>
+            <q-icon name="sym_o_search" />
+          </template>
+        </q-input>
+      </template>
+
       <template #item="slotProps">
         <div class="q-pa-xs col-12">
           <ProductPricingGridCard
@@ -138,6 +156,26 @@ type DynamicPriceRow = DynamicProductPriceSchema & {
 
 const { onResponse } = useApi()
 const $q = useQuasar()
+
+const search = ref('')
+
+const normalize = (value: string | null | undefined) =>
+  (value ?? '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+
+// The base price row (no customer) is always kept, so it stays visible while searching.
+const filterPrices = (rows: readonly DynamicPriceRow[], terms: string) => {
+  const needle = normalize(terms).trim()
+  if (!needle) {
+    return [...rows]
+  }
+  return rows.filter(
+    (row) =>
+      row.price_id < 0 || normalize(`${row.customer?.name} ${row.customer?.code}`).includes(needle),
+  )
+}
 
 const showAddDialog = ref(false)
 const showEditDialog = ref(false)
