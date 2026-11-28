@@ -168,12 +168,49 @@ class Invoice(BaseModel):
         blank=True,
         validators=[FileExtensionValidator(allowed_extensions=["pdf"])],
     )
+    # the item rows were corrected by hand, i.e. they may differ from the orders
+    is_manually_edited = models.BooleanField(default=False)
 
     class Meta(BaseModel.Meta):
         ordering = ["-issued_date", "-created"]
 
     def __str__(self) -> str:
         return self.code
+
+
+class InvoiceItem(BaseModel):
+    """
+    Item row of an outbound invoice. A frozen copy of the order row taken when the
+    invoice is created: the invoice goes to the customer, so from then on it is fully
+    detached from the order and the product (both may change, the invoice must not).
+    Prices are exact to 2 decimal places and `total_price` is the authority of the row.
+    """
+
+    invoice = models.ForeignKey(Invoice, on_delete=models.CASCADE, related_name="items")
+    index = models.PositiveIntegerField(default=0)
+    # provenance only - nothing is ever re-derived from these
+    order_code = models.CharField(max_length=50, null=True, blank=True)
+    source_item = models.ForeignKey(
+        "warehouse.OutboundOrderItem",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="invoice_items",
+    )
+    product_code = models.CharField(max_length=255)
+    product_name = models.CharField(max_length=255)
+    unit = models.CharField(max_length=50, null=True, blank=True)
+    amount = models.DecimalField(max_digits=10, decimal_places=4)
+    unit_price = models.DecimalField(max_digits=14, decimal_places=2)
+    total_price = models.DecimalField(max_digits=16, decimal_places=2)
+    # goods taken back from the customer: subtracted from the invoice total
+    is_returned = models.BooleanField(default=False)
+
+    class Meta(BaseModel.Meta):
+        ordering = ["index", "created", "pk"]
+
+    def __str__(self) -> str:
+        return f"{self.invoice_id}/{self.product_code}"
 
 
 class InboundOrder(BaseModel):

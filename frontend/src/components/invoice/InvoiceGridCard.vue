@@ -9,6 +9,7 @@
         >
           {{ invoice.code }}
         </button>
+        <InvoiceManualEditIcon v-if="invoice.is_manually_edited" class="ml-1" />
       </div>
       <div class="text-right text-sm text-gray-6">
         <div v-if="invoice.issued_date">{{ invoice.issued_date }}</div>
@@ -43,6 +44,7 @@
 <script setup lang="ts">
 import type { InvoiceSchema } from '@/client'
 import ForegroundPanel from '@/components/ForegroundPanel.vue'
+import InvoiceManualEditIcon from './InvoiceManualEditIcon.vue'
 import { useAppRouter } from '@/composables/use-app-router'
 import { computed } from 'vue'
 

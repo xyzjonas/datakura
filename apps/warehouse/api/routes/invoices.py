@@ -8,9 +8,11 @@ from ninja.files import UploadedFile
 from ninja.pagination import paginate
 
 from apps.warehouse.api.pagination import InvoicesPagination
+from apps.warehouse.core.schemas.audit import GetAuditTimelineResponse
 from apps.warehouse.core.schemas.context import RequestContext
 from apps.warehouse.core.schemas.invoice import (
     GetInvoiceResponse,
+    InvoiceItemsUpdateSchema,
     InvoiceMarkPaidSchema,
     InvoiceSchema,
     InvoiceStoreSchema,
@@ -53,6 +55,11 @@ def get_invoice(request: HttpRequest, invoice_code: str):
     return GetInvoiceResponse(data=invoice_service.get_invoice(invoice_code))
 
 
+@routes.get("/{invoice_code}/audits", response={200: GetAuditTimelineResponse})
+def get_invoice_audits(request: HttpRequest, invoice_code: str):
+    return GetAuditTimelineResponse(data=invoice_service.get_audits(invoice_code))
+
+
 @routes.put("/{invoice_code}", response={200: GetInvoiceResponse})
 def update_invoice(
     request: HttpRequest,
@@ -69,6 +76,20 @@ def update_invoice(
         body,
         context=RequestContext.from_django_request(request),
         invoice_file=resolved_invoice_file,
+    )
+    return GetInvoiceResponse(data=invoice)
+
+
+@routes.put("/{invoice_code}/items", response={200: GetInvoiceResponse})
+def update_invoice_items(
+    request: HttpRequest,
+    invoice_code: str,
+    body: InvoiceItemsUpdateSchema,
+):
+    invoice = invoice_service.update_invoice_items(
+        invoice_code,
+        body,
+        context=RequestContext.from_django_request(request),
     )
     return GetInvoiceResponse(data=invoice)
 

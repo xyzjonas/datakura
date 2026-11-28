@@ -10,9 +10,15 @@ from apps.warehouse.core.exceptions import (
     NotFoundException,
     WarehouseItemBadRequestError,
 )
+from apps.warehouse.core.invoice_money import (
+    row_total,
+    to_amount,
+    to_cents,
+)
 from apps.warehouse.core.schemas.context import RequestContext
 from apps.warehouse.core.schemas.invoice import (
     InvoiceDetailSchema,
+    InvoiceItemsUpdateSchema,
     InvoiceStoreSchema,
     OutboundInvoiceCreateSchema,
 )
@@ -24,6 +30,7 @@ from apps.warehouse.models.customer import Customer
 from apps.warehouse.models.document_template import DocumentTarget
 from apps.warehouse.models.orders import (
     Invoice,
+    InvoiceItem,
     InvoicePaymentMethod,
     OutboundOrder,
     OutboundOrderState,
@@ -110,6 +117,96 @@ class InvoicesService:
         return changes
 
     @staticmethod
+    def tracked_values(invoice: Invoice) -> dict[str, str | None]:
+        """Audited header fields of an invoice as plain strings (for before/after diffs)."""
+
+        def iso(value: date | None) -> str | None:
+            return value.isoformat() if value else None
+
+        return {
+            "customer": invoice.customer.code if invoice.customer else None,
+            "supplier": invoice.supplier.code if invoice.supplier else None,
+            "code": invoice.code,
+            "issued_date": iso(invoice.issued_date),
+            "due_date": iso(invoice.due_date),
+            "payment_method": invoice.payment_method.name
+            if invoice.payment_method
+            else None,
+            "external_code": invoice.external_code,
+            "taxable_supply_date": iso(invoice.taxable_supply_date),
+            "paid_date": iso(invoice.paid_date),
+            "currency": invoice.currency,
+            "note": invoice.note,
+            "document": invoice.document.name if invoice.document else None,
+        }
+
+    @classmethod
+    def log_invoice_stored(
+        cls,
+        invoice: Invoice,
+        before: dict[str, str | None] | None,
+        context: RequestContext,
+    ) -> None:
+        """Audit an invoice created / updated through an order (`before` None = created)."""
+        if before is None:
+            audit_service.add_entry(
+                invoice,
+                user=context.user_id,
+                action=AuditAction.CREATE,
+                reason=AuditMessages.INVOICE_CREATED.CS,
+            )
+            return
+        after = cls.tracked_values(invoice)
+        changes = {
+            field: {"old": before[field], "new": value}
+            for field, value in after.items()
+            if before[field] != value
+        }
+        if changes:
+            audit_service.add_entry(
+                invoice,
+                user=context.user_id,
+                action=AuditAction.UPDATE,
+                reason=AuditMessages.INVOICE_UPDATED.CS,
+                changes=changes,
+            )
+
+    @staticmethod
+    def snapshot_items(invoice: Invoice, orders: list[OutboundOrder]) -> None:
+        """Copy the order rows into the invoice - from now on it is detached from them."""
+        rows: list[InvoiceItem] = []
+        for order in orders:
+            for item in order.items.order_by("index", "created"):
+                # invoiced in the document currency of the order
+                unit_price = (
+                    item.unit_price
+                    if item.document_unit_price is None
+                    else item.document_unit_price
+                )
+                total_price = (
+                    item.total_price
+                    if item.document_total_price is None
+                    else item.document_total_price
+                )
+                unit = item.stock_product.unit_of_measure
+                rows.append(
+                    InvoiceItem(
+                        invoice=invoice,
+                        index=len(rows),
+                        order_code=order.code,
+                        source_item=item,
+                        product_code=item.stock_product.code,
+                        product_name=item.stock_product.name,
+                        unit=unit.name if unit else None,
+                        amount=item.amount,
+                        unit_price=to_cents(unit_price),
+                        total_price=to_cents(total_price),
+                        is_returned=item.is_returned,
+                    )
+                )
+        InvoiceItem.objects.bulk_create(rows)
+
+    @staticmethod
     def _get_related_outbound_orders(invoice: Invoice) -> list[OutboundOrder]:
         return list(
             invoice.outbound_orders.select_related("invoice").prefetch_related(
@@ -124,6 +221,7 @@ class InvoicesService:
             "supplier",
             "payment_method",
         ).prefetch_related(
+            "items",
             "inbound_orders__items__stock_product__unit_of_measure",
             "outbound_orders__items__stock_product__unit_of_measure",
         )
@@ -230,6 +328,14 @@ class InvoicesService:
     def get_invoice(cls, invoice_code: str) -> InvoiceDetailSchema:
         invoice = cls._get_invoice_queryset().get(code=invoice_code)
         return invoice_orm_to_detail_schema(invoice)
+
+    @classmethod
+    def get_audits(cls, invoice_code: str):
+        try:
+            invoice = Invoice.objects.get(code=invoice_code)
+        except Invoice.DoesNotExist as exc:
+            raise NotFoundException(f"Invoice not found: {invoice_code}") from exc
+        return audit_service.get_timeline_for_object(invoice)
 
     @classmethod
     def get_html(cls, invoice_code: str) -> str:
@@ -349,6 +455,9 @@ class InvoicesService:
                 note=params.note,
             )
 
+            cls.snapshot_items(invoice, ordered_orders)
+            cls.log_invoice_stored(invoice, None, context)
+
             for order in ordered_orders:
                 order.invoice = invoice
                 order.save()
@@ -443,6 +552,72 @@ class InvoicesService:
 
         updated_invoice = cls._get_invoice_queryset().get(pk=invoice.pk)
         return invoice_orm_to_detail_schema(updated_invoice)
+
+    @classmethod
+    def update_invoice_items(
+        cls,
+        invoice_code: str,
+        params: InvoiceItemsUpdateSchema,
+        context: RequestContext,
+    ) -> InvoiceDetailSchema:
+        """
+        Manual correction of the invoice rows (amounts and unit prices). A row whose
+        values changed gets its total recomputed (rounded to the cent); untouched rows
+        keep their frozen total. Flags the invoice as manually edited if anything moved.
+        """
+        try:
+            invoice = cls._get_invoice_queryset().get(code=invoice_code)
+        except Invoice.DoesNotExist as exc:
+            raise NotFoundException(f"Invoice not found: {invoice_code}") from exc
+
+        requested_ids = [row.id for row in params.items]
+        if len(set(requested_ids)) != len(requested_ids):
+            raise WarehouseItemBadRequestError("Invoice item listed more than once.")
+
+        items_by_id = {item.pk: item for item in invoice.items.all()}
+        unknown_ids = [pk for pk in requested_ids if pk not in items_by_id]
+        if unknown_ids:
+            raise WarehouseItemBadRequestError(
+                "Items do not belong to the invoice: "
+                + ", ".join(str(pk) for pk in unknown_ids)
+            )
+
+        changes: dict[str, dict[str, str | None]] = {}
+        changed_items: list[InvoiceItem] = []
+        for row in params.items:
+            item = items_by_id[row.id]
+            amount = to_amount(row.amount)
+            unit_price = to_cents(row.unit_price)
+            if amount == item.amount and unit_price == item.unit_price:
+                continue
+            old = f"{item.amount} x {item.unit_price} = {item.total_price}"
+            item.amount = amount
+            item.unit_price = unit_price
+            item.total_price = row_total(amount, unit_price)
+            changed_items.append(item)
+            changes[f"item {item.index + 1} ({item.product_code})"] = {
+                "old": old,
+                "new": f"{amount} x {unit_price} = {item.total_price}",
+            }
+
+        if changed_items:
+            with transaction.atomic():
+                InvoiceItem.objects.bulk_update(
+                    changed_items, ["amount", "unit_price", "total_price", "changed"]
+                )
+                invoice.is_manually_edited = True
+                invoice.save(update_fields=["is_manually_edited", "changed"])
+                audit_service.add_entry(
+                    invoice,
+                    user=context.user_id,
+                    action=AuditAction.UPDATE,
+                    reason=AuditMessages.INVOICE_ITEMS_EDITED.CS,
+                    changes=changes,
+                )
+
+        return invoice_orm_to_detail_schema(
+            cls._get_invoice_queryset().get(pk=invoice.pk)
+        )
 
     @classmethod
     def mark_invoice_paid(

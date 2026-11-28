@@ -3295,6 +3295,10 @@ export type InvoiceSchema = {
    */
   note?: string | null
   document?: MediaFileSchema | null
+  /**
+   * Is Manually Edited
+   */
+  is_manually_edited?: boolean
 }
 
 /**
@@ -5253,6 +5257,18 @@ export type InvoiceDetailSchema = {
   note?: string | null
   document?: MediaFileSchema | null
   /**
+   * Is Manually Edited
+   */
+  is_manually_edited?: boolean
+  /**
+   * Items
+   */
+  items?: Array<InvoiceItemSchema>
+  /**
+   * Total Price
+   */
+  total_price?: number
+  /**
    * Outbound Orders
    */
   outbound_orders?: Array<InvoiceOutboundOrderSchema>
@@ -5325,6 +5341,60 @@ export type InvoiceInboundOrderSchema = {
    * Items
    */
   items?: Array<InvoiceInboundOrderItemSchema>
+}
+
+/**
+ * InvoiceItemSchema
+ */
+export type InvoiceItemSchema = {
+  /**
+   * Created
+   */
+  created: string
+  /**
+   * Changed
+   */
+  changed: string
+  /**
+   * Id
+   */
+  id: number
+  /**
+   * Index
+   */
+  index: number
+  /**
+   * Order Code
+   */
+  order_code?: string | null
+  /**
+   * Product Code
+   */
+  product_code: string
+  /**
+   * Product Name
+   */
+  product_name: string
+  /**
+   * Unit
+   */
+  unit?: string | null
+  /**
+   * Amount
+   */
+  amount: number
+  /**
+   * Unit Price
+   */
+  unit_price: number
+  /**
+   * Total Price
+   */
+  total_price: number
+  /**
+   * Is Returned
+   */
+  is_returned?: boolean
 }
 
 /**
@@ -5450,6 +5520,34 @@ export type OutboundInvoiceCreateSchema = {
    * Note
    */
   note?: string | null
+}
+
+/**
+ * InvoiceItemUpdateSchema
+ */
+export type InvoiceItemUpdateSchema = {
+  /**
+   * Id
+   */
+  id: number
+  /**
+   * Amount
+   */
+  amount: number
+  /**
+   * Unit Price
+   */
+  unit_price: number
+}
+
+/**
+ * InvoiceItemsUpdateSchema
+ */
+export type InvoiceItemsUpdateSchema = {
+  /**
+   * Items
+   */
+  items: Array<InvoiceItemUpdateSchema>
 }
 
 /**
@@ -11118,6 +11216,50 @@ export type WarehouseApiRoutesInvoicesUpdateInvoiceResponses = {
 
 export type WarehouseApiRoutesInvoicesUpdateInvoiceResponse =
   WarehouseApiRoutesInvoicesUpdateInvoiceResponses[keyof WarehouseApiRoutesInvoicesUpdateInvoiceResponses]
+
+export type WarehouseApiRoutesInvoicesGetInvoiceAuditsData = {
+  body?: never
+  path: {
+    /**
+     * Invoice Code
+     */
+    invoice_code: string
+  }
+  query?: never
+  url: '/api/v1/invoices/{invoice_code}/audits'
+}
+
+export type WarehouseApiRoutesInvoicesGetInvoiceAuditsResponses = {
+  /**
+   * OK
+   */
+  200: GetAuditTimelineResponse
+}
+
+export type WarehouseApiRoutesInvoicesGetInvoiceAuditsResponse =
+  WarehouseApiRoutesInvoicesGetInvoiceAuditsResponses[keyof WarehouseApiRoutesInvoicesGetInvoiceAuditsResponses]
+
+export type WarehouseApiRoutesInvoicesUpdateInvoiceItemsData = {
+  body: InvoiceItemsUpdateSchema
+  path: {
+    /**
+     * Invoice Code
+     */
+    invoice_code: string
+  }
+  query?: never
+  url: '/api/v1/invoices/{invoice_code}/items'
+}
+
+export type WarehouseApiRoutesInvoicesUpdateInvoiceItemsResponses = {
+  /**
+   * OK
+   */
+  200: GetInvoiceResponse
+}
+
+export type WarehouseApiRoutesInvoicesUpdateInvoiceItemsResponse =
+  WarehouseApiRoutesInvoicesUpdateInvoiceItemsResponses[keyof WarehouseApiRoutesInvoicesUpdateInvoiceItemsResponses]
 
 export type WarehouseApiRoutesInvoicesMarkInvoicePaidData = {
   body: InvoiceMarkPaidSchema

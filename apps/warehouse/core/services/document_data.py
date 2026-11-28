@@ -276,16 +276,25 @@ def _list_invoices(q: str | None) -> list[DocumentRecordSchema]:
 
 def _build_invoice(code: str) -> DocumentData:
     invoice = invoice_service.get_invoice(code)
-    items: list[dict[str, Any]] = []
-    for order in invoice_service.get_related_orders(invoice):
-        for item in order.items:
-            row = _price_item(
-                item.model_dump(),
-                unit_price=item.unit_price,
-                total_price=item.total_price,
-            )
-            row["order_code"] = order.code
-            items.append(row)
+    # the invoice's own (possibly hand-corrected) rows - never the orders
+    items = [
+        _price_item(
+            {
+                "index": item.index,
+                "product": {
+                    "code": item.product_code,
+                    "name": item.product_name,
+                    "unit": item.unit,
+                },
+                "amount": item.amount,
+                "is_returned": item.is_returned,
+            },
+            unit_price=item.unit_price,
+            total_price=item.total_price,
+        )
+        | {"order_code": item.order_code}
+        for item in invoice.items
+    ]
     payment = invoice.payment_method
     return DocumentData(
         code=invoice.code,

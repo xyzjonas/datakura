@@ -8,6 +8,16 @@
       </q-breadcrumbs>
 
       <div class="flex flex-wrap items-center justify-end gap-2">
+        <q-btn
+          flat
+          dense
+          color="primary"
+          icon="sym_o_query_stats"
+          data-test="invoice-history-button"
+          @click="auditDialog = true"
+        >
+          <q-tooltip :offset="[0, 10]">Zobrazit historii</q-tooltip>
+        </q-btn>
         <q-btn unelevated color="primary" icon="edit" label="Upravit" @click="openEditDialog" />
         <q-btn
           v-if="!invoice.paid_date"
@@ -62,6 +72,19 @@
       </div>
     </div>
 
+    <q-banner
+      v-if="invoice.is_manually_edited"
+      rounded
+      class="bg-amber-1 text-amber-9"
+      data-test="manual-edit-banner"
+    >
+      <template #avatar>
+        <q-icon name="sym_o_edit_note" color="warning" />
+      </template>
+      <div class="font-semibold">Faktura byla ručně upravena</div>
+      <div class="text-sm">{{ MANUAL_EDIT_EXPLANATION }}</div>
+    </q-banner>
+
     <div class="grid gap-3 lg:grid-cols-[1fr_1fr_0.9fr]">
       <CustomerCard v-if="invoice.customer" :customer="invoice.customer" title="ODBĚRATEL" />
       <ForegroundPanel v-else class="flex items-center justify-center text-gray-5">
@@ -101,7 +124,16 @@
       </div>
     </div>
 
-    <div class="flex flex-col gap-3">
+    <InvoiceItemsTable
+      v-if="invoiceDirection === 'outbound' && invoice.items?.length"
+      v-model:editing="itemsEditing"
+      :items="invoice.items ?? []"
+      :currency="invoice.currency"
+      :saving="itemsSaving"
+      @save="saveItems"
+    />
+
+    <div v-else class="flex flex-col gap-3">
       <ForegroundPanel v-for="order in invoiceOrders" :key="order.code" class="overflow-hidden">
         <div class="flex flex-col gap-4 p-4 md:flex-row md:items-start md:justify-between">
           <div>
@@ -163,6 +195,14 @@
     <span class="text-lg text-gray-5">FAKTURA NENALEZENA</span>
   </ForegroundPanel>
 
+  <AuditLogDialog
+    v-if="invoice"
+    v-model:show="auditDialog"
+    source="invoice"
+    :code="invoice.code"
+    title="Historie změn faktury"
+  />
+
   <InvoiceUpsertDialog
     v-model:show="editDialog"
     v-model="invoiceForm"
@@ -182,11 +222,14 @@ import {
   type GetInvoiceResponse,
   type InvoiceStoreSchema,
   warehouseApiRoutesInvoicesGetInvoice,
+  warehouseApiRoutesInvoicesUpdateInvoiceItems,
   warehouseApiRoutesInvoicesGetInvoicePdf,
   type InvoiceDetailSchema,
 } from '@/client'
 import { formDataBodySerializer } from '@/client/client'
 import { client } from '@/client/client.gen'
+import InvoiceItemsTable from '@/components/invoice/InvoiceItemsTable.vue'
+import { MANUAL_EDIT_EXPLANATION } from '@/components/invoice/invoice-manual-edit'
 import CustomerCard from '@/components/customer/CustomerCard.vue'
 import ForegroundPanel from '@/components/ForegroundPanel.vue'
 import InboundOrderStateBadge from '@/components/order/InboundOrderStateBadge.vue'
@@ -194,6 +237,7 @@ import type { InvoiceUpsertSubmitPayload } from '@/components/order/invoice-uplo
 import { toInvoiceMultipartBody } from '@/components/order/invoice-upload'
 import InvoiceUpsertDialog from '@/components/order/InvoiceUpsertDialog.vue'
 import OutboundOrderStateBadge from '@/components/order/OutboundOrderStateBadge.vue'
+import AuditLogDialog from '@/components/warehouse/AuditLogDialog.vue'
 import PrintDropdownButton from '@/components/PrintDropdownButton.vue'
 import { useApi } from '@/composables/use-api'
 import { useAppRouter } from '@/composables/use-app-router'
@@ -215,6 +259,9 @@ const invoice = ref<InvoiceDetailModel>()
 const editDialog = ref(false)
 const editLoading = ref(false)
 const markPaidLoading = ref(false)
+const auditDialog = ref(false)
+const itemsEditing = ref(false)
+const itemsSaving = ref(false)
 const invoiceForm = ref<InvoiceStoreSchema>({
   code: '',
   issued_date: undefined,
@@ -278,7 +325,7 @@ const orderStateBadge = computed(() =>
 )
 const itemsSectionDescription = computed(() =>
   invoiceDirection.value === 'outbound'
-    ? 'Seskupeno podle vydané objednávky.'
+    ? 'Vlastní kopie položek z vydaných objednávek, nezávislá na nich.'
     : 'Seskupeno podle přijaté objednávky.',
 )
 
@@ -334,6 +381,31 @@ const saveInvoice = async (payload: InvoiceUpsertSubmitPayload) => {
     }
   } finally {
     editLoading.value = false
+  }
+}
+
+const saveItems = async (rows: { id: number; amount: number; unit_price: number }[]) => {
+  if (!invoice.value) {
+    return
+  }
+
+  itemsSaving.value = true
+  try {
+    const response = await warehouseApiRoutesInvoicesUpdateInvoiceItems({
+      path: { invoice_code: invoice.value.code },
+      body: { items: rows },
+    })
+    const data = onResponse(response)
+    if (data?.data) {
+      setInvoice(data.data)
+      itemsEditing.value = false
+      $q.notify({
+        type: 'positive',
+        message: 'Položky faktury byly upraveny.',
+      })
+    }
+  } finally {
+    itemsSaving.value = false
   }
 }
 

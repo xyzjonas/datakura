@@ -187,9 +187,15 @@ describe('InvoiceView', () => {
           QBreadcrumbs: { template: '<div><slot /></div>' },
           QBreadcrumbsEl: { template: '<div><slot /></div>' },
           QMarkupTable: { template: '<table><slot /></table>' },
+          QTooltip: { template: '<span />' },
           PrintDropdownButton: { template: '<div />' },
           ForegroundPanel: { template: '<div><slot /></div>' },
           CustomerCard: { template: '<div><slot /></div>' },
+          AuditLogDialog: {
+            name: 'AuditLogDialog',
+            props: ['show', 'source', 'code'],
+            template: '<div :data-show="show" :data-source="source" :data-code="code"></div>',
+          },
           InboundOrderStateBadge: { template: '<div />' },
           OutboundOrderStateBadge: { template: '<div />' },
           InvoiceUpsertDialog: {
@@ -236,9 +242,15 @@ describe('InvoiceView', () => {
           QBreadcrumbs: { template: '<div><slot /></div>' },
           QBreadcrumbsEl: { template: '<div><slot /></div>' },
           QMarkupTable: { template: '<table><slot /></table>' },
+          QTooltip: { template: '<span />' },
           PrintDropdownButton: { template: '<div />' },
           ForegroundPanel: { template: '<div><slot /></div>' },
           CustomerCard: { template: '<div><slot /></div>' },
+          AuditLogDialog: {
+            name: 'AuditLogDialog',
+            props: ['show', 'source', 'code'],
+            template: '<div :data-show="show" :data-source="source" :data-code="code"></div>',
+          },
           InboundOrderStateBadge: { template: '<div />' },
           OutboundOrderStateBadge: { template: '<div />' },
           InvoiceUpsertDialog: {
@@ -278,5 +290,46 @@ describe('InvoiceView', () => {
     )
     expect(mocks.goToInvoice).toHaveBeenCalledWith('INV-002')
     expect(mocks.notify).toHaveBeenCalled()
+  })
+  it('opens the invoice history dialog from the detail page', async () => {
+    mocks.warehouseApiRoutesInvoicesGetInvoice.mockResolvedValue(ok(baseInvoice))
+
+    const wrapper = mount(InvoiceView, {
+      props: { code: 'INV-001' },
+      global: {
+        stubs: {
+          QBtn: {
+            props: ['label', 'loading'],
+            template:
+              '<button :data-label="label" :data-loading="loading" @click="$emit(\'click\')"><slot />{{ label }}</button>',
+          },
+          QBreadcrumbs: { template: '<div><slot /></div>' },
+          QBreadcrumbsEl: { template: '<div><slot /></div>' },
+          QMarkupTable: { template: '<table><slot /></table>' },
+          QTooltip: { template: '<span />' },
+          PrintDropdownButton: { template: '<div />' },
+          ForegroundPanel: { template: '<div><slot /></div>' },
+          CustomerCard: { template: '<div><slot /></div>' },
+          InboundOrderStateBadge: { template: '<div />' },
+          OutboundOrderStateBadge: { template: '<div />' },
+          InvoiceUpsertDialog: { template: '<div />' },
+          AuditLogDialog: {
+            name: 'AuditLogDialog',
+            props: ['show', 'source', 'code'],
+            template: '<div :data-show="show" :data-source="source" :data-code="code"></div>',
+          },
+        },
+      },
+    })
+
+    await flushPromises()
+    const dialog = wrapper.getComponent({ name: 'AuditLogDialog' })
+    expect(dialog.props('show')).toBe(false)
+
+    await wrapper.get('[data-test="invoice-history-button"]').trigger('click')
+
+    expect(dialog.props('show')).toBe(true)
+    expect(dialog.props('source')).toBe('invoice')
+    expect(dialog.props('code')).toBe('INV-001')
   })
 })

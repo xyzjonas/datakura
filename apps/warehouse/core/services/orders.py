@@ -556,11 +556,15 @@ class OrdersService:
         supplier = cls._get_customer_or_none(params.supplier_code)
         payment_method = InvoicePaymentMethod.resolve(params.payment_method_name)
 
+        from apps.warehouse.core.services.invoices import invoice_service
+
         with transaction.atomic():
             if order.invoice:
                 invoice = order.invoice
+                audit_before = invoice_service.tracked_values(invoice)
             else:
                 invoice = Invoice()
+                audit_before = None
 
             invoice.customer = customer
             invoice.supplier = supplier
@@ -584,6 +588,8 @@ class OrdersService:
             if order.invoice_id != invoice.pk:
                 order.invoice = invoice
                 order.save(update_fields=["invoice", "changed"])
+
+            invoice_service.log_invoice_stored(invoice, audit_before, context)
 
             audit_service.add_entry(
                 order,

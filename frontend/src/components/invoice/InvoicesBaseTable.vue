@@ -22,6 +22,7 @@
     <template #body-cell-code="props">
       <q-td>
         <a class="link" @click="goToInvoice(props.row.code)">{{ props.row.code }}</a>
+        <InvoiceManualEditIcon v-if="props.row.is_manually_edited" class="ml-1" />
       </q-td>
     </template>
 
@@ -62,6 +63,7 @@ import { type QTableColumn, type QTableProps, useQuasar } from 'quasar'
 import { computed, onMounted, ref, watch, type Ref } from 'vue'
 import { useRouter } from 'vue-router'
 import InvoiceGridCard from './InvoiceGridCard.vue'
+import InvoiceManualEditIcon from './InvoiceManualEditIcon.vue'
 import CustomerLink from '../links/CustomerLink.vue'
 
 export type Pagination = NonNullable<QTableProps['pagination']>

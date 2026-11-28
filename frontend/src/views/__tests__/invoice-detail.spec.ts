@@ -60,3 +60,27 @@ describe('invoice detail helpers', () => {
     expect(getInvoiceDetailTotal(invoice)).toBe(100)
   })
 })
+
+describe('invoice detail total of an invoice with its own rows', () => {
+  it('uses the server computed total instead of summing the orders', () => {
+    const invoice: InvoiceDetailLike = {
+      items: [{}],
+      total_price: 110.01,
+      outbound_orders: [
+        { code: 'SORD-1', state: 'completed', items: [createItem(999), createItem(1)] },
+      ],
+    }
+
+    expect(getInvoiceDetailTotal(invoice)).toBe(110.01)
+  })
+
+  it('falls back to the orders when there are no own rows (inbound)', () => {
+    const invoice: InvoiceDetailLike = {
+      items: [],
+      total_price: 0,
+      inbound_orders: [{ code: 'ORD-1', state: 'completed', items: [createItem(5)] }],
+    }
+
+    expect(getInvoiceDetailTotal(invoice)).toBe(5)
+  })
+})
