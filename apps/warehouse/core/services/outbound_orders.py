@@ -967,7 +967,10 @@ class OutboundOrdersService:
         supplier = cls._get_customer_or_none(params.supplier_code)
         payment_method = InvoicePaymentMethod.resolve(params.payment_method_name)
 
+        from apps.warehouse.core.services.invoices import invoice_service
+
         with transaction.atomic():
+            is_new_invoice = order.invoice is None
             if order.invoice:
                 invoice = order.invoice
             else:
@@ -996,6 +999,9 @@ class OutboundOrdersService:
             if (order.invoice.pk if order.invoice else None) != invoice.pk:
                 order.invoice = invoice
                 order.save(update_fields=["invoice", "changed"])
+
+            if is_new_invoice:
+                invoice_service.snapshot_items(invoice, [order])
 
             audit_service.add_entry(
                 order,

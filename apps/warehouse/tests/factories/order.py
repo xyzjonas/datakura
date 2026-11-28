@@ -1,3 +1,5 @@
+from decimal import Decimal
+
 import factory
 from factory.django import DjangoModelFactory
 
@@ -13,6 +15,7 @@ from apps.warehouse.models.orders import (
     OutboundOrderItem,
     CreditNoteToSupplier,
     Invoice,
+    InvoiceItem,
     InvoicePaymentMethod,
 )
 from apps.warehouse.models.shipping import OutboundOrderShipping, ShippingType
@@ -198,6 +201,26 @@ class InvoiceFactory(DjangoModelFactory):
     paid_date = None
     currency = CURRENCY_CHOICES[0][0]
     note = factory.Faker("text", max_nb_chars=200)
+
+
+class InvoiceItemFactory(DjangoModelFactory):
+    class Meta:
+        model = InvoiceItem
+
+    @classmethod
+    def it(cls, **kwargs) -> InvoiceItem:
+        return cls(**kwargs)  # type: ignore
+
+    invoice = factory.SubFactory(InvoiceFactory)
+    index = factory.Sequence(lambda n: n)
+    order_code = None
+    product_code = factory.Sequence(lambda n: f"PRD-{n:04d}")
+    product_name = factory.Sequence(lambda n: f"Product {n:04d}")
+    unit = "ks"
+    amount = Decimal("1")
+    unit_price = Decimal("100.00")
+    total_price = Decimal("100.00")
+    is_returned = False
 
 
 class ShippingTypeFactory(DjangoModelFactory):

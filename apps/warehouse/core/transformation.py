@@ -6,6 +6,7 @@ from typing import cast
 
 from django.contrib.contenttypes.models import ContentType
 
+from apps.warehouse.core.invoice_money import invoice_total
 from apps.warehouse.core.schemas.barcode import BarcodeSchema
 from apps.warehouse.core.schemas.base import MediaFileSchema
 from apps.warehouse.core.schemas.certification import CertificationSchema
@@ -31,6 +32,7 @@ from apps.warehouse.core.schemas.invoice import (
     InvoiceDetailSchema,
     InvoiceInboundOrderItemSchema,
     InvoiceInboundOrderSchema,
+    InvoiceItemSchema,
     InvoiceOrderProductSchema,
     InvoiceOutboundOrderItemSchema,
     InvoiceOutboundOrderSchema,
@@ -112,6 +114,7 @@ from apps.warehouse.models.orders import (
     CreditNoteToCustomer,
     CreditNoteState,
     Invoice,
+    InvoiceItem,
     InvoicePaymentMethod,
 )
 from apps.warehouse.models.packaging import PackageType
@@ -258,8 +261,26 @@ def invoice_orm_to_schema(invoice: Invoice) -> InvoiceSchema:
         currency=invoice.currency,
         note=invoice.note,
         document=invoice_document_to_schema(invoice) if invoice.document else None,
+        is_manually_edited=invoice.is_manually_edited,
         created=invoice.created,
         changed=invoice.changed,
+    )
+
+
+def invoice_item_orm_to_schema(item: InvoiceItem) -> InvoiceItemSchema:
+    return InvoiceItemSchema(
+        id=item.pk,
+        index=item.index,
+        order_code=item.order_code,
+        product_code=item.product_code,
+        product_name=item.product_name,
+        unit=item.unit,
+        amount=float(item.amount),
+        unit_price=float(item.unit_price),
+        total_price=float(item.total_price),
+        is_returned=item.is_returned,
+        created=item.created,
+        changed=item.changed,
     )
 
 
@@ -348,8 +369,11 @@ def invoice_inbound_order_orm_to_schema(
 
 
 def invoice_orm_to_detail_schema(invoice: Invoice) -> InvoiceDetailSchema:
+    items = list(invoice.items.all())
     return InvoiceDetailSchema(
         **invoice_orm_to_schema(invoice).model_dump(),
+        items=[invoice_item_orm_to_schema(item) for item in items],
+        total_price=float(invoice_total(items)),
         outbound_orders=[
             invoice_outbound_order_orm_to_schema(order)
             for order in invoice.outbound_orders.order_by("created", "code").all()

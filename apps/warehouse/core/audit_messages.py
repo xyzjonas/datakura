@@ -102,6 +102,12 @@ class AuditMessages:
             AuditLanguage.CS: "Faktura byla aktualizována",
         }
     )
+    INVOICE_ITEMS_EDITED = LocalizedAuditMessage(
+        {
+            AuditLanguage.EN: "Invoice items edited manually",
+            AuditLanguage.CS: "Položky faktury byly ručně upraveny",
+        }
+    )
     INVOICE_MARKED_AS_PAID = LocalizedAuditMessage(
         {
             AuditLanguage.EN: "Invoice marked as paid",

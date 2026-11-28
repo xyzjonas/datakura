@@ -9,6 +9,7 @@ from apps.warehouse.models.document_template import DocumentTarget, DocumentTemp
 from apps.warehouse.tests.factories.customer import CustomerFactory
 from apps.warehouse.tests.factories.order import (
     InvoiceFactory,
+    InvoiceItemFactory,
     OutboundOrderFactory,
     OutboundOrderItemFactory,
 )
@@ -34,6 +35,7 @@ def invoice_code(db) -> str:
     invoice = InvoiceFactory.it(customer=customer, currency="CZK")
     order = OutboundOrderFactory.it(customer=customer, currency="CZK", invoice=invoice)
     OutboundOrderItemFactory(order=order, total_price=100, unit_price=100)
+    InvoiceItemFactory.it(invoice=invoice)
     return invoice.code
 
 

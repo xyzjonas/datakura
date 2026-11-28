@@ -33,6 +33,7 @@ from apps.warehouse.tests.factories.customer import (
 from apps.warehouse.tests.factories.order import (
     InboundOrderFactory,
     InvoiceFactory,
+    InvoiceItemFactory,
     OutboundCalculationFactory,
     OutboundCalculationItemFactory,
     OutboundOrderFactory,
@@ -76,6 +77,7 @@ def records(db) -> dict[DocumentTarget, str]:
     invoice = InvoiceFactory.it(customer=customer, currency="CZK")
     order = OutboundOrderFactory.it(customer=customer, currency="CZK", invoice=invoice)
     OutboundOrderItemFactory(order=order, total_price=100, unit_price=100)
+    InvoiceItemFactory.it(invoice=invoice)
     calculation = OutboundCalculationFactory.it(customer=customer, currency="CZK")
     OutboundCalculationItemFactory(calculation=calculation)
     return {

@@ -38,6 +38,8 @@ class InvoiceSchema(BaseSchema):
     currency: str
     note: str | None = None
     document: MediaFileSchema | None = None
+    # item rows were corrected by hand, they may differ from the invoiced orders
+    is_manually_edited: bool = False
 
 
 class InvoiceStoreSchema(Schema):
@@ -64,6 +66,31 @@ class OutboundInvoiceCreateSchema(Schema):
     taxable_supply_date: date
     paid_date: date | None = None
     note: str | None = None
+
+
+class InvoiceItemSchema(BaseSchema):
+    id: int
+    index: int
+    order_code: str | None = None
+    product_code: str
+    product_name: str
+    unit: str | None = None
+    amount: float
+    # exact to 2 decimal places, the row total is NOT derived from these on read
+    unit_price: float
+    total_price: float
+    # goods taken back from the customer: subtracted from the invoice total
+    is_returned: bool = False
+
+
+class InvoiceItemUpdateSchema(Schema):
+    id: int
+    amount: float = Field(gt=0)
+    unit_price: float = Field(ge=0)
+
+
+class InvoiceItemsUpdateSchema(Schema):
+    items: list[InvoiceItemUpdateSchema] = Field(min_length=1)
 
 
 class InvoiceMarkPaidSchema(Schema):
@@ -111,6 +138,10 @@ class InvoiceInboundOrderSchema(BaseSchema):
 
 
 class InvoiceDetailSchema(InvoiceSchema):
+    # outbound invoices: own copy of the rows, detached from the orders
+    items: list[InvoiceItemSchema] = Field(default_factory=list)
+    # sum of the (rounded) rows, returned rows subtracted - always equals the rows to the cent
+    total_price: float = 0
     outbound_orders: list[InvoiceOutboundOrderSchema] = Field(default_factory=list)
     inbound_orders: list[InvoiceInboundOrderSchema] = Field(default_factory=list)
 
