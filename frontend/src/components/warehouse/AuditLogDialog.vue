@@ -17,6 +17,7 @@
 <script setup lang="ts">
 import {
   warehouseApiRoutesInboundOrdersGetInboundOrderAudits,
+  warehouseApiRoutesInvoicesGetInvoiceAudits,
   warehouseApiRoutesOutboundCalculationsGetOutboundCalculationAudits,
   warehouseApiRoutesManufacturingOrdersGetManufacturingOrderAudits,
   warehouseApiRoutesOutboundOrdersGetOutboundOrderAudits,
@@ -38,6 +39,7 @@ type AuditSource =
   | 'warehouse-outbound-order'
   | 'product'
   | 'manufacturing-order'
+  | 'invoice'
 
 type Props = {
   source: AuditSource
@@ -105,6 +107,15 @@ const fetchAudits = async () => {
     if (props.source === 'outbound-calculation') {
       const response = await warehouseApiRoutesOutboundCalculationsGetOutboundCalculationAudits({
         path: { calculation_code: props.code },
+      })
+      const payload = onResponse(response)
+      entries.value = payload?.data ?? []
+      return
+    }
+
+    if (props.source === 'invoice') {
+      const response = await warehouseApiRoutesInvoicesGetInvoiceAudits({
+        path: { invoice_code: props.code },
       })
       const payload = onResponse(response)
       entries.value = payload?.data ?? []

@@ -973,8 +973,10 @@ class OutboundOrdersService:
             is_new_invoice = order.invoice is None
             if order.invoice:
                 invoice = order.invoice
+                audit_before = invoice_service.tracked_values(invoice)
             else:
                 invoice = Invoice()
+                audit_before = None
 
             invoice.customer = customer
             invoice.supplier = supplier
@@ -1002,6 +1004,7 @@ class OutboundOrdersService:
 
             if is_new_invoice:
                 invoice_service.snapshot_items(invoice, [order])
+            invoice_service.log_invoice_stored(invoice, audit_before, context)
 
             audit_service.add_entry(
                 order,

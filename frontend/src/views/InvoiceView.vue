@@ -8,6 +8,16 @@
       </q-breadcrumbs>
 
       <div class="flex flex-wrap items-center justify-end gap-2">
+        <q-btn
+          flat
+          dense
+          color="primary"
+          icon="sym_o_query_stats"
+          data-test="invoice-history-button"
+          @click="auditDialog = true"
+        >
+          <q-tooltip :offset="[0, 10]">Zobrazit historii</q-tooltip>
+        </q-btn>
         <q-btn unelevated color="primary" icon="edit" label="Upravit" @click="openEditDialog" />
         <q-btn
           v-if="!invoice.paid_date"
@@ -185,6 +195,14 @@
     <span class="text-lg text-gray-5">FAKTURA NENALEZENA</span>
   </ForegroundPanel>
 
+  <AuditLogDialog
+    v-if="invoice"
+    v-model:show="auditDialog"
+    source="invoice"
+    :code="invoice.code"
+    title="Historie změn faktury"
+  />
+
   <InvoiceUpsertDialog
     v-model:show="editDialog"
     v-model="invoiceForm"
@@ -219,6 +237,7 @@ import type { InvoiceUpsertSubmitPayload } from '@/components/order/invoice-uplo
 import { toInvoiceMultipartBody } from '@/components/order/invoice-upload'
 import InvoiceUpsertDialog from '@/components/order/InvoiceUpsertDialog.vue'
 import OutboundOrderStateBadge from '@/components/order/OutboundOrderStateBadge.vue'
+import AuditLogDialog from '@/components/warehouse/AuditLogDialog.vue'
 import PrintDropdownButton from '@/components/PrintDropdownButton.vue'
 import { useApi } from '@/composables/use-api'
 import { useAppRouter } from '@/composables/use-app-router'
@@ -240,6 +259,7 @@ const invoice = ref<InvoiceDetailModel>()
 const editDialog = ref(false)
 const editLoading = ref(false)
 const markPaidLoading = ref(false)
+const auditDialog = ref(false)
 const itemsEditing = ref(false)
 const itemsSaving = ref(false)
 const invoiceForm = ref<InvoiceStoreSchema>({

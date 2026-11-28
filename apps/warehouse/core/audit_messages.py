@@ -96,6 +96,18 @@ class AuditMessages:
             AuditLanguage.CS: "Faktura '{invoice_code}' byla uložena pro vydanou objednávku",
         }
     )
+    INVOICE_CREATED = LocalizedAuditMessage(
+        {
+            AuditLanguage.EN: "Invoice created",
+            AuditLanguage.CS: "Faktura byla vytvořena",
+        }
+    )
+    INVOICE_HISTORY_BACKFILLED = LocalizedAuditMessage(
+        {
+            AuditLanguage.EN: "Invoice created (history record added retroactively)",
+            AuditLanguage.CS: "Faktura byla vytvořena (záznam historie doplněn dodatečně)",
+        }
+    )
     INVOICE_UPDATED = LocalizedAuditMessage(
         {
             AuditLanguage.EN: "Invoice updated",

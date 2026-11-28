@@ -8,6 +8,7 @@ from ninja.files import UploadedFile
 from ninja.pagination import paginate
 
 from apps.warehouse.api.pagination import InvoicesPagination
+from apps.warehouse.core.schemas.audit import GetAuditTimelineResponse
 from apps.warehouse.core.schemas.context import RequestContext
 from apps.warehouse.core.schemas.invoice import (
     GetInvoiceResponse,
@@ -52,6 +53,11 @@ def create_outbound_invoice(
 @routes.get("/{invoice_code}", response={200: GetInvoiceResponse})
 def get_invoice(request: HttpRequest, invoice_code: str):
     return GetInvoiceResponse(data=invoice_service.get_invoice(invoice_code))
+
+
+@routes.get("/{invoice_code}/audits", response={200: GetAuditTimelineResponse})
+def get_invoice_audits(request: HttpRequest, invoice_code: str):
+    return GetAuditTimelineResponse(data=invoice_service.get_audits(invoice_code))
 
 
 @routes.put("/{invoice_code}", response={200: GetInvoiceResponse})

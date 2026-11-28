@@ -11217,6 +11217,28 @@ export type WarehouseApiRoutesInvoicesUpdateInvoiceResponses = {
 export type WarehouseApiRoutesInvoicesUpdateInvoiceResponse =
   WarehouseApiRoutesInvoicesUpdateInvoiceResponses[keyof WarehouseApiRoutesInvoicesUpdateInvoiceResponses]
 
+export type WarehouseApiRoutesInvoicesGetInvoiceAuditsData = {
+  body?: never
+  path: {
+    /**
+     * Invoice Code
+     */
+    invoice_code: string
+  }
+  query?: never
+  url: '/api/v1/invoices/{invoice_code}/audits'
+}
+
+export type WarehouseApiRoutesInvoicesGetInvoiceAuditsResponses = {
+  /**
+   * OK
+   */
+  200: GetAuditTimelineResponse
+}
+
+export type WarehouseApiRoutesInvoicesGetInvoiceAuditsResponse =
+  WarehouseApiRoutesInvoicesGetInvoiceAuditsResponses[keyof WarehouseApiRoutesInvoicesGetInvoiceAuditsResponses]
+
 export type WarehouseApiRoutesInvoicesUpdateInvoiceItemsData = {
   body: InvoiceItemsUpdateSchema
   path: {

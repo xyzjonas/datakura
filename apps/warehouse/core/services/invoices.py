@@ -117,6 +117,61 @@ class InvoicesService:
         return changes
 
     @staticmethod
+    def tracked_values(invoice: Invoice) -> dict[str, str | None]:
+        """Audited header fields of an invoice as plain strings (for before/after diffs)."""
+
+        def iso(value: date | None) -> str | None:
+            return value.isoformat() if value else None
+
+        return {
+            "customer": invoice.customer.code if invoice.customer else None,
+            "supplier": invoice.supplier.code if invoice.supplier else None,
+            "code": invoice.code,
+            "issued_date": iso(invoice.issued_date),
+            "due_date": iso(invoice.due_date),
+            "payment_method": invoice.payment_method.name
+            if invoice.payment_method
+            else None,
+            "external_code": invoice.external_code,
+            "taxable_supply_date": iso(invoice.taxable_supply_date),
+            "paid_date": iso(invoice.paid_date),
+            "currency": invoice.currency,
+            "note": invoice.note,
+            "document": invoice.document.name if invoice.document else None,
+        }
+
+    @classmethod
+    def log_invoice_stored(
+        cls,
+        invoice: Invoice,
+        before: dict[str, str | None] | None,
+        context: RequestContext,
+    ) -> None:
+        """Audit an invoice created / updated through an order (`before` None = created)."""
+        if before is None:
+            audit_service.add_entry(
+                invoice,
+                user=context.user_id,
+                action=AuditAction.CREATE,
+                reason=AuditMessages.INVOICE_CREATED.CS,
+            )
+            return
+        after = cls.tracked_values(invoice)
+        changes = {
+            field: {"old": before[field], "new": value}
+            for field, value in after.items()
+            if before[field] != value
+        }
+        if changes:
+            audit_service.add_entry(
+                invoice,
+                user=context.user_id,
+                action=AuditAction.UPDATE,
+                reason=AuditMessages.INVOICE_UPDATED.CS,
+                changes=changes,
+            )
+
+    @staticmethod
     def snapshot_items(invoice: Invoice, orders: list[OutboundOrder]) -> None:
         """Copy the order rows into the invoice - from now on it is detached from them."""
         rows: list[InvoiceItem] = []
@@ -275,6 +330,14 @@ class InvoicesService:
         return invoice_orm_to_detail_schema(invoice)
 
     @classmethod
+    def get_audits(cls, invoice_code: str):
+        try:
+            invoice = Invoice.objects.get(code=invoice_code)
+        except Invoice.DoesNotExist as exc:
+            raise NotFoundException(f"Invoice not found: {invoice_code}") from exc
+        return audit_service.get_timeline_for_object(invoice)
+
+    @classmethod
     def get_html(cls, invoice_code: str) -> str:
         from apps.warehouse.core.services.document_templates import (
             document_template_service,
@@ -393,6 +456,7 @@ class InvoicesService:
             )
 
             cls.snapshot_items(invoice, ordered_orders)
+            cls.log_invoice_stored(invoice, None, context)
 
             for order in ordered_orders:
                 order.invoice = invoice
