@@ -34,6 +34,7 @@ from apps.warehouse.core.services.item_reorder import (
     compact_order_items,
     reorder_order_items,
 )
+from apps.warehouse.core.services import vendored_assets
 from apps.warehouse.core.services.pdf import print_html_to_pdf
 from apps.warehouse.core.transformation import (
     inbound_order_item_orm_to_schema,
@@ -460,7 +461,13 @@ class OrdersService:
         order = InboundOrder.objects.get(code=code)
         order_schema = inbound_order_orm_to_schema(order)
         template = get_template("inbound_order.html")
-        html_content = template.render({"order": order_schema.model_dump()})
+        html_content = template.render(
+            {
+                "order": order_schema.model_dump(),
+                "bulma_css": vendored_assets.bulma_css(),
+                "logo_src": vendored_assets.stemax_logo_data_uri(),
+            }
+        )
 
         return html_content
 

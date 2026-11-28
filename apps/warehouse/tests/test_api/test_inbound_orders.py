@@ -422,3 +422,21 @@ def test_get_inbound_orders_unknown_supplier_code_is_empty(db) -> None:
     InboundOrderFactory.it(state=InboundOrderState.SUBMITTED)
 
     assert client.get("/?supplier_code=nope").json()["data"] == []
+
+
+def test_get_inbound_order_html_is_self_contained(db) -> None:
+    client = TestClient(routes)
+    order = InboundOrderFactory.it()
+
+    response = client.get(f"/{order.code}/html")
+
+    assert response.status_code == 200
+    html = response.content.decode()
+    assert order.code in html
+    # nothing fetched from a CDN / third-party host
+    assert "cdn.jsdelivr.net" not in html
+    assert "stemax.cz" not in html
+    assert 'href="http' not in html
+    assert 'src="http' not in html
+    assert 'src="data:image/png;base64,' in html
+    assert ".is-flex" in html  # Bulma inlined

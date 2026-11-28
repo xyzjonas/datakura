@@ -1,9 +1,5 @@
 @import '../quasar-variables.scss';
 
-@import url('https://fonts.googleapis.com/css2?family=Sora:wght@100..800&display=swap');
-@import url('https://fonts.googleapis.com/css2?family=Outfit:wght@100..900&display=swap');
-@import url('https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900;1,14..32,100..900&display=swap');
-
 h1 {
   font-weight: 300;
   font-size: xx-large;
@@ -15,21 +11,21 @@ h2 {
 }
 
 .font-sora {
-  font-family: 'Sora', sans-serif;
+  font-family: 'Sora Variable', sans-serif;
   font-optical-sizing: auto;
   font-weight: 500;
   font-style: normal;
 }
 
 .font-outfit {
-  font-family: 'Outfit', sans-serif;
+  font-family: 'Outfit Variable', sans-serif;
   font-optical-sizing: auto;
   // font-size: 18px;
   font-style: normal;
 }
 
 body {
-  font-family: 'Inter', sans-serif !important;
+  font-family: 'Inter Variable', sans-serif !important;
   font-optical-sizing: auto;
   // font-size: 18px;
   font-style: normal;
