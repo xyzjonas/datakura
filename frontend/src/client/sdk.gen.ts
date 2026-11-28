@@ -177,6 +177,8 @@ import type {
   WarehouseApiRoutesInvoicesMarkInvoicePaidData,
   WarehouseApiRoutesInvoicesMarkInvoicePaidResponses,
   WarehouseApiRoutesInvoicesUpdateInvoiceData,
+  WarehouseApiRoutesInvoicesUpdateInvoiceItemsData,
+  WarehouseApiRoutesInvoicesUpdateInvoiceItemsResponses,
   WarehouseApiRoutesInvoicesUpdateInvoiceResponses,
   WarehouseApiRoutesManufacturingOrdersAddItemToManufacturingOrderData,
   WarehouseApiRoutesManufacturingOrdersAddItemToManufacturingOrderResponses,
@@ -4671,6 +4673,33 @@ export const warehouseApiRoutesInvoicesUpdateInvoice = <ThrowOnError extends boo
     ...options,
     headers: {
       'Content-Type': 'application/x-www-form-urlencoded',
+      ...options.headers,
+    },
+  })
+}
+
+/**
+ * Update Invoice Items
+ */
+export const warehouseApiRoutesInvoicesUpdateInvoiceItems = <ThrowOnError extends boolean = false>(
+  options: Options<WarehouseApiRoutesInvoicesUpdateInvoiceItemsData, ThrowOnError>,
+) => {
+  return (options.client ?? client).put<
+    WarehouseApiRoutesInvoicesUpdateInvoiceItemsResponses,
+    unknown,
+    ThrowOnError
+  >({
+    security: [
+      {
+        in: 'cookie',
+        name: 'sessionid',
+        type: 'apiKey',
+      },
+    ],
+    url: '/api/v1/invoices/{invoice_code}/items',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
       ...options.headers,
     },
   })
