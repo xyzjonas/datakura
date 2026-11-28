@@ -18,6 +18,9 @@ export type InvoiceDetailOrderLike = {
 }
 
 export type InvoiceDetailLike = {
+  // outbound invoices carry their own rows and the server-computed (cent exact) total
+  items?: unknown[]
+  total_price?: number
   outbound_orders?: InvoiceDetailOrderLike[]
   inbound_orders?: InvoiceDetailOrderLike[]
 }
@@ -46,4 +49,9 @@ export const getInvoiceDetailOrderTotal = (order: InvoiceDetailOrderLike) =>
   (order.items ?? []).reduce((sum, item) => sum + item.total_price, 0)
 
 export const getInvoiceDetailTotal = (invoice?: InvoiceDetailLike) =>
-  getInvoiceDetailOrders(invoice).reduce((sum, order) => sum + getInvoiceDetailOrderTotal(order), 0)
+  invoice?.items?.length
+    ? (invoice.total_price ?? 0)
+    : getInvoiceDetailOrders(invoice).reduce(
+        (sum, order) => sum + getInvoiceDetailOrderTotal(order),
+        0,
+      )
