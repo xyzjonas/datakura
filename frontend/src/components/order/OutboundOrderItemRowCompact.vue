@@ -51,14 +51,12 @@
           class="link font-medium leading-tight"
           >{{ item.product.name }}</router-link
         >
-        <div
-          v-if="item.customer_product_code"
-          class="text-xs font-mono font-semibold"
-          data-test="item-own-code"
-        >
-          {{ item.customer_product_code }}
+        <div class="text-xs text-gray-5">
+          <span class="font-semibold" v-if="item.customer_product_code" data-test="item-own-code">{{
+            item.customer_product_code
+          }}</span>
+          <span class="mx-1" v-if="item.customer_product_code">|</span>{{ item.product.code }}
         </div>
-        <div v-else class="text-xs text-gray-5">{{ item.product.code }}</div>
         <ReturnedBadge v-if="item.is_returned" class="mt-1" />
         <MissingOwnCodeBadge v-if="ownCodeMissing" class="mt-1" />
         <NonPhysicalBadge v-if="item.product.non_physical" class="mt-1" />
