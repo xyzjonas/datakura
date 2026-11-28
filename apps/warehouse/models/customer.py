@@ -182,6 +182,19 @@ class Customer(BaseModel):
             },
         )[0].id
 
+    @staticmethod
+    def get_self_or_ghost_customer():
+        """Default party for the side of an order that is always "us" (our firm).
+
+        Falls back to the ghost customer while no active self customer is set up.
+        """
+        self_id = (
+            Customer.objects.filter(is_self=True, is_deleted=False)
+            .values_list("id", flat=True)
+            .first()
+        )
+        return self_id if self_id is not None else Customer.get_ghost_customer()
+
 
 class ContactPerson(BaseModel):
     """Contact person associated with customer"""

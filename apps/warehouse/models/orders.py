@@ -243,7 +243,7 @@ class InboundOrder(BaseModel):
         null=False,
         on_delete=models.SET_DEFAULT,
         related_name="inbound_orders_as_customer",
-        default=Customer.get_ghost_customer,
+        default=Customer.get_self_or_ghost_customer,
     )
     supplier = models.ForeignKey(
         Customer,
@@ -368,7 +368,7 @@ class OutboundOrder(BaseModel):
         null=False,
         on_delete=models.SET_DEFAULT,
         related_name="outbound_orders_as_customer",
-        default=Customer.get_ghost_customer,
+        default=Customer.get_self_or_ghost_customer,
     )
     customer = models.ForeignKey(
         Customer,
@@ -527,7 +527,7 @@ class OutboundCalculation(BaseModel):
         null=False,
         on_delete=models.SET_DEFAULT,
         related_name="outbound_calculations_as_customer",
-        default=Customer.get_ghost_customer,
+        default=Customer.get_self_or_ghost_customer,
     )
     customer = models.ForeignKey(
         Customer,
