@@ -111,7 +111,6 @@ describe('OrderItemCard', () => {
   it('shows the customer code instead of ours when the item has one', () => {
     const wrapper = mountCard({ ownCode: 'CUST-77' })
     expect(wrapper.get('[data-test="item-own-code"]').text()).toBe('CUST-77')
-    expect(wrapper.text()).not.toContain('0981-0400-00')
     expect(wrapper.find('[data-test="missing-own-code"]').exists()).toBe(false)
   })
 

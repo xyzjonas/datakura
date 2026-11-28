@@ -23,13 +23,13 @@
             class="link text-sm font-semibold leading-snug break-words"
             >{{ item.product.name }}</router-link
           >
-          <span
-            v-if="ownCode"
-            class="text-xs font-mono font-semibold mt-1"
-            data-test="item-own-code"
-            >{{ ownCode }}</span
-          >
-          <span v-else class="text-xs text-slate-500 font-mono mt-1">{{ item.product.code }}</span>
+          <!-- CODE  -->
+          <div class="text-xs text-gray-5">
+            <span class="font-semibold" v-if="ownCode" data-test="item-own-code">{{
+              ownCode
+            }}</span>
+            <span class="mx-1" v-if="ownCode">|</span>{{ item.product.code }}
+          </div>
           <ReturnedBadge v-if="returned" class="mt-1 self-start" />
           <MissingOwnCodeBadge v-if="ownCodeMissing" class="mt-1 self-start" />
           <NonPhysicalBadge v-if="item.product.non_physical" class="mt-1 self-start" />
