@@ -1,15 +1,18 @@
 from datetime import timedelta
+from io import BytesIO
 from typing import Any
 
 import pytest
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.utils import timezone
 from ninja.testing import TestClient
+from PIL import Image
 
 from apps.warehouse.api.routes.inbound_orders import routes
 from apps.warehouse.core.audit_messages import AuditMessages
 from apps.warehouse.core.exceptions import WarehouseOrderNotEditableError
 from apps.warehouse.core.services.audit import audit_service
+from apps.warehouse.core.services.settings import settings_service
 from apps.warehouse.models.audit import AuditAction, AuditLog
 from apps.warehouse.models.orders import InboundOrder, InboundOrderState
 from apps.warehouse.tests.factories.customer import CustomerFactory
@@ -422,3 +425,42 @@ def test_get_inbound_orders_unknown_supplier_code_is_empty(db) -> None:
     InboundOrderFactory.it(state=InboundOrderState.SUBMITTED)
 
     assert client.get("/?supplier_code=nope").json()["data"] == []
+
+
+def test_get_inbound_order_html_is_self_contained(db, settings, tmp_path) -> None:
+    settings.MEDIA_ROOT = tmp_path
+    settings_service.set_logo(
+        SimpleUploadedFile("l.png", _png_bytes(), content_type="image/png")
+    )
+    client = TestClient(routes)
+    order = InboundOrderFactory.it()
+
+    response = client.get(f"/{order.code}/html")
+
+    assert response.status_code == 200
+    html = response.content.decode()
+    assert order.code in html
+    # nothing fetched from a CDN / third-party host
+    assert "cdn.jsdelivr.net" not in html
+    assert "stemax.cz" not in html
+    assert 'href="http' not in html
+    assert 'src="http' not in html
+    # the configured logo is inlined
+    assert 'src="data:image/png;base64,' in html
+    assert ".is-flex" in html  # Bulma inlined
+
+
+def test_get_inbound_order_html_without_logo(db) -> None:
+    client = TestClient(routes)
+    order = InboundOrderFactory.it()
+
+    html = client.get(f"/{order.code}/html").content.decode()
+
+    assert order.code in html
+    assert "<img" not in html
+
+
+def _png_bytes() -> bytes:
+    buffer = BytesIO()
+    Image.new("RGB", (10, 10), "red").save(buffer, format="PNG")
+    return buffer.getvalue()

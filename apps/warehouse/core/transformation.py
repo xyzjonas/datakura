@@ -482,6 +482,7 @@ def global_settings_orm_to_schema(settings: GlobalSettings) -> GlobalSettingsSch
             ExchangeRateSchema(currency=rate.currency, rate=float(rate.rate))
             for rate in CurrencyRate.objects.all()
         ],
+        logo_url=settings.logo.url if settings.logo else None,
     )
 
 

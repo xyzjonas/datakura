@@ -53,6 +53,10 @@ class GlobalSettings(BaseModel):
         max_length=3, default=DEFAULT_BASE_CURRENCY, choices=CURRENCY_CHOICES
     )
 
+    # The company logo, printed on the documents. Single source of truth: uploading a
+    # new one replaces (and deletes) the previous file.
+    logo = models.ImageField(upload_to="logo/", null=True, blank=True)
+
     class Meta(BaseModel.Meta):
         verbose_name_plural = "Global settings"
 

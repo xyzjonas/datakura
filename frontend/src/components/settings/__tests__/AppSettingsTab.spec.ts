@@ -39,6 +39,10 @@ vi.mock('@/components/settings/SellingPriceCoefficientSetting.vue', () => ({
   default: { template: '<div />' },
 }))
 
+vi.mock('@/components/settings/CompanyLogoSetting.vue', () => ({
+  default: { template: '<div />' },
+}))
+
 vi.mock('@/components/settings/CodeSequenceSetting.vue', () => ({
   default: { template: '<div />' },
 }))

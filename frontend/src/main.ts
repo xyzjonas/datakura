@@ -12,6 +12,12 @@ import 'quasar/src/css/index.sass'
 // Then UnoCSS styling
 import 'virtual:uno.css'
 
+// Self-hosted variable fonts (no Google Fonts CDN)
+import '@fontsource-variable/sora'
+import '@fontsource-variable/outfit'
+import '@fontsource-variable/inter'
+import '@fontsource-variable/inter/wght-italic.css'
+
 // Material icons are needed for some components default icons (arrows and such)
 import '@quasar/extras/material-icons/material-icons.css'
 import '@quasar/extras/material-symbols-outlined/material-symbols-outlined.css'

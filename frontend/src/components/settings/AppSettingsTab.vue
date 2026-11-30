@@ -62,6 +62,11 @@
       </section>
 
       <section>
+        <h2 class="text-lg font-semibold uppercase mb-3">Logo firmy</h2>
+        <CompanyLogoSetting />
+      </section>
+
+      <section>
         <h2 class="text-lg font-semibold uppercase mb-3">Výchozí tiskárna</h2>
 
         <q-card flat bordered class="rounded-md">
@@ -141,6 +146,7 @@ import {
   warehouseApiRoutesPrintersCreatePrinter,
   type PrinterCreateOrUpdateSchema,
 } from '@/client'
+import CompanyLogoSetting from '@/components/settings/CompanyLogoSetting.vue'
 import CodeSequenceSetting from '@/components/settings/CodeSequenceSetting.vue'
 import MinimumItemValueSetting from '@/components/settings/MinimumItemValueSetting.vue'
 import MinimumProfitSetting from '@/components/settings/MinimumProfitSetting.vue'

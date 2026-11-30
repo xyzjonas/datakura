@@ -382,10 +382,14 @@ import type {
   WarehouseApiRoutesProductUpsertProductCustomerCodeResponses,
   WarehouseApiRoutesProductUpsertProductCustomerPriceOverrideData,
   WarehouseApiRoutesProductUpsertProductCustomerPriceOverrideResponses,
+  WarehouseApiRoutesSettingsDeleteLogoData,
+  WarehouseApiRoutesSettingsDeleteLogoResponses,
   WarehouseApiRoutesSettingsGetGlobalSettingsData,
   WarehouseApiRoutesSettingsGetGlobalSettingsResponses,
   WarehouseApiRoutesSettingsUpdateGlobalSettingsData,
   WarehouseApiRoutesSettingsUpdateGlobalSettingsResponses,
+  WarehouseApiRoutesSettingsUploadLogoData,
+  WarehouseApiRoutesSettingsUploadLogoResponses,
   WarehouseApiRoutesShippingTypesCreateShippingTypeData,
   WarehouseApiRoutesShippingTypesCreateShippingTypeResponses,
   WarehouseApiRoutesShippingTypesDeleteShippingTypeData,
@@ -5810,6 +5814,57 @@ export const warehouseApiRoutesSettingsUpdateGlobalSettings = <
     ...options,
     headers: {
       'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  })
+}
+
+/**
+ * Delete Logo
+ */
+export const warehouseApiRoutesSettingsDeleteLogo = <ThrowOnError extends boolean = false>(
+  options?: Options<WarehouseApiRoutesSettingsDeleteLogoData, ThrowOnError>,
+) => {
+  return (options?.client ?? client).delete<
+    WarehouseApiRoutesSettingsDeleteLogoResponses,
+    unknown,
+    ThrowOnError
+  >({
+    security: [
+      {
+        in: 'cookie',
+        name: 'sessionid',
+        type: 'apiKey',
+      },
+    ],
+    url: '/api/v1/settings/logo',
+    ...options,
+  })
+}
+
+/**
+ * Upload Logo
+ */
+export const warehouseApiRoutesSettingsUploadLogo = <ThrowOnError extends boolean = false>(
+  options: Options<WarehouseApiRoutesSettingsUploadLogoData, ThrowOnError>,
+) => {
+  return (options.client ?? client).post<
+    WarehouseApiRoutesSettingsUploadLogoResponses,
+    unknown,
+    ThrowOnError
+  >({
+    ...formDataBodySerializer,
+    security: [
+      {
+        in: 'cookie',
+        name: 'sessionid',
+        type: 'apiKey',
+      },
+    ],
+    url: '/api/v1/settings/logo',
+    ...options,
+    headers: {
+      'Content-Type': null,
       ...options.headers,
     },
   })

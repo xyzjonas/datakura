@@ -34,6 +34,8 @@ class GlobalSettingsSchema(BaseSchema):
     supported_currencies: list[str]
     # user defined rates to the base currency, one per supported non-base currency
     exchange_rates: list[ExchangeRateSchema]
+    # URL of the uploaded company logo, None = no logo
+    logo_url: str | None = None
 
 
 class GlobalSettingsUpdateSchema(Schema):
