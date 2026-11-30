@@ -2,7 +2,7 @@ from decimal import Decimal
 
 from factory.django import DjangoModelFactory
 
-from apps.warehouse.models.settings import CurrencyRate, GlobalSettings
+from apps.warehouse.models.settings import CurrencyRate, EmailSettings, GlobalSettings
 
 
 class GlobalSettingsFactory(DjangoModelFactory):
@@ -24,3 +24,20 @@ class CurrencyRateFactory(DjangoModelFactory):
 
     currency = "EUR"
     rate = Decimal("25")
+
+
+class EmailSettingsFactory(DjangoModelFactory):
+    class Meta:
+        model = EmailSettings
+        django_get_or_create = ("pk",)
+
+    pk = 1
+    host = "smtp.example.com"
+    port = 587
+    username = "mailer"
+    password = "secret"
+    security = "starttls"
+    timeout = 30
+    from_email = "datakura@example.com"
+    from_name = "Datakura"
+    reply_to = ""

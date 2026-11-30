@@ -55,6 +55,14 @@ def run_norm_backfill(self) -> dict[str, Any]:
     return result.model_dump()
 
 
+@shared_task(name="email.send", time_limit=5 * 60)
+def send_email_task(payload: dict[str, Any]) -> dict[str, Any]:
+    """Delivers a queued e-mail, the result tells whether the server accepted it"""
+    from apps.warehouse.core.services.email import email_service
+
+    return email_service.run_queued(payload)
+
+
 @shared_task(name="warehouse.create_scheduled_inventory_snapshot")
 def create_scheduled_inventory_snapshot(last_day_only: bool = False) -> int | None:
     """

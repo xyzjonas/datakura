@@ -25,6 +25,7 @@ from .routes.snapshot_schedules import routes as snapshot_schedule_routes
 from .routes.data_import import routes as data_import_routes
 from .routes.norms import routes as norm_routes
 from .routes.settings import routes as settings_routes
+from .routes.email import routes as email_routes
 from .routes.users import routes as users_routes
 from .routes.certifications import routes as certification_routes
 from .routes.document_templates import routes as document_template_routes
@@ -61,6 +62,7 @@ api.add_router(
 api.add_router(router=data_import_routes, prefix="data-import")
 api.add_router(router=norm_routes, prefix="norms")
 api.add_router(router=settings_routes, prefix="settings")
+api.add_router(router=email_routes, prefix="email-settings")
 api.add_router(router=users_routes, prefix="users")
 api.add_router(router=certification_routes, prefix="certifications")
 api.add_router(router=document_template_routes, prefix="document-templates")
