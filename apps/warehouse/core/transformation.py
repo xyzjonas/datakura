@@ -56,7 +56,7 @@ from apps.warehouse.core.schemas.orders import (
     OutboundOrderItemPricingDetailsSchema,
 )
 from apps.warehouse.core.schemas.packaging import PackageTypeSchema
-from apps.warehouse.core.schemas.printer import PrinterSchema
+from apps.warehouse.core.schemas.printer import PrinterSchema, PrintOptionsSchema
 from apps.warehouse.core.schemas.email import EmailSettingsSchema
 from apps.warehouse.core.schemas.settings import (
     ExchangeRateSchema,
@@ -234,6 +234,14 @@ def printer_orm_to_schema(printer: Printer) -> PrinterSchema:
         description=printer.description,
         ip=printer.ip,
         port=printer.port,
+        dpi=printer.dpi,
+        printer_type=printer.printer_type,  # type: ignore[arg-type]
+        protocol=printer.protocol,  # type: ignore[arg-type]
+        queue=printer.queue,
+        defaults=PrintOptionsSchema(**(printer.defaults or {})),
+        status=printer.status,  # type: ignore[arg-type]
+        status_checked_at=printer.status_checked_at,
+        status_error=printer.status_error,
         created=printer.created,
         changed=printer.changed,
     )

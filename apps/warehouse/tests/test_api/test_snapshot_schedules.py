@@ -6,6 +6,7 @@ from ninja.testing import TestClient
 
 from apps.warehouse.core.exceptions import ApiBaseException, NotFoundException
 from apps.warehouse.api.routes.snapshot_schedules import routes
+from apps.warehouse.core.services.snapshot_schedules import SNAPSHOT_TASK_NAME
 from apps.warehouse.tests.factories.snapshot_schedule import SnapshotScheduleFactory
 
 
@@ -87,7 +88,7 @@ def test_create_rejects_invalid_input(db, client, body) -> None:
     res = client.post("/", json=body)
 
     assert res.status_code == 422
-    assert not PeriodicTask.objects.exists()
+    assert not PeriodicTask.objects.filter(task=SNAPSHOT_TASK_NAME).exists()
 
 
 def test_create_duplicate_name(db, client) -> None:
@@ -97,7 +98,7 @@ def test_create_duplicate_name(db, client) -> None:
         client.post("/", json={"name": "Dup", "day_of_month": 1})
 
     assert exc.value.http_status == 400
-    assert PeriodicTask.objects.count() == 1
+    assert PeriodicTask.objects.filter(task=SNAPSHOT_TASK_NAME).count() == 1
 
 
 def test_update_switches_mode_and_disables(db, client) -> None:

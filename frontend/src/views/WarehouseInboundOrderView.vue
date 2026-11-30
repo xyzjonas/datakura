@@ -29,6 +29,10 @@
         </div>
       </div>
       <div class="flex gap-2 items-center">
+        <PrintRecordMenu
+          :record-code="order.code"
+          :documents="[{ target: 'goods_receipt', label: 'Příjemka' }]"
+        />
         <q-btn
           v-if="order.state === 'in transit'"
           unelevated
@@ -184,6 +188,7 @@
 </template>
 
 <script setup lang="ts">
+import PrintRecordMenu from '@/components/PrintRecordMenu.vue'
 import { parentOrderPartner, parentOrderPartnerLabel } from '@/utils/parent-order'
 import {
   type BatchSchema,

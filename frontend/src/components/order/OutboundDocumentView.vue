@@ -53,6 +53,14 @@
         <OutboundOrderStateBadge :state="order.state" />
       </div>
       <div class="flex gap-2 items-center">
+        <PrintRecordMenu
+          v-if="!isCalculation"
+          :record-code="order.code"
+          :documents="[
+            { target: 'delivery_note', label: 'Dodací list' },
+            { target: 'outbound_order', label: 'Objednávka' },
+          ]"
+        />
         <q-btn
           v-if="isEditable"
           unelevated
@@ -217,6 +225,7 @@
 </template>
 
 <script setup lang="ts">
+import PrintRecordMenu from '@/components/PrintRecordMenu.vue'
 import {
   warehouseApiRoutesOutboundOrdersReturnGoodsOfOutboundOrder,
   warehouseApiRoutesOutboundOrdersUpsertOutboundOrderShipping,

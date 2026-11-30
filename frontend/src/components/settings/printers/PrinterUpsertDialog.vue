@@ -8,6 +8,42 @@
         </div>
 
         <q-form class="flex flex-col gap-3" @submit="onSubmit">
+          <q-btn-toggle
+            v-model="form.printer_type"
+            unelevated
+            spread
+            no-caps
+            toggle-color="primary"
+            :options="[
+              { label: 'Štítková (Zebra, ZPL)', value: 'zebra' },
+              { label: 'Dokumentová (PDF)', value: 'document' },
+            ]"
+          />
+
+          <template v-if="form.printer_type === 'document'">
+            <q-btn-toggle
+              v-model="form.protocol"
+              unelevated
+              spread
+              no-caps
+              toggle-color="primary"
+              :options="[
+                { label: 'IPP (CUPS)', value: 'ipp' },
+                { label: 'Přímý port (9100)', value: 'raw' },
+              ]"
+              @update:model-value="onProtocolChange"
+            />
+            <q-input
+              v-if="form.protocol === 'ipp'"
+              v-model.trim="form.queue"
+              outlined
+              label="Fronta (IPP cesta)"
+              hint="CUPS: printers/NAZEV_FRONTY, prázdné = ipp/print"
+            />
+          </template>
+
+          <PrinterDiscovery @select="onDiscovered" />
+
           <q-input
             v-model.trim="form.code"
             outlined
@@ -37,7 +73,7 @@
             outlined
             type="number"
             label="Port"
-            hint="Port tiskárny pro připojení ZPL (výchozí: 9100)"
+            hint="Přímý tisk: 9100, IPP/CUPS: 631"
           />
 
           <q-input
@@ -47,6 +83,9 @@
             label="DPI"
             hint="Základní rozlišení tisku v bodech na palec"
           />
+
+          <div class="mt-2 text-sm uppercase font-semibold">Výchozí nastavení tisku</div>
+          <PrintOptionsFields v-model="form.defaults" :printer-type="form.printer_type" />
 
           <div class="mt-2 flex justify-end">
             <q-btn
@@ -67,6 +106,8 @@
 <script setup lang="ts">
 import type { PrinterCreateOrUpdateSchema } from '@/client'
 import { rules } from '@/utils/rules'
+import PrintOptionsFields from './PrintOptionsFields.vue'
+import PrinterDiscovery from './PrinterDiscovery.vue'
 
 const showDialog = defineModel<boolean>('show', { default: false })
 const form = defineModel<PrinterCreateOrUpdateSchema>({ required: true })
@@ -88,11 +129,30 @@ const emit = defineEmits<{
   (e: 'submit', body: PrinterCreateOrUpdateSchema): void
 }>()
 
+// CUPS / IPP listens on 631, raw printing on 9100
+const onProtocolChange = (protocol: string) => {
+  if (protocol === 'ipp' && form.value.port === 9100) form.value.port = 631
+  if (protocol === 'raw' && form.value.port === 631) form.value.port = 9100
+}
+
+const onDiscovered = (ip: string, port: number) => {
+  form.value.ip = ip
+  form.value.port = port
+  if (!form.value.code) form.value.code = ip
+}
+
 const onSubmit = () => {
   emit('submit', {
     ...form.value,
     code: form.value.code.trim(),
     description: form.value.description?.trim() || null,
+    // a cleared number input yields '' - the API wants it unset
+    defaults: Object.fromEntries(
+      Object.entries(form.value.defaults ?? {}).map(([key, value]) => [
+        key,
+        (value as unknown) === '' ? null : value,
+      ]),
+    ),
   })
 }
 </script>

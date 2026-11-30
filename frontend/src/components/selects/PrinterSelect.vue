@@ -32,14 +32,16 @@ import { ref } from 'vue'
 
 const modelValue = defineModel<string | null | undefined>()
 
-withDefaults(
+const props = withDefaults(
   defineProps<{
     label?: string
     hint?: string
+    printerType?: PrinterSchema['printer_type']
   }>(),
   {
     label: 'Tiskárna',
     hint: 'Vyberte dostupnou tiskárnu podle kódu',
+    printerType: undefined,
   },
 )
 
@@ -61,6 +63,7 @@ const fetchPrinters = async (searchTerm?: string) => {
   const result = await warehouseApiRoutesPrintersGetPrinters({
     query: {
       search_term: searchTerm,
+      printer_type: props.printerType,
     },
   })
 

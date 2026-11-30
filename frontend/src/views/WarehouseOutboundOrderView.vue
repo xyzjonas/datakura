@@ -8,6 +8,10 @@
       </q-breadcrumbs>
       <div class="flex flex-col items-end gap-3 flex-1">
         <OrderProgress :order="order" class="h-6 w-full" />
+        <PrintRecordMenu
+          :record-code="order.code"
+          :documents="[{ target: 'issue_note', label: 'Výdejka' }]"
+        />
         <q-btn flat color="primary" icon-right="sym_o_query_stats" @click="auditDialog = true">
           <q-tooltip :offset="[0, 10]">Zobrazit historii</q-tooltip>
         </q-btn>
@@ -101,6 +105,7 @@
 </template>
 
 <script setup lang="ts">
+import PrintRecordMenu from '@/components/PrintRecordMenu.vue'
 import {
   type OutboundWarehouseOrderSchema,
   warehouseApiRoutesWarehouseGetOutboundWarehouseOrder,

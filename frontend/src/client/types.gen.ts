@@ -52,7 +52,8 @@ export type AuthData = {
    * Expiry Date
    */
   expiry_date: string
-  default_printer?: PrinterSchema | null
+  default_barcode_printer?: PrinterSchema | null
+  default_document_printer?: PrinterSchema | null
 }
 
 /**
@@ -71,6 +72,43 @@ export type ErrorInformation = {
    * Exception
    */
   exception?: string | null
+}
+
+/**
+ * PrintOptionsSchema
+ * Printing options of the API - unset (null) options fall back to the printer
+ * defaults, then to the built-in ones. Options foreign to the printer's type are
+ * ignored.
+ */
+export type PrintOptionsSchema = {
+  /**
+   * Copies
+   */
+  copies?: number | null
+  /**
+   * Label Width
+   */
+  label_width?: number | null
+  /**
+   * Label Length
+   */
+  label_length?: number | null
+  /**
+   * Barcode Height
+   */
+  barcode_height?: number | null
+  /**
+   * Module Width
+   */
+  module_width?: number | null
+  /**
+   * Duplex
+   */
+  duplex?: boolean | null
+  /**
+   * Pjl
+   */
+  pjl?: boolean | null
 }
 
 /**
@@ -105,6 +143,31 @@ export type PrinterSchema = {
    * Dpi
    */
   dpi?: number | null
+  /**
+   * Printer Type
+   */
+  printer_type?: 'zebra' | 'document'
+  /**
+   * Protocol
+   */
+  protocol?: 'raw' | 'ipp'
+  /**
+   * Queue
+   */
+  queue?: string
+  defaults?: PrintOptionsSchema
+  /**
+   * Status
+   */
+  status?: 'unknown' | 'online' | 'offline'
+  /**
+   * Status Checked At
+   */
+  status_checked_at?: string | null
+  /**
+   * Status Error
+   */
+  status_error?: string
 }
 
 /**
@@ -184,6 +247,10 @@ export type SetDefaultPrinterRequestSchema = {
    * Printer Code
    */
   printer_code?: string | null
+  /**
+   * Printer Type
+   */
+  printer_type?: 'zebra' | 'document'
 }
 
 /**
@@ -5955,6 +6022,109 @@ export type PrinterCreateOrUpdateSchema = {
    * Dpi
    */
   dpi?: number | null
+  /**
+   * Printer Type
+   */
+  printer_type?: 'zebra' | 'document'
+  /**
+   * Protocol
+   */
+  protocol?: 'raw' | 'ipp'
+  /**
+   * Queue
+   */
+  queue?: string
+  defaults?: PrintOptionsSchema
+}
+
+/**
+ * PrintersSettingsResponse
+ */
+export type PrintersSettingsResponse = {
+  /**
+   * Success
+   */
+  success?: boolean
+  error?: ErrorInformation | null
+  data: PrintersSettingsSchema
+}
+
+/**
+ * PrintersSettingsSchema
+ * Printing section of the app settings
+ */
+export type PrintersSettingsSchema = {
+  /**
+   * Status Check Enabled
+   */
+  status_check_enabled?: boolean
+  /**
+   * Status Check Interval Minutes
+   */
+  status_check_interval_minutes?: number
+}
+
+/**
+ * DiscoverPrintersResponse
+ */
+export type DiscoverPrintersResponse = {
+  /**
+   * Success
+   */
+  success?: boolean
+  error?: ErrorInformation | null
+  /**
+   * Data
+   */
+  data: Array<DiscoveredPrinterSchema>
+}
+
+/**
+ * DiscoveredPrinterSchema
+ */
+export type DiscoveredPrinterSchema = {
+  /**
+   * Ip
+   */
+  ip: string
+  /**
+   * Port
+   */
+  port: number
+  /**
+   * Configured
+   */
+  configured: boolean
+}
+
+/**
+ * PrintJobStatusResponse
+ */
+export type PrintJobStatusResponse = {
+  /**
+   * Success
+   */
+  success?: boolean
+  error?: ErrorInformation | null
+  data: PrintJobStatusSchema
+}
+
+/**
+ * PrintJobStatusSchema
+ */
+export type PrintJobStatusSchema = {
+  /**
+   * Job Id
+   */
+  job_id: string
+  /**
+   * State
+   */
+  state: 'pending' | 'started' | 'success' | 'failure'
+  /**
+   * Error
+   */
+  error?: string | null
 }
 
 /**
@@ -5966,13 +6136,13 @@ export type PrintBarcodeResponse = {
    */
   success?: boolean
   error?: ErrorInformation | null
-  data: PrintBarcodeResultSchema
+  data: PrintJobResultSchema
 }
 
 /**
- * PrintBarcodeResultSchema
+ * PrintJobResultSchema
  */
-export type PrintBarcodeResultSchema = {
+export type PrintJobResultSchema = {
   /**
    * Printer Code
    */
@@ -5981,6 +6151,14 @@ export type PrintBarcodeResultSchema = {
    * Copies
    */
   copies: number
+  /**
+   * Queued
+   */
+  queued?: boolean
+  /**
+   * Job Id
+   */
+  job_id?: string | null
 }
 
 /**
@@ -5995,10 +6173,32 @@ export type PrintBarcodeRequestSchema = {
    * Text
    */
   text?: string
+  options?: PrintOptionsSchema | null
+}
+
+/**
+ * DocumentTarget
+ * Printable document kinds - each has (at most) one customised layout
+ */
+export type DocumentTarget =
+  | 'goods_receipt'
+  | 'issue_note'
+  | 'outbound_order'
+  | 'delivery_note'
+  | 'outbound_invoice'
+  | 'offer'
+
+/**
+ * PrintRecordRequestSchema
+ * Print a record with the configured template of its document kind
+ */
+export type PrintRecordRequestSchema = {
+  target: DocumentTarget
   /**
-   * Copies
+   * Record Code
    */
-  copies?: number
+  record_code: string
+  options?: PrintOptionsSchema | null
 }
 
 /**
@@ -7030,18 +7230,6 @@ export type GetCertificationItemsResponse = {
    */
   data: Array<WarehouseItemSchema>
 }
-
-/**
- * DocumentTarget
- * Printable document kinds - each has (at most) one customised layout
- */
-export type DocumentTarget =
-  | 'goods_receipt'
-  | 'issue_note'
-  | 'outbound_order'
-  | 'delivery_note'
-  | 'outbound_invoice'
-  | 'offer'
 
 /**
  * DocumentTargetSchema
@@ -11891,6 +12079,10 @@ export type WarehouseApiRoutesPrintersGetPrintersData = {
      * Search Term
      */
     search_term?: string | null
+    /**
+     * Printer Type
+     */
+    printer_type?: 'zebra' | 'document' | null
   }
   url: '/api/v1/printers'
 }
@@ -11922,6 +12114,101 @@ export type WarehouseApiRoutesPrintersCreatePrinterResponses = {
 export type WarehouseApiRoutesPrintersCreatePrinterResponse =
   WarehouseApiRoutesPrintersCreatePrinterResponses[keyof WarehouseApiRoutesPrintersCreatePrinterResponses]
 
+export type WarehouseApiRoutesPrintersGetPrintersSettingsData = {
+  body?: never
+  path?: never
+  query?: never
+  url: '/api/v1/printers/settings'
+}
+
+export type WarehouseApiRoutesPrintersGetPrintersSettingsResponses = {
+  /**
+   * OK
+   */
+  200: PrintersSettingsResponse
+}
+
+export type WarehouseApiRoutesPrintersGetPrintersSettingsResponse =
+  WarehouseApiRoutesPrintersGetPrintersSettingsResponses[keyof WarehouseApiRoutesPrintersGetPrintersSettingsResponses]
+
+export type WarehouseApiRoutesPrintersUpdatePrintersSettingsData = {
+  body: PrintersSettingsSchema
+  path?: never
+  query?: never
+  url: '/api/v1/printers/settings'
+}
+
+export type WarehouseApiRoutesPrintersUpdatePrintersSettingsResponses = {
+  /**
+   * OK
+   */
+  200: PrintersSettingsResponse
+}
+
+export type WarehouseApiRoutesPrintersUpdatePrintersSettingsResponse =
+  WarehouseApiRoutesPrintersUpdatePrintersSettingsResponses[keyof WarehouseApiRoutesPrintersUpdatePrintersSettingsResponses]
+
+export type WarehouseApiRoutesPrintersDiscoverPrintersData = {
+  body?: never
+  path?: never
+  query?: {
+    /**
+     * Network
+     */
+    network?: string | null
+  }
+  url: '/api/v1/printers/discover'
+}
+
+export type WarehouseApiRoutesPrintersDiscoverPrintersResponses = {
+  /**
+   * OK
+   */
+  200: DiscoverPrintersResponse
+}
+
+export type WarehouseApiRoutesPrintersDiscoverPrintersResponse =
+  WarehouseApiRoutesPrintersDiscoverPrintersResponses[keyof WarehouseApiRoutesPrintersDiscoverPrintersResponses]
+
+export type WarehouseApiRoutesPrintersCheckPrintersStatusData = {
+  body?: never
+  path?: never
+  query?: never
+  url: '/api/v1/printers/check-status'
+}
+
+export type WarehouseApiRoutesPrintersCheckPrintersStatusResponses = {
+  /**
+   * OK
+   */
+  200: GetPrintersResponse
+}
+
+export type WarehouseApiRoutesPrintersCheckPrintersStatusResponse =
+  WarehouseApiRoutesPrintersCheckPrintersStatusResponses[keyof WarehouseApiRoutesPrintersCheckPrintersStatusResponses]
+
+export type WarehouseApiRoutesPrintersGetPrintJobStatusData = {
+  body?: never
+  path: {
+    /**
+     * Job Id
+     */
+    job_id: string
+  }
+  query?: never
+  url: '/api/v1/printers/jobs/{job_id}'
+}
+
+export type WarehouseApiRoutesPrintersGetPrintJobStatusResponses = {
+  /**
+   * OK
+   */
+  200: PrintJobStatusResponse
+}
+
+export type WarehouseApiRoutesPrintersGetPrintJobStatusResponse =
+  WarehouseApiRoutesPrintersGetPrintJobStatusResponses[keyof WarehouseApiRoutesPrintersGetPrintJobStatusResponses]
+
 export type WarehouseApiRoutesPrintersPrintBarcodeData = {
   body: PrintBarcodeRequestSchema
   path?: never
@@ -11943,6 +12230,86 @@ export type WarehouseApiRoutesPrintersPrintBarcodeResponses = {
 
 export type WarehouseApiRoutesPrintersPrintBarcodeResponse =
   WarehouseApiRoutesPrintersPrintBarcodeResponses[keyof WarehouseApiRoutesPrintersPrintBarcodeResponses]
+
+export type WarehouseApiRoutesPrintersPrintDocumentData = {
+  /**
+   * FileParams
+   */
+  body: {
+    /**
+     * File
+     */
+    file: Blob | File
+  }
+  path?: never
+  query?: {
+    /**
+     * Copies
+     */
+    copies?: number | null
+    /**
+     * Label Width
+     */
+    label_width?: number | null
+    /**
+     * Label Length
+     */
+    label_length?: number | null
+    /**
+     * Barcode Height
+     */
+    barcode_height?: number | null
+    /**
+     * Module Width
+     */
+    module_width?: number | null
+    /**
+     * Duplex
+     */
+    duplex?: boolean | null
+    /**
+     * Pjl
+     */
+    pjl?: boolean | null
+    /**
+     * Printer Code
+     */
+    printer_code?: string | null
+  }
+  url: '/api/v1/printers/print/document'
+}
+
+export type WarehouseApiRoutesPrintersPrintDocumentResponses = {
+  /**
+   * OK
+   */
+  200: PrintBarcodeResponse
+}
+
+export type WarehouseApiRoutesPrintersPrintDocumentResponse =
+  WarehouseApiRoutesPrintersPrintDocumentResponses[keyof WarehouseApiRoutesPrintersPrintDocumentResponses]
+
+export type WarehouseApiRoutesPrintersPrintRecordData = {
+  body: PrintRecordRequestSchema
+  path?: never
+  query?: {
+    /**
+     * Printer Code
+     */
+    printer_code?: string | null
+  }
+  url: '/api/v1/printers/print/record'
+}
+
+export type WarehouseApiRoutesPrintersPrintRecordResponses = {
+  /**
+   * OK
+   */
+  200: PrintBarcodeResponse
+}
+
+export type WarehouseApiRoutesPrintersPrintRecordResponse =
+  WarehouseApiRoutesPrintersPrintRecordResponses[keyof WarehouseApiRoutesPrintersPrintRecordResponses]
 
 export type WarehouseApiRoutesPrintersDeletePrinterData = {
   body?: never
@@ -11987,6 +12354,50 @@ export type WarehouseApiRoutesPrintersUpdatePrinterResponses = {
 
 export type WarehouseApiRoutesPrintersUpdatePrinterResponse =
   WarehouseApiRoutesPrintersUpdatePrinterResponses[keyof WarehouseApiRoutesPrintersUpdatePrinterResponses]
+
+export type WarehouseApiRoutesPrintersPingPrinterData = {
+  body?: never
+  path: {
+    /**
+     * Printer Code
+     */
+    printer_code: string
+  }
+  query?: never
+  url: '/api/v1/printers/{printer_code}/ping'
+}
+
+export type WarehouseApiRoutesPrintersPingPrinterResponses = {
+  /**
+   * OK
+   */
+  200: GetPrinterResponse
+}
+
+export type WarehouseApiRoutesPrintersPingPrinterResponse =
+  WarehouseApiRoutesPrintersPingPrinterResponses[keyof WarehouseApiRoutesPrintersPingPrinterResponses]
+
+export type WarehouseApiRoutesPrintersTestPrintData = {
+  body?: never
+  path: {
+    /**
+     * Printer Code
+     */
+    printer_code: string
+  }
+  query?: never
+  url: '/api/v1/printers/{printer_code}/test-print'
+}
+
+export type WarehouseApiRoutesPrintersTestPrintResponses = {
+  /**
+   * OK
+   */
+  200: PrintBarcodeResponse
+}
+
+export type WarehouseApiRoutesPrintersTestPrintResponse =
+  WarehouseApiRoutesPrintersTestPrintResponses[keyof WarehouseApiRoutesPrintersTestPrintResponses]
 
 export type WarehouseApiRoutesSnapshotSchedulesGetSnapshotSchedulesData = {
   body?: never

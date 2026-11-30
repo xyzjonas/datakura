@@ -4,9 +4,9 @@ from apps.warehouse.models.printer import Printer
 from apps.warehouse.models.printer import UserAppSettings
 
 
-def test_whoami_includes_default_printer(db, user) -> None:
+def test_whoami_includes_default_printers(db, user) -> None:
     printer = Printer.objects.create(code="ZEBRA-DEFAULT", description="Default Zebra")
-    UserAppSettings.objects.create(user=user, default_printer=printer)
+    UserAppSettings.objects.create(user=user, default_barcode_printer=printer)
 
     client = Client()
     client.force_login(user)
@@ -14,12 +14,28 @@ def test_whoami_includes_default_printer(db, user) -> None:
     response = client.get("/api/v1/auth/whoami")
 
     assert response.status_code == 200
-    assert response.json()["data"]["default_printer"] == {
+    assert response.json()["data"]["default_document_printer"] is None
+    assert response.json()["data"]["default_barcode_printer"] == {
         "code": "ZEBRA-DEFAULT",
         "description": "Default Zebra",
         "dpi": None,
         "ip": None,
         "port": 9100,
+        "printer_type": "zebra",
+        "protocol": "raw",
+        "queue": "",
+        "defaults": {
+            "copies": None,
+            "label_width": None,
+            "label_length": None,
+            "barcode_height": None,
+            "module_width": None,
+            "duplex": None,
+            "pjl": None,
+        },
+        "status": "unknown",
+        "status_checked_at": None,
+        "status_error": "",
         "created": printer.created.replace(microsecond=0)
         .isoformat()
         .replace("+00:00", "Z"),
@@ -42,7 +58,7 @@ def test_set_default_printer_assigns_and_clears_printer(db, user) -> None:
 
     assert assign_response.status_code == 200
     user.warehouse_app_settings.refresh_from_db()
-    assert user.warehouse_app_settings.default_printer == printer
+    assert user.warehouse_app_settings.default_barcode_printer == printer
 
     clear_response = client.post(
         "/api/v1/auth/default-printer",
@@ -52,4 +68,50 @@ def test_set_default_printer_assigns_and_clears_printer(db, user) -> None:
 
     assert clear_response.status_code == 200
     user.warehouse_app_settings.refresh_from_db()
-    assert user.warehouse_app_settings.default_printer is None
+    assert user.warehouse_app_settings.default_barcode_printer is None
+
+
+def test_set_default_document_printer_is_separate_from_barcode_one(db, user) -> None:
+    barcode = Printer.objects.create(code="LBL", printer_type="zebra")
+    document = Printer.objects.create(code="OFFICE", printer_type="document")
+    client = Client()
+    client.force_login(user)
+
+    for printer, kind in ((barcode, "zebra"), (document, "document")):
+        res = client.post(
+            "/api/v1/auth/default-printer",
+            data={"printer_code": printer.code, "printer_type": kind},
+            content_type="application/json",
+        )
+        assert res.status_code == 200, res.content
+
+    app_settings = user.warehouse_app_settings
+    assert app_settings.default_barcode_printer == barcode
+    assert app_settings.default_document_printer == document
+
+
+def test_set_default_printer_of_wrong_type_rejected(db, user) -> None:
+    document = Printer.objects.create(code="OFFICE", printer_type="document")
+    client = Client()
+    client.force_login(user)
+
+    res = client.post(
+        "/api/v1/auth/default-printer",
+        data={"printer_code": document.code, "printer_type": "zebra"},
+        content_type="application/json",
+    )
+
+    assert res.status_code == 400
+
+
+def test_set_default_printer_unknown_code_404(db, user) -> None:
+    client = Client()
+    client.force_login(user)
+
+    res = client.post(
+        "/api/v1/auth/default-printer",
+        data={"printer_code": "NOPE"},
+        content_type="application/json",
+    )
+
+    assert res.status_code == 404

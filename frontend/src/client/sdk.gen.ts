@@ -310,16 +310,34 @@ import type {
   WarehouseApiRoutesPackagingUpdatePackageTypeResponses,
   WarehouseApiRoutesPackagingUpdateUnitData,
   WarehouseApiRoutesPackagingUpdateUnitResponses,
+  WarehouseApiRoutesPrintersCheckPrintersStatusData,
+  WarehouseApiRoutesPrintersCheckPrintersStatusResponses,
   WarehouseApiRoutesPrintersCreatePrinterData,
   WarehouseApiRoutesPrintersCreatePrinterResponses,
   WarehouseApiRoutesPrintersDeletePrinterData,
   WarehouseApiRoutesPrintersDeletePrinterResponses,
+  WarehouseApiRoutesPrintersDiscoverPrintersData,
+  WarehouseApiRoutesPrintersDiscoverPrintersResponses,
   WarehouseApiRoutesPrintersGetPrintersData,
   WarehouseApiRoutesPrintersGetPrintersResponses,
+  WarehouseApiRoutesPrintersGetPrintersSettingsData,
+  WarehouseApiRoutesPrintersGetPrintersSettingsResponses,
+  WarehouseApiRoutesPrintersGetPrintJobStatusData,
+  WarehouseApiRoutesPrintersGetPrintJobStatusResponses,
+  WarehouseApiRoutesPrintersPingPrinterData,
+  WarehouseApiRoutesPrintersPingPrinterResponses,
   WarehouseApiRoutesPrintersPrintBarcodeData,
   WarehouseApiRoutesPrintersPrintBarcodeResponses,
+  WarehouseApiRoutesPrintersPrintDocumentData,
+  WarehouseApiRoutesPrintersPrintDocumentResponses,
+  WarehouseApiRoutesPrintersPrintRecordData,
+  WarehouseApiRoutesPrintersPrintRecordResponses,
+  WarehouseApiRoutesPrintersTestPrintData,
+  WarehouseApiRoutesPrintersTestPrintResponses,
   WarehouseApiRoutesPrintersUpdatePrinterData,
   WarehouseApiRoutesPrintersUpdatePrinterResponses,
+  WarehouseApiRoutesPrintersUpdatePrintersSettingsData,
+  WarehouseApiRoutesPrintersUpdatePrintersSettingsResponses,
   WarehouseApiRoutesProductAddProductBarcodeData,
   WarehouseApiRoutesProductAddProductBarcodeResponses,
   WarehouseApiRoutesProductAddProductDynamicPriceData,
@@ -5356,6 +5374,127 @@ export const warehouseApiRoutesPrintersCreatePrinter = <ThrowOnError extends boo
 }
 
 /**
+ * Get Printers Settings
+ */
+export const warehouseApiRoutesPrintersGetPrintersSettings = <ThrowOnError extends boolean = false>(
+  options?: Options<WarehouseApiRoutesPrintersGetPrintersSettingsData, ThrowOnError>,
+) => {
+  return (options?.client ?? client).get<
+    WarehouseApiRoutesPrintersGetPrintersSettingsResponses,
+    unknown,
+    ThrowOnError
+  >({
+    security: [
+      {
+        in: 'cookie',
+        name: 'sessionid',
+        type: 'apiKey',
+      },
+    ],
+    url: '/api/v1/printers/settings',
+    ...options,
+  })
+}
+
+/**
+ * Update Printers Settings
+ */
+export const warehouseApiRoutesPrintersUpdatePrintersSettings = <
+  ThrowOnError extends boolean = false,
+>(
+  options: Options<WarehouseApiRoutesPrintersUpdatePrintersSettingsData, ThrowOnError>,
+) => {
+  return (options.client ?? client).put<
+    WarehouseApiRoutesPrintersUpdatePrintersSettingsResponses,
+    unknown,
+    ThrowOnError
+  >({
+    security: [
+      {
+        in: 'cookie',
+        name: 'sessionid',
+        type: 'apiKey',
+      },
+    ],
+    url: '/api/v1/printers/settings',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  })
+}
+
+/**
+ * Discover Printers
+ */
+export const warehouseApiRoutesPrintersDiscoverPrinters = <ThrowOnError extends boolean = false>(
+  options?: Options<WarehouseApiRoutesPrintersDiscoverPrintersData, ThrowOnError>,
+) => {
+  return (options?.client ?? client).get<
+    WarehouseApiRoutesPrintersDiscoverPrintersResponses,
+    unknown,
+    ThrowOnError
+  >({
+    security: [
+      {
+        in: 'cookie',
+        name: 'sessionid',
+        type: 'apiKey',
+      },
+    ],
+    url: '/api/v1/printers/discover',
+    ...options,
+  })
+}
+
+/**
+ * Check Printers Status
+ */
+export const warehouseApiRoutesPrintersCheckPrintersStatus = <ThrowOnError extends boolean = false>(
+  options?: Options<WarehouseApiRoutesPrintersCheckPrintersStatusData, ThrowOnError>,
+) => {
+  return (options?.client ?? client).post<
+    WarehouseApiRoutesPrintersCheckPrintersStatusResponses,
+    unknown,
+    ThrowOnError
+  >({
+    security: [
+      {
+        in: 'cookie',
+        name: 'sessionid',
+        type: 'apiKey',
+      },
+    ],
+    url: '/api/v1/printers/check-status',
+    ...options,
+  })
+}
+
+/**
+ * Get Print Job Status
+ */
+export const warehouseApiRoutesPrintersGetPrintJobStatus = <ThrowOnError extends boolean = false>(
+  options: Options<WarehouseApiRoutesPrintersGetPrintJobStatusData, ThrowOnError>,
+) => {
+  return (options.client ?? client).get<
+    WarehouseApiRoutesPrintersGetPrintJobStatusResponses,
+    unknown,
+    ThrowOnError
+  >({
+    security: [
+      {
+        in: 'cookie',
+        name: 'sessionid',
+        type: 'apiKey',
+      },
+    ],
+    url: '/api/v1/printers/jobs/{job_id}',
+    ...options,
+  })
+}
+
+/**
  * Print Barcode
  */
 export const warehouseApiRoutesPrintersPrintBarcode = <ThrowOnError extends boolean = false>(
@@ -5374,6 +5513,61 @@ export const warehouseApiRoutesPrintersPrintBarcode = <ThrowOnError extends bool
       },
     ],
     url: '/api/v1/printers/print',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  })
+}
+
+/**
+ * Print Document
+ */
+export const warehouseApiRoutesPrintersPrintDocument = <ThrowOnError extends boolean = false>(
+  options: Options<WarehouseApiRoutesPrintersPrintDocumentData, ThrowOnError>,
+) => {
+  return (options.client ?? client).post<
+    WarehouseApiRoutesPrintersPrintDocumentResponses,
+    unknown,
+    ThrowOnError
+  >({
+    ...formDataBodySerializer,
+    security: [
+      {
+        in: 'cookie',
+        name: 'sessionid',
+        type: 'apiKey',
+      },
+    ],
+    url: '/api/v1/printers/print/document',
+    ...options,
+    headers: {
+      'Content-Type': null,
+      ...options.headers,
+    },
+  })
+}
+
+/**
+ * Print Record
+ */
+export const warehouseApiRoutesPrintersPrintRecord = <ThrowOnError extends boolean = false>(
+  options: Options<WarehouseApiRoutesPrintersPrintRecordData, ThrowOnError>,
+) => {
+  return (options.client ?? client).post<
+    WarehouseApiRoutesPrintersPrintRecordResponses,
+    unknown,
+    ThrowOnError
+  >({
+    security: [
+      {
+        in: 'cookie',
+        name: 'sessionid',
+        type: 'apiKey',
+      },
+    ],
+    url: '/api/v1/printers/print/record',
     ...options,
     headers: {
       'Content-Type': 'application/json',
@@ -5429,6 +5623,52 @@ export const warehouseApiRoutesPrintersUpdatePrinter = <ThrowOnError extends boo
       'Content-Type': 'application/json',
       ...options.headers,
     },
+  })
+}
+
+/**
+ * Ping Printer
+ */
+export const warehouseApiRoutesPrintersPingPrinter = <ThrowOnError extends boolean = false>(
+  options: Options<WarehouseApiRoutesPrintersPingPrinterData, ThrowOnError>,
+) => {
+  return (options.client ?? client).post<
+    WarehouseApiRoutesPrintersPingPrinterResponses,
+    unknown,
+    ThrowOnError
+  >({
+    security: [
+      {
+        in: 'cookie',
+        name: 'sessionid',
+        type: 'apiKey',
+      },
+    ],
+    url: '/api/v1/printers/{printer_code}/ping',
+    ...options,
+  })
+}
+
+/**
+ * Test Print
+ */
+export const warehouseApiRoutesPrintersTestPrint = <ThrowOnError extends boolean = false>(
+  options: Options<WarehouseApiRoutesPrintersTestPrintData, ThrowOnError>,
+) => {
+  return (options.client ?? client).post<
+    WarehouseApiRoutesPrintersTestPrintResponses,
+    unknown,
+    ThrowOnError
+  >({
+    security: [
+      {
+        in: 'cookie',
+        name: 'sessionid',
+        type: 'apiKey',
+      },
+    ],
+    url: '/api/v1/printers/{printer_code}/test-print',
+    ...options,
   })
 }
 

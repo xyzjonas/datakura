@@ -56,7 +56,8 @@ def build_auth_data(request: HttpRequest, user: User) -> AuthData:
         last_login=user.last_login,
         date_joined=user.date_joined,
         expiry_date=request.session.get_expiry_date(),
-        default_printer=printers_service.get_default_printer(user),
+        default_barcode_printer=printers_service.get_default_printer(user, "zebra"),
+        default_document_printer=printers_service.get_default_printer(user, "document"),
     )
 
 
@@ -103,7 +104,7 @@ def set_default_printer(
 ):
     return SetDefaultPrinterResponse(
         data=printers_service.set_default_printer(
-            cast(User, request.user), body.printer_code
+            cast(User, request.user), body.printer_code, body.printer_type
         )
     )
 

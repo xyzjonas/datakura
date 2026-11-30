@@ -25,7 +25,8 @@ class AuthData(BaseModel):
     last_login: datetime | None = None
     date_joined: datetime | None = None
     expiry_date: datetime
-    default_printer: PrinterSchema | None = None
+    default_barcode_printer: PrinterSchema | None = None
+    default_document_printer: PrinterSchema | None = None
 
 
 class SigninResponse(BaseResponse):

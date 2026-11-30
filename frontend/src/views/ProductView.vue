@@ -165,6 +165,11 @@
               <div class="flex gap-1">
                 <div class="flex items-center gap-2">
                   <CopyToClipBoardButton :text="barcode.code" class="translate-y-[-6px]" />
+                  <PrintBarcodeButton
+                    :barcode="barcode.code"
+                    :text="product.name"
+                    class="translate-y-[-6px]"
+                  />
                   <BarcodeElement :barcode="barcode.code" :height="30" :width="2" />
                   <div class="flex gap-2 sm:translate-y-[-8px]">
                     <q-badge v-if="barcode.is_primary" color="primary" class="ml-2">
@@ -302,6 +307,7 @@ import {
   type BarcodeSchema,
 } from '@/client'
 import BarcodeElement from '@/components/BarcodeElement.vue'
+import PrintBarcodeButton from '@/components/PrintBarcodeButton.vue'
 import CopyToClipBoardButton from '@/components/CopyToClipBoardButton.vue'
 import ForegroundPanel from '@/components/ForegroundPanel.vue'
 import NormLabel from '@/components/norm/NormLabel.vue'

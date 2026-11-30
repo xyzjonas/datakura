@@ -128,7 +128,9 @@ def test_bmp_is_rejected(client) -> None:
 def test_logo_data_uri_matches_the_uploaded_format(client) -> None:
     client.post(URL, {"logo": _image("JPEG")})
 
-    assert settings_service.get_logo_data_uri().startswith("data:image/jpeg;base64,")
+    data_uri = settings_service.get_logo_data_uri()
+    assert data_uri is not None
+    assert data_uri.startswith("data:image/jpeg;base64,")
 
 
 def test_missing_file_on_disk_does_not_break_documents(client, media_root) -> None:

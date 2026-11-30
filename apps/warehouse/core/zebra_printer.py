@@ -14,6 +14,10 @@ def print_barcode(
     port: int = 9100,
     copies: int = 1,
     timeout: int = 5,
+    label_width: int = 600,
+    label_length: int = 400,
+    barcode_height: int = 100,
+    module_width: int = 3,
 ) -> None:
     """
     Print a barcode label on a Zebra printer.
@@ -25,6 +29,10 @@ def print_barcode(
         port: Printer port (default 9100 for Zebra printers)
         copies: Number of copies to print
         timeout: Socket timeout in seconds
+        label_width: Print width in dots
+        label_length: Label length in dots
+        barcode_height: Barcode height in dots
+        module_width: Width of the narrowest bar in dots
 
     Raises:
         ConnectionError: If unable to connect to printer
@@ -35,13 +43,28 @@ def print_barcode(
         raise ValueError("Barcode cannot be empty")
 
     # Generate ZPL commands
-    zpl = _generate_zpl(barcode, text)
+    zpl = _generate_zpl(
+        barcode,
+        text,
+        label_width=label_width,
+        label_length=label_length,
+        barcode_height=barcode_height,
+        module_width=module_width,
+    )
 
     # Send to printer
     _send_to_printer(zpl, ip, port, copies, timeout)
 
 
-def _generate_zpl(barcode: str, text: str = "") -> str:
+def _generate_zpl(
+    barcode: str,
+    text: str = "",
+    *,
+    label_width: int = 600,
+    label_length: int = 400,
+    barcode_height: int = 100,
+    module_width: int = 3,
+) -> str:
     """
     Generate ZPL (Zebra Programming Language) commands for a barcode label.
 
@@ -55,7 +78,7 @@ def _generate_zpl(barcode: str, text: str = "") -> str:
     zpl_commands = [
         "^XA",  # Start label
         "^CI28",  # UTF-8 character encoding
-        "^LL400^PW600",  # Label length 400, print width 600
+        f"^LL{label_length}^PW{label_width}",  # Label length, print width
         "^CF0,50",  # Default font, height 50
     ]
 
@@ -68,13 +91,21 @@ def _generate_zpl(barcode: str, text: str = "") -> str:
     # ^BC: Code-128 barcode
     zpl_commands.extend(
         [
-            "^BY3,3,100",
+            f"^BY{module_width},3,{barcode_height}",
             f"^FO50,150^BC^FD{barcode}^FS",
             "^XZ",  # End label
         ]
     )
 
     return "\n".join(zpl_commands)
+
+
+def send_to_printer(
+    data: str | bytes, ip: str, port: int = 9100, copies: int = 1, timeout: int = 5
+) -> None:
+    """Send raw data (ZPL, a PDF...) to a printer listening on a TCP socket."""
+    payload = data.encode("utf-8") if isinstance(data, str) else data
+    _send_bytes(payload, ip, port, copies, timeout)
 
 
 def _send_to_printer(zpl: str, ip: str, port: int, copies: int, timeout: int) -> None:
@@ -92,6 +123,10 @@ def _send_to_printer(zpl: str, ip: str, port: int, copies: int, timeout: int) ->
         ConnectionError: If unable to connect to printer
         TimeoutError: If connection times out
     """
+    _send_bytes(zpl.encode("utf-8"), ip, port, copies, timeout)
+
+
+def _send_bytes(payload: bytes, ip: str, port: int, copies: int, timeout: int) -> None:
     sock = None
     try:
         # Create socket and connect
@@ -99,10 +134,8 @@ def _send_to_printer(zpl: str, ip: str, port: int, copies: int, timeout: int) ->
         sock.settimeout(timeout)
         sock.connect((ip, port))
 
-        # Send ZPL commands (UTF-8 encoded)
-        zpl_bytes = zpl.encode("utf-8")
         for _ in range(copies):
-            sock.sendall(zpl_bytes)
+            sock.sendall(payload)
 
     except socket.timeout:
         raise TimeoutError(
