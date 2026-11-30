@@ -654,6 +654,10 @@ export type ProductSchema = {
    */
   non_physical?: boolean
   /**
+   * Tax Rate
+   */
+  tax_rate?: number
+  /**
    * Unit
    */
   unit: string
@@ -1909,6 +1913,10 @@ export type ProductTypeSchema = {
    * Non Physical
    */
   non_physical?: boolean
+  /**
+   * Tax Rate
+   */
+  tax_rate?: number
 }
 
 /**
@@ -1935,6 +1943,10 @@ export type ProductTypeCreateOrUpdateSchema = {
    * Non Physical
    */
   non_physical?: boolean
+  /**
+   * Tax Rate
+   */
+  tax_rate?: number
 }
 
 /**

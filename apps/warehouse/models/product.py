@@ -3,6 +3,7 @@
 from collections.abc import Iterable
 from decimal import Decimal
 
+from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.db.models import Q
 from django.utils import timezone
@@ -11,6 +12,8 @@ from .base import BaseModel
 from .barcode import BarcodeMixin
 from .currency import CURRENCY_CHOICES
 from .packaging import UnitOfMeasure
+
+DEFAULT_TAX_RATE = Decimal("21")
 
 
 class ProductType(BaseModel):
@@ -23,6 +26,14 @@ class ProductType(BaseModel):
             "Products of this type (services, fees, ...) are never picked: they stay "
             "in the base order for invoicing only and create no warehouse items."
         ),
+    )
+
+    tax_rate = models.DecimalField(
+        max_digits=5,
+        decimal_places=2,
+        default=DEFAULT_TAX_RATE,
+        validators=[MinValueValidator(Decimal("0")), MaxValueValidator(Decimal("100"))],
+        help_text="VAT rate (%) of the products of this type.",
     )
 
     def __str__(self) -> str:

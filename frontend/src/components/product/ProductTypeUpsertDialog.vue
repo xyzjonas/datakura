@@ -10,6 +10,18 @@
         <q-form class="flex flex-col gap-3" @submit="onSubmit">
           <q-input v-model.trim="form.name" outlined label="Název" :rules="[rules.notEmpty]" />
 
+          <q-input
+            v-model.number="form.tax_rate"
+            outlined
+            type="number"
+            label="Sazba DPH"
+            suffix="%"
+            min="0"
+            max="100"
+            step="any"
+            :rules="[rules.notEmpty, validTaxRate]"
+          />
+
           <q-toggle
             v-model="form.non_physical"
             color="negative"
@@ -60,6 +72,9 @@ withDefaults(
 const emit = defineEmits<{
   (e: 'submit', body: ProductTypeCreateOrUpdateSchema): void
 }>()
+
+const validTaxRate = (v: number | string) =>
+  (Number(v) >= 0 && Number(v) <= 100) || 'Sazba musí být 0 - 100 %'
 
 const onSubmit = () => {
   emit('submit', { ...form.value })

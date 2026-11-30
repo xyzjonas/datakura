@@ -214,7 +214,11 @@ class StockProductsService:
     @staticmethod
     def create_type(params: ProductTypeCreateOrUpdateSchema) -> ProductType:
         product_type, _ = ProductType.objects.get_or_create(
-            name=params.name, defaults={"non_physical": params.non_physical}
+            name=params.name,
+            defaults={
+                "non_physical": params.non_physical,
+                "tax_rate": Decimal(str(params.tax_rate)),
+            },
         )
         return product_type
 
@@ -225,6 +229,7 @@ class StockProductsService:
         product_type = ProductType.objects.get(name=type_name)
         product_type.name = params.name
         product_type.non_physical = params.non_physical
+        product_type.tax_rate = Decimal(str(params.tax_rate))
         product_type.save()
         return product_type
 

@@ -1497,3 +1497,156 @@ def test_issue_note_prints_the_product_norm(db) -> None:
     html = str(service.render_record_html(target, note.code, layout))
 
     assert "DIN 933" in html
+
+
+# --- prices incl. VAT ---------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "target",
+    [t for t in DocumentTarget if "unit_price" in SPECS[t].fields_of("items")],
+)
+def test_unit_price_with_tax_is_offered_as_an_item_column(target) -> None:
+    assert SPECS[target].fields_of("items")["unit_price_with_tax"].label == "Cena s DPH"
+    assert SPECS[target].fields_of("summaries")["total_amount_with_tax"].label == (
+        "Celkem s DPH"
+    )
+
+
+@pytest.mark.parametrize(
+    "target",
+    [t for t in DocumentTarget if "unit_price" not in SPECS[t].fields_of("items")],
+)
+def test_unpriced_documents_offer_no_tax_columns(target) -> None:
+    assert "unit_price_with_tax" not in SPECS[target].fields_of("items")
+    assert "total_amount_with_tax" not in SPECS[target].fields_of("summaries")
+
+
+@pytest.mark.parametrize(
+    "amount, rate, expected",
+    [
+        ("100", "21", "121.00"),
+        ("100", "0", "100.00"),
+        ("100", "12", "112.00"),
+        ("0.99", "21", "1.20"),  # 1.1979 rounds half up
+        ("10.00", "10.5", "11.05"),
+        ("100", None, "121.00"),  # unknown rate -> the default one
+        ("-100", "21", "-121.00"),  # returned goods
+    ],
+)
+def test_with_tax(amount, rate, expected) -> None:
+    from apps.warehouse.core.services.document_data import _with_tax
+
+    assert _with_tax(Decimal(amount), rate) == Decimal(expected)
+
+
+def test_summary_with_tax_adds_each_row_by_its_own_rate() -> None:
+    from apps.warehouse.core.services.document_data import (
+        _price_item,
+        _priced_summaries,
+    )
+
+    def row(rate, price, returned=False):
+        return _price_item(
+            {
+                "index": 0,
+                "amount": 1,
+                "is_returned": returned,
+                "product": {"code": "A", "name": "n", "tax_rate": rate},
+            },
+            unit_price=price,
+            total_price=price,
+        )
+
+    items = [row(21, 100), row(12, 100), row(0, 50), row(21, 100, returned=True)]
+
+    summaries = _priced_summaries(items)
+
+    assert summaries["total_amount"] == Decimal("150")
+    # 121 + 112 + 50 - 121
+    assert summaries["total_amount_with_tax"] == Decimal("162.00")
+    assert items[1]["unit_price_with_tax"] == Decimal("112.00")
+
+
+def test_summary_with_tax_of_no_items_is_zero() -> None:
+    from apps.warehouse.core.services.document_data import _priced_summaries
+
+    assert _priced_summaries([])["total_amount_with_tax"] == Decimal("0")
+
+
+def _tax_layout(target):
+    layout = default_layout(target)
+    layout.items.columns = [
+        LayoutFieldSchema(key="unit_price", label="net"),
+        LayoutFieldSchema(key="unit_price_with_tax", label="Cena s DPH"),
+    ]
+    layout.items.summaries = [
+        LayoutFieldSchema(key="total_amount_with_tax", label="Celkem s DPH")
+    ]
+    service.validate(target, layout)
+    return layout
+
+
+@pytest.mark.parametrize("rate", ["21", "12", "0"])
+def test_delivery_note_prints_prices_with_tax_of_the_product_type(db, rate) -> None:
+    from apps.warehouse.tests.factories.product import (
+        ProductTypeFactory,
+        StockProductFactory,
+    )
+
+    product = StockProductFactory(type=ProductTypeFactory(tax_rate=Decimal(rate)))
+    order = OutboundOrderFactory.it(currency="CZK")
+    OutboundOrderItemFactory(
+        order=order, stock_product=product, amount=1, unit_price=100, total_price=100
+    )
+    target = DocumentTarget.DELIVERY_NOTE
+
+    html = str(service.render_record_html(target, order.code, _tax_layout(target)))
+
+    expected = f"{100 + Decimal(rate):.2f}"
+    assert html.count(f"{expected} CZK") >= 1
+    assert "Celkem s DPH" in html
+
+
+def test_invoice_prints_prices_with_tax_of_the_current_product_type(db) -> None:
+    from apps.warehouse.tests.factories.product import (
+        ProductTypeFactory,
+        StockProductFactory,
+    )
+
+    product = StockProductFactory(type=ProductTypeFactory(tax_rate=Decimal("12")))
+    invoice = InvoiceFactory.it(currency="CZK")
+    InvoiceItemFactory.it(
+        invoice=invoice,
+        product_code=product.code,
+        unit_price=Decimal("100"),
+        total_price=Decimal("100"),
+    )
+    # a row of a product that no longer exists falls back to the default rate
+    InvoiceItemFactory.it(
+        invoice=invoice,
+        product_code="GONE",
+        unit_price=Decimal("100"),
+        total_price=Decimal("100"),
+    )
+    target = DocumentTarget.OUTBOUND_INVOICE
+
+    data = SPECS[target].build(invoice.code)
+
+    assert [i["unit_price_with_tax"] for i in data.items] == [
+        Decimal("112.00"),
+        Decimal("121.00"),
+    ]
+    assert data.summaries["total_amount_with_tax"] == Decimal("233.00")
+    html = str(service.render_record_html(target, invoice.code, _tax_layout(target)))
+    assert "233.00 CZK" in html
+
+
+def test_goods_receipt_prints_prices_with_tax(db) -> None:
+    receipt = InboundWarehouseOrderFactory.it(order=InboundOrderFactory.it())
+    target = DocumentTarget.GOODS_RECEIPT
+
+    data = SPECS[target].build(receipt.code)
+
+    for item in data.items:
+        assert item["unit_price_with_tax"] is not None
