@@ -99,6 +99,7 @@ UNIT = F("unit", "MJ")
 UNIT_PRICE = F("unit_price", "Cena / MJ", Kind.MONEY)
 TOTAL_PRICE = F("total_price", "Celkem", Kind.MONEY)
 UNIT_PRICE_WITH_TAX = F("unit_price_with_tax", "Cena s DPH", Kind.MONEY)
+TOTAL_PRICE_WITH_TAX = F("total_price_with_tax", "Cena celkem s DPH", Kind.MONEY)
 ORIGIN = F("origin_country", "Země původu")
 BATCH = F("batch", "Šarže")
 NORM = F("norm", "Norma")
@@ -246,6 +247,7 @@ def _price_item(item: dict[str, Any], *, unit_price: Any, total_price: Any) -> d
     returned = bool(item.get("is_returned"))
     product = item["product"]
     sign = -1 if returned else 1
+    signed_total = _dec(total_price) * sign
     return {
         "index": item["index"] + 1 if item.get("index") is not None else None,
         "product_code": product["code"],
@@ -257,7 +259,8 @@ def _price_item(item: dict[str, Any], *, unit_price: Any, total_price: Any) -> d
         "unit": product.get("unit"),
         "unit_price": unit_price,
         "unit_price_with_tax": _with_tax(unit_price, product.get("tax_rate")),
-        "total_price": _dec(total_price) * sign,
+        "total_price": signed_total,
+        "total_price_with_tax": _with_tax(signed_total, product.get("tax_rate")),
         "tax_rate": product.get("tax_rate"),
         "origin_country": item.get("required_origin_country")
         or item.get("origin_country"),
@@ -483,6 +486,9 @@ def _build_goods_receipt(code: str) -> DocumentData:
                 item.unit_price_at_receipt, item.product.tax_rate
             ),
             total_price=item.unit_price_at_receipt * item.amount,
+            total_price_with_tax=_with_tax(
+                item.unit_price_at_receipt * item.amount, item.product.tax_rate
+            ),
             batch=item.batch_barcode,
             origin_country=item.origin_country,
         )
@@ -520,6 +526,7 @@ _PRICED_ITEMS = [
     UNIT_PRICE,
     UNIT_PRICE_WITH_TAX,
     TOTAL_PRICE,
+    TOTAL_PRICE_WITH_TAX,
     ORIGIN,
     F("note", "Poznámka"),
 ]
@@ -636,6 +643,7 @@ SPECS: dict[DocumentTarget, DocumentSpec] = {
             UNIT_PRICE,
             UNIT_PRICE_WITH_TAX,
             TOTAL_PRICE,
+            TOTAL_PRICE_WITH_TAX,
             BATCH,
             ORIGIN,
         ],

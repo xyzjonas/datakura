@@ -1508,6 +1508,9 @@ def test_issue_note_prints_the_product_norm(db) -> None:
 )
 def test_unit_price_with_tax_is_offered_as_an_item_column(target) -> None:
     assert SPECS[target].fields_of("items")["unit_price_with_tax"].label == "Cena s DPH"
+    assert SPECS[target].fields_of("items")["total_price_with_tax"].label == (
+        "Cena celkem s DPH"
+    )
     assert SPECS[target].fields_of("summaries")["total_amount_with_tax"].label == (
         "Celkem s DPH"
     )
@@ -1566,6 +1569,12 @@ def test_summary_with_tax_adds_each_row_by_its_own_rate() -> None:
     # 121 + 112 + 50 - 121
     assert summaries["total_amount_with_tax"] == Decimal("162.00")
     assert items[1]["unit_price_with_tax"] == Decimal("112.00")
+    assert [i["total_price_with_tax"] for i in items] == [
+        Decimal("121.00"),
+        Decimal("112.00"),
+        Decimal("50.00"),
+        Decimal("-121.00"),
+    ]
 
 
 def test_summary_with_tax_of_no_items_is_zero() -> None:
@@ -1637,6 +1646,10 @@ def test_invoice_prints_prices_with_tax_of_the_current_product_type(db) -> None:
         Decimal("112.00"),
         Decimal("121.00"),
     ]
+    assert [i["total_price_with_tax"] for i in data.items] == [
+        Decimal("112.00"),
+        Decimal("121.00"),
+    ]
     assert data.summaries["total_amount_with_tax"] == Decimal("233.00")
     html = str(service.render_record_html(target, invoice.code, _tax_layout(target)))
     assert "233.00 CZK" in html
@@ -1650,3 +1663,4 @@ def test_goods_receipt_prints_prices_with_tax(db) -> None:
 
     for item in data.items:
         assert item["unit_price_with_tax"] is not None
+        assert item["total_price_with_tax"] is not None
