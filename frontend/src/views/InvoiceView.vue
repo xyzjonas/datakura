@@ -284,7 +284,7 @@ const invoiceForm = ref<InvoiceStoreSchema>({
 const { onResponse } = useApi()
 const { goToInvoice, goToOrderIn, goToOrderOut } = useAppRouter()
 const $q = useQuasar()
-const { printDocument } = usePrint()
+const { printRecord } = usePrint()
 
 const toInvoiceForm = (currentInvoice?: InvoiceDetailModel): InvoiceStoreSchema => ({
   code: currentInvoice?.code ?? '',
@@ -454,13 +454,7 @@ const fetchPdf = () =>
   })
 
 const printPdf = async () => {
-  const response = await fetchPdf()
-  if (!response.error) {
-    await printDocument(
-      response.data as unknown as Blob,
-      `${invoice.value?.code ?? props.code}.pdf`,
-    )
-  }
+  await printRecord('outbound_invoice', invoice.value?.code ?? props.code)
 }
 
 const openPdf = async () => {

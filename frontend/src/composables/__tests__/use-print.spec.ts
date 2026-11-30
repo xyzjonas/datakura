@@ -5,6 +5,7 @@ import { usePrint } from '@/composables/use-print'
 const mocks = vi.hoisted(() => ({
   printBarcode: vi.fn(),
   printDocument: vi.fn(),
+  printRecord: vi.fn(),
   notify: vi.fn(),
   dialog: vi.fn(),
   user: { value: {} as Record<string, unknown> },
@@ -13,6 +14,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock('@/client', () => ({
   warehouseApiRoutesPrintersPrintBarcode: mocks.printBarcode,
   warehouseApiRoutesPrintersPrintDocument: mocks.printDocument,
+  warehouseApiRoutesPrintersPrintRecord: mocks.printRecord,
 }))
 
 vi.mock('@/components/selects/PrinterPickDialog.vue', () => ({ default: {} }))
@@ -108,5 +110,39 @@ describe('usePrint', () => {
     await expect(usePrint().printDocument(new Blob(['x']))).resolves.toBe(false)
 
     expect(mocks.notify).not.toHaveBeenCalled()
+  })
+
+  it('prints a record on the default document printer without asking', async () => {
+    mocks.user.value = { default_document_printer: { code: 'OFFICE' } }
+    mocks.printRecord.mockResolvedValue(ok('OFFICE'))
+
+    await expect(usePrint().printRecord('delivery_note', 'OP-1')).resolves.toBe(true)
+
+    expect(mocks.dialog).not.toHaveBeenCalled()
+    expect(mocks.printRecord).toHaveBeenCalledWith({
+      query: { printer_code: undefined },
+      body: { target: 'delivery_note', record_code: 'OP-1', options: undefined },
+    })
+  })
+
+  it('opens the printer picker for a record when no document default exists', async () => {
+    mocks.user.value = { default_barcode_printer: { code: 'ZEBRA-1' } }
+    answerDialog('PICKED')
+    mocks.printRecord.mockResolvedValue(ok('PICKED'))
+
+    await usePrint().printRecord('issue_note', 'V-1')
+
+    expect(mocks.dialog).toHaveBeenCalledWith(
+      expect.objectContaining({ componentProps: { printerType: 'document' } }),
+    )
+    expect(mocks.printRecord.mock.calls[0]?.[0].query.printer_code).toBe('PICKED')
+  })
+
+  it('does not print a record when the picker is cancelled', async () => {
+    answerDialog(null)
+
+    await expect(usePrint().printRecord('goods_receipt', 'P-1')).resolves.toBe(false)
+
+    expect(mocks.printRecord).not.toHaveBeenCalled()
   })
 })

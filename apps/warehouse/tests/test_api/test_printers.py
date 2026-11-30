@@ -410,3 +410,109 @@ def test_job_status(db, client) -> None:
         "state": "failure",
         "error": "printer down",
     }
+
+
+RENDER = (
+    "apps.warehouse.core.services.document_templates."
+    "document_template_service.render_record_pdf"
+)
+
+
+@pytest.mark.parametrize(
+    "target",
+    [
+        "delivery_note",
+        "outbound_order",
+        "issue_note",
+        "goods_receipt",
+        "outbound_invoice",
+    ],
+)
+def test_print_record_renders_template_and_sends_to_document_default(
+    db, user, target
+) -> None:
+    printer: Printer = DocumentPrinterFactory()  # type: ignore[assignment]
+    UserAppSettings.objects.create(user=user, default_document_printer=printer)
+    client = Client()
+    client.force_login(user)
+
+    with (
+        patch(RENDER, return_value=b"%PDF-rendered") as render,
+        patch("apps.warehouse.tasks.print_job.delay") as delay,
+    ):
+        delay.return_value.id = "j"
+        res = client.post(
+            "/api/v1/printers/print/record",
+            data={"target": target, "record_code": "OP-1"},
+            content_type="application/json",
+        )
+
+    assert res.status_code == 200, res.content
+    assert render.call_args.args[:2] == (target, "OP-1")
+    code, job, _ = delay.call_args.args
+    assert code == printer.code and job["type"] == "document"
+
+
+def test_print_record_explicit_printer(db, user) -> None:
+    printer: Printer = DocumentPrinterFactory()  # type: ignore[assignment]
+    client = Client()
+    client.force_login(user)
+
+    with (
+        patch(RENDER, return_value=b"%PDF"),
+        patch("apps.warehouse.tasks.print_job.delay") as delay,
+    ):
+        delay.return_value.id = "j"
+        res = client.post(
+            f"/api/v1/printers/print/record?printer_code={printer.code}",
+            data={"target": "issue_note", "record_code": "X"},
+            content_type="application/json",
+        )
+
+    assert res.status_code == 200
+    assert res.json()["data"]["printer_code"] == printer.code
+
+
+def test_print_record_without_printer_does_not_render(db, user) -> None:
+    client = Client()
+    client.force_login(user)
+
+    with patch(RENDER) as render:
+        res = client.post(
+            "/api/v1/printers/print/record",
+            data={"target": "issue_note", "record_code": "X"},
+            content_type="application/json",
+        )
+
+    assert res.status_code == 400
+    render.assert_not_called()
+
+
+def test_print_record_barcode_printer_rejected(db, user) -> None:
+    zebra = PrinterFactory()
+    client = Client()
+    client.force_login(user)
+
+    with patch(RENDER) as render:
+        res = client.post(
+            f"/api/v1/printers/print/record?printer_code={zebra.code}",
+            data={"target": "issue_note", "record_code": "X"},
+            content_type="application/json",
+        )
+
+    assert res.status_code == 400
+    render.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    "body", [{"target": "nope", "record_code": "X"}, {"target": "issue_note"}]
+)
+def test_print_record_validation(db, user, body) -> None:
+    client = Client()
+    client.force_login(user)
+
+    res = client.post(
+        "/api/v1/printers/print/record", data=body, content_type="application/json"
+    )
+
+    assert res.status_code == 422

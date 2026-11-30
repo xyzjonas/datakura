@@ -330,6 +330,8 @@ import type {
   WarehouseApiRoutesPrintersPrintBarcodeResponses,
   WarehouseApiRoutesPrintersPrintDocumentData,
   WarehouseApiRoutesPrintersPrintDocumentResponses,
+  WarehouseApiRoutesPrintersPrintRecordData,
+  WarehouseApiRoutesPrintersPrintRecordResponses,
   WarehouseApiRoutesPrintersTestPrintData,
   WarehouseApiRoutesPrintersTestPrintResponses,
   WarehouseApiRoutesPrintersUpdatePrinterData,
@@ -5542,6 +5544,33 @@ export const warehouseApiRoutesPrintersPrintDocument = <ThrowOnError extends boo
     ...options,
     headers: {
       'Content-Type': null,
+      ...options.headers,
+    },
+  })
+}
+
+/**
+ * Print Record
+ */
+export const warehouseApiRoutesPrintersPrintRecord = <ThrowOnError extends boolean = false>(
+  options: Options<WarehouseApiRoutesPrintersPrintRecordData, ThrowOnError>,
+) => {
+  return (options.client ?? client).post<
+    WarehouseApiRoutesPrintersPrintRecordResponses,
+    unknown,
+    ThrowOnError
+  >({
+    security: [
+      {
+        in: 'cookie',
+        name: 'sessionid',
+        type: 'apiKey',
+      },
+    ],
+    url: '/api/v1/printers/print/record',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
       ...options.headers,
     },
   })

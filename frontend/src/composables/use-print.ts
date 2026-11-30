@@ -1,6 +1,8 @@
 import {
   warehouseApiRoutesPrintersPrintBarcode,
   warehouseApiRoutesPrintersPrintDocument,
+  warehouseApiRoutesPrintersPrintRecord,
+  type DocumentTarget,
   type PrinterSchema,
   type PrintOptionsSchema,
 } from '@/client'
@@ -66,5 +68,23 @@ export const usePrint = () => {
     return !!response?.data
   }
 
-  return { printBarcode, printDocument }
+  /** The server renders the record with its configured template and prints it */
+  const printRecord = async (
+    target: DocumentTarget,
+    recordCode: string,
+    options?: PrintOptionsSchema,
+  ) => {
+    const printerCode = await pickPrinter('document')
+    if (printerCode === null) return false
+    const response = onResponse(
+      await warehouseApiRoutesPrintersPrintRecord({
+        query: { printer_code: printerCode },
+        body: { target, record_code: recordCode, options },
+      }),
+    )
+    if (response?.data) notifyQueued(response.data.printer_code)
+    return !!response?.data
+  }
+
+  return { printBarcode, printDocument, printRecord }
 }

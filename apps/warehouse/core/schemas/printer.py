@@ -6,6 +6,8 @@ from typing import Literal
 from ninja import Schema
 from pydantic import BaseModel, Field
 
+from apps.warehouse.models.document_template import DocumentTarget
+
 from .base import BaseResponse, Response
 from .base import BaseSchema
 
@@ -104,6 +106,14 @@ class SetDefaultPrinterResponse(BaseResponse):
 class PrintBarcodeRequestSchema(Schema):
     barcode: str
     text: str = ""
+    options: PrintOptionsSchema | None = None
+
+
+class PrintRecordRequestSchema(Schema):
+    """Print a record with the configured template of its document kind"""
+
+    target: DocumentTarget
+    record_code: str
     options: PrintOptionsSchema | None = None
 
 

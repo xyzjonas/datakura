@@ -6177,6 +6177,31 @@ export type PrintBarcodeRequestSchema = {
 }
 
 /**
+ * DocumentTarget
+ * Printable document kinds - each has (at most) one customised layout
+ */
+export type DocumentTarget =
+  | 'goods_receipt'
+  | 'issue_note'
+  | 'outbound_order'
+  | 'delivery_note'
+  | 'outbound_invoice'
+  | 'offer'
+
+/**
+ * PrintRecordRequestSchema
+ * Print a record with the configured template of its document kind
+ */
+export type PrintRecordRequestSchema = {
+  target: DocumentTarget
+  /**
+   * Record Code
+   */
+  record_code: string
+  options?: PrintOptionsSchema | null
+}
+
+/**
  * DeletePrinterResponse
  */
 export type DeletePrinterResponse = {
@@ -7205,18 +7230,6 @@ export type GetCertificationItemsResponse = {
    */
   data: Array<WarehouseItemSchema>
 }
-
-/**
- * DocumentTarget
- * Printable document kinds - each has (at most) one customised layout
- */
-export type DocumentTarget =
-  | 'goods_receipt'
-  | 'issue_note'
-  | 'outbound_order'
-  | 'delivery_note'
-  | 'outbound_invoice'
-  | 'offer'
 
 /**
  * DocumentTargetSchema
@@ -12275,6 +12288,28 @@ export type WarehouseApiRoutesPrintersPrintDocumentResponses = {
 
 export type WarehouseApiRoutesPrintersPrintDocumentResponse =
   WarehouseApiRoutesPrintersPrintDocumentResponses[keyof WarehouseApiRoutesPrintersPrintDocumentResponses]
+
+export type WarehouseApiRoutesPrintersPrintRecordData = {
+  body: PrintRecordRequestSchema
+  path?: never
+  query?: {
+    /**
+     * Printer Code
+     */
+    printer_code?: string | null
+  }
+  url: '/api/v1/printers/print/record'
+}
+
+export type WarehouseApiRoutesPrintersPrintRecordResponses = {
+  /**
+   * OK
+   */
+  200: PrintBarcodeResponse
+}
+
+export type WarehouseApiRoutesPrintersPrintRecordResponse =
+  WarehouseApiRoutesPrintersPrintRecordResponses[keyof WarehouseApiRoutesPrintersPrintRecordResponses]
 
 export type WarehouseApiRoutesPrintersDeletePrinterData = {
   body?: never

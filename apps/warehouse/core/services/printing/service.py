@@ -22,6 +22,7 @@ from apps.warehouse.core.services.printing.backends import (
     get_backend,
 )
 from apps.warehouse.core.services.printing.test_page import build_test_pdf
+from apps.warehouse.models.document_template import DocumentTarget
 from apps.warehouse.models.printer import (
     Printer,
     PrinterStatus,
@@ -203,6 +204,33 @@ class PrintingService:
         printer = self.resolve_printer(user, PrinterType.DOCUMENT, printer_code)
         return self.submit(
             printer, DocumentJob(content, name), options, run_async=run_async
+        )
+
+    def print_record(
+        self,
+        user: User,
+        target: str,
+        record_code: str,
+        printer_code: str | None = None,
+        options: PrintOptionsSchema | None = None,
+        *,
+        run_async: bool = True,
+    ) -> PrintJobResultSchema:
+        """Renders a record (order, invoice...) with its configured template and prints it"""
+        from apps.warehouse.core.services.document_templates import (
+            document_template_service,
+        )
+
+        # resolve first - no point in rendering when there is nowhere to print
+        printer = self.resolve_printer(user, PrinterType.DOCUMENT, printer_code)
+        pdf = document_template_service.render_record_pdf(
+            DocumentTarget(target), record_code
+        )
+        return self.submit(
+            printer,
+            DocumentJob(pdf, name=record_code),
+            options,
+            run_async=run_async,
         )
 
     def print_test_page(

@@ -20,6 +20,7 @@ from apps.warehouse.core.schemas.printer import (
     PrintersSettingsSchema,
     PrintJobStatusResponse,
     PrintOptionsSchema,
+    PrintRecordRequestSchema,
 )
 from apps.warehouse.core.services.printers import printers_service
 from apps.warehouse.core.services.printing.settings import printers_settings_service
@@ -106,6 +107,23 @@ def print_document(
             name=file.name or "document",
             printer_code=printer_code,
             options=options,
+        )
+    )
+
+
+@routes.post("/print/record", response={200: PrintBarcodeResponse})
+def print_record(
+    request: HttpRequest,
+    body: PrintRecordRequestSchema,
+    printer_code: str | None = None,
+):
+    return PrintBarcodeResponse(
+        data=printing_service.print_record(
+            user=cast(User, request.user),
+            target=body.target,
+            record_code=body.record_code,
+            printer_code=printer_code,
+            options=body.options,
         )
     )
 
