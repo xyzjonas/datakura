@@ -114,6 +114,16 @@ import type {
   WarehouseApiRoutesDocumentTemplatesResetDocumentTemplateResponses,
   WarehouseApiRoutesDocumentTemplatesUpdateDocumentTemplateData,
   WarehouseApiRoutesDocumentTemplatesUpdateDocumentTemplateResponses,
+  WarehouseApiRoutesEmailGetEmailJobData,
+  WarehouseApiRoutesEmailGetEmailJobResponses,
+  WarehouseApiRoutesEmailGetEmailSettingsData,
+  WarehouseApiRoutesEmailGetEmailSettingsResponses,
+  WarehouseApiRoutesEmailTestEmailConnectionData,
+  WarehouseApiRoutesEmailTestEmailConnectionResponses,
+  WarehouseApiRoutesEmailTestEmailSendData,
+  WarehouseApiRoutesEmailTestEmailSendResponses,
+  WarehouseApiRoutesEmailUpdateEmailSettingsData,
+  WarehouseApiRoutesEmailUpdateEmailSettingsResponses,
   WarehouseApiRoutesGroupCreateGroupData,
   WarehouseApiRoutesGroupCreateGroupResponses,
   WarehouseApiRoutesGroupGetGroupsData,
@@ -5802,6 +5812,133 @@ export const warehouseApiRoutesSettingsUpdateGlobalSettings = <
       'Content-Type': 'application/json',
       ...options.headers,
     },
+  })
+}
+
+/**
+ * Get Email Settings
+ */
+export const warehouseApiRoutesEmailGetEmailSettings = <ThrowOnError extends boolean = false>(
+  options?: Options<WarehouseApiRoutesEmailGetEmailSettingsData, ThrowOnError>,
+) => {
+  return (options?.client ?? client).get<
+    WarehouseApiRoutesEmailGetEmailSettingsResponses,
+    unknown,
+    ThrowOnError
+  >({
+    security: [
+      {
+        in: 'cookie',
+        name: 'sessionid',
+        type: 'apiKey',
+      },
+    ],
+    url: '/api/v1/email-settings',
+    ...options,
+  })
+}
+
+/**
+ * Update Email Settings
+ */
+export const warehouseApiRoutesEmailUpdateEmailSettings = <ThrowOnError extends boolean = false>(
+  options: Options<WarehouseApiRoutesEmailUpdateEmailSettingsData, ThrowOnError>,
+) => {
+  return (options.client ?? client).put<
+    WarehouseApiRoutesEmailUpdateEmailSettingsResponses,
+    unknown,
+    ThrowOnError
+  >({
+    security: [
+      {
+        in: 'cookie',
+        name: 'sessionid',
+        type: 'apiKey',
+      },
+    ],
+    url: '/api/v1/email-settings',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  })
+}
+
+/**
+ * Test Email Connection
+ * Connects + logs in to the saved server, sends nothing
+ */
+export const warehouseApiRoutesEmailTestEmailConnection = <ThrowOnError extends boolean = false>(
+  options?: Options<WarehouseApiRoutesEmailTestEmailConnectionData, ThrowOnError>,
+) => {
+  return (options?.client ?? client).post<
+    WarehouseApiRoutesEmailTestEmailConnectionResponses,
+    unknown,
+    ThrowOnError
+  >({
+    security: [
+      {
+        in: 'cookie',
+        name: 'sessionid',
+        type: 'apiKey',
+      },
+    ],
+    url: '/api/v1/email-settings/test-connection',
+    ...options,
+  })
+}
+
+/**
+ * Test Email Send
+ * Sends an arbitrary e-mail using the saved configuration. `queue` goes through
+ * Celery (poll `/jobs/{job_id}`), `in_process` sends right in this request.
+ */
+export const warehouseApiRoutesEmailTestEmailSend = <ThrowOnError extends boolean = false>(
+  options: Options<WarehouseApiRoutesEmailTestEmailSendData, ThrowOnError>,
+) => {
+  return (options.client ?? client).post<
+    WarehouseApiRoutesEmailTestEmailSendResponses,
+    unknown,
+    ThrowOnError
+  >({
+    ...formDataBodySerializer,
+    security: [
+      {
+        in: 'cookie',
+        name: 'sessionid',
+        type: 'apiKey',
+      },
+    ],
+    url: '/api/v1/email-settings/test-send',
+    ...options,
+    headers: {
+      'Content-Type': null,
+      ...options.headers,
+    },
+  })
+}
+
+/**
+ * Get Email Job
+ */
+export const warehouseApiRoutesEmailGetEmailJob = <ThrowOnError extends boolean = false>(
+  options: Options<WarehouseApiRoutesEmailGetEmailJobData, ThrowOnError>,
+) => {
+  return (options.client ?? client).get<
+    WarehouseApiRoutesEmailGetEmailJobResponses,
+    unknown,
+    ThrowOnError
+  >({
+    security: [
+      {
+        in: 'cookie',
+        name: 'sessionid',
+        type: 'apiKey',
+      },
+    ],
+    url: '/api/v1/email-settings/jobs/{job_id}',
+    ...options,
   })
 }
 

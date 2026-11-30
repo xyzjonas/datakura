@@ -54,6 +54,7 @@ import SnapshotSchedulesSettingsTab from '@/components/settings/SnapshotSchedule
 import CurrencySettingsTab from '@/components/settings/CurrencySettingsTab.vue'
 import ProductSettingsTab from '@/components/settings/ProductSettingsTab.vue'
 import DocumentTemplatesSettingsTab from '@/components/settings/DocumentTemplatesSettingsTab.vue'
+import EmailSettingsTab from '@/components/settings/EmailSettingsTab.vue'
 import { computed, ref, shallowRef, watch, type Component } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuth } from '@/composables/use-auth'
@@ -79,12 +80,13 @@ const validTabs = new Set([
   'printers',
   'snapshots',
   'documents',
+  'email',
   'import',
   'users',
   'account',
 ])
 
-const superuserTabs = new Set(['users', 'documents'])
+const superuserTabs = new Set(['users', 'documents', 'email'])
 
 const selectedTab = computed<string>({
   get() {
@@ -133,6 +135,8 @@ watch(
       selectedTabComponent.value = SnapshotSchedulesSettingsTab
     } else if (value === 'documents') {
       selectedTabComponent.value = DocumentTemplatesSettingsTab
+    } else if (value === 'email') {
+      selectedTabComponent.value = EmailSettingsTab
     } else if (value === 'import') {
       selectedTabComponent.value = DataImportSettingsTab
     } else if (value === 'users') {
@@ -204,6 +208,11 @@ const allItems = [
     key: 'documents',
     label: 'Šablony dokumentů',
     icon: 'sym_o_description',
+  },
+  {
+    key: 'email',
+    label: 'E-mail',
+    icon: 'sym_o_mail',
   },
   {
     key: 'users',
