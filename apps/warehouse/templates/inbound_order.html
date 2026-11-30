@@ -22,7 +22,7 @@
 </head>
 <body>
     <div class="is-flex is-flex-direction-row mb-5">
-        <img src="{{ logo_src }}">
+        {% if logo_src %}<img src="{{ logo_src }}" style="max-height: 48px;">{% else %}<span></span>{% endif %}
 
         <span class="ml-auto is-size-7">Požadované datum dodání <strong>04.04.2025</strong></span>
     </div>

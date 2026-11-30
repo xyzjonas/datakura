@@ -35,6 +35,7 @@ from apps.warehouse.core.services.item_reorder import (
     reorder_order_items,
 )
 from apps.warehouse.core.services import vendored_assets
+from apps.warehouse.core.services.settings import settings_service
 from apps.warehouse.core.services.pdf import print_html_to_pdf
 from apps.warehouse.core.transformation import (
     inbound_order_item_orm_to_schema,
@@ -465,7 +466,7 @@ class OrdersService:
             {
                 "order": order_schema.model_dump(),
                 "bulma_css": vendored_assets.bulma_css(),
-                "logo_src": vendored_assets.stemax_logo_data_uri(),
+                "logo_src": settings_service.get_logo_data_uri(),
             }
         )
 

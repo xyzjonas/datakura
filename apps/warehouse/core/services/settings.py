@@ -4,7 +4,14 @@ from dataclasses import dataclass
 from decimal import Decimal
 from enum import StrEnum
 
+import base64
+from io import BytesIO
+from uuid import uuid4
+
+from django.core.files.base import ContentFile
+from django.core.files.uploadedfile import UploadedFile
 from django.db import transaction
+from PIL import Image, UnidentifiedImageError
 
 from apps.warehouse.core.schemas.settings import GlobalSettingsUpdateSchema
 from apps.warehouse.models.customer import Customer
@@ -34,6 +41,12 @@ class MinimumItemValue:
             else "global"
         )
         return f"Minimum item value {self.value.quantize(Decimal('0.01'))} ({origin})"
+
+
+LOGO_MAX_UPLOAD_BYTES = 2 * 1024 * 1024
+LOGO_MAX_PIXELS = 25_000_000
+# Pillow format -> file extension
+LOGO_FORMATS = {"PNG": "png", "JPEG": "jpg", "GIF": "gif", "WEBP": "webp"}
 
 
 class SettingsService:
@@ -76,6 +89,66 @@ class SettingsService:
                 currency=rate.currency, defaults={"rate": Decimal(str(rate.rate))}
             )
         return settings
+
+    @staticmethod
+    def _validate_logo(upload: UploadedFile) -> tuple[bytes, str]:
+        """The raw bytes of a valid PNG/JPEG/GIF/WebP image and its file extension."""
+        if upload.size is not None and upload.size > LOGO_MAX_UPLOAD_BYTES:
+            raise WarehouseItemBadRequestError("Logo is too large (max 2 MB).")
+        content = upload.read()
+        try:
+            with Image.open(BytesIO(content)) as img:
+                if img.width * img.height > LOGO_MAX_PIXELS:
+                    raise WarehouseItemBadRequestError("Logo resolution is too high.")
+                extension = LOGO_FORMATS.get(img.format or "")
+                img.verify()
+        except (UnidentifiedImageError, OSError, Image.DecompressionBombError) as exc:
+            raise WarehouseItemBadRequestError("File is not a valid image.") from exc
+        if extension is None:
+            raise WarehouseItemBadRequestError(
+                "Logo must be a PNG, JPEG, GIF or WebP image."
+            )
+        return content, extension
+
+    @classmethod
+    @transaction.atomic
+    def set_logo(cls, upload: UploadedFile) -> GlobalSettings:
+        """Stores the uploaded image as THE company logo, replacing the previous one."""
+        content, extension = cls._validate_logo(upload)
+        settings = GlobalSettings.load()
+        if settings.logo:
+            settings.logo.delete(save=False)
+        # unique name => no stale browser cache after a change
+        settings.logo.save(
+            f"{uuid4().hex}.{extension}", ContentFile(content), save=False
+        )
+        settings.save(update_fields=["logo", "changed"])
+        return settings
+
+    @staticmethod
+    @transaction.atomic
+    def remove_logo() -> GlobalSettings:
+        settings = GlobalSettings.load()
+        if settings.logo:
+            settings.logo.delete(save=False)
+            settings.logo = None
+            settings.save(update_fields=["logo", "changed"])
+        return settings
+
+    @staticmethod
+    def get_logo_data_uri() -> str | None:
+        """The logo inlined as a data URI (for documents), None if not uploaded."""
+        settings = GlobalSettings.load()
+        if not settings.logo:
+            return None
+        try:
+            with settings.logo.open("rb") as handle:
+                raw = handle.read()
+        except FileNotFoundError:
+            return None
+        with Image.open(BytesIO(raw)) as img:
+            mime = Image.MIME.get(img.format or "", "image/png")
+        return f"data:{mime};base64,{base64.b64encode(raw).decode()}"
 
     @staticmethod
     def assert_supported_currency(currency: str) -> None:
