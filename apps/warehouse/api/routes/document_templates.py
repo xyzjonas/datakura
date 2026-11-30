@@ -1,7 +1,8 @@
 from __future__ import annotations
 
 from django.http import HttpRequest, HttpResponse
-from ninja import Query, Router
+from ninja import File, Query, Router
+from ninja.files import UploadedFile
 
 from apps.warehouse.core.auth import superuser_auth
 from apps.warehouse.core.schemas.document_templates import (
@@ -13,6 +14,7 @@ from apps.warehouse.core.schemas.document_templates import (
     GetDocumentRecordsResponse,
     GetDocumentTargetsResponse,
     GetDocumentTemplateResponse,
+    ImportDocumentTemplatesResponse,
 )
 from apps.warehouse.core.services.document_templates import document_template_service
 from apps.warehouse.models.document_template import DocumentTarget
@@ -31,6 +33,24 @@ def apply_page_settings(request: HttpRequest, body: DocumentPageSettingsSchema):
     """Copies font, margins, logo and page numbering to the layouts of all documents."""
     return ApplyPageSettingsResponse(
         data=document_template_service.apply_page_settings_to_all(body)
+    )
+
+
+@routes.get("/export")
+def export_document_templates(request: HttpRequest):
+    """Zip of all customised layouts, to be moved to another instance."""
+    response = HttpResponse(
+        document_template_service.export_archive(), content_type="application/zip"
+    )
+    response["Content-Disposition"] = 'attachment; filename="document-templates.zip"'
+    return response
+
+
+@routes.post("/import", response={200: ImportDocumentTemplatesResponse})
+def import_document_templates(request: HttpRequest, file: UploadedFile = File(...)):
+    """Replaces the layouts present in an exported zip (all or nothing)."""
+    return ImportDocumentTemplatesResponse(
+        data=document_template_service.import_archive(file.read())
     )
 
 

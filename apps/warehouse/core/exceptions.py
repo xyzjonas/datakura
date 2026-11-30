@@ -29,6 +29,7 @@ class ErrorCode(enum.Enum):
     EMAIL_SEND_FAILED = ("EMAIL_0002", "Email could not be sent")
 
     INVALID_DOCUMENT_LAYOUT = ("TEMPLATE_0001", "Invalid document layout")
+    INVALID_TEMPLATE_ARCHIVE = ("TEMPLATE_0002", "Invalid document templates archive")
 
     @property
     def code(self):
@@ -113,6 +114,13 @@ class InvalidDocumentLayoutError(ApiBaseException):
     """A document layout refers to unknown / duplicated / too many attributes."""
 
     code = ErrorCode.INVALID_DOCUMENT_LAYOUT
+    http_status = 422
+
+
+class InvalidTemplateArchiveError(ApiBaseException):
+    """The uploaded zip is not a valid export of document templates."""
+
+    code = ErrorCode.INVALID_TEMPLATE_ARCHIVE
     http_status = 422
 
 

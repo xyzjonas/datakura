@@ -7,11 +7,15 @@ what is printed inside them (which attributes, in which order, with which captio
 
 from __future__ import annotations
 
+import io
+import json
 import re
+import zipfile
 from datetime import date, datetime
 from decimal import Decimal
 from typing import Any
 
+from django.db import transaction
 from django.template.defaultfilters import floatformat
 from django.template.loader import render_to_string
 from django.utils import dateformat, timezone
@@ -20,6 +24,7 @@ from django.utils.safestring import SafeString, mark_safe
 
 from apps.warehouse.core.exceptions import (
     InvalidDocumentLayoutError,
+    InvalidTemplateArchiveError,
     NotFoundException,
 )
 from apps.warehouse.core.schemas.document_templates import (
@@ -375,6 +380,20 @@ def _rows(
     return rows
 
 
+MAX_ARCHIVE_BYTES = 20 * 1024 * 1024  # layouts embed the logo as a data URL
+
+
+def _target_of_file(name: str) -> DocumentTarget:
+    stem, dot, extension = name.rpartition(".")
+    try:
+        target = DocumentTarget(stem)
+    except ValueError:
+        target = None
+    if not dot or extension != "json" or target is None or target not in SPECS:
+        raise InvalidTemplateArchiveError(f"Unexpected file in the archive: '{name}'")
+    return target
+
+
 # --- service -----------------------------------------------------------------------
 
 
@@ -455,6 +474,76 @@ class DocumentTemplateService:
                 target=target, defaults={"layout": layout.model_dump(mode="json")}
             )
         return cls.list_targets()
+
+    # -- export / import (moving the layouts between instances)
+
+    @classmethod
+    def export_archive(cls) -> bytes:
+        """Zip with a `<target>.json` per customised document (defaults aren't exported)."""
+        buffer = io.BytesIO()
+        with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
+            for target in SPECS:
+                layout, is_default = cls.get_layout(target)
+                if is_default:
+                    continue
+                payload = {
+                    "target": target.value,
+                    "layout": layout.model_dump(mode="json"),
+                }
+                archive.writestr(
+                    f"{target.value}.json",
+                    json.dumps(payload, ensure_ascii=False, indent=2),
+                )
+        return buffer.getvalue()
+
+    @classmethod
+    def import_archive(cls, content: bytes) -> list[DocumentTargetSchema]:
+        """All or nothing: every layout is validated before any is stored."""
+        layouts = cls._read_archive(content)
+        with transaction.atomic():
+            for target, layout in layouts.items():
+                DocumentTemplate.objects.update_or_create(
+                    target=target, defaults={"layout": layout.model_dump(mode="json")}
+                )
+        return cls.list_targets()
+
+    @classmethod
+    def _read_archive(
+        cls, content: bytes
+    ) -> dict[DocumentTarget, DocumentLayoutSchema]:
+        if len(content) > MAX_ARCHIVE_BYTES or not zipfile.is_zipfile(
+            io.BytesIO(content)
+        ):
+            raise InvalidTemplateArchiveError("The file is not a valid zip archive")
+        layouts: dict[DocumentTarget, DocumentLayoutSchema] = {}
+        try:
+            with zipfile.ZipFile(io.BytesIO(content)) as archive:
+                infos = [i for i in archive.infolist() if not i.is_dir()]
+                if sum(i.file_size for i in infos) > MAX_ARCHIVE_BYTES:
+                    raise InvalidTemplateArchiveError("The archive is too large")
+                for info in infos:
+                    name = info.filename
+                    target = _target_of_file(name)
+                    try:
+                        raw = json.loads(archive.read(info))
+                        layout = DocumentLayoutSchema.model_validate(
+                            _migrate_saved_layout(raw["layout"])
+                        )
+                    except (ValueError, KeyError, TypeError, AttributeError) as exc:
+                        raise InvalidTemplateArchiveError(
+                            f"'{name}' is not a valid document layout"
+                        ) from exc
+                    if raw.get("target") != target.value:
+                        raise InvalidTemplateArchiveError(
+                            f"'{name}' does not belong to the '{target.value}' document"
+                        )
+                    cls.validate(target, layout)
+                    layouts[target] = layout
+        except zipfile.BadZipFile as exc:
+            raise InvalidTemplateArchiveError("The zip archive is corrupted") from exc
+        if not layouts:
+            raise InvalidTemplateArchiveError("The archive contains no templates")
+        return layouts
 
     @classmethod
     def list_records(

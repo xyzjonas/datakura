@@ -65,6 +65,7 @@
         data-test="apply-page"
         @click="confirmApplyPage"
       />
+      <TemplatesTransferButtons @imported="reloadAfterImport" />
       <q-btn
         outline
         color="primary"
@@ -114,6 +115,7 @@ import { useQuasar } from 'quasar'
 import { computed, onMounted, ref } from 'vue'
 import DocumentPreview from './document-templates/DocumentPreview.vue'
 import LayoutEditor from './document-templates/LayoutEditor.vue'
+import TemplatesTransferButtons from './document-templates/TemplatesTransferButtons.vue'
 import type { DocumentLayout } from './document-templates/types'
 
 const { onResponse } = useApi()
@@ -189,6 +191,11 @@ onMounted(async () => {
   const first = targets.value[0]
   if (first) await loadTarget(first.target)
 })
+
+const reloadAfterImport = async () => {
+  await refreshTargets()
+  if (target.value) await loadTarget(target.value)
+}
 
 const save = async () => {
   if (!target.value || !layout.value) return

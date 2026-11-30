@@ -102,12 +102,16 @@ import type {
   WarehouseApiRoutesDocumentTemplatesApplyPageSettingsResponses,
   WarehouseApiRoutesDocumentTemplatesExportDocumentPdfData,
   WarehouseApiRoutesDocumentTemplatesExportDocumentPdfResponses,
+  WarehouseApiRoutesDocumentTemplatesExportDocumentTemplatesData,
+  WarehouseApiRoutesDocumentTemplatesExportDocumentTemplatesResponses,
   WarehouseApiRoutesDocumentTemplatesGetDocumentRecordsData,
   WarehouseApiRoutesDocumentTemplatesGetDocumentRecordsResponses,
   WarehouseApiRoutesDocumentTemplatesGetDocumentTargetsData,
   WarehouseApiRoutesDocumentTemplatesGetDocumentTargetsResponses,
   WarehouseApiRoutesDocumentTemplatesGetDocumentTemplateData,
   WarehouseApiRoutesDocumentTemplatesGetDocumentTemplateResponses,
+  WarehouseApiRoutesDocumentTemplatesImportDocumentTemplatesData,
+  WarehouseApiRoutesDocumentTemplatesImportDocumentTemplatesResponses,
   WarehouseApiRoutesDocumentTemplatesPreviewDocumentData,
   WarehouseApiRoutesDocumentTemplatesPreviewDocumentResponses,
   WarehouseApiRoutesDocumentTemplatesResetDocumentTemplateData,
@@ -6575,6 +6579,63 @@ export const warehouseApiRoutesDocumentTemplatesApplyPageSettings = <
     ...options,
     headers: {
       'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  })
+}
+
+/**
+ * Export Document Templates
+ * Zip of all customised layouts, to be moved to another instance.
+ */
+export const warehouseApiRoutesDocumentTemplatesExportDocumentTemplates = <
+  ThrowOnError extends boolean = false,
+>(
+  options?: Options<WarehouseApiRoutesDocumentTemplatesExportDocumentTemplatesData, ThrowOnError>,
+) => {
+  return (options?.client ?? client).get<
+    WarehouseApiRoutesDocumentTemplatesExportDocumentTemplatesResponses,
+    unknown,
+    ThrowOnError
+  >({
+    security: [
+      {
+        in: 'cookie',
+        name: 'sessionid',
+        type: 'apiKey',
+      },
+    ],
+    url: '/api/v1/document-templates/export',
+    ...options,
+  })
+}
+
+/**
+ * Import Document Templates
+ * Replaces the layouts present in an exported zip (all or nothing).
+ */
+export const warehouseApiRoutesDocumentTemplatesImportDocumentTemplates = <
+  ThrowOnError extends boolean = false,
+>(
+  options: Options<WarehouseApiRoutesDocumentTemplatesImportDocumentTemplatesData, ThrowOnError>,
+) => {
+  return (options.client ?? client).post<
+    WarehouseApiRoutesDocumentTemplatesImportDocumentTemplatesResponses,
+    unknown,
+    ThrowOnError
+  >({
+    ...formDataBodySerializer,
+    security: [
+      {
+        in: 'cookie',
+        name: 'sessionid',
+        type: 'apiKey',
+      },
+    ],
+    url: '/api/v1/document-templates/import',
+    ...options,
+    headers: {
+      'Content-Type': null,
       ...options.headers,
     },
   })
