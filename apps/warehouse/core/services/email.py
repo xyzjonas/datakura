@@ -1,0 +1,320 @@
+"""
+Outgoing mail. Sending runs in a Celery task by default (the SMTP server may be slow
+or down, the request must not wait for it); `in_process` is for systems without a
+queue and for tests.
+
+Attachments are staged to the (worker shared) storage for the task, since the Celery
+payload is JSON.
+"""
+
+from __future__ import annotations
+
+import mimetypes
+import uuid
+from collections.abc import Sequence
+from dataclasses import dataclass
+from email.utils import formataddr
+
+from celery.result import AsyncResult
+from django.core.files.base import ContentFile
+from django.core.files.storage import default_storage
+from django.core.mail import EmailMessage, get_connection
+from django.core.mail.backends.base import BaseEmailBackend
+from django.core.validators import validate_email
+from django.core.exceptions import ValidationError
+from django.db import transaction
+from loguru import logger
+
+from apps.warehouse.core.exceptions import (
+    EmailNotConfiguredError,
+    EmailSendError,
+    ApiBaseException,
+    NotFoundException,
+    WarehouseItemBadRequestError,
+)
+from apps.warehouse.core.schemas.email import (
+    EmailExecution,
+    EmailJobStatusSchema,
+    EmailSendResultSchema,
+    EmailSettingsUpdateSchema,
+)
+from apps.warehouse.models.settings import EmailSettings
+
+STAGING_DIR = "email"
+MAX_ATTACHMENTS_BYTES = 25 * 1024 * 1024
+
+STATUS_SENT = "sent"
+STATUS_FAILED = "failed"
+
+_RUNNING_STATES = {"STARTED", "RETRY"}
+
+
+@dataclass(frozen=True)
+class EmailAttachment:
+    filename: str
+    content: bytes
+    mimetype: str | None = None
+
+    @property
+    def resolved_mimetype(self) -> str:
+        return (
+            self.mimetype
+            or mimetypes.guess_type(self.filename)[0]
+            or "application/octet-stream"
+        )
+
+
+class EmailService:
+    # ------------------------------------------------------------------ settings
+
+    @staticmethod
+    def get_settings() -> EmailSettings:
+        return EmailSettings.load()
+
+    @staticmethod
+    @transaction.atomic
+    def update_settings(params: EmailSettingsUpdateSchema) -> EmailSettings:
+        settings = EmailSettings.load()
+        for field in (
+            "host",
+            "port",
+            "username",
+            "password",
+            "security",
+            "timeout",
+            "from_email",
+            "from_name",
+            "reply_to",
+        ):
+            value = getattr(params, field)
+            if value is None:
+                continue
+            setattr(settings, field, value.strip() if isinstance(value, str) else value)
+        for field in ("from_email", "reply_to"):
+            EmailService._assert_valid_address(getattr(settings, field), blank_ok=True)
+        settings.save()
+        return settings
+
+    # ------------------------------------------------------------------- sending
+
+    def send(
+        self,
+        to: Sequence[str],
+        subject: str,
+        body: str = "",
+        attachments: Sequence[EmailAttachment] = (),
+        execution: EmailExecution = "queue",
+    ) -> EmailSendResultSchema:
+        """
+        Sends the mail (plain text + optional attachments) using the configured server.
+
+        queue: returns once the task is queued (`job_id` to poll), errors of the
+        delivery surface in the job. in_process: delivers right away and raises
+        `EmailSendError` when the server refuses.
+        """
+        recipients = self._clean_recipients(to)
+        if sum(len(a.content) for a in attachments) > MAX_ATTACHMENTS_BYTES:
+            raise WarehouseItemBadRequestError(
+                f"Attachments exceed {MAX_ATTACHMENTS_BYTES // (1024 * 1024)} MB."
+            )
+        # fail fast instead of a failed job nobody watches
+        self._assert_configured(EmailSettings.load())
+
+        if execution == "in_process":
+            self._deliver(recipients, subject, body, list(attachments))
+            return EmailSendResultSchema(execution=execution)
+
+        job_id = str(uuid.uuid4())
+        staged = self._stage(job_id, attachments)
+        try:
+            from apps.warehouse.tasks import send_email_task
+
+            send_email_task.apply_async(
+                args=[
+                    {
+                        "to": recipients,
+                        "subject": subject,
+                        "body": body,
+                        "attachments": staged,
+                    }
+                ],
+                task_id=job_id,
+            )
+        except Exception:
+            self._discard([item["path"] for item in staged])
+            raise
+        logger.info("Email job {} queued for {} recipient(s)", job_id, len(recipients))
+        return EmailSendResultSchema(execution=execution, job_id=job_id)
+
+    def run_queued(self, payload: dict) -> dict:
+        """Body of the Celery task. Never raises for delivery problems - reports them"""
+        staged = payload.get("attachments", [])
+        try:
+            attachments = [
+                EmailAttachment(
+                    filename=item["filename"],
+                    content=self._read_staged(item["path"]),
+                    mimetype=item.get("mimetype"),
+                )
+                for item in staged
+            ]
+            self._deliver(
+                payload["to"], payload["subject"], payload["body"], attachments
+            )
+            return {"status": STATUS_SENT, "error": None}
+        except ApiBaseException as exc:
+            logger.warning("Email job failed: {}", exc)
+            return {"status": STATUS_FAILED, "error": str(exc)}
+        except Exception as exc:  # staged file gone, ... - still a result, not a crash
+            logger.exception("Email job crashed")
+            return {"status": STATUS_FAILED, "error": f"{type(exc).__name__}: {exc}"}
+        finally:
+            self._discard([item["path"] for item in staged])
+
+    def get_job_status(self, job_id: str) -> EmailJobStatusSchema:
+        try:
+            job_id = str(uuid.UUID(job_id))
+        except ValueError:
+            raise NotFoundException(f"Email job '{job_id}' not found") from None
+
+        task = AsyncResult(job_id)
+        state = task.state
+        if state in _RUNNING_STATES:
+            return EmailJobStatusSchema(job_id=job_id, state="running")
+        if state == "SUCCESS":
+            envelope = task.result
+            if envelope.get("status") == STATUS_SENT:
+                return EmailJobStatusSchema(job_id=job_id, state="succeeded")
+            return EmailJobStatusSchema(
+                job_id=job_id, state="failed", error=envelope.get("error")
+            )
+        if state in ("FAILURE", "REVOKED"):
+            return EmailJobStatusSchema(
+                job_id=job_id, state="failed", error=f"Interrupted: {task.result}"
+            )
+        # Celery reports unknown ids as PENDING, too
+        return EmailJobStatusSchema(job_id=job_id, state="pending")
+
+    # ---------------------------------------------------------------- connection
+
+    def test_connection(self) -> None:
+        """Opens (and closes) a connection - login included. Raises on any failure"""
+        settings = EmailSettings.load()
+        self._assert_configured(settings)
+        connection = self._connection(settings)
+        try:
+            connection.open()
+        except Exception as exc:
+            raise EmailSendError(self._describe(exc)) from exc
+        finally:
+            connection.close()
+
+    # ------------------------------------------------------------------ internal
+
+    def _deliver(
+        self,
+        to: Sequence[str],
+        subject: str,
+        body: str,
+        attachments: Sequence[EmailAttachment],
+    ) -> None:
+        settings = EmailSettings.load()
+        self._assert_configured(settings)
+        message = EmailMessage(
+            subject=subject,
+            body=body,
+            from_email=formataddr((settings.from_name, settings.from_email)),
+            to=list(to),
+            reply_to=[settings.reply_to] if settings.reply_to else None,
+            connection=self._connection(settings),
+        )
+        for attachment in attachments:
+            message.attach(
+                attachment.filename, attachment.content, attachment.resolved_mimetype
+            )
+        try:
+            message.send(fail_silently=False)
+        except Exception as exc:
+            raise EmailSendError(self._describe(exc)) from exc
+        logger.info("Email '{}' sent to {} recipient(s)", subject, len(to))
+
+    @staticmethod
+    def _connection(settings: EmailSettings) -> BaseEmailBackend:
+        # backend comes from the Django `EMAIL_BACKEND` (SMTP; in-memory in tests)
+        return get_connection(
+            host=settings.host,
+            port=settings.port,
+            username=settings.username,
+            password=settings.password,
+            use_tls=settings.security == "starttls",
+            use_ssl=settings.security == "ssl",
+            timeout=settings.timeout,
+        )
+
+    @staticmethod
+    def _describe(exc: Exception) -> str:
+        return f"{type(exc).__name__}: {exc}"
+
+    @staticmethod
+    def _assert_configured(settings: EmailSettings) -> None:
+        if not settings.is_configured:
+            raise EmailNotConfiguredError(
+                "Set the SMTP server and the sender address first."
+            )
+
+    @staticmethod
+    def _assert_valid_address(address: str, blank_ok: bool = False) -> None:
+        if not address and blank_ok:
+            return
+        try:
+            validate_email(address)
+        except ValidationError:
+            raise WarehouseItemBadRequestError(
+                f"'{address}' is not a valid e-mail address."
+            ) from None
+
+    @classmethod
+    def _clean_recipients(cls, to: Sequence[str]) -> list[str]:
+        recipients = [address.strip() for address in to if address.strip()]
+        if not recipients:
+            raise WarehouseItemBadRequestError("No recipient given.")
+        for address in recipients:
+            cls._assert_valid_address(address)
+        return recipients
+
+    @staticmethod
+    def _stage(job_id: str, attachments: Sequence[EmailAttachment]) -> list[dict]:
+        staged: list[dict] = []
+        try:
+            for index, attachment in enumerate(attachments):
+                path = default_storage.save(
+                    f"{STAGING_DIR}/{job_id}/{index}.bin",
+                    ContentFile(attachment.content),
+                )
+                staged.append(
+                    {
+                        "path": path,
+                        "filename": attachment.filename,
+                        "mimetype": attachment.resolved_mimetype,
+                    }
+                )
+        except Exception:
+            EmailService._discard([item["path"] for item in staged])
+            raise
+        return staged
+
+    @staticmethod
+    def _read_staged(path: str) -> bytes:
+        with default_storage.open(path, "rb") as staged:
+            return staged.read()
+
+    @staticmethod
+    def _discard(paths: list[str]) -> None:
+        for path in paths:
+            try:
+                default_storage.delete(path)
+            except OSError as exc:
+                logger.warning("Could not delete staged file '{}': {}", path, exc)
+
+
+email_service = EmailService()

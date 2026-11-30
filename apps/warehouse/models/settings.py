@@ -82,3 +82,46 @@ class CurrencyRate(BaseModel):
 
     def __str__(self) -> str:
         return f"{self.currency}: {self.rate}"
+
+
+class EmailSecurity(models.TextChoices):
+    NONE = "none", "None"
+    STARTTLS = "starttls", "STARTTLS"  # usually port 587
+    SSL = "ssl", "SSL/TLS"  # usually port 465
+
+
+class EmailSettings(BaseModel):
+    """
+    Outgoing mail (SMTP) setup - singleton, always use `EmailSettings.load()`.
+    The server counts as configured as soon as it has a host and a sender address.
+
+    NOTE: the password is stored as plain text (the app has to present it to the
+    SMTP server), so it is never returned by the API - only `has_password`.
+    """
+
+    host = models.CharField(max_length=255, blank=True, default="")
+    port = models.PositiveIntegerField(default=587)
+    username = models.CharField(max_length=255, blank=True, default="")
+    password = models.CharField(max_length=255, blank=True, default="")
+    security = models.CharField(
+        max_length=10, choices=EmailSecurity.choices, default=EmailSecurity.STARTTLS
+    )
+    # seconds
+    timeout = models.PositiveIntegerField(default=30)
+    from_email = models.CharField(max_length=254, blank=True, default="")
+    from_name = models.CharField(max_length=255, blank=True, default="")
+    reply_to = models.CharField(max_length=254, blank=True, default="")
+
+    class Meta(BaseModel.Meta):
+        verbose_name_plural = "Email settings"
+
+    def __str__(self) -> str:
+        return "Email settings"
+
+    @property
+    def is_configured(self) -> bool:
+        return bool(self.host and self.from_email)
+
+    @classmethod
+    def load(cls) -> "EmailSettings":
+        return cls.objects.get_or_create(pk=1)[0]

@@ -6597,6 +6597,169 @@ export type GlobalSettingsUpdateSchema = {
 }
 
 /**
+ * EmailSecurity
+ */
+export type EmailSecurity = 'none' | 'starttls' | 'ssl'
+
+/**
+ * EmailSettingsSchema
+ */
+export type EmailSettingsSchema = {
+  /**
+   * Created
+   */
+  created: string
+  /**
+   * Changed
+   */
+  changed: string
+  /**
+   * Host
+   */
+  host: string
+  /**
+   * Port
+   */
+  port: number
+  /**
+   * Username
+   */
+  username: string
+  /**
+   * Has Password
+   */
+  has_password: boolean
+  security: EmailSecurity
+  /**
+   * Timeout
+   */
+  timeout: number
+  /**
+   * From Email
+   */
+  from_email: string
+  /**
+   * From Name
+   */
+  from_name: string
+  /**
+   * Reply To
+   */
+  reply_to: string
+  /**
+   * Is Configured
+   */
+  is_configured: boolean
+}
+
+/**
+ * GetEmailSettingsResponse
+ */
+export type GetEmailSettingsResponse = {
+  /**
+   * Success
+   */
+  success?: boolean
+  error?: ErrorInformation | null
+  data: EmailSettingsSchema
+}
+
+/**
+ * EmailSettingsUpdateSchema
+ */
+export type EmailSettingsUpdateSchema = {
+  /**
+   * Host
+   */
+  host?: string | null
+  /**
+   * Port
+   */
+  port?: number | null
+  /**
+   * Username
+   */
+  username?: string | null
+  /**
+   * Password
+   */
+  password?: string | null
+  security?: EmailSecurity | null
+  /**
+   * Timeout
+   */
+  timeout?: number | null
+  /**
+   * From Email
+   */
+  from_email?: string | null
+  /**
+   * From Name
+   */
+  from_name?: string | null
+  /**
+   * Reply To
+   */
+  reply_to?: string | null
+}
+
+/**
+ * EmailSendResponse
+ */
+export type EmailSendResponse = {
+  /**
+   * Success
+   */
+  success?: boolean
+  error?: ErrorInformation | null
+  data: EmailSendResultSchema
+}
+
+/**
+ * EmailSendResultSchema
+ */
+export type EmailSendResultSchema = {
+  /**
+   * Execution
+   */
+  execution: 'queue' | 'in_process'
+  /**
+   * Job Id
+   */
+  job_id?: string | null
+}
+
+/**
+ * EmailJobStatusResponse
+ */
+export type EmailJobStatusResponse = {
+  /**
+   * Success
+   */
+  success?: boolean
+  error?: ErrorInformation | null
+  data: EmailJobStatusSchema
+}
+
+/**
+ * EmailJobStatusSchema
+ */
+export type EmailJobStatusSchema = {
+  /**
+   * Job Id
+   */
+  job_id: string
+  /**
+   * State
+   */
+  state: 'pending' | 'running' | 'succeeded' | 'failed'
+  /**
+   * Error
+   */
+  error?: string | null
+}
+
+/**
  * GetUsersResponse
  */
 export type GetUsersResponse = {
@@ -12139,6 +12302,120 @@ export type WarehouseApiRoutesSettingsUpdateGlobalSettingsResponses = {
 
 export type WarehouseApiRoutesSettingsUpdateGlobalSettingsResponse =
   WarehouseApiRoutesSettingsUpdateGlobalSettingsResponses[keyof WarehouseApiRoutesSettingsUpdateGlobalSettingsResponses]
+
+export type WarehouseApiRoutesEmailGetEmailSettingsData = {
+  body?: never
+  path?: never
+  query?: never
+  url: '/api/v1/email-settings'
+}
+
+export type WarehouseApiRoutesEmailGetEmailSettingsResponses = {
+  /**
+   * OK
+   */
+  200: GetEmailSettingsResponse
+}
+
+export type WarehouseApiRoutesEmailGetEmailSettingsResponse =
+  WarehouseApiRoutesEmailGetEmailSettingsResponses[keyof WarehouseApiRoutesEmailGetEmailSettingsResponses]
+
+export type WarehouseApiRoutesEmailUpdateEmailSettingsData = {
+  body: EmailSettingsUpdateSchema
+  path?: never
+  query?: never
+  url: '/api/v1/email-settings'
+}
+
+export type WarehouseApiRoutesEmailUpdateEmailSettingsResponses = {
+  /**
+   * OK
+   */
+  200: GetEmailSettingsResponse
+}
+
+export type WarehouseApiRoutesEmailUpdateEmailSettingsResponse =
+  WarehouseApiRoutesEmailUpdateEmailSettingsResponses[keyof WarehouseApiRoutesEmailUpdateEmailSettingsResponses]
+
+export type WarehouseApiRoutesEmailTestEmailConnectionData = {
+  body?: never
+  path?: never
+  query?: never
+  url: '/api/v1/email-settings/test-connection'
+}
+
+export type WarehouseApiRoutesEmailTestEmailConnectionResponses = {
+  /**
+   * OK
+   */
+  200: EmptyResponse
+}
+
+export type WarehouseApiRoutesEmailTestEmailConnectionResponse =
+  WarehouseApiRoutesEmailTestEmailConnectionResponses[keyof WarehouseApiRoutesEmailTestEmailConnectionResponses]
+
+export type WarehouseApiRoutesEmailTestEmailSendData = {
+  /**
+   * MultiPartBodyParams
+   */
+  body: {
+    /**
+     * To
+     */
+    to: Array<string>
+    /**
+     * Subject
+     */
+    subject: string
+    /**
+     * Body
+     */
+    body?: string
+    /**
+     * Execution
+     */
+    execution?: 'queue' | 'in_process'
+    /**
+     * Files
+     */
+    files?: Array<Blob | File>
+  }
+  path?: never
+  query?: never
+  url: '/api/v1/email-settings/test-send'
+}
+
+export type WarehouseApiRoutesEmailTestEmailSendResponses = {
+  /**
+   * OK
+   */
+  200: EmailSendResponse
+}
+
+export type WarehouseApiRoutesEmailTestEmailSendResponse =
+  WarehouseApiRoutesEmailTestEmailSendResponses[keyof WarehouseApiRoutesEmailTestEmailSendResponses]
+
+export type WarehouseApiRoutesEmailGetEmailJobData = {
+  body?: never
+  path: {
+    /**
+     * Job Id
+     */
+    job_id: string
+  }
+  query?: never
+  url: '/api/v1/email-settings/jobs/{job_id}'
+}
+
+export type WarehouseApiRoutesEmailGetEmailJobResponses = {
+  /**
+   * OK
+   */
+  200: EmailJobStatusResponse
+}
+
+export type WarehouseApiRoutesEmailGetEmailJobResponse =
+  WarehouseApiRoutesEmailGetEmailJobResponses[keyof WarehouseApiRoutesEmailGetEmailJobResponses]
 
 export type WarehouseApiRoutesUsersGetUsersData = {
   body?: never

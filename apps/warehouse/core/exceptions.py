@@ -25,6 +25,9 @@ class ErrorCode(enum.Enum):
 
     DATA_IMPORT_FAILED = ("IMPORT_0001", "Data import failed")
 
+    EMAIL_NOT_CONFIGURED = ("EMAIL_0001", "Email is not configured")
+    EMAIL_SEND_FAILED = ("EMAIL_0002", "Email could not be sent")
+
     INVALID_DOCUMENT_LAYOUT = ("TEMPLATE_0001", "Invalid document layout")
 
     @property
@@ -111,3 +114,13 @@ class InvalidDocumentLayoutError(ApiBaseException):
 
     code = ErrorCode.INVALID_DOCUMENT_LAYOUT
     http_status = 422
+
+
+class EmailNotConfiguredError(ApiBaseException):
+    code = ErrorCode.EMAIL_NOT_CONFIGURED
+    http_status = 400
+
+
+class EmailSendError(ApiBaseException):
+    code = ErrorCode.EMAIL_SEND_FAILED
+    http_status = 502

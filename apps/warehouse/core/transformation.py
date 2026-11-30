@@ -57,6 +57,7 @@ from apps.warehouse.core.schemas.orders import (
 )
 from apps.warehouse.core.schemas.packaging import PackageTypeSchema
 from apps.warehouse.core.schemas.printer import PrinterSchema
+from apps.warehouse.core.schemas.email import EmailSettingsSchema
 from apps.warehouse.core.schemas.settings import (
     ExchangeRateSchema,
     GlobalSettingsSchema,
@@ -93,6 +94,8 @@ from apps.warehouse.models.settings import (
     SUPPORTED_CURRENCIES,
     CodeSequence,
     CurrencyRate,
+    EmailSecurity,
+    EmailSettings,
     GlobalSettings,
 )
 from apps.warehouse.models.manufacturing import (
@@ -1573,4 +1576,21 @@ def warehouse_movement_orm_to_schema(
         amount=float(movement.amount),
         item=warehouse_item_orm_to_schema(movement.item) if movement.item else None,
         batch_id=movement.batch_id,
+    )
+
+
+def email_settings_orm_to_schema(settings: EmailSettings) -> EmailSettingsSchema:
+    return EmailSettingsSchema(
+        created=settings.created,
+        changed=settings.changed,
+        host=settings.host,
+        port=settings.port,
+        username=settings.username,
+        has_password=bool(settings.password),
+        security=EmailSecurity(settings.security),
+        timeout=settings.timeout,
+        from_email=settings.from_email,
+        from_name=settings.from_name,
+        reply_to=settings.reply_to,
+        is_configured=settings.is_configured,
     )

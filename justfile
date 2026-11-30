@@ -25,6 +25,10 @@ beat:
 redis:
     docker run -it --rm -p 6379:6379 redis:7-alpine
 
+email-server:
+    # SMTP - no TLS at :2525, no auth, UI at :5000
+    docker run --rm -it -p 5000:80 -p 2525:25 -p 110:110 rnwood/smtp4dev
+
 shell:
     uv run manage.py shell
 
