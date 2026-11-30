@@ -4,21 +4,30 @@ from typing import cast
 
 from django.contrib.auth.models import User
 from django.http import HttpRequest
-from ninja import Router
+from ninja import File, Query, Router
+from ninja.files import UploadedFile
 
 from apps.warehouse.core.schemas.printer import (
     DeletePrinterResponse,
+    DiscoverPrintersResponse,
     GetPrinterResponse,
     GetPrintersResponse,
     PrintBarcodeRequestSchema,
     PrintBarcodeResponse,
     PrinterCreateOrUpdateSchema,
+    PrintersSettingsResponse,
+    PrintersSettingsSchema,
+    PrintJobStatusResponse,
+    PrintOptionsSchema,
 )
-from apps.warehouse.core.services.barcode_printer import barcode_printer_service
 from apps.warehouse.core.services.printers import printers_service
+from apps.warehouse.core.services.printing.settings import printers_settings_service
+from apps.warehouse.core.services.printing.service import printing_service
 from apps.warehouse.core.transformation import printer_orm_to_schema
 
 routes = Router(tags=["printers"])
+
+# NOTE: static paths have to stay above the `/{printer_code}` ones
 
 
 @routes.get("", response={200: GetPrintersResponse})
@@ -36,6 +45,31 @@ def create_printer(request: HttpRequest, body: PrinterCreateOrUpdateSchema):
     return GetPrinterResponse(data=printers_service.create_printer(body))
 
 
+@routes.get("/settings", response={200: PrintersSettingsResponse})
+def get_printers_settings(request: HttpRequest):
+    return PrintersSettingsResponse(data=printers_settings_service.get())
+
+
+@routes.put("/settings", response={200: PrintersSettingsResponse})
+def update_printers_settings(request: HttpRequest, body: PrintersSettingsSchema):
+    return PrintersSettingsResponse(data=printers_settings_service.update(body))
+
+
+@routes.get("/discover", response={200: DiscoverPrintersResponse})
+def discover_printers(request: HttpRequest, network: str | None = None):
+    return DiscoverPrintersResponse(data=printers_service.discover(network))
+
+
+@routes.post("/check-status", response={200: GetPrintersResponse})
+def check_printers_status(request: HttpRequest):
+    return GetPrintersResponse(data=printers_service.check_status())
+
+
+@routes.get("/jobs/{job_id}", response={200: PrintJobStatusResponse})
+def get_print_job_status(request: HttpRequest, job_id: str):
+    return PrintJobStatusResponse(data=printing_service.job_status(job_id))
+
+
 @routes.post("/print", response={200: PrintBarcodeResponse})
 def print_barcode(
     request: HttpRequest,
@@ -43,12 +77,30 @@ def print_barcode(
     printer_code: str | None = None,
 ):
     return PrintBarcodeResponse(
-        data=barcode_printer_service.print_barcode(
+        data=printing_service.print_barcode(
             user=cast(User, request.user),
             barcode=body.barcode,
             text=body.text,
             printer_code=printer_code,
-            copies=body.copies,
+            options=body.options,
+        )
+    )
+
+
+@routes.post("/print/document", response={200: PrintBarcodeResponse})
+def print_document(
+    request: HttpRequest,
+    file: File[UploadedFile],
+    options: Query[PrintOptionsSchema],
+    printer_code: str | None = None,
+):
+    return PrintBarcodeResponse(
+        data=printing_service.print_document(
+            user=cast(User, request.user),
+            content=file.read(),
+            name=file.name or "document",
+            printer_code=printer_code,
+            options=options,
         )
     )
 
@@ -65,3 +117,13 @@ def update_printer(
 @routes.delete("/{printer_code}", response={200: DeletePrinterResponse})
 def delete_printer(request: HttpRequest, printer_code: str):
     return DeletePrinterResponse(data=printers_service.delete_printer(printer_code))
+
+
+@routes.post("/{printer_code}/ping", response={200: GetPrinterResponse})
+def ping_printer(request: HttpRequest, printer_code: str):
+    return GetPrinterResponse(data=printers_service.ping(printer_code))
+
+
+@routes.post("/{printer_code}/test-print", response={200: PrintBarcodeResponse})
+def test_print(request: HttpRequest, printer_code: str):
+    return PrintBarcodeResponse(data=printing_service.print_test_page(printer_code))

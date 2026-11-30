@@ -1,0 +1,144 @@
+"""
+Printer backends - one per kind of printer, sharing a uniform (duck typed) interface:
+
+    options_model   pydantic model of the options the backend understands
+    job_type        the kind of job the backend can print
+    send(printer, job, options)   deliver a job, raises ConnectionError / TimeoutError
+    ping(printer)                 connectivity check, raises ConnectionError / TimeoutError
+"""
+
+from __future__ import annotations
+
+import socket
+from dataclasses import dataclass
+from typing import Any, ClassVar, Protocol
+
+from pydantic import BaseModel
+
+from apps.warehouse.core import zebra_printer
+from apps.warehouse.core.schemas.printer import DocumentOptions, ZebraOptions
+from apps.warehouse.models.printer import Printer, PrinterType
+
+PING_TIMEOUT = 3
+
+
+@dataclass(frozen=True)
+class BarcodeJob:
+    barcode: str
+    text: str = ""
+
+
+@dataclass(frozen=True)
+class DocumentJob:
+    content: bytes  # a PDF
+    name: str = "document"
+
+
+PrintJob = BarcodeJob | DocumentJob
+
+
+class PrintBackend(Protocol):
+    options_model: ClassVar[type[BaseModel]]
+    job_type: ClassVar[type]
+
+    def send(self, printer: Printer, job: Any, options: Any) -> None: ...
+
+    def ping(self, printer: Printer) -> None: ...
+
+
+def tcp_ping(printer: Printer, timeout: int = PING_TIMEOUT) -> None:
+    """The printer counts as available when it accepts a TCP connection"""
+    if not printer.ip:
+        raise ConnectionError(f"Printer '{printer.code}' has no IP address configured")
+    try:
+        with socket.create_connection((printer.ip, printer.port), timeout=timeout):
+            pass
+    except socket.timeout:
+        raise TimeoutError(
+            f"Connection to {printer.ip}:{printer.port} timed out after {timeout}s"
+        ) from None
+    except OSError as exc:
+        raise ConnectionError(
+            f"Failed to connect to {printer.ip}:{printer.port}: {exc}"
+        ) from exc
+
+
+def _require_ip(printer: Printer) -> str:
+    if not printer.ip:
+        raise ValueError(f"Printer '{printer.code}' has no IP address configured")
+    return printer.ip
+
+
+class ZebraBackend:
+    """Label printer: ZPL over a raw TCP socket"""
+
+    options_model = ZebraOptions
+    job_type = BarcodeJob
+
+    def send(self, printer: Printer, job: BarcodeJob, options: ZebraOptions) -> None:
+        zebra_printer.print_barcode(
+            barcode=job.barcode,
+            text=job.text,
+            ip=_require_ip(printer),
+            port=printer.port,
+            copies=options.copies,
+            label_width=options.label_width,
+            label_length=options.label_length,
+            barcode_height=options.barcode_height,
+            module_width=options.module_width,
+        )
+
+    def ping(self, printer: Printer) -> None:
+        tcp_ping(printer)
+
+
+class DocumentBackend:
+    """Regular network printer: PDF sent to the raw (JetDirect, usually 9100) port"""
+
+    options_model = DocumentOptions
+    job_type = DocumentJob
+
+    def send(
+        self, printer: Printer, job: DocumentJob, options: DocumentOptions
+    ) -> None:
+        if not job.content:
+            raise ValueError("Document cannot be empty")
+        ip = _require_ip(printer)
+        if options.pjl:
+            payload = self._pjl_wrap(job.content, options)
+            copies = 1  # the header makes the printer do the copies
+        else:
+            payload, copies = job.content, options.copies
+        zebra_printer.send_to_printer(payload, ip, printer.port, copies, timeout=10)
+
+    def ping(self, printer: Printer) -> None:
+        tcp_ping(printer)
+
+    @staticmethod
+    def _pjl_wrap(content: bytes, options: DocumentOptions) -> bytes:
+        uel = b"\x1b%-12345X"
+        header = (
+            uel
+            + b"@PJL\r\n"
+            + f"@PJL SET COPIES={options.copies}\r\n".encode()
+            + f"@PJL SET DUPLEX={'ON' if options.duplex else 'OFF'}\r\n".encode()
+            + b"@PJL ENTER LANGUAGE=PDF\r\n"
+        )
+        return header + content + uel + b"@PJL EOJ\r\n" + uel
+
+
+# duck typed: every value follows the PrintBackend protocol
+BACKENDS: dict[str, Any] = {
+    PrinterType.ZEBRA.value: ZebraBackend(),
+    PrinterType.DOCUMENT.value: DocumentBackend(),
+}
+
+# which printer type serves which job
+JOB_PRINTER_TYPE: dict[type, str] = {
+    BarcodeJob: PrinterType.ZEBRA.value,
+    DocumentJob: PrinterType.DOCUMENT.value,
+}
+
+
+def get_backend(printer_type: str) -> PrintBackend:  # noqa: D103
+    return BACKENDS[printer_type]

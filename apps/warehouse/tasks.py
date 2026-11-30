@@ -82,3 +82,19 @@ def create_scheduled_inventory_snapshot(last_day_only: bool = False) -> int | No
         bucket_key=today.isoformat(),
     )
     return snapshot.id
+
+
+@shared_task(name="printers.print_job", time_limit=2 * 60)
+def print_job(printer_code: str, job: dict[str, Any], options: dict[str, Any]) -> None:
+    """Delivers a print job (see `printing.service.encode_job`) to the printer"""
+    from apps.warehouse.core.services.printing.service import decode_job, execute_job
+
+    execute_job(printer_code, decode_job(job), options)
+
+
+@shared_task(name="printers.check_status", time_limit=10 * 60)
+def check_printers_status() -> dict[str, int]:
+    """Periodic task (django-celery-beat): pings the configured printers"""
+    from apps.warehouse.core.services.printing.service import printing_service
+
+    return printing_service.check_all()

@@ -5,7 +5,13 @@ from django.contrib.auth.models import User
 from ninja.testing import TestClient
 
 from apps.warehouse.api.routes.printers import routes
-from apps.warehouse.core.exceptions import ApiBaseException
+from apps.warehouse.core.exceptions import ApiBaseException, NotFoundException
+from apps.warehouse.tests.factories.printer import (
+    DocumentPrinterFactory,
+    PrinterFactory,
+)
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.test import Client
 from apps.warehouse.models.printer import Printer, UserAppSettings
 
 
@@ -61,7 +67,7 @@ def test_delete_printer_unassigns_default_printer(db, client) -> None:
     printer = Printer.objects.create(code="ZEBRA-03", description="Delete me")
     settings_obj = UserAppSettings.objects.create(
         user=User.objects.create_user(username="printer-delete-user"),
-        default_printer=printer,
+        default_barcode_printer=printer,
     )
     printer_code = printer.code
 
@@ -69,49 +75,289 @@ def test_delete_printer_unassigns_default_printer(db, client) -> None:
 
     assert res.status_code == 200
     settings_obj.refresh_from_db()
-    assert settings_obj.default_printer is None
+    assert settings_obj.default_barcode_printer is None
     assert not Printer.objects.filter(code=printer_code).exists()
 
 
-def test_print_barcode_with_explicit_printer_code(db, client) -> None:
-    Printer.objects.create(
-        code="ZEBRA-PRT", description="Pack", ip="10.0.0.1", port=9100
+ZEBRA_SEND = "apps.warehouse.core.zebra_printer.print_barcode"
+RAW_SEND = "apps.warehouse.core.zebra_printer.send_to_printer"
+
+
+def test_create_document_printer_with_defaults(db, client) -> None:
+    res = client.post(
+        "/",
+        json={
+            "code": "OFFICE",
+            "ip": "10.0.0.9",
+            "printer_type": "document",
+            "defaults": {"copies": 2, "duplex": True, "label_width": 99},
+        },
     )
 
-    with patch(
-        "apps.warehouse.core.services.barcode_printer.zebra_printer.print_barcode"
-    ) as mock_print:
+    assert res.status_code == 200, res.json()
+    data = res.json()["data"]
+    assert data["printer_type"] == "document"
+    assert data["defaults"]["duplex"] is True
+    # zebra-only option is dropped for a document printer
+    assert Printer.objects.get(code="OFFICE").defaults == {"copies": 2, "duplex": True}
+
+
+def test_create_printer_defaults_to_zebra_with_unknown_status(db, client) -> None:
+    res = client.post("/", json={"code": "Z"})
+
+    data = res.json()["data"]
+    assert (data["printer_type"], data["status"]) == ("zebra", "unknown")
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        {"code": "X", "printer_type": "plotter"},
+        {"code": "X", "port": 0},
+        {"code": "X", "port": 70000},
+        {"code": "X", "defaults": {"copies": 0}},
+        {"code": "X", "defaults": {"module_width": 99}},
+    ],
+)
+def test_create_printer_validation(db, client, body) -> None:
+    assert client.post("/", json=body).status_code == 422
+
+
+def test_create_duplicate_code_rejected(db, client) -> None:
+    PrinterFactory(code="DUP")
+    with pytest.raises(ApiBaseException, match="already exists"):
+        client.post("/", json={"code": "DUP"})
+
+
+def test_update_resets_status_and_changes_type(db, client) -> None:
+    printer: Printer = PrinterFactory(code="P1", status="online")  # type: ignore[assignment]
+
+    res = client.put(
+        "/P1", json={"code": "P1", "ip": "10.1.1.1", "printer_type": "document"}
+    )
+
+    assert res.status_code == 200, res.json()
+    printer.refresh_from_db()
+    assert (printer.printer_type, printer.status) == ("document", "unknown")
+
+
+def test_update_unknown_printer_is_404(db, client) -> None:
+    with pytest.raises(NotFoundException):
+        client.put("/NOPE", json={"code": "NOPE"})
+
+
+def test_print_barcode_with_explicit_printer_code_async(db, client) -> None:
+    PrinterFactory(code="ZEBRA-PRT", ip="10.0.0.1", defaults={"copies": 3})
+
+    with patch("apps.warehouse.tasks.print_job.delay") as delay:
+        delay.return_value.id = "abc"
         res = client.post(
             "/print?printer_code=ZEBRA-PRT",
-            json={"barcode": "WMS-001", "text": "Hello", "copies": 2},
+            json={"barcode": "WMS-001", "text": "Hello"},
         )
 
     assert res.status_code == 200, res.json()
-    body = res.json()
-    assert body["success"] is True
-    assert body["data"] == {"printer_code": "ZEBRA-PRT", "copies": 2}
-    mock_print.assert_called_once_with(
-        barcode="WMS-001", text="Hello", ip="10.0.0.1", port=9100, copies=2
-    )
+    assert res.json()["data"] == {
+        "printer_code": "ZEBRA-PRT",
+        "copies": 3,
+        "queued": True,
+        "job_id": "abc",
+    }
+
+
+def test_print_barcode_job_options_override_defaults(db, client) -> None:
+    PrinterFactory(code="ZEBRA-PRT", defaults={"copies": 3})
+
+    with patch("apps.warehouse.tasks.print_job.delay") as delay:
+        delay.return_value.id = "j"
+        res = client.post(
+            "/print?printer_code=ZEBRA-PRT",
+            json={"barcode": "A", "options": {"copies": 1, "label_width": 300}},
+        )
+
+    assert res.status_code == 200
+    assert delay.call_args.args[2]["copies"] == 1
+    assert delay.call_args.args[2]["label_width"] == 300
 
 
 def test_print_barcode_falls_back_to_user_default_printer(db, client, user) -> None:
-    printer = Printer.objects.create(
-        code="ZEBRA-DEFAULT", description="Default", ip="10.0.0.2", port=9100
-    )
-    UserAppSettings.objects.create(user=user, default_printer=printer)
+    printer: Printer = PrinterFactory(code="ZEBRA-DEFAULT", ip="10.0.0.2")  # type: ignore[assignment]
+    UserAppSettings.objects.create(user=user, default_barcode_printer=printer)
 
-    with patch(
-        "apps.warehouse.core.services.barcode_printer.zebra_printer.print_barcode"
-    ) as mock_print:
+    with patch("apps.warehouse.tasks.print_job.delay") as delay:
+        delay.return_value.id = "j"
         res = client.post("/print", json={"barcode": "WMS-002"})
 
     assert res.status_code == 200
     assert res.json()["data"]["printer_code"] == "ZEBRA-DEFAULT"
-    mock_print.assert_called_once()
-    assert mock_print.call_args.kwargs["ip"] == "10.0.0.2"
+    delay.assert_called_once()
+
+
+@pytest.mark.parametrize(
+    "body", [{"barcode": "A", "options": {"copies": 0}}, {"text": "no barcode"}]
+)
+def test_print_barcode_validation(db, client, body) -> None:
+    PrinterFactory(code="Z")
+    assert client.post("/print?printer_code=Z", json=body).status_code == 422
 
 
 def test_print_barcode_no_printer_raises(db, client) -> None:
     with pytest.raises(ApiBaseException, match="No printer specified"):
         client.post("/print", json={"barcode": "WMS-003"})
+
+
+def test_print_barcode_on_document_printer_rejected(db, client) -> None:
+    DocumentPrinterFactory(code="OFFICE")
+    with pytest.raises(ApiBaseException, match="cannot print"):
+        client.post("/print?printer_code=OFFICE", json={"barcode": "A"})
+
+
+def test_print_document_uploads_pdf_to_document_default(db, user) -> None:
+    printer: Printer = DocumentPrinterFactory()  # type: ignore[assignment]
+    UserAppSettings.objects.create(user=user, default_document_printer=printer)
+    client = Client()
+    client.force_login(user)
+
+    with patch("apps.warehouse.tasks.print_job.delay") as delay:
+        delay.return_value.id = "j1"
+        res = client.post(
+            "/api/v1/printers/print/document?copies=2&duplex=true",
+            {"file": SimpleUploadedFile("a.pdf", b"%PDF-1.4 test")},
+        )
+
+    assert res.status_code == 200, res.content
+    code, job, options = delay.call_args.args
+    assert code == printer.code
+    assert job["type"] == "document"
+    assert (options["copies"], options["duplex"]) == (2, True)
+
+
+def test_print_document_without_default_is_400(db, user) -> None:
+    client = Client()
+    client.force_login(user)
+
+    res = client.post(
+        "/api/v1/printers/print/document",
+        {"file": SimpleUploadedFile("a.pdf", b"%PDF")},
+    )
+
+    assert res.status_code == 400
+    assert "no default document printer" in res.json()["error"]["exception"]
+
+
+def test_print_document_empty_file_is_400(db, user) -> None:
+    printer = DocumentPrinterFactory()
+    client = Client()
+    client.force_login(user)
+
+    res = client.post(
+        f"/api/v1/printers/print/document?printer_code={printer.code}",
+        {"file": SimpleUploadedFile("a.pdf", b"")},
+    )
+
+    assert res.status_code == 400
+
+
+@pytest.mark.parametrize(
+    ("factory", "send"),
+    [(PrinterFactory, ZEBRA_SEND), (DocumentPrinterFactory, RAW_SEND)],
+)
+def test_test_print_sends_synchronously(db, client, factory, send) -> None:
+    printer = factory()
+
+    with patch(send) as mock_send:
+        res = client.post(f"/{printer.code}/test-print")
+
+    assert res.status_code == 200, res.json()
+    assert res.json()["data"]["queued"] is False
+    mock_send.assert_called_once()
+
+
+def test_test_print_unreachable_printer_is_502(db, client) -> None:
+    printer = PrinterFactory()
+    with patch(ZEBRA_SEND, side_effect=ConnectionError("down")):
+        with pytest.raises(ApiBaseException) as exc:
+            client.post(f"/{printer.code}/test-print")
+    assert exc.value.http_status == 502
+
+
+def test_ping_endpoint_updates_status(db, client) -> None:
+    printer = PrinterFactory()
+    with patch(
+        "apps.warehouse.core.services.printing.backends.tcp_ping",
+        side_effect=ConnectionError("refused"),
+    ):
+        res = client.post(f"/{printer.code}/ping")
+
+    data = res.json()["data"]
+    assert (data["status"], data["status_error"]) == ("offline", "refused")
+    assert data["status_checked_at"] is not None
+
+
+def test_ping_unknown_printer_404(db, client) -> None:
+    with pytest.raises(NotFoundException):
+        client.post("/NOPE/ping")
+
+
+def test_check_status_pings_all(db, client) -> None:
+    PrinterFactory(), DocumentPrinterFactory()
+    with patch("apps.warehouse.core.services.printing.backends.tcp_ping"):
+        res = client.post("/check-status")
+
+    assert [p["status"] for p in res.json()["data"]] == ["online", "online"]
+
+
+def test_settings_roundtrip(db, client) -> None:
+    assert client.get("/settings").json()["data"] == {
+        "status_check_enabled": True,
+        "status_check_interval_minutes": 5,
+    }
+
+    res = client.put(
+        "/settings",
+        json={"status_check_enabled": False, "status_check_interval_minutes": 30},
+    )
+
+    assert res.status_code == 200
+    assert client.get("/settings").json()["data"]["status_check_interval_minutes"] == 30
+
+
+@pytest.mark.parametrize("minutes", [0, -5, 1441])
+def test_settings_interval_validation(db, client, minutes) -> None:
+    res = client.put(
+        "/settings",
+        json={"status_check_enabled": True, "status_check_interval_minutes": minutes},
+    )
+    assert res.status_code == 422
+
+
+def test_discover_marks_configured_printers(db, client) -> None:
+    PrinterFactory(ip="192.168.5.7", port=9100)
+    with patch(
+        "apps.warehouse.core.services.printers.discover_printers",
+        return_value=["192.168.5.7", "192.168.5.8"],
+    ):
+        res = client.get("/discover?network=192.168.5.0/24")
+
+    assert res.json()["data"] == [
+        {"ip": "192.168.5.7", "port": 9100, "configured": True},
+        {"ip": "192.168.5.8", "port": 9100, "configured": False},
+    ]
+
+
+def test_discover_rejects_public_network(db, client) -> None:
+    with pytest.raises(ApiBaseException):
+        client.get("/discover?network=8.8.8.0/24")
+
+
+def test_job_status(db, client) -> None:
+    with patch("apps.warehouse.core.services.printing.service.AsyncResult") as result:
+        result.return_value.state = "FAILURE"
+        result.return_value.result = ConnectionError("printer down")
+        res = client.get("/jobs/j1")
+
+    assert res.json()["data"] == {
+        "job_id": "j1",
+        "state": "failure",
+        "error": "printer down",
+    }

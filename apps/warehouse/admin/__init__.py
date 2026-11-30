@@ -143,6 +143,8 @@ admin.site.register(DocumentTemplate)
 
 @admin.register(Printer)
 class PrinterAdmin(admin.ModelAdmin):
+    list_display = ["code", "printer_type", "ip", "status", "status_checked_at"]
+    list_filter = ["printer_type", "status"]
     search_fields = ["code", "description"]
 
 
