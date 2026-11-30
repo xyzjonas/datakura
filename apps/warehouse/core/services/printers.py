@@ -25,6 +25,15 @@ DEFAULT_FIELD = {
 }
 
 
+def _protocol(params: PrinterCreateOrUpdateSchema) -> str:
+    # the protocol only exists for document printers
+    return params.protocol if params.printer_type == PrinterType.DOCUMENT else "raw"
+
+
+def _queue(params: PrinterCreateOrUpdateSchema) -> str:
+    return params.queue.strip() if _protocol(params) == "ipp" else ""
+
+
 def _clean_defaults(params: PrinterCreateOrUpdateSchema) -> dict:
     """Only the options the printer's type understands are worth storing"""
     fields = get_backend(params.printer_type).options_model.model_fields
@@ -61,6 +70,8 @@ class PrintersService:
             port=params.port,
             dpi=params.dpi,
             printer_type=params.printer_type,
+            protocol=_protocol(params),
+            queue=_queue(params),
             defaults=_clean_defaults(params),
         )
         return printer_orm_to_schema(printer)
@@ -84,6 +95,8 @@ class PrintersService:
         printer.port = params.port
         printer.dpi = params.dpi
         printer.printer_type = params.printer_type
+        printer.protocol = _protocol(params)
+        printer.queue = _queue(params)
         printer.defaults = _clean_defaults(params)
         # the address may have changed - the old status says nothing about the new one
         printer.status = "unknown"

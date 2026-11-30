@@ -169,6 +169,8 @@ const createDefaultForm = (): PrinterCreateOrUpdateSchema => ({
   port: 9100,
   dpi: null,
   printer_type: 'zebra',
+  protocol: 'raw',
+  queue: '',
   defaults: {},
 })
 
@@ -211,6 +213,8 @@ const openEditForm = (printer: PrinterSchema) => {
     port: printer.port ?? 9100,
     dpi: printer.dpi ?? null,
     printer_type: printer.printer_type ?? 'zebra',
+    protocol: printer.protocol ?? 'raw',
+    queue: printer.queue ?? '',
     defaults: { ...printer.defaults },
   }
   showEditDialog.value = true

@@ -147,6 +147,14 @@ export type PrinterSchema = {
    * Printer Type
    */
   printer_type?: 'zebra' | 'document'
+  /**
+   * Protocol
+   */
+  protocol?: 'raw' | 'ipp'
+  /**
+   * Queue
+   */
+  queue?: string
   defaults?: PrintOptionsSchema
   /**
    * Status
@@ -6018,6 +6026,14 @@ export type PrinterCreateOrUpdateSchema = {
    * Printer Type
    */
   printer_type?: 'zebra' | 'document'
+  /**
+   * Protocol
+   */
+  protocol?: 'raw' | 'ipp'
+  /**
+   * Queue
+   */
+  queue?: string
   defaults?: PrintOptionsSchema
 }
 

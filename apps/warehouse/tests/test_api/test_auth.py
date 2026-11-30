@@ -22,6 +22,8 @@ def test_whoami_includes_default_printers(db, user) -> None:
         "ip": None,
         "port": 9100,
         "printer_type": "zebra",
+        "protocol": "raw",
+        "queue": "",
         "defaults": {
             "copies": None,
             "label_width": None,

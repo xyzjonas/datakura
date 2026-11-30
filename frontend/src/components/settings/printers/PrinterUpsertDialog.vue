@@ -20,6 +20,28 @@
             ]"
           />
 
+          <template v-if="form.printer_type === 'document'">
+            <q-btn-toggle
+              v-model="form.protocol"
+              unelevated
+              spread
+              no-caps
+              toggle-color="primary"
+              :options="[
+                { label: 'IPP (CUPS)', value: 'ipp' },
+                { label: 'Přímý port (9100)', value: 'raw' },
+              ]"
+              @update:model-value="onProtocolChange"
+            />
+            <q-input
+              v-if="form.protocol === 'ipp'"
+              v-model.trim="form.queue"
+              outlined
+              label="Fronta (IPP cesta)"
+              hint="CUPS: printers/NAZEV_FRONTY, prázdné = ipp/print"
+            />
+          </template>
+
           <PrinterDiscovery @select="onDiscovered" />
 
           <q-input
@@ -51,7 +73,7 @@
             outlined
             type="number"
             label="Port"
-            hint="Port tiskárny pro přímý tisk (výchozí: 9100)"
+            hint="Přímý tisk: 9100, IPP/CUPS: 631"
           />
 
           <q-input
@@ -106,6 +128,12 @@ withDefaults(
 const emit = defineEmits<{
   (e: 'submit', body: PrinterCreateOrUpdateSchema): void
 }>()
+
+// CUPS / IPP listens on 631, raw printing on 9100
+const onProtocolChange = (protocol: string) => {
+  if (protocol === 'ipp' && form.value.port === 9100) form.value.port = 631
+  if (protocol === 'raw' && form.value.port === 631) form.value.port = 9100
+}
 
 const onDiscovered = (ip: string, port: number) => {
   form.value.ip = ip

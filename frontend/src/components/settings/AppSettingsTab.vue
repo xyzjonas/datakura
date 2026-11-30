@@ -1,9 +1,7 @@
 <template>
   <div>
     <h1 class="mb-2">PŘIZPŮSOBENÍ APLIKACE</h1>
-    <p class="mb-5 text-muted max-w-3xl">
-      Nastavení ovládání aplikace pro aktuálního uživatele a výchozí tiskárny pro tisk dokladů.
-    </p>
+    <p class="mb-5 text-muted max-w-3xl">Nastavení ovládání aplikace pro aktuálního uživatele.</p>
 
     <div class="flex flex-col gap-10">
       <section>
@@ -65,16 +63,6 @@
         <h2 class="text-lg font-semibold uppercase mb-3">Logo firmy</h2>
         <CompanyLogoSetting />
       </section>
-
-      <section>
-        <h2 class="text-lg font-semibold uppercase mb-3">Výchozí tiskárna čárových kódů</h2>
-        <DefaultPrinterSetting printer-type="zebra" />
-      </section>
-
-      <section>
-        <h2 class="text-lg font-semibold uppercase mb-3">Výchozí tiskárna dokumentů</h2>
-        <DefaultPrinterSetting printer-type="document" />
-      </section>
     </div>
   </div>
 </template>
@@ -82,7 +70,6 @@
 <script setup lang="ts">
 import CompanyLogoSetting from '@/components/settings/CompanyLogoSetting.vue'
 import CodeSequenceSetting from '@/components/settings/CodeSequenceSetting.vue'
-import DefaultPrinterSetting from '@/components/settings/printers/DefaultPrinterSetting.vue'
 import MinimumItemValueSetting from '@/components/settings/MinimumItemValueSetting.vue'
 import MinimumProfitSetting from '@/components/settings/MinimumProfitSetting.vue'
 import SellingPriceCoefficientSetting from '@/components/settings/SellingPriceCoefficientSetting.vue'

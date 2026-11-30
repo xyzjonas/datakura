@@ -1,5 +1,5 @@
 <template>
-  <q-card flat bordered class="rounded-md mb-5">
+  <q-card flat bordered class="rounded-md">
     <div class="p-4 flex flex-col gap-3">
       <p class="text-sm text-muted max-w-3xl">
         Dostupnost nastavených tiskáren se na pozadí pravidelně ověřuje (spojení s tiskárnou). Stav

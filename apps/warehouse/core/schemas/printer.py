@@ -10,6 +10,7 @@ from .base import BaseResponse, Response
 from .base import BaseSchema
 
 PrinterTypeLiteral = Literal["zebra", "document"]
+DocumentProtocolLiteral = Literal["raw", "ipp"]
 PrinterStatusLiteral = Literal["unknown", "online", "offline"]
 
 
@@ -28,9 +29,9 @@ class DocumentOptions(BaseModel):
 
     copies: int = Field(default=1, ge=1, le=100)
     duplex: bool = False
-    # Wrap the PDF into a PJL job header so `copies` / `duplex` are applied by the
-    # printer. Needs a PJL capable device, hence off by default (copies are then sent
-    # as repeated jobs and duplex is ignored).
+    # Raw protocol only: wrap the PDF into a PJL job header so `copies` / `duplex` are
+    # applied by the printer. Needs a PJL capable device, hence off by default (copies
+    # are then sent as repeated jobs and duplex is ignored). IPP does both natively.
     pjl: bool = False
 
 
@@ -59,6 +60,8 @@ class PrinterSchema(BaseSchema):
     port: int = 9100
     dpi: int | None = None
     printer_type: PrinterTypeLiteral = "zebra"
+    protocol: DocumentProtocolLiteral = "raw"
+    queue: str = ""
     defaults: PrintOptionsSchema = PrintOptionsSchema()
     status: PrinterStatusLiteral = "unknown"
     status_checked_at: datetime | None = None
@@ -76,6 +79,9 @@ class PrinterCreateOrUpdateSchema(Schema):
     port: int = Field(default=9100, ge=1, le=65535)
     dpi: int | None = None
     printer_type: PrinterTypeLiteral = "zebra"
+    # document printers only
+    protocol: DocumentProtocolLiteral = "raw"
+    queue: str = Field(default="", max_length=255)
     defaults: PrintOptionsSchema = PrintOptionsSchema()
 
 

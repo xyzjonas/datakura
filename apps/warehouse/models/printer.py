@@ -15,6 +15,11 @@ class PrinterType(models.TextChoices):
     DOCUMENT = "document", "Document printer (PDF over TCP)"
 
 
+class DocumentProtocol(models.TextChoices):
+    RAW = "raw", "Raw socket (JetDirect, 9100)"
+    IPP = "ipp", "IPP (CUPS, 631)"
+
+
 class PrinterStatus(models.TextChoices):
     UNKNOWN = "unknown", "Unknown"
     ONLINE = "online", "Online"
@@ -30,6 +35,12 @@ class Printer(BaseModel):
     printer_type = models.CharField(
         max_length=10, choices=PrinterType.choices, default=PrinterType.ZEBRA
     )
+    # Document printers only: how the PDF gets there. `queue` is the IPP resource path,
+    # e.g. "printers/office" for a CUPS queue.
+    protocol = models.CharField(
+        max_length=10, choices=DocumentProtocol.choices, default=DocumentProtocol.RAW
+    )
+    queue = models.CharField(max_length=255, blank=True, default="")
     # Pre-configured printing options (see PrintOptionsSchema), a job may override them
     defaults = models.JSONField(default=dict, blank=True)
     # Maintained by the periodic availability check / manual ping

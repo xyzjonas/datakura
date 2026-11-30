@@ -236,6 +236,8 @@ def printer_orm_to_schema(printer: Printer) -> PrinterSchema:
         port=printer.port,
         dpi=printer.dpi,
         printer_type=printer.printer_type,  # type: ignore[arg-type]
+        protocol=printer.protocol,  # type: ignore[arg-type]
+        queue=printer.queue,
         defaults=PrintOptionsSchema(**(printer.defaults or {})),
         status=printer.status,  # type: ignore[arg-type]
         status_checked_at=printer.status_checked_at,

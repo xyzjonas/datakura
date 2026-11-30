@@ -119,6 +119,38 @@ def test_create_document_printer_with_defaults(db, client) -> None:
     assert Printer.objects.get(code="OFFICE").defaults == {"copies": 2, "duplex": True}
 
 
+def test_create_ipp_document_printer(db, client) -> None:
+    res = client.post(
+        "/",
+        json={
+            "code": "CUPS",
+            "ip": "10.0.0.9",
+            "port": 631,
+            "printer_type": "document",
+            "protocol": "ipp",
+            "queue": " printers/office ",
+        },
+    )
+
+    assert res.status_code == 200, res.json()
+    assert res.json()["data"]["protocol"] == "ipp"
+    assert Printer.objects.get(code="CUPS").queue == "printers/office"
+
+
+def test_zebra_printer_ignores_protocol_and_queue(db, client) -> None:
+    client.post("/", json={"code": "ZZ", "protocol": "ipp", "queue": "printers/x"})
+
+    printer = Printer.objects.get(code="ZZ")
+    assert (printer.protocol, printer.queue) == ("raw", "")
+
+
+def test_invalid_protocol_rejected(db, client) -> None:
+    res = client.post(
+        "/", json={"code": "X", "printer_type": "document", "protocol": "lpd"}
+    )
+    assert res.status_code == 422
+
+
 def test_create_printer_defaults_to_zebra_with_unknown_status(db, client) -> None:
     res = client.post("/", json={"code": "Z"})
 

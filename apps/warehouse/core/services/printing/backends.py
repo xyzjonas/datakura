@@ -16,8 +16,9 @@ from typing import Any, ClassVar, Protocol
 from pydantic import BaseModel
 
 from apps.warehouse.core import zebra_printer
+from apps.warehouse.core.services.printing import ipp
 from apps.warehouse.core.schemas.printer import DocumentOptions, ZebraOptions
-from apps.warehouse.models.printer import Printer, PrinterType
+from apps.warehouse.models.printer import DocumentProtocol, Printer, PrinterType
 
 PING_TIMEOUT = 3
 
@@ -93,7 +94,7 @@ class ZebraBackend:
 
 
 class DocumentBackend:
-    """Regular network printer: PDF sent to the raw (JetDirect, usually 9100) port"""
+    """Regular network printer: PDF sent over IPP (CUPS) or to the raw (9100) port"""
 
     options_model = DocumentOptions
     job_type = DocumentJob
@@ -104,6 +105,17 @@ class DocumentBackend:
         if not job.content:
             raise ValueError("Document cannot be empty")
         ip = _require_ip(printer)
+        if printer.protocol == DocumentProtocol.IPP:
+            ipp.print_job(
+                ip,
+                printer.port,
+                printer.queue,
+                job.content,
+                job_name=job.name,
+                copies=options.copies,
+                duplex=options.duplex,
+            )
+            return
         if options.pjl:
             payload = self._pjl_wrap(job.content, options)
             copies = 1  # the header makes the printer do the copies
