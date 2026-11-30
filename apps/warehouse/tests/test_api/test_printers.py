@@ -32,6 +32,23 @@ def test_get_printers_with_search(db, client) -> None:
     assert data[0]["code"] == "ZEBRA-01"
 
 
+@pytest.mark.parametrize(
+    ("printer_type", "expected"),
+    [("zebra", ["Z"]), ("document", ["D"]), (None, ["D", "Z"])],
+)
+def test_get_printers_filtered_by_type(db, client, printer_type, expected) -> None:
+    PrinterFactory(code="Z")
+    DocumentPrinterFactory(code="D")
+
+    res = client.get("/" if printer_type is None else f"/?printer_type={printer_type}")
+
+    assert [p["code"] for p in res.json()["data"]] == expected
+
+
+def test_get_printers_unknown_type_rejected(db, client) -> None:
+    assert client.get("/?printer_type=plotter").status_code == 422
+
+
 def test_create_printer(db, client) -> None:
     res = client.post(
         "/",

@@ -8,6 +8,20 @@
         </div>
 
         <q-form class="flex flex-col gap-3" @submit="onSubmit">
+          <q-btn-toggle
+            v-model="form.printer_type"
+            unelevated
+            spread
+            no-caps
+            toggle-color="primary"
+            :options="[
+              { label: 'Štítková (Zebra, ZPL)', value: 'zebra' },
+              { label: 'Dokumentová (PDF)', value: 'document' },
+            ]"
+          />
+
+          <PrinterDiscovery @select="onDiscovered" />
+
           <q-input
             v-model.trim="form.code"
             outlined
@@ -37,7 +51,7 @@
             outlined
             type="number"
             label="Port"
-            hint="Port tiskárny pro připojení ZPL (výchozí: 9100)"
+            hint="Port tiskárny pro přímý tisk (výchozí: 9100)"
           />
 
           <q-input
@@ -47,6 +61,9 @@
             label="DPI"
             hint="Základní rozlišení tisku v bodech na palec"
           />
+
+          <div class="mt-2 text-sm uppercase font-semibold">Výchozí nastavení tisku</div>
+          <PrintOptionsFields v-model="form.defaults" :printer-type="form.printer_type" />
 
           <div class="mt-2 flex justify-end">
             <q-btn
@@ -67,6 +84,8 @@
 <script setup lang="ts">
 import type { PrinterCreateOrUpdateSchema } from '@/client'
 import { rules } from '@/utils/rules'
+import PrintOptionsFields from './PrintOptionsFields.vue'
+import PrinterDiscovery from './PrinterDiscovery.vue'
 
 const showDialog = defineModel<boolean>('show', { default: false })
 const form = defineModel<PrinterCreateOrUpdateSchema>({ required: true })
@@ -88,11 +107,24 @@ const emit = defineEmits<{
   (e: 'submit', body: PrinterCreateOrUpdateSchema): void
 }>()
 
+const onDiscovered = (ip: string, port: number) => {
+  form.value.ip = ip
+  form.value.port = port
+  if (!form.value.code) form.value.code = ip
+}
+
 const onSubmit = () => {
   emit('submit', {
     ...form.value,
     code: form.value.code.trim(),
     description: form.value.description?.trim() || null,
+    // a cleared number input yields '' - the API wants it unset
+    defaults: Object.fromEntries(
+      Object.entries(form.value.defaults ?? {}).map(([key, value]) => [
+        key,
+        (value as unknown) === '' ? null : value,
+      ]),
+    ),
   })
 }
 </script>

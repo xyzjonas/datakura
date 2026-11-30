@@ -11,7 +11,7 @@ const mocks = vi.hoisted(() => ({
   whoami: vi.fn(),
   user: {
     value: {
-      default_printer: {
+      default_barcode_printer: {
         code: 'ZEBRA-01',
       },
     },
@@ -46,7 +46,7 @@ describe('PrintersTable', () => {
     mocks.deletePrinter.mockReset()
     mocks.whoami.mockReset()
     mocks.user.value = {
-      default_printer: {
+      default_barcode_printer: {
         code: 'ZEBRA-01',
       },
     }

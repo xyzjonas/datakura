@@ -34,6 +34,10 @@
               label: 'Stáhnout PDF',
               onClick: openPdf,
             },
+            {
+              label: 'Vytisknout',
+              onClick: printPdf,
+            },
           ]"
         />
       </div>
@@ -239,6 +243,7 @@ import InvoiceUpsertDialog from '@/components/order/InvoiceUpsertDialog.vue'
 import OutboundOrderStateBadge from '@/components/order/OutboundOrderStateBadge.vue'
 import AuditLogDialog from '@/components/warehouse/AuditLogDialog.vue'
 import PrintDropdownButton from '@/components/PrintDropdownButton.vue'
+import { usePrint } from '@/composables/use-print'
 import { useApi } from '@/composables/use-api'
 import { useAppRouter } from '@/composables/use-app-router'
 import { useQuasar } from 'quasar'
@@ -279,6 +284,7 @@ const invoiceForm = ref<InvoiceStoreSchema>({
 const { onResponse } = useApi()
 const { goToInvoice, goToOrderIn, goToOrderOut } = useAppRouter()
 const $q = useQuasar()
+const { printDocument } = usePrint()
 
 const toInvoiceForm = (currentInvoice?: InvoiceDetailModel): InvoiceStoreSchema => ({
   code: currentInvoice?.code ?? '',
@@ -442,10 +448,23 @@ const markAsPaid = async () => {
   }
 }
 
-const openPdf = async () => {
-  const response = await warehouseApiRoutesInvoicesGetInvoicePdf({
+const fetchPdf = () =>
+  warehouseApiRoutesInvoicesGetInvoicePdf({
     path: { invoice_code: invoice.value?.code ?? props.code },
   })
+
+const printPdf = async () => {
+  const response = await fetchPdf()
+  if (!response.error) {
+    await printDocument(
+      response.data as unknown as Blob,
+      `${invoice.value?.code ?? props.code}.pdf`,
+    )
+  }
+}
+
+const openPdf = async () => {
+  const response = await fetchPdf()
   if (!response.error) {
     const blobUrl = URL.createObjectURL(response.data as unknown as Blob)
     window.open(blobUrl, '_blank')

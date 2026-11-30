@@ -34,8 +34,12 @@ def _clean_defaults(params: PrinterCreateOrUpdateSchema) -> dict:
 
 class PrintersService:
     @staticmethod
-    def get_printers(search_term: str | None = None) -> QuerySet[Printer]:
+    def get_printers(
+        search_term: str | None = None, printer_type: str | None = None
+    ) -> QuerySet[Printer]:
         qs = Printer.objects.all()
+        if printer_type:
+            qs = qs.filter(printer_type=printer_type)
         if search_term:
             qs = qs.filter(
                 Q(code__icontains=search_term) | Q(description__icontains=search_term)

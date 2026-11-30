@@ -15,6 +15,7 @@ from apps.warehouse.core.schemas.printer import (
     PrintBarcodeRequestSchema,
     PrintBarcodeResponse,
     PrinterCreateOrUpdateSchema,
+    PrinterTypeLiteral,
     PrintersSettingsResponse,
     PrintersSettingsSchema,
     PrintJobStatusResponse,
@@ -31,11 +32,15 @@ routes = Router(tags=["printers"])
 
 
 @routes.get("", response={200: GetPrintersResponse})
-def get_printers(request: HttpRequest, search_term: str | None = None):
+def get_printers(
+    request: HttpRequest,
+    search_term: str | None = None,
+    printer_type: PrinterTypeLiteral | None = None,
+):
     return GetPrintersResponse(
         data=[
             printer_orm_to_schema(printer)
-            for printer in printers_service.get_printers(search_term)
+            for printer in printers_service.get_printers(search_term, printer_type)
         ]
     )
 

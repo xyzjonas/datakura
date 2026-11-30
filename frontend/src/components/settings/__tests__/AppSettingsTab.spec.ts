@@ -11,7 +11,7 @@ const mocks = vi.hoisted(() => ({
   user: {
     value: {
       username: 'john',
-      default_printer: {
+      default_barcode_printer: {
         code: 'ZEBRA-01',
         description: 'Front desk printer',
         created: '2026-04-01T10:00:00Z',
@@ -79,7 +79,7 @@ describe('AppSettingsTab', () => {
     mocks.whoami.mockReset()
     mocks.user.value = {
       username: 'john',
-      default_printer: {
+      default_barcode_printer: {
         code: 'ZEBRA-01',
         description: 'Front desk printer',
         created: '2026-04-01T10:00:00Z',
@@ -134,7 +134,7 @@ describe('AppSettingsTab', () => {
     await flushPromises()
 
     expect(mocks.setDefaultPrinter).toHaveBeenCalledWith({
-      body: { printer_code: 'PACK-01' },
+      body: { printer_code: 'PACK-01', printer_type: 'zebra' },
     })
     expect(mocks.whoami).toHaveBeenCalled()
     expect(mocks.notify).toHaveBeenCalledWith(expect.objectContaining({ type: 'positive' }))
@@ -176,7 +176,7 @@ describe('AppSettingsTab', () => {
     await flushPromises()
 
     expect(mocks.setDefaultPrinter).toHaveBeenCalledWith({
-      body: { printer_code: null },
+      body: { printer_code: null, printer_type: 'zebra' },
     })
     expect(mocks.whoami).toHaveBeenCalled()
     expect(mocks.notify).toHaveBeenCalledWith(expect.objectContaining({ type: 'positive' }))
