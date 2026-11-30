@@ -1,14 +1,39 @@
 <template>
   <div class="flex flex-1 gap-5">
-    <div class="flex-1 h-fit min-w-xs">
-      <h1 class="text-lg">NASTAVENÍ</h1>
-      <p class="flex gap-1 items-center text-muted text-xs">
-        verze aplikace <strong>{{ APP_VERSION }}</strong>
-        <q-btn flat dense icon="help" size="xs" @click="showWhatsNewDialog = !showWhatsNewDialog">
-          <q-tooltip :offset="[0, 10]">Zobrazit celý CHANGELOG</q-tooltip>
+    <div
+      class="h-fit shrink-0 transition-all duration-200"
+      :class="collapsed ? 'w-14' : 'w-72'"
+      data-testid="settings-nav"
+    >
+      <div class="flex items-start gap-1" :class="collapsed ? 'justify-center' : 'justify-between'">
+        <div v-if="!collapsed" class="min-w-0">
+          <h1 class="text-lg">NASTAVENÍ</h1>
+          <p class="flex gap-1 items-center text-muted text-xs">
+            verze aplikace <strong>{{ APP_VERSION }}</strong>
+            <q-btn
+              flat
+              dense
+              icon="help"
+              size="xs"
+              @click="showWhatsNewDialog = !showWhatsNewDialog"
+            >
+              <q-tooltip :offset="[0, 10]">Zobrazit celý CHANGELOG</q-tooltip>
+            </q-btn>
+          </p>
+        </div>
+        <q-btn
+          flat
+          dense
+          round
+          size="sm"
+          :icon="collapsed ? 'chevron_right' : 'chevron_left'"
+          data-testid="settings-nav-toggle"
+          @click="collapsed = !collapsed"
+        >
+          <q-tooltip :offset="[0, 10]">{{ collapsed ? 'Rozbalit panel' : 'Sbalit panel' }}</q-tooltip>
         </q-btn>
-      </p>
-      <q-list class="flex flex-col gap-1">
+      </div>
+      <q-list class="flex flex-col gap-1 mt-2">
         <q-item
           v-for="item in items"
           :key="item.key"
@@ -16,18 +41,21 @@
           v-ripple
           :active="item.key === selectedTab"
           active-class="bg-primary text-light"
-          :class="{ 'rounded-md': true }"
+          class="rounded-md"
           dense
           @click="selectedTab = item.key"
         >
           <q-item-section avatar>
             <q-icon :name="item.icon" />
           </q-item-section>
-          <q-item-section> {{ item.label }} </q-item-section>
+          <q-item-section v-if="!collapsed"> {{ item.label }} </q-item-section>
+          <q-tooltip v-if="collapsed" anchor="center right" self="center left" :offset="[10, 0]">
+            {{ item.label }}
+          </q-tooltip>
         </q-item>
       </q-list>
     </div>
-    <div class="flex-[5]">
+    <div class="flex-1 min-w-0">
       <Suspense>
         <component :is="selectedTabComponent" />
         <template #fallback>
@@ -55,6 +83,7 @@ import CurrencySettingsTab from '@/components/settings/CurrencySettingsTab.vue'
 import ProductSettingsTab from '@/components/settings/ProductSettingsTab.vue'
 import DocumentTemplatesSettingsTab from '@/components/settings/DocumentTemplatesSettingsTab.vue'
 import EmailSettingsTab from '@/components/settings/EmailSettingsTab.vue'
+import { useLocalStorage } from '@vueuse/core'
 import { computed, ref, shallowRef, watch, type Component } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuth } from '@/composables/use-auth'
@@ -236,6 +265,7 @@ const items = computed(() =>
 )
 
 const showWhatsNewDialog = ref(false)
+const collapsed = useLocalStorage('settings-nav-collapsed', false)
 </script>
 
 <style lang="scss" scoped></style>
