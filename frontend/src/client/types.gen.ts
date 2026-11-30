@@ -6553,6 +6553,10 @@ export type GlobalSettingsSchema = {
    * Exchange Rates
    */
   exchange_rates: Array<ExchangeRateSchema>
+  /**
+   * Logo Url
+   */
+  logo_url?: string | null
 }
 
 /**
@@ -12302,6 +12306,48 @@ export type WarehouseApiRoutesSettingsUpdateGlobalSettingsResponses = {
 
 export type WarehouseApiRoutesSettingsUpdateGlobalSettingsResponse =
   WarehouseApiRoutesSettingsUpdateGlobalSettingsResponses[keyof WarehouseApiRoutesSettingsUpdateGlobalSettingsResponses]
+
+export type WarehouseApiRoutesSettingsDeleteLogoData = {
+  body?: never
+  path?: never
+  query?: never
+  url: '/api/v1/settings/logo'
+}
+
+export type WarehouseApiRoutesSettingsDeleteLogoResponses = {
+  /**
+   * OK
+   */
+  200: GetGlobalSettingsResponse
+}
+
+export type WarehouseApiRoutesSettingsDeleteLogoResponse =
+  WarehouseApiRoutesSettingsDeleteLogoResponses[keyof WarehouseApiRoutesSettingsDeleteLogoResponses]
+
+export type WarehouseApiRoutesSettingsUploadLogoData = {
+  /**
+   * FileParams
+   */
+  body: {
+    /**
+     * Logo
+     */
+    logo: Blob | File
+  }
+  path?: never
+  query?: never
+  url: '/api/v1/settings/logo'
+}
+
+export type WarehouseApiRoutesSettingsUploadLogoResponses = {
+  /**
+   * OK
+   */
+  200: GetGlobalSettingsResponse
+}
+
+export type WarehouseApiRoutesSettingsUploadLogoResponse =
+  WarehouseApiRoutesSettingsUploadLogoResponses[keyof WarehouseApiRoutesSettingsUploadLogoResponses]
 
 export type WarehouseApiRoutesEmailGetEmailSettingsData = {
   body?: never
