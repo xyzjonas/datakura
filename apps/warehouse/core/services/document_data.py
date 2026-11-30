@@ -7,9 +7,9 @@ which attributes the admin may pick for each block.
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 from enum import StrEnum
 from typing import Any
 
@@ -25,6 +25,7 @@ from apps.warehouse.core.services.outbound_orders import outbound_orders_service
 from apps.warehouse.core.services.warehouse import warehouse_service
 from apps.warehouse.models.customer import ContactPerson, Customer
 from apps.warehouse.models.document_template import DocumentTarget
+from apps.warehouse.models.product import DEFAULT_TAX_RATE, StockProduct
 
 MAX_RECORDS = 50
 RETURNED_SUFFIX = " (vratka)"
@@ -97,6 +98,8 @@ AMOUNT = F("amount", "Množství", Kind.QUANTITY)
 UNIT = F("unit", "MJ")
 UNIT_PRICE = F("unit_price", "Cena / MJ", Kind.MONEY)
 TOTAL_PRICE = F("total_price", "Celkem", Kind.MONEY)
+UNIT_PRICE_WITH_TAX = F("unit_price_with_tax", "Cena s DPH", Kind.MONEY)
+TOTAL_PRICE_WITH_TAX = F("total_price_with_tax", "Cena celkem s DPH", Kind.MONEY)
 ORIGIN = F("origin_country", "Země původu")
 BATCH = F("batch", "Šarže")
 NORM = F("norm", "Norma")
@@ -105,6 +108,7 @@ DELIVERY_CODE = F("delivery_code", "Dodací kód")
 ITEMS_COUNT = F("items_count", "Počet položek", Kind.QUANTITY)
 TOTAL_QUANTITY = F("total_quantity", "Celkové množství", Kind.QUANTITY)
 TOTAL_AMOUNT = F("total_amount", "Celkem", Kind.MONEY)
+TOTAL_AMOUNT_WITH_TAX = F("total_amount_with_tax", "Celkem s DPH", Kind.MONEY)
 
 
 @dataclass(frozen=True)
@@ -223,11 +227,27 @@ def _sum(rows: list[dict[str, Any]], key: str) -> Decimal:
     return sum((_dec(r[key]) for r in rows if r.get(key) is not None), Decimal("0"))
 
 
+def _with_tax(amount: Any, tax_rate: Any) -> Decimal:
+    """Net amount + VAT; a product without a known rate gets the default one."""
+    rate = DEFAULT_TAX_RATE if tax_rate is None else _dec(tax_rate)
+    return (_dec(amount) * (1 + rate / 100)).quantize(Decimal("0.01"), ROUND_HALF_UP)
+
+
+def _tax_rates_by_code(codes: Iterable[str]) -> dict[str, Decimal]:
+    """VAT rate (of the product type) by product code."""
+    return dict(
+        StockProduct.objects.filter(code__in=set(codes)).values_list(
+            "code", "type__tax_rate"
+        )
+    )
+
+
 def _price_item(item: dict[str, Any], *, unit_price: Any, total_price: Any) -> dict:
     """Item row of a priced document; goods taken back are subtracted."""
     returned = bool(item.get("is_returned"))
     product = item["product"]
     sign = -1 if returned else 1
+    signed_total = _dec(total_price) * sign
     return {
         "index": item["index"] + 1 if item.get("index") is not None else None,
         "product_code": product["code"],
@@ -238,7 +258,10 @@ def _price_item(item: dict[str, Any], *, unit_price: Any, total_price: Any) -> d
         "amount": item["amount"],
         "unit": product.get("unit"),
         "unit_price": unit_price,
-        "total_price": _dec(total_price) * sign,
+        "unit_price_with_tax": _with_tax(unit_price, product.get("tax_rate")),
+        "total_price": signed_total,
+        "total_price_with_tax": _with_tax(signed_total, product.get("tax_rate")),
+        "tax_rate": product.get("tax_rate"),
         "origin_country": item.get("required_origin_country")
         or item.get("origin_country"),
         "customer_product_code": item.get("customer_product_code"),
@@ -251,6 +274,10 @@ def _priced_summaries(items: list[dict[str, Any]]) -> dict[str, Any]:
         "items_count": len(items),
         "total_quantity": _sum(items, "amount"),
         "total_amount": _sum(items, "total_price"),
+        "total_amount_with_tax": sum(
+            (_with_tax(i.get("total_price"), i.get("tax_rate")) for i in items),
+            Decimal("0"),
+        ),
     }
 
 
@@ -277,6 +304,7 @@ def _list_invoices(q: str | None) -> list[DocumentRecordSchema]:
 def _build_invoice(code: str) -> DocumentData:
     invoice = invoice_service.get_invoice(code)
     # the invoice's own (possibly hand-corrected) rows - never the orders
+    tax_rates = _tax_rates_by_code(i.product_code for i in invoice.items)
     items = [
         _price_item(
             {
@@ -285,6 +313,7 @@ def _build_invoice(code: str) -> DocumentData:
                     "code": item.product_code,
                     "name": item.product_name,
                     "unit": item.unit,
+                    "tax_rate": tax_rates.get(item.product_code),
                 },
                 "amount": item.amount,
                 "is_returned": item.is_returned,
@@ -395,6 +424,7 @@ def _stock_item(item: Any, position: int, **extra: Any) -> dict[str, Any]:
         "product_code": item.product.code,
         "product_name": item.product.name,
         "norm": item.product.norm.label if item.product.norm else None,
+        "tax_rate": item.product.tax_rate,
         "amount": item.amount,
         "unit": item.unit_of_measure,
         **extra,
@@ -402,11 +432,7 @@ def _stock_item(item: Any, position: int, **extra: Any) -> dict[str, Any]:
 
 
 def _warehouse_summaries(items: list[dict[str, Any]]) -> dict[str, Any]:
-    return {
-        "items_count": len(items),
-        "total_quantity": _sum(items, "amount"),
-        "total_amount": _sum(items, "total_price"),
-    }
+    return _priced_summaries(items)
 
 
 def _parent_customer_codes(order_code: str) -> dict[str, str]:
@@ -456,7 +482,13 @@ def _build_goods_receipt(code: str) -> DocumentData:
             item,
             position,
             unit_price=item.unit_price_at_receipt,
+            unit_price_with_tax=_with_tax(
+                item.unit_price_at_receipt, item.product.tax_rate
+            ),
             total_price=item.unit_price_at_receipt * item.amount,
+            total_price_with_tax=_with_tax(
+                item.unit_price_at_receipt * item.amount, item.product.tax_rate
+            ),
             batch=item.batch_barcode,
             origin_country=item.origin_country,
         )
@@ -492,11 +524,18 @@ _PRICED_ITEMS = [
     AMOUNT,
     UNIT,
     UNIT_PRICE,
+    UNIT_PRICE_WITH_TAX,
     TOTAL_PRICE,
+    TOTAL_PRICE_WITH_TAX,
     ORIGIN,
     F("note", "Poznámka"),
 ]
-_PRICED_SUMMARIES = [TOTAL_AMOUNT, ITEMS_COUNT, TOTAL_QUANTITY]
+_PRICED_SUMMARIES = [
+    TOTAL_AMOUNT,
+    TOTAL_AMOUNT_WITH_TAX,
+    ITEMS_COUNT,
+    TOTAL_QUANTITY,
+]
 _OUTBOUND_HEADER = [
     F("external_code", "Externí kód"),
     F("state", "Stav"),
@@ -602,11 +641,13 @@ SPECS: dict[DocumentTarget, DocumentSpec] = {
             AMOUNT,
             UNIT,
             UNIT_PRICE,
+            UNIT_PRICE_WITH_TAX,
             TOTAL_PRICE,
+            TOTAL_PRICE_WITH_TAX,
             BATCH,
             ORIGIN,
         ],
-        summaries=[TOTAL_AMOUNT, ITEMS_COUNT, TOTAL_QUANTITY],
+        summaries=[TOTAL_AMOUNT, TOTAL_AMOUNT_WITH_TAX, ITEMS_COUNT, TOTAL_QUANTITY],
         list_records=_list_goods_receipts,
         build=_build_goods_receipt,
     ),

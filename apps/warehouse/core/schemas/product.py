@@ -99,6 +99,8 @@ class ProductSchema(BaseSchema):
     type: str
     # derived from the product type - such products are never picked
     non_physical: bool = False
+    # derived from the product type (VAT, %)
+    tax_rate: float = 21.0
     unit: str
     group: str | None = None
     unit_weight: float

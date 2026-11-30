@@ -28,6 +28,7 @@ class ProductTypeFactory(DjangoModelFactory):
     name = FuzzyChoice(
         ["Raw Material", "Finished Good", "Component", "Consumable", "Tool"]
     )
+    tax_rate = Decimal("21")
 
 
 class ProductGroupFactory(DjangoModelFactory):
