@@ -30,7 +30,9 @@
           data-testid="settings-nav-toggle"
           @click="collapsed = !collapsed"
         >
-          <q-tooltip :offset="[0, 10]">{{ collapsed ? 'Rozbalit panel' : 'Sbalit panel' }}</q-tooltip>
+          <q-tooltip :offset="[0, 10]">{{
+            collapsed ? 'Rozbalit panel' : 'Sbalit panel'
+          }}</q-tooltip>
         </q-btn>
       </div>
       <q-list class="flex flex-col gap-1 mt-2">
@@ -46,7 +48,7 @@
           @click="selectedTab = item.key"
         >
           <q-item-section avatar>
-            <q-icon :name="item.icon" />
+            <q-icon :name="item.icon" :class="collapsed ? 'm-0' : 'mr-3'" />
           </q-item-section>
           <q-item-section v-if="!collapsed"> {{ item.label }} </q-item-section>
           <q-tooltip v-if="collapsed" anchor="center right" self="center left" :offset="[10, 0]">
@@ -268,4 +270,9 @@ const showWhatsNewDialog = ref(false)
 const collapsed = useLocalStorage('settings-nav-collapsed', false)
 </script>
 
-<style lang="scss" scoped></style>
+<style lang="scss" scoped>
+:deep(.q-item__section--avatar) {
+  min-width: 0 !important;
+  padding-right: 0;
+}
+</style>
