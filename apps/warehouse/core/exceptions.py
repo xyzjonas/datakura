@@ -29,6 +29,7 @@ class ErrorCode(enum.Enum):
     EMAIL_SEND_FAILED = ("EMAIL_0002", "Email could not be sent")
 
     INVALID_DOCUMENT_LAYOUT = ("TEMPLATE_0001", "Invalid document layout")
+    INVALID_LABEL_LAYOUT = ("TEMPLATE_0003", "Invalid label layout")
     INVALID_TEMPLATE_ARCHIVE = ("TEMPLATE_0002", "Invalid document templates archive")
 
     @property
@@ -114,6 +115,13 @@ class InvalidDocumentLayoutError(ApiBaseException):
     """A document layout refers to unknown / duplicated / too many attributes."""
 
     code = ErrorCode.INVALID_DOCUMENT_LAYOUT
+    http_status = 422
+
+
+class InvalidLabelLayoutError(ApiBaseException):
+    """A label layout refers to unknown attributes or uses an option not allowed on its line."""
+
+    code = ErrorCode.INVALID_LABEL_LAYOUT
     http_status = 422
 
 
