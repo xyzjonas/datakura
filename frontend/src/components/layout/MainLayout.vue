@@ -1,7 +1,8 @@
 <template>
   <q-layout view="lhh Lpr fff">
     <q-header v-if="!noLayout && !isLoading">
-      <q-toolbar class="flex gap-5 p-3 items-center">
+      <MobileHeader v-if="scannerMode" />
+      <q-toolbar v-else class="flex gap-5 p-3 items-center">
         <SearchInput v-model="search" class="w-[512px]" />
         <div class="ml-auto flex items-center gap-10">
           <LoginInfo />
@@ -11,10 +12,12 @@
     </q-header>
 
     <q-drawer
-      v-model="isOpened"
+      v-model="drawerOpened"
       v-if="!noLayout && !isLoading"
       side="left"
-      persistent
+      :persistent="!scannerMode"
+      :overlay="scannerMode"
+      :width="scannerMode ? 280 : 300"
       class="text-white p-1 bg-dark-8"
     >
       <div class="flex flex-col h-full">
@@ -47,8 +50,11 @@
                 },
               ]"
             />
-            <q-item-label header class="text-gray-4">Nákup / Prodej</q-item-label>
+            <q-item-label v-if="!scannerMode" header class="text-gray-4"
+              >Nákup / Prodej</q-item-label
+            >
             <MenuList
+              v-if="!scannerMode"
               :items="[
                 {
                   label: 'Nabídky',
@@ -91,6 +97,11 @@
                   routeName: 'warehouses',
                 },
                 {
+                  label: 'Přesun zboží',
+                  icon: 'sym_o_swap_horiz',
+                  routeName: 'warehouseTransfer',
+                },
+                {
                   label: 'Příjemky',
                   icon: 'sym_o_input',
                   routeName: 'warehouseInboundOrders',
@@ -115,8 +126,9 @@
                 },
               ]"
             />
-            <q-item-label header class="text-gray-4">Výroba</q-item-label>
+            <q-item-label v-if="!scannerMode" header class="text-gray-4">Výroba</q-item-label>
             <MenuList
+              v-if="!scannerMode"
               :items="[
                 {
                   label: 'Výrobní požadavky',
@@ -126,8 +138,9 @@
                 },
               ]"
             />
-            <q-item-label header class="text-gray-4">Zákazník</q-item-label>
+            <q-item-label v-if="!scannerMode" header class="text-gray-4">Zákazník</q-item-label>
             <MenuList
+              v-if="!scannerMode"
               :items="[
                 {
                   label: 'Zákazníci',
@@ -163,7 +176,11 @@
         <q-spinner size="86px" :thickness="2" color="primary"></q-spinner>
         <span class="text-primary text-xl mt-5">Načítám</span>
       </q-page>
-      <q-page padding class="flex gap-2 flex-nowrap" v-else>
+      <q-page
+        v-else
+        :padding="!scannerMode"
+        :class="['flex gap-2 flex-nowrap', { 'p-2 max-w-full overflow-x-hidden': scannerMode }]"
+      >
         <slot></slot>
       </q-page>
     </q-page-container>
@@ -171,9 +188,10 @@
 </template>
 
 <script setup lang="ts">
+import { useAppSettings } from '@/composables/use-app-settings'
 import { useDrawer } from '@/composables/use-drawer'
 import { useGlobalLoading } from '@/composables/use-global-loading'
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import AppLogo from '../AppLogo.vue'
 import MenuList from '../MenuList.vue'
@@ -181,12 +199,24 @@ import SearchInput from '../SearchInput.vue'
 import BackToTopFab from './BackToTopFab.vue'
 import DrawerSelfCustomerCard from './DrawerSelfCustomerCard.vue'
 import LoginInfo from './LoginInfo.vue'
+import MobileHeader from './MobileHeader.vue'
 import ToggleDrawerButton from './ToggleDrawerButton.vue'
 
 const search = ref('')
-const { isOpened } = useDrawer()
+const { isOpened, mobileOpened } = useDrawer()
+const { scannerMode } = useAppSettings()
+
+// scanner layout: the drawer is an overlay that is not remembered between visits
+const drawerOpened = computed({
+  get: () => (scannerMode.value ? mobileOpened.value : isOpened.value),
+  set: (value: boolean) => {
+    if (scannerMode.value) mobileOpened.value = value
+    else isOpened.value = value
+  },
+})
 
 const { currentRoute } = useRouter()
+watch(currentRoute, () => (mobileOpened.value = false))
 const noLayout = computed(() => currentRoute.value.meta.disableLayout === true)
 
 const { isLoading } = useGlobalLoading()

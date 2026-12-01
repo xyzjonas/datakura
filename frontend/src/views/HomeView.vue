@@ -1,5 +1,6 @@
 <template>
-  <div class="flex-1 flex flex-col gap-5">
+  <MobileHome v-if="scannerMode" />
+  <div v-else class="flex-1 flex flex-col gap-5">
     <ForegroundPanel no-padding class="overflow-hidden">
       <div
         class="relative grid gap-6 overflow-hidden px-6 py-6 lg:grid-cols-[minmax(0,1.7fr)_minmax(18rem,0.9fr)]"
@@ -71,14 +72,17 @@
 
 <script setup lang="ts">
 import ForegroundPanel from '@/components/ForegroundPanel.vue'
+import MobileHome from '@/components/mobile/MobileHome.vue'
 import MovementDialog from '@/components/movement/MovementDialog.vue'
 import ActiveOrdersWidget from '@/components/widgets/ActiveOrdersWidget.vue'
 import ActiveWarehouseOrdersWidget from '@/components/widgets/ActiveWarehouseOrdersWidget.vue'
 import RecentActivityWidget from '@/components/widgets/RecentActivityWidget.vue'
 import RecentStockMovementsWidget from '@/components/widgets/RecentStockMovementsWidget.vue'
 import WarehouseValueWidget from '@/components/widgets/WarehouseValueWidget.vue'
+import { useAppSettings } from '@/composables/use-app-settings'
 import { ref } from 'vue'
 
+const { scannerMode } = useAppSettings()
 const movementDialogOpen = ref(false)
 </script>
 

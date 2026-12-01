@@ -1,0 +1,46 @@
+<template>
+  <div class="flex-1 min-w-0 flex flex-col gap-3" data-test="mobile-home">
+    <router-link
+      v-for="tile in tiles"
+      :key="tile.routeName"
+      :to="{ name: tile.routeName }"
+      class="flex items-center gap-4 rounded p-4 min-h-20 no-underline text-white active:opacity-80"
+      :class="tile.color"
+      data-test="mobile-home-tile"
+    >
+      <q-icon :name="tile.icon" size="40px" class="flex-none" />
+      <span class="text-xl font-bold min-w-0 truncate">{{ tile.label }}</span>
+      <q-icon name="sym_o_chevron_right" size="32px" class="ml-auto flex-none" />
+    </router-link>
+  </div>
+</template>
+
+<script setup lang="ts">
+/** Landing page of the scanner layout: the three daily chores one tap away. */
+const tiles = [
+  {
+    label: 'Výdejky',
+    routeName: 'warehouseOutboundOrders',
+    icon: 'sym_o_output',
+    color: 'bg-primary',
+  },
+  {
+    label: 'Příjemky',
+    routeName: 'warehouseInboundOrders',
+    icon: 'sym_o_input',
+    color: 'bg-secondary',
+  },
+  {
+    label: 'Přesun zboží',
+    routeName: 'warehouseTransfer',
+    icon: 'sym_o_swap_horiz',
+    color: 'bg-accent',
+  },
+  {
+    label: 'Skladová místa',
+    routeName: 'warehouses',
+    icon: 'sym_o_location_on',
+    color: 'bg-gray-7',
+  },
+]
+</script>

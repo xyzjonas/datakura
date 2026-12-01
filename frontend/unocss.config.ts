@@ -10,6 +10,8 @@ export default defineConfig({
     'text-muted': 'light:text-gray-6 dark:text-gray-3',
     'bg-muted': 'light:bg-gray-2 dark:bg-dark-1',
     h1: 'text-primary text-2xl md:text-4xl',
+    // handheld scanner (Zebra TC72/TC73) - big, easy to hit buttons
+    'touch-btn': '!min-h-14 !text-base !font-semibold w-full',
   },
   presets: [
     // Tailwind-like utility classes, replacement for Bootstrap's utility classes.

@@ -1,5 +1,18 @@
 <template>
-  <div class="flex-1">
+  <MobileWarehouseOrderList
+    v-if="scannerMode"
+    v-model:page="page"
+    v-model:search="search"
+    v-model:hide-manufacturing="hideManufacturing"
+    kind="inbound"
+    title="Příjemky"
+    search-placeholder="Vyhledat příjemku"
+    empty-label="Žádné příjemky nenalezeny"
+    :orders="orders"
+    :loading="loading"
+    :pages="pages"
+  />
+  <div v-else class="flex-1">
     <div class="mb-2 flex justify-between items-center">
       <div>
         <h1>Příjemky</h1>
@@ -106,12 +119,15 @@ import InboundWarehouseOrderGridCard from '@/components/putaway/InboundWarehouse
 import InboundWarehouseOrderStateBadge from '@/components/putaway/InboundWarehouseOrderStateBadge.vue'
 import SearchInput from '@/components/SearchInput.vue'
 import HideManufacturingToggle from '@/components/warehouse/HideManufacturingToggle.vue'
+import MobileWarehouseOrderList from '@/components/mobile/MobileWarehouseOrderList.vue'
 import { useQueryProducts } from '@/composables/query/use-products-query'
+import { useAppSettings } from '@/composables/use-app-settings'
 import { type QTableColumn, type QTableProps } from 'quasar'
-import { onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 
 const { page, pageSize, search, hideManufacturing } = useQueryProducts()
+const { scannerMode } = useAppSettings()
 
 const pagination = ref<NonNullable<QTableProps['pagination']>>({
   rowsPerPage: pageSize.value,
@@ -167,7 +183,18 @@ watch(currentRoute, () => {
   }
 })
 
-watch([search, hideManufacturing], fetchOrders)
+const pages = computed(() =>
+  Math.max(1, Math.ceil(Number(pagination.value.rowsNumber ?? 0) / pageSize.value)),
+)
+
+watch([search, hideManufacturing], () => {
+  // a new search starts on the first page (the route watcher above then refetches)
+  if (scannerMode.value && page.value !== 1) {
+    page.value = 1
+    return
+  }
+  fetchOrders()
+})
 
 const columns: QTableColumn[] = [
   {
