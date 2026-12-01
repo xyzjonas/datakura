@@ -55,20 +55,20 @@ class IdempotencyKeyMiddleware:
                 422, f"{IDEMPOTENCY_HEADER} was already used for another request"
             )
         if begin.outcome is Outcome.IN_PROGRESS:
-            response = _error(409, "The original request is still being processed")
-            response[IN_PROGRESS_HEADER] = "1"
-            response["Retry-After"] = "2"
-            return response
+            in_progress = _error(409, "The original request is still being processed")
+            in_progress[IN_PROGRESS_HEADER] = "1"
+            in_progress["Retry-After"] = "2"
+            return in_progress
         if begin.outcome is Outcome.REPLAY:
             record = begin.record
             assert record is not None and record.status_code is not None
-            response = HttpResponse(
+            replayed = HttpResponse(
                 bytes(record.body),
                 status=record.status_code,
                 content_type=record.content_type or None,
             )
-            response[REPLAYED_HEADER] = "true"
-            return response
+            replayed[REPLAYED_HEADER] = "true"
+            return replayed
 
         record = begin.record
         assert record is not None

@@ -23,6 +23,7 @@ from apps.warehouse.models.orders import (
 )
 from apps.warehouse.models.packaging import PackageType
 from apps.warehouse.models.document_template import DocumentTemplate
+from apps.warehouse.models.idempotency import IdempotencyRecord
 from apps.warehouse.models.label_template import LabelTemplate
 from apps.warehouse.models.printer import Printer, UserAppSettings
 from apps.warehouse.models.settings import GlobalSettings
@@ -243,3 +244,19 @@ class StockProductAdmin(admin.ModelAdmin):
             "admin/warehouse/stockproduct/import_csv.html",
             context,
         )
+
+
+@admin.register(IdempotencyRecord)
+class IdempotencyRecordAdmin(admin.ModelAdmin):
+    """Read-only: outcomes of writes replayed by the client's offline write queue"""
+
+    list_display = ("created", "user", "method", "path", "status_code")
+    list_filter = ("method", "status_code")
+    search_fields = ("key", "path")
+    readonly_fields = [f.name for f in IdempotencyRecord._meta.fields]
+
+    def has_add_permission(self, request: HttpRequest) -> bool:
+        return False
+
+    def has_change_permission(self, request: HttpRequest, obj=None) -> bool:
+        return False

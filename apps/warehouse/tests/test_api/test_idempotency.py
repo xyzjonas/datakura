@@ -71,7 +71,7 @@ def test_reads_are_not_tracked(db, client) -> None:
 def test_key_is_scoped_to_the_user(db, client) -> None:
     post_batch(client)
     other = Client()
-    other.force_login(UserFactory())
+    other.force_login(UserFactory.create())
 
     response = post_batch(other)
 
