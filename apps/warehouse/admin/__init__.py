@@ -23,6 +23,7 @@ from apps.warehouse.models.orders import (
 )
 from apps.warehouse.models.packaging import PackageType
 from apps.warehouse.models.document_template import DocumentTemplate
+from apps.warehouse.models.label_template import LabelTemplate
 from apps.warehouse.models.printer import Printer, UserAppSettings
 from apps.warehouse.models.settings import GlobalSettings
 from apps.warehouse.models.product import (
@@ -139,6 +140,7 @@ admin.site.register(OutboundOrderShipping)
 admin.site.register(UserAppSettings)
 admin.site.register(GlobalSettings)
 admin.site.register(DocumentTemplate)
+admin.site.register(LabelTemplate)
 
 
 @admin.register(Printer)

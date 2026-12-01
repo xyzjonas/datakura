@@ -29,6 +29,7 @@ from .routes.email import routes as email_routes
 from .routes.users import routes as users_routes
 from .routes.certifications import routes as certification_routes
 from .routes.document_templates import routes as document_template_routes
+from .routes.label_templates import routes as label_template_routes
 
 
 api = NinjaAPI(
@@ -66,6 +67,7 @@ api.add_router(router=email_routes, prefix="email-settings")
 api.add_router(router=users_routes, prefix="users")
 api.add_router(router=certification_routes, prefix="certifications")
 api.add_router(router=document_template_routes, prefix="document-templates")
+api.add_router(router=label_template_routes, prefix="label-templates")
 
 
 @api.exception_handler(ApiBaseException)

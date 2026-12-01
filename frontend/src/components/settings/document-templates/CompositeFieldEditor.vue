@@ -11,9 +11,10 @@
       maxlength="100"
       data-test="field-label"
     />
-    <FieldOptions :model-value="model" hide-barcode />
+    <FieldOptions :model-value="model" hide-barcode :hide-muted="inline" />
     <div class="flex items-center gap-1">
       <q-btn
+        v-if="!inline"
         flat
         dense
         round
@@ -48,7 +49,13 @@
         @move="move(index, $event)"
         @remove="remove(index)"
       >
-        <FieldPartEditor :model-value="part" :options="options" />
+        <FieldPartEditor
+          :model-value="part"
+          :options="options"
+          :hide-barcode="inline"
+          :hide-muted="inline"
+          :hide-style="inline"
+        />
       </ListRow>
       <AddValueBar :options="options" @attribute="addAttribute" @static="addStatic" />
     </div>
@@ -63,7 +70,8 @@ import FieldOptions from './FieldOptions.vue'
 import FieldPartEditor from './FieldPartEditor.vue'
 import ListRow from './ListRow.vue'
 
-defineProps<{ options: CatalogFieldSchema[] }>()
+// inline: parts chained in one line of text (a label) - no barcode, gray, per-part style
+defineProps<{ options: CatalogFieldSchema[]; inline?: boolean }>()
 const model = defineModel<LayoutFieldSchema>({ required: true })
 
 // the parts' own captions are hidden by default, like the composite's

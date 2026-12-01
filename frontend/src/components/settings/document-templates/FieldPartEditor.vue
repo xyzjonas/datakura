@@ -22,7 +22,12 @@
       maxlength="100"
       data-test="field-label"
     />
-    <FieldOptions :model-value="model" :hide-barcode="model.key === 'logo'" />
+    <FieldOptions
+      :model-value="model"
+      :hide-barcode="hideBarcode || model.key === 'logo'"
+      :hide-muted="hideMuted"
+      :hide-style="hideStyle"
+    />
   </div>
 </template>
 
@@ -31,7 +36,12 @@ import type { CatalogFieldSchema, LayoutPartSchema } from '@/client'
 import { computed } from 'vue'
 import FieldOptions from './FieldOptions.vue'
 
-const props = defineProps<{ options: CatalogFieldSchema[] }>()
+const props = defineProps<{
+  options: CatalogFieldSchema[]
+  hideBarcode?: boolean
+  hideMuted?: boolean
+  hideStyle?: boolean
+}>()
 // a catalog attribute (key) or a static text
 const model = defineModel<LayoutPartSchema>({ required: true })
 

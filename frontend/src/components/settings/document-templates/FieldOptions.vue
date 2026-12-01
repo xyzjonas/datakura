@@ -15,6 +15,7 @@
       }}</q-tooltip>
     </q-btn>
     <q-btn
+      v-if="!hideStyle"
       flat
       dense
       round
@@ -27,6 +28,7 @@
       <q-tooltip>Tučně</q-tooltip>
     </q-btn>
     <q-btn
+      v-if="!hideMuted"
       flat
       dense
       round
@@ -66,6 +68,7 @@
       </q-btn>
     </template>
     <q-input
+      v-if="!hideStyle"
       :model-value="model.font_size ?? ''"
       type="number"
       min="6"
@@ -84,7 +87,8 @@
 <script setup lang="ts">
 import type { LayoutPartSchema } from '@/client'
 
-defineProps<{ hideBarcode?: boolean }>()
+// the label editor has no gray, no per-part weight / size and the barcode on one line only
+defineProps<{ hideBarcode?: boolean; hideMuted?: boolean; hideStyle?: boolean }>()
 // a single value or a composite - both carry the same options
 const model = defineModel<LayoutPartSchema>({ required: true })
 

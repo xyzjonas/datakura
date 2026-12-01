@@ -38,6 +38,21 @@ def encode(text: str) -> list[int]:
     return [_START_B, *values, checksum, _STOP]
 
 
+def bars(text: str) -> tuple[list[tuple[int, int]], int]:
+    """Black bars of the barcode as (offset, width) in modules, plus its total width.
+
+    No quiet zone - the geometry shared by the SVG and the printed label.
+    """
+    x = 0
+    result: list[tuple[int, int]] = []
+    for symbol in encode(text):
+        for index, width in enumerate(_PATTERNS[symbol]):
+            if index % 2 == 0:  # even positions are the bars
+                result.append((x, int(width)))
+            x += int(width)
+    return result, x
+
+
 def to_svg(text: str, module_width: int = 2, height: int = 40) -> str:
     """SVG of the barcode, `module_width` px per narrowest bar."""
     x = _QUIET_ZONE

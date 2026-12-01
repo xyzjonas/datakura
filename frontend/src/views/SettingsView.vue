@@ -84,6 +84,7 @@ import SnapshotSchedulesSettingsTab from '@/components/settings/SnapshotSchedule
 import CurrencySettingsTab from '@/components/settings/CurrencySettingsTab.vue'
 import ProductSettingsTab from '@/components/settings/ProductSettingsTab.vue'
 import DocumentTemplatesSettingsTab from '@/components/settings/DocumentTemplatesSettingsTab.vue'
+import LabelTemplatesSettingsTab from '@/components/settings/LabelTemplatesSettingsTab.vue'
 import EmailSettingsTab from '@/components/settings/EmailSettingsTab.vue'
 import { useLocalStorage } from '@vueuse/core'
 import { computed, ref, shallowRef, watch, type Component } from 'vue'
@@ -111,13 +112,14 @@ const validTabs = new Set([
   'printers',
   'snapshots',
   'documents',
+  'labels',
   'email',
   'import',
   'users',
   'account',
 ])
 
-const superuserTabs = new Set(['users', 'documents', 'email'])
+const superuserTabs = new Set(['users', 'documents', 'labels', 'email'])
 
 const selectedTab = computed<string>({
   get() {
@@ -166,6 +168,8 @@ watch(
       selectedTabComponent.value = SnapshotSchedulesSettingsTab
     } else if (value === 'documents') {
       selectedTabComponent.value = DocumentTemplatesSettingsTab
+    } else if (value === 'labels') {
+      selectedTabComponent.value = LabelTemplatesSettingsTab
     } else if (value === 'email') {
       selectedTabComponent.value = EmailSettingsTab
     } else if (value === 'import') {
@@ -239,6 +243,11 @@ const allItems = [
     key: 'documents',
     label: 'Šablony dokumentů',
     icon: 'sym_o_description',
+  },
+  {
+    key: 'labels',
+    label: 'Šablony štítků',
+    icon: 'sym_o_label',
   },
   {
     key: 'email',

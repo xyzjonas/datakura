@@ -1,0 +1,274 @@
+from typing import cast
+
+import pytest
+from django.contrib.auth.models import User
+from django.test import Client
+
+from apps.warehouse.core.services.label_templates import default_layout
+from apps.warehouse.models.label_template import LabelTarget, LabelTemplate
+from apps.warehouse.tests.factories.label_template import LabelTemplateFactory
+from apps.warehouse.tests.factories.product import StockProductFactory
+from apps.warehouse.tests.factories.user import UserFactory
+from apps.warehouse.tests.factories.warehouse import InboundWarehouseOrderFactory
+
+URL = "/api/v1/label-templates"
+TARGETS = [t.value for t in LabelTarget]
+
+
+@pytest.fixture
+def admin_client(db) -> Client:
+    client = Client()
+    client.force_login(cast(User, UserFactory(superuser=True)))
+    return client
+
+
+@pytest.fixture
+def receipt_code(db) -> str:
+    product = StockProductFactory(code="SCR-100", name="Šroub")
+    return InboundWarehouseOrderFactory.create_complete(product=product).code
+
+
+def _send(client: Client, method: str, url: str, body: dict | None = None):
+    return getattr(client, method)(
+        url, data=body or {}, content_type="application/json"
+    )
+
+
+def _layout(target: str = "goods_receipt") -> dict:
+    return default_layout(LabelTarget(target)).model_dump(mode="json")
+
+
+# --- permissions -------------------------------------------------------------
+
+ENDPOINTS = [
+    ("get", ""),
+    ("get", "/goods_receipt"),
+    ("put", "/goods_receipt"),
+    ("delete", "/goods_receipt"),
+    ("get", "/goods_receipt/records"),
+    ("get", "/goods_receipt/records/X/items"),
+    ("post", "/goods_receipt/preview"),
+]
+
+
+@pytest.mark.parametrize("method, path", ENDPOINTS)
+def test_anonymous_is_unauthorized(db, method, path) -> None:
+    assert _send(Client(), method, f"{URL}{path}").status_code == 401
+
+
+@pytest.mark.parametrize("method, path", ENDPOINTS)
+def test_regular_user_is_forbidden(db, method, path) -> None:
+    client = Client()
+    client.force_login(cast(User, UserFactory()))
+
+    assert _send(client, method, f"{URL}{path}").status_code == 403
+
+
+# --- targets / get / save / reset --------------------------------------------
+
+
+def test_list_targets(admin_client) -> None:
+    data = admin_client.get(URL).json()["data"]
+
+    assert [t["target"] for t in data] == TARGETS
+    assert [t["label"] for t in data] == ["Příjemka", "Výdejka"]
+    assert all(t["is_default"] for t in data)
+
+
+@pytest.mark.parametrize("target", TARGETS)
+def test_get_returns_default_layout_and_catalog(admin_client, target) -> None:
+    response = admin_client.get(f"{URL}/{target}")
+
+    assert response.status_code == 200
+    data = response.json()["data"]
+    assert data["is_default"] is True
+    assert data["layout"] == _layout(target)
+    offered = {f["key"] for f in data["catalog"]["fields"]}
+    assert {"product_code", "product_name", "norm", "origin_country"} <= offered
+    # the default layout only uses attributes the catalog offers
+    used = {
+        data["layout"][line]["key"]
+        for line in ("top", "middle")
+        if data["layout"][line]
+    }
+    assert used <= offered
+
+
+def test_get_unknown_target_is_a_validation_error(admin_client) -> None:
+    assert admin_client.get(f"{URL}/offer").status_code == 422
+
+
+def test_save_get_and_reset(admin_client) -> None:
+    layout = _layout()
+    layout["page"]["width_mm"] = 76
+    layout["bottom"] = None
+
+    saved = _send(admin_client, "put", f"{URL}/goods_receipt", {"layout": layout})
+
+    assert saved.status_code == 200
+    assert saved.json()["data"]["is_default"] is False
+    loaded = admin_client.get(f"{URL}/goods_receipt").json()["data"]
+    assert loaded["layout"]["page"]["width_mm"] == 76
+    assert loaded["layout"]["bottom"] is None
+    # the other label is untouched
+    assert admin_client.get(f"{URL}/issue_note").json()["data"]["is_default"] is True
+
+    reset = admin_client.delete(f"{URL}/goods_receipt")
+
+    assert reset.json()["data"]["is_default"] is True
+    assert reset.json()["data"]["layout"] == _layout()
+    assert not LabelTemplate.objects.exists()
+
+
+@pytest.mark.parametrize(
+    "mutate, status",
+    [
+        (lambda lay: lay["top"].update(key="nope"), 422),  # unknown attribute
+        (lambda lay: lay["page"].update(width_mm=5), 422),
+        (lambda lay: lay["page"].update(dpi=100), 422),
+        (lambda lay: lay["page"].update(margin_mm=30), 422),  # no room left
+        (lambda lay: lay["top"].update(barcode=True), 422),  # barcode on a text line
+        (lambda lay: lay["middle"].update(parts=[{"key": "norm"}], key=""), 422),
+        (lambda lay: lay["top"].update(font_size=2), 422),
+        (lambda lay: lay["top"].update(text="x" * 201), 422),
+        (
+            lambda lay: lay.update(top={"key": "", "text": ""}),
+            422,
+        ),  # neither key nor text
+    ],
+)
+def test_save_rejects_invalid_layouts(admin_client, mutate, status) -> None:
+    layout = _layout()
+    mutate(layout)
+
+    response = _send(admin_client, "put", f"{URL}/goods_receipt", {"layout": layout})
+
+    assert response.status_code == status
+    assert not LabelTemplate.objects.exists()
+
+
+def test_save_accepts_a_label_without_lines(admin_client) -> None:
+    layout = {"page": _layout()["page"], "top": None, "middle": None, "bottom": None}
+
+    response = _send(admin_client, "put", f"{URL}/goods_receipt", {"layout": layout})
+
+    assert response.status_code == 200
+
+
+# --- records / items ---------------------------------------------------------
+
+
+def test_records_and_items(admin_client, receipt_code) -> None:
+    records = admin_client.get(f"{URL}/goods_receipt/records").json()["data"]
+    assert receipt_code in {r["code"] for r in records}
+    assert admin_client.get(f"{URL}/issue_note/records").json()["data"] == []
+
+    items = admin_client.get(f"{URL}/goods_receipt/records/{receipt_code}/items")
+
+    assert items.json()["data"] == [{"index": 1, "label": "SCR-100 - Šroub"}]
+
+
+def test_records_search(admin_client, receipt_code) -> None:
+    found = admin_client.get(f"{URL}/goods_receipt/records", {"q": receipt_code})
+    missed = admin_client.get(f"{URL}/goods_receipt/records", {"q": "zzz-none"})
+
+    assert [r["code"] for r in found.json()["data"]] == [receipt_code]
+    assert missed.json()["data"] == []
+
+
+def test_items_of_unknown_record_is_404(admin_client) -> None:
+    assert (
+        admin_client.get(f"{URL}/goods_receipt/records/NOPE/items").status_code == 404
+    )
+
+
+# --- preview -----------------------------------------------------------------
+
+
+def test_preview_of_the_saved_layout(admin_client, receipt_code) -> None:
+    LabelTemplateFactory(target=LabelTarget.GOODS_RECEIPT)
+
+    response = _send(
+        admin_client,
+        "post",
+        f"{URL}/goods_receipt/preview",
+        {"record_code": receipt_code, "item_index": 1},
+    )
+
+    assert response.status_code == 200
+    data = response.json()["data"]
+    assert data["svg"].startswith("<svg")
+    assert data["width_dots"] == 799 and data["height_dots"] == 400
+    assert data["warnings"] == []
+    assert "^FD>:SCR-100^FS" in data["zpl"]
+
+
+def test_preview_of_a_draft_layout(admin_client, receipt_code) -> None:
+    layout = _layout()
+    layout["page"].update(width_mm=50, height_mm=30, dpi=300)
+    layout["top"] = {"text": "Draft", "show_label": False}
+
+    response = _send(
+        admin_client,
+        "post",
+        f"{URL}/goods_receipt/preview",
+        {"record_code": receipt_code, "item_index": 1, "layout": layout},
+    )
+
+    data = response.json()["data"]
+    assert (data["width_dots"], data["height_dots"]) == (591, 354)
+    assert "Draft" in data["svg"] and "Draft" in data["zpl"]
+    assert not LabelTemplate.objects.exists()  # a preview never saves
+
+
+def test_preview_reports_problems_without_failing(admin_client, receipt_code) -> None:
+    layout = _layout()
+    layout["page"].update(width_mm=20, height_mm=15)  # too small
+    layout["top"] = {"text": "x" * 150, "show_label": False}
+
+    data = _send(
+        admin_client,
+        "post",
+        f"{URL}/goods_receipt/preview",
+        {"record_code": receipt_code, "item_index": 1, "layout": layout},
+    ).json()["data"]
+
+    warnings = " ".join(data["warnings"])
+    assert "zkrácen" in warnings
+    assert "nevejde na výšku" in warnings
+
+
+@pytest.mark.parametrize(
+    "body, status",
+    [
+        ({"record_code": "NOPE", "item_index": 1}, 404),
+        ({"record_code": "{code}", "item_index": 99}, 404),
+        ({"record_code": "{code}", "item_index": 0}, 404),
+        ({"record_code": "{code}"}, 422),
+        ({"item_index": 1}, 422),
+        ({"record_code": "{code}", "item_index": "x"}, 422),
+    ],
+)
+def test_preview_input_errors(admin_client, receipt_code, body, status) -> None:
+    body = {
+        k: v.format(code=receipt_code) if isinstance(v, str) else v
+        for k, v in body.items()
+    }
+
+    response = _send(admin_client, "post", f"{URL}/goods_receipt/preview", body)
+
+    assert response.status_code == status
+
+
+def test_preview_with_an_invalid_draft_is_rejected(admin_client, receipt_code) -> None:
+    layout = _layout()
+    layout["top"] = {"key": "nope"}
+
+    response = _send(
+        admin_client,
+        "post",
+        f"{URL}/goods_receipt/preview",
+        {"record_code": receipt_code, "item_index": 1, "layout": layout},
+    )
+
+    assert response.status_code == 422
