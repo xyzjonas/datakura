@@ -608,6 +608,11 @@ class DocumentTemplateService:
             },
         )
 
+    @staticmethod
+    def get_record(target: DocumentTarget | str, record_code: str):
+        """The model instance behind a document (raises NotFound for unknown code)"""
+        return _spec(target).get_record(record_code)
+
     @classmethod
     def render_record_pdf(
         cls,

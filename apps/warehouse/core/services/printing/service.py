@@ -8,6 +8,7 @@ from django.contrib.auth.models import User
 from django.utils import timezone
 from pydantic import ValidationError
 
+from apps.warehouse.core.audit_messages import AuditMessages, LocalizedAuditMessage
 from apps.warehouse.core.exceptions import ApiBaseException, NotFoundException
 from apps.warehouse.core.schemas.printer import (
     PrintJobResultSchema,
@@ -21,7 +22,9 @@ from apps.warehouse.core.services.printing.backends import (
     PrintJob,
     get_backend,
 )
+from apps.warehouse.core.services.audit import audit_service
 from apps.warehouse.core.services.printing.test_page import build_test_pdf
+from apps.warehouse.models.audit import AuditAction
 from apps.warehouse.models.document_template import DocumentTarget
 from apps.warehouse.models.printer import (
     Printer,
@@ -45,6 +48,68 @@ _JOB_STATES = {
     "FAILURE": "failure",
     "REVOKED": "failure",
 }
+
+
+PRINT_MAX_RETRIES = 3
+PRINT_RETRY_DELAY = 30  # seconds, multiplied by the attempt number
+# worth another go - bad input (ValueError) would fail the same way again
+RETRYABLE_ERRORS = (ConnectionError, TimeoutError)
+
+
+def log_print_event(
+    audit: dict[str, Any] | None,
+    message: LocalizedAuditMessage,
+    printer_code: str,
+    job: PrintJob,
+    attempt: int = 1,
+    error: str = "",
+) -> None:
+    """Audit trail entry of a print of a record (`audit` None => not audited)"""
+    if not audit:
+        return
+    params = {
+        "document": job.name if isinstance(job, DocumentJob) else job.barcode,
+        "printer": printer_code,
+        "attempt": attempt,
+        "error": error,
+    }
+    audit_service.add_entry_for_ref(
+        audit,
+        AuditAction.OTHER,
+        changes={k: v for k, v in params.items() if v not in ("", None)},
+        reason=message.CS.format(**params),
+    )
+
+
+def run_print_task(
+    task: Any,
+    printer_code: str,
+    job: dict[str, Any],
+    options: dict[str, Any],
+    audit: dict[str, Any] | None = None,
+) -> None:
+    """Body of the Celery print task: delivery + audit trail + retry of transient errors"""
+    decoded = decode_job(job)
+    attempt = task.request.retries + 1
+    try:
+        execute_job(printer_code, decoded, options)
+    except Exception as exc:
+        error = f"{type(exc).__name__}: {exc}"
+        if isinstance(exc, RETRYABLE_ERRORS) and attempt <= task.max_retries:
+            log_print_event(
+                audit,
+                AuditMessages.PRINT_RETRIED,
+                printer_code,
+                decoded,
+                attempt,
+                error,
+            )
+            raise task.retry(exc=exc, countdown=PRINT_RETRY_DELAY * attempt)
+        log_print_event(
+            audit, AuditMessages.PRINT_FAILED, printer_code, decoded, attempt, error
+        )
+        raise
+    log_print_event(audit, AuditMessages.PRINT_SENT, printer_code, decoded, attempt)
 
 
 def encode_job(job: PrintJob) -> dict[str, Any]:
@@ -136,10 +201,12 @@ class PrintingService:
         overrides: PrintOptionsSchema | None = None,
         *,
         run_async: bool = True,
+        audit: dict[str, Any] | None = None,
     ) -> PrintJobResultSchema:
         """
         Sends the job to the printer. Asynchronous (Celery task) by default,
         `run_async=False` prints in-process and reports failures as API errors.
+        `audit` (see `AuditService.encode_ref`) puts the print on a record's trail.
         """
         if printer.printer_type != JOB_PRINTER_TYPE[type(job)]:
             raise ApiBaseException(
@@ -159,7 +226,7 @@ class PrintingService:
         if run_async:
             from apps.warehouse.tasks import print_job
 
-            task = print_job.delay(printer.code, encode_job(job), options)
+            task = print_job.delay(printer.code, encode_job(job), options, audit)
             result.queued = True
             result.job_id = task.id
             return result
@@ -167,9 +234,16 @@ class PrintingService:
         try:
             execute_job(printer.code, job, options)
         except ValueError as exc:
+            log_print_event(
+                audit, AuditMessages.PRINT_FAILED, printer.code, job, error=str(exc)
+            )
             raise ApiBaseException(str(exc), http_status=400)
         except (ConnectionError, TimeoutError) as exc:
+            log_print_event(
+                audit, AuditMessages.PRINT_FAILED, printer.code, job, error=str(exc)
+            )
             raise ApiBaseException(str(exc), http_status=502)
+        log_print_event(audit, AuditMessages.PRINT_SENT, printer.code, job)
         return result
 
     def print_barcode(
@@ -223,14 +297,15 @@ class PrintingService:
 
         # resolve first - no point in rendering when there is nowhere to print
         printer = self.resolve_printer(user, PrinterType.DOCUMENT, printer_code)
-        pdf = document_template_service.render_record_pdf(
-            DocumentTarget(target), record_code
-        )
+        document_target = DocumentTarget(target)
+        record = document_template_service.get_record(document_target, record_code)
+        pdf = document_template_service.render_record_pdf(document_target, record_code)
         return self.submit(
             printer,
             DocumentJob(pdf, name=record_code),
             options,
             run_async=run_async,
+            audit=audit_service.encode_ref(record, user),
         )
 
     def print_test_page(

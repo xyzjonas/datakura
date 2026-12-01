@@ -10,6 +10,10 @@ from apps.warehouse.core.services.data_import.progress import (
 )
 from apps.warehouse.core.services.norm_backfill import norm_backfill_service
 from apps.warehouse.core.services.inventory_snapshots import inventory_snapshot_service
+from apps.warehouse.core.services.printing.service import (
+    PRINT_MAX_RETRIES,
+    run_print_task,
+)
 from apps.warehouse.core.services.snapshot_schedules import is_last_day_of_month
 from apps.warehouse.models.warehouse import InventorySnapshotTriggerSource
 from apps.warehouse.core.services.data_import.staged_import import (
@@ -84,12 +88,24 @@ def create_scheduled_inventory_snapshot(last_day_only: bool = False) -> int | No
     return snapshot.id
 
 
-@shared_task(name="printers.print_job", time_limit=2 * 60)
-def print_job(printer_code: str, job: dict[str, Any], options: dict[str, Any]) -> None:
-    """Delivers a print job (see `printing.service.encode_job`) to the printer"""
-    from apps.warehouse.core.services.printing.service import decode_job, execute_job
-
-    execute_job(printer_code, decode_job(job), options)
+@shared_task(
+    bind=True,
+    name="printers.print_job",
+    time_limit=2 * 60,
+    max_retries=PRINT_MAX_RETRIES,
+)
+def print_job(
+    self,
+    printer_code: str,
+    job: dict[str, Any],
+    options: dict[str, Any],
+    audit: dict[str, Any] | None = None,
+) -> None:
+    """
+    Delivers a print job (see `printing.service.encode_job`) to the printer, retrying
+    transient errors. `audit` points to the record whose trail gets the outcome.
+    """
+    run_print_task(self, printer_code, job, options, audit)
 
 
 @shared_task(name="printers.check_status", time_limit=10 * 60)

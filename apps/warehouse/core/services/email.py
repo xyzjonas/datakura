@@ -25,6 +25,7 @@ from django.core.exceptions import ValidationError
 from django.db import transaction
 from loguru import logger
 
+from apps.warehouse.core.audit_messages import AuditMessages
 from apps.warehouse.core.exceptions import (
     EmailNotConfiguredError,
     EmailSendError,
@@ -38,6 +39,8 @@ from apps.warehouse.core.schemas.email import (
     EmailSendResultSchema,
     EmailSettingsUpdateSchema,
 )
+from apps.warehouse.core.services.audit import audit_service
+from apps.warehouse.models.audit import AuditAction
 from apps.warehouse.models.settings import EmailSettings
 
 STAGING_DIR = "email"
@@ -104,6 +107,7 @@ class EmailService:
         body: str = "",
         attachments: Sequence[EmailAttachment] = (),
         execution: EmailExecution = "queue",
+        audit: dict | None = None,
     ) -> EmailSendResultSchema:
         """
         Sends the mail (plain text + optional attachments) using the configured server.
@@ -111,6 +115,9 @@ class EmailService:
         queue: returns once the task is queued (`job_id` to poll), errors of the
         delivery surface in the job. in_process: delivers right away and raises
         `EmailSendError` when the server refuses.
+
+        `audit` (see `AuditService.encode_ref`) puts the sent mail (which documents,
+        to whom) on the trail of a record once the server accepted it.
         """
         recipients = self._clean_recipients(to)
         if sum(len(a.content) for a in attachments) > MAX_ATTACHMENTS_BYTES:
@@ -122,6 +129,9 @@ class EmailService:
 
         if execution == "in_process":
             self._deliver(recipients, subject, body, list(attachments))
+            self._log_sent(
+                audit, recipients, subject, [a.filename for a in attachments]
+            )
             return EmailSendResultSchema(execution=execution)
 
         job_id = str(uuid.uuid4())
@@ -136,6 +146,7 @@ class EmailService:
                         "subject": subject,
                         "body": body,
                         "attachments": staged,
+                        "audit": audit,
                     }
                 ],
                 task_id=job_id,
@@ -160,6 +171,12 @@ class EmailService:
             ]
             self._deliver(
                 payload["to"], payload["subject"], payload["body"], attachments
+            )
+            self._log_sent(
+                payload.get("audit"),
+                payload["to"],
+                payload["subject"],
+                [a.filename for a in attachments],
             )
             return {"status": STATUS_SENT, "error": None}
         except ApiBaseException as exc:
@@ -237,6 +254,21 @@ class EmailService:
         except Exception as exc:
             raise EmailSendError(self._describe(exc)) from exc
         logger.info("Email '{}' sent to {} recipient(s)", subject, len(to))
+
+    @staticmethod
+    def _log_sent(
+        audit: dict | None, to: Sequence[str], subject: str, filenames: list[str]
+    ) -> None:
+        document = ", ".join(filenames) or subject
+        recipients = ", ".join(to)
+        audit_service.add_entry_for_ref(
+            audit,
+            AuditAction.OTHER,
+            changes={"document": document, "to": list(to), "subject": subject},
+            reason=AuditMessages.EMAIL_SENT.CS.format(
+                document=document, recipients=recipients
+            ),
+        )
 
     @staticmethod
     def _connection(settings: EmailSettings) -> BaseEmailBackend:
