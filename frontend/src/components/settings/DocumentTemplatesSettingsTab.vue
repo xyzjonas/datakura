@@ -105,6 +105,7 @@ import {
 } from '@/client'
 import { useApi } from '@/composables/use-api'
 import { useDocumentPreview } from '@/composables/use-document-preview'
+import { useUnsavedChangesGuard } from '@/composables/use-unsaved-changes-guard'
 import { useQuasar } from 'quasar'
 import { computed, onMounted, ref } from 'vue'
 import DocumentPreview from './document-templates/DocumentPreview.vue'
@@ -128,6 +129,8 @@ const exporting = ref(false)
 const isDirty = computed(
   () => !!template.value && JSON.stringify(layout.value) !== JSON.stringify(template.value.layout),
 )
+
+useUnsavedChangesGuard(isDirty)
 
 const { html, failed, loading: previewLoading } = useDocumentPreview(target, recordCode, layout)
 

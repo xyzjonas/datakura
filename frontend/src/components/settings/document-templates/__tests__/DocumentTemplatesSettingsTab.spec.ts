@@ -30,6 +30,8 @@ vi.mock('quasar', async (importOriginal) => ({
   }),
 }))
 
+vi.mock('@/composables/use-unsaved-changes-guard', () => ({ useUnsavedChangesGuard: vi.fn() }))
+
 vi.mock('@/composables/use-api', () => ({
   useApi: () => ({ onResponse: (response: { data?: unknown }) => response.data }),
 }))
