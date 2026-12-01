@@ -213,8 +213,8 @@ def test_putaway_item_partial_amount_splits_item(db, client) -> None:
     item.refresh_from_db()
     # the rest stays at the receiving location, so the order is not done yet
     assert item.amount == 6
-    assert item.location.is_putaway
-    moved = WarehouseItem.objects.get(location=new_location)
+    assert item.location and item.location.is_putaway
+    moved = WarehouseItem.objects.get(location=new_location.pk)
     assert moved.amount == 4
     order.refresh_from_db()
     assert order.state == InboundWarehouseOrderState.STARTED
@@ -254,7 +254,7 @@ def test_putaway_item_invalid_amount(db, client, amount) -> None:
 
     item.refresh_from_db()
     assert item.amount == 10
-    assert item.location.is_putaway
+    assert item.location and item.location.is_putaway
 
 
 def test_putaway_item_full_amount_moves_whole_item(db, client) -> None:
