@@ -5,21 +5,21 @@ import TemplatesTransferButtons from '../TemplatesTransferButtons.vue'
 
 const mocks = vi.hoisted(() => ({
   notify: vi.fn(),
-  confirm: vi.fn(),
   exportAll: vi.fn(),
   importAll: vi.fn(),
+  previewImport: vi.fn(),
 }))
 
 vi.mock('@/client', () => ({
   warehouseApiRoutesDocumentTemplatesExportDocumentTemplates: mocks.exportAll,
   warehouseApiRoutesDocumentTemplatesImportDocumentTemplates: mocks.importAll,
+  warehouseApiRoutesDocumentTemplatesPreviewDocumentTemplatesImport: mocks.previewImport,
 }))
 
 vi.mock('quasar', async (importOriginal) => ({
   ...(await importOriginal<typeof import('quasar')>()),
   useQuasar: () => ({
     notify: mocks.notify,
-    dialog: () => ({ onOk: (fn: () => void) => mocks.confirm.mockImplementation(fn) }),
   }),
 }))
 
@@ -34,6 +34,13 @@ const mountButtons = () =>
   mount(TemplatesTransferButtons, {
     global: {
       stubs: {
+        TemplatesImportDialog: {
+          name: 'TemplatesImportDialog',
+          props: ['modelValue', 'targets', 'fileName', 'loading'],
+          emits: ['confirm'],
+          template:
+            '<div v-if="modelValue" data-test="dialog">{{ targets.length }} {{ fileName }}</div>',
+        },
         QBtn: {
           emits: ['click'],
           template: '<button @click="$emit(\'click\')" />',
@@ -53,8 +60,6 @@ describe('TemplatesTransferButtons', () => {
 
   beforeEach(() => {
     vi.clearAllMocks()
-    // drops the confirm callback of the previous test
-    mocks.confirm.mockReset()
     URL.createObjectURL = vi.fn(() => 'blob:zip')
     URL.revokeObjectURL = vi.fn()
   })
@@ -70,6 +75,7 @@ describe('TemplatesTransferButtons', () => {
 
       expect(click).toHaveBeenCalledOnce()
       expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:zip')
+      expect(mocks.notify).toHaveBeenCalledWith(expect.objectContaining({ type: 'positive' }))
     })
 
     it('does not download anything when the API fails', async () => {
@@ -85,38 +91,69 @@ describe('TemplatesTransferButtons', () => {
   })
 
   describe('import', () => {
-    it('uploads the picked file after a confirmation and reports it', async () => {
-      mocks.importAll.mockResolvedValue({ data: { data: [] } })
+    const targets = [{ target: 'offer', label: 'Nabídka', is_default: false }]
+
+    beforeEach(() => {
+      mocks.previewImport.mockResolvedValue({ data: { data: targets } })
+      mocks.importAll.mockResolvedValue({ data: { data: targets } })
+    })
+
+    it('shows the confirmation dialog with the archive content, importing nothing yet', async () => {
       const wrapper = mountButtons()
 
       await pickFile(wrapper, [zip])
+      await flushPromises()
+
+      expect(mocks.previewImport).toHaveBeenCalledWith({ body: { file: zip } })
+      expect(wrapper.find('[data-test="dialog"]').text()).toBe('1 templates.zip')
       expect(mocks.importAll).not.toHaveBeenCalled()
-      mocks.confirm()
+    })
+
+    it('imports the confirmed file, reports it and asks for a reload', async () => {
+      const wrapper = mountButtons()
+      await pickFile(wrapper, [zip])
+      await flushPromises()
+
+      wrapper.findComponent({ name: 'TemplatesImportDialog' }).vm.$emit('confirm')
       await flushPromises()
 
       expect(mocks.importAll).toHaveBeenCalledWith({ body: { file: zip } })
       expect(mocks.notify).toHaveBeenCalledWith(expect.objectContaining({ type: 'positive' }))
       expect(wrapper.emitted('imported')).toHaveLength(1)
+      expect(wrapper.find('[data-test="dialog"]').exists()).toBe(false)
     })
 
     it('ignores an empty file selection', async () => {
       const wrapper = mountButtons()
 
       await pickFile(wrapper, [])
-      mocks.confirm()
       await flushPromises()
 
-      expect(mocks.importAll).not.toHaveBeenCalled()
+      expect(mocks.previewImport).not.toHaveBeenCalled()
+      expect(wrapper.find('[data-test="dialog"]').exists()).toBe(false)
     })
 
-    it('does not report success nor reload when the API rejects the archive', async () => {
-      mocks.importAll.mockResolvedValue({ error: { detail: 'invalid' } })
+    it('shows no dialog when the archive is rejected', async () => {
+      mocks.previewImport.mockResolvedValue({ error: { detail: 'invalid' } })
       const wrapper = mountButtons()
 
       await pickFile(wrapper, [zip])
-      mocks.confirm()
       await flushPromises()
 
+      expect(wrapper.find('[data-test="dialog"]').exists()).toBe(false)
+      expect(mocks.importAll).not.toHaveBeenCalled()
+    })
+
+    it('keeps the dialog open and does not report success when the import fails', async () => {
+      mocks.importAll.mockResolvedValue({ error: { detail: 'boom' } })
+      const wrapper = mountButtons()
+      await pickFile(wrapper, [zip])
+      await flushPromises()
+
+      wrapper.findComponent({ name: 'TemplatesImportDialog' }).vm.$emit('confirm')
+      await flushPromises()
+
+      expect(wrapper.find('[data-test="dialog"]').exists()).toBe(true)
       expect(mocks.notify).not.toHaveBeenCalled()
       expect(wrapper.emitted('imported')).toBeUndefined()
     })

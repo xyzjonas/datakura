@@ -55,16 +55,6 @@
         data-test="reset"
         @click="confirmReset"
       />
-      <q-btn
-        flat
-        dense
-        icon="sym_o_content_copy"
-        label="Stránku na všechny"
-        title="Písmo, okraje, logo a číslování stran zkopírovat do všech ostatních dokladů"
-        :disable="!layout"
-        data-test="apply-page"
-        @click="confirmApplyPage"
-      />
       <TemplatesTransferButtons @imported="reloadAfterImport" />
       <q-btn
         outline
@@ -88,7 +78,11 @@
     </div>
     <div v-if="template && layout" class="grid h-[75vh] grid-cols-[minmax(20rem,26rem)_1fr] gap-3">
       <div class="overflow-y-auto pr-1">
-        <LayoutEditor v-model="layout" :catalog="template.catalog" />
+        <LayoutEditor
+          v-model="layout"
+          :catalog="template.catalog"
+          @apply-page-to-all="confirmApplyPage"
+        />
       </div>
       <DocumentPreview :html="html" :loading="previewLoading" :failed="failed" />
     </div>

@@ -7340,6 +7340,21 @@ export type PaginationSchema = {
 }
 
 /**
+ * PreviewDocumentTemplatesImportResponse
+ */
+export type PreviewDocumentTemplatesImportResponse = {
+  /**
+   * Success
+   */
+  success?: boolean
+  error?: ErrorInformation | null
+  /**
+   * Data
+   */
+  data: Array<DocumentTargetSchema>
+}
+
+/**
  * ImportDocumentTemplatesResponse
  */
 export type ImportDocumentTemplatesResponse = {
@@ -13202,6 +13217,31 @@ export type WarehouseApiRoutesDocumentTemplatesExportDocumentTemplatesResponses 
    */
   200: unknown
 }
+
+export type WarehouseApiRoutesDocumentTemplatesPreviewDocumentTemplatesImportData = {
+  /**
+   * FileParams
+   */
+  body: {
+    /**
+     * File
+     */
+    file: Blob | File
+  }
+  path?: never
+  query?: never
+  url: '/api/v1/document-templates/import/preview'
+}
+
+export type WarehouseApiRoutesDocumentTemplatesPreviewDocumentTemplatesImportResponses = {
+  /**
+   * OK
+   */
+  200: PreviewDocumentTemplatesImportResponse
+}
+
+export type WarehouseApiRoutesDocumentTemplatesPreviewDocumentTemplatesImportResponse =
+  WarehouseApiRoutesDocumentTemplatesPreviewDocumentTemplatesImportResponses[keyof WarehouseApiRoutesDocumentTemplatesPreviewDocumentTemplatesImportResponses]
 
 export type WarehouseApiRoutesDocumentTemplatesImportDocumentTemplatesData = {
   /**

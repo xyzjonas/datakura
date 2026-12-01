@@ -114,6 +114,8 @@ import type {
   WarehouseApiRoutesDocumentTemplatesImportDocumentTemplatesResponses,
   WarehouseApiRoutesDocumentTemplatesPreviewDocumentData,
   WarehouseApiRoutesDocumentTemplatesPreviewDocumentResponses,
+  WarehouseApiRoutesDocumentTemplatesPreviewDocumentTemplatesImportData,
+  WarehouseApiRoutesDocumentTemplatesPreviewDocumentTemplatesImportResponses,
   WarehouseApiRoutesDocumentTemplatesResetDocumentTemplateData,
   WarehouseApiRoutesDocumentTemplatesResetDocumentTemplateResponses,
   WarehouseApiRoutesDocumentTemplatesUpdateDocumentTemplateData,
@@ -6607,6 +6609,40 @@ export const warehouseApiRoutesDocumentTemplatesExportDocumentTemplates = <
     ],
     url: '/api/v1/document-templates/export',
     ...options,
+  })
+}
+
+/**
+ * Preview Document Templates Import
+ * Validates an exported zip and lists the documents it would replace - stores nothing.
+ */
+export const warehouseApiRoutesDocumentTemplatesPreviewDocumentTemplatesImport = <
+  ThrowOnError extends boolean = false,
+>(
+  options: Options<
+    WarehouseApiRoutesDocumentTemplatesPreviewDocumentTemplatesImportData,
+    ThrowOnError
+  >,
+) => {
+  return (options.client ?? client).post<
+    WarehouseApiRoutesDocumentTemplatesPreviewDocumentTemplatesImportResponses,
+    unknown,
+    ThrowOnError
+  >({
+    ...formDataBodySerializer,
+    security: [
+      {
+        in: 'cookie',
+        name: 'sessionid',
+        type: 'apiKey',
+      },
+    ],
+    url: '/api/v1/document-templates/import/preview',
+    ...options,
+    headers: {
+      'Content-Type': null,
+      ...options.headers,
+    },
   })
 }
 

@@ -15,6 +15,7 @@ from apps.warehouse.core.schemas.document_templates import (
     GetDocumentTargetsResponse,
     GetDocumentTemplateResponse,
     ImportDocumentTemplatesResponse,
+    PreviewDocumentTemplatesImportResponse,
 )
 from apps.warehouse.core.services.document_templates import document_template_service
 from apps.warehouse.models.document_template import DocumentTarget
@@ -44,6 +45,16 @@ def export_document_templates(request: HttpRequest):
     )
     response["Content-Disposition"] = 'attachment; filename="document-templates.zip"'
     return response
+
+
+@routes.post("/import/preview", response={200: PreviewDocumentTemplatesImportResponse})
+def preview_document_templates_import(
+    request: HttpRequest, file: UploadedFile = File(...)
+):
+    """Validates an exported zip and lists the documents it would replace - stores nothing."""
+    return PreviewDocumentTemplatesImportResponse(
+        data=document_template_service.preview_archive(file.read())
+    )
 
 
 @routes.post("/import", response={200: ImportDocumentTemplatesResponse})

@@ -5,6 +5,7 @@ from typing import cast
 
 import pytest
 from django.contrib.auth.models import User
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import Client
 
 from apps.warehouse.core.services.document_templates import default_layout
@@ -68,6 +69,7 @@ def _layout(target: str = "offer") -> dict:
         ("post", "/apply-page"),
         ("get", "/export"),
         ("post", "/import"),
+        ("post", "/import/preview"),
     ],
 )
 def test_anonymous_is_unauthorized(db, method, path) -> None:
@@ -84,6 +86,7 @@ def test_anonymous_is_unauthorized(db, method, path) -> None:
         ("post", "/apply-page"),
         ("get", "/export"),
         ("post", "/import"),
+        ("post", "/import/preview"),
     ],
 )
 def test_regular_user_is_forbidden(db, method, path) -> None:
@@ -517,10 +520,10 @@ def _entry(target: str = "offer", title: str = "Moje nabídka") -> str:
     return json.dumps({"target": target, "layout": layout})
 
 
-def _import(client: Client, content: bytes, name: str = "templates.zip"):
-    from django.core.files.uploadedfile import SimpleUploadedFile
-
-    return client.post(f"{URL}/import", {"file": SimpleUploadedFile(name, content)})
+def _import(
+    client: Client, content: bytes, name: str = "templates.zip", path: str = "/import"
+):
+    return client.post(f"{URL}{path}", {"file": SimpleUploadedFile(name, content)})
 
 
 def _saved_titles() -> dict[str, str]:
@@ -614,8 +617,9 @@ def test_import_overwrites_existing_and_keeps_the_rest(admin_client) -> None:
         "target-mismatch",
     ],
 )
-def test_import_rejects_invalid_archive(admin_client, content) -> None:
-    response = _import(admin_client, content)
+@pytest.mark.parametrize("path", ["/import", "/import/preview"])
+def test_import_rejects_invalid_archive(admin_client, content, path) -> None:
+    response = _import(admin_client, content, path=path)
 
     assert response.status_code == 422
     assert DocumentTemplate.objects.count() == 0
@@ -636,3 +640,20 @@ def test_import_is_all_or_nothing(admin_client) -> None:
 
 def test_import_without_file_is_rejected(admin_client) -> None:
     assert admin_client.post(f"{URL}/import").status_code == 422
+
+
+def test_import_preview_lists_documents_and_stores_nothing(admin_client) -> None:
+    DocumentTemplate.objects.create(target="offer", layout=_layout("offer"))
+    content = _zip(
+        {"offer.json": _entry("offer"), "issue_note.json": _entry("issue_note")}
+    )
+
+    response = _import(admin_client, content, path="/import/preview")
+
+    assert response.status_code == 200
+    assert {t["target"]: t["is_default"] for t in response.json()["data"]} == {
+        "offer": False,  # a custom layout would be overwritten
+        "issue_note": True,
+    }
+    assert set(_saved_titles()) == {"offer"}
+    assert _saved_titles()["offer"] != "Moje nabídka"

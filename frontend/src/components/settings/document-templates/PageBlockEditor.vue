@@ -35,6 +35,15 @@
     <p class="m-0 text-xs text-muted">
       0 = bez okraje. Okraje se projeví v PDF, náhled je nezobrazuje.
     </p>
+    <q-btn
+      outline
+      dense
+      icon="sym_o_content_copy"
+      label="Stránku na všechny"
+      title="Písmo, okraje, logo a číslování stran zkopírovat do všech ostatních dokladů"
+      data-test="apply-page"
+      @click="emit('apply-to-all')"
+    />
   </LayoutBlock>
 </template>
 
@@ -46,6 +55,7 @@ import LogoUpload from './LogoUpload.vue'
 type Side = 'margin_top' | 'margin_right' | 'margin_bottom' | 'margin_left'
 
 defineProps<{ fonts: CatalogFieldSchema[] }>()
+const emit = defineEmits<{ (e: 'apply-to-all'): void }>()
 const model = defineModel<Required<PageSchema>>({ required: true })
 
 const sides: { key: Side; label: string }[] = [

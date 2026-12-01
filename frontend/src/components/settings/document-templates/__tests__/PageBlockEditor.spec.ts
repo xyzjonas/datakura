@@ -12,6 +12,10 @@ const mountEditor = (page: Required<PageSchema>) =>
         LayoutBlock: { template: '<div><slot /></div>' },
         LogoUpload: true,
         QSelect: true,
+        QBtn: {
+          emits: ['click'],
+          template: '<button @click="$emit(\'click\')" />',
+        },
         QInput: {
           props: ['modelValue'],
           emits: ['update:modelValue'],
@@ -61,5 +65,13 @@ describe('PageBlockEditor', () => {
       font: 'system',
       logo: null,
     })
+  })
+
+  it('asks to apply the page settings to all documents', async () => {
+    const wrapper = mountEditor(page())
+
+    await wrapper.find('[data-test="apply-page"]').trigger('click')
+
+    expect(wrapper.emitted('apply-to-all')).toHaveLength(1)
   })
 })

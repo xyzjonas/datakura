@@ -497,6 +497,12 @@ class DocumentTemplateService:
         return buffer.getvalue()
 
     @classmethod
+    def preview_archive(cls, content: bytes) -> list[DocumentTargetSchema]:
+        """Documents an archive would replace (`is_default=False` = a custom layout is overwritten)."""
+        incoming = cls._read_archive(content)
+        return [t for t in cls.list_targets() if DocumentTarget(t.target) in incoming]
+
+    @classmethod
     def import_archive(cls, content: bytes) -> list[DocumentTargetSchema]:
         """All or nothing: every layout is validated before any is stored."""
         layouts = cls._read_archive(content)
