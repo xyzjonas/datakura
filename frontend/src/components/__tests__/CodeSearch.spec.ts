@@ -72,18 +72,18 @@ describe('CodeSearch (desktop)', () => {
   })
 
   it('shows what it is when there is no single page to open', async () => {
-    matches.value = [{ entity_type: 'batch', identifier: null, code: 'B-1', title: 'Šarže 1' }]
+    matches.value = [{ entity_type: 'location', identifier: null, code: 'L-1', title: 'Sklad' }]
     find.mockResolvedValue('ambiguous')
     const wrapper = mountSearch()
 
-    await wrapper.get('input').setValue('B-1')
+    await wrapper.get('input').setValue('L-1')
     await wrapper.get('input').trigger('keydown.enter')
     await flushPromises()
 
     const dialog = wrapper.getComponent(CodeSearchResultDialog)
     expect(dialog.props('modelValue')).toBe(true)
-    expect(dialog.text()).toContain('Šarže')
-    expect(dialog.text()).toContain('Šarže 1')
+    expect(dialog.text()).toContain('Skladové místo')
+    expect(dialog.text()).toContain('Sklad')
   })
 })
 

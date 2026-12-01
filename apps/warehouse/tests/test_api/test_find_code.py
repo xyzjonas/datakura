@@ -75,14 +75,14 @@ def test_product_barcode_resolves_to_product(client):
     assert match["identifier"] == product.code
 
 
-def test_batch_barcode_has_no_page(client):
+def test_batch_barcode_opens_batch_detail(client):
     batch = BatchFactory(description="Šarže 7")
     batch.attach_barcode(code="BATCH-7", barcode_type=BarcodeType.CUSTOM)
 
     (match,) = _find(client, "BATCH-7")
 
     assert match["entity_type"] == CodeEntityType.BATCH
-    assert match["identifier"] is None
+    assert match["identifier"] == str(batch.pk)
     assert match["title"] == "Šarže 7"
 
 

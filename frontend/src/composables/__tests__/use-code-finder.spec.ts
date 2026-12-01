@@ -64,13 +64,13 @@ describe('useCodeFinder', () => {
     expect(push).not.toHaveBeenCalled()
   })
 
-  it('says what a page-less entity (batch) is instead of navigating', async () => {
-    reply([{ entity_type: 'batch', identifier: null, code: 'B-1' }])
+  it('says what a page-less entity (location) is instead of navigating', async () => {
+    reply([{ entity_type: 'location', identifier: null, code: 'L-1' }])
 
-    const { outcome, api } = await run('B-1')
+    const { outcome, api } = await run('L-1')
 
     expect(outcome).toBe('ambiguous')
-    expect(api.matches.value[0]?.entity_type).toBe('batch')
+    expect(api.matches.value[0]?.entity_type).toBe('location')
     expect(push).not.toHaveBeenCalled()
   })
 

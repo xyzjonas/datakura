@@ -12,6 +12,7 @@ const match = (entity_type: CodeEntityType, identifier: string | null): CodeMatc
 describe('code entity routing', () => {
   it.each([
     ['warehouse_item', '42', 'warehouseItemDetail', { itemId: '42' }],
+    ['batch', '5', 'batchDetail', { id: '5' }],
     ['product', 'P1', 'productDetail', { productCode: 'P1' }],
     ['customer', 'C1', 'customerDetail', { customerCode: 'C1' }],
     ['inbound_order', 'O1', 'inboundOrderDetail', { code: 'O1' }],
@@ -34,9 +35,11 @@ describe('code entity routing', () => {
     }
   })
 
-  it.each(['batch', 'location'] as const)('%s has no page of its own, only a list', (type) => {
-    expect(detailRoute(match(type, null))).toBeNull()
-    expect(linkRoute(match(type, null))).toEqual({ name: CODE_ENTITIES[type].listRouteName })
+  it('location has no page of its own, only a list', () => {
+    expect(detailRoute(match('location', null))).toBeNull()
+    expect(linkRoute(match('location', null))).toEqual({
+      name: CODE_ENTITIES.location.listRouteName,
+    })
   })
 
   it('an entity without identifier cannot be opened directly', () => {

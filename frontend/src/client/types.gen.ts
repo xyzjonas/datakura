@@ -4705,6 +4705,21 @@ export type DeleteBatchResponse = {
 }
 
 /**
+ * GetBatchItemsResponse
+ */
+export type GetBatchItemsResponse = {
+  /**
+   * Success
+   */
+  success?: boolean
+  error?: ErrorInformation | null
+  /**
+   * Data
+   */
+  data: Array<WarehouseItemSchema>
+}
+
+/**
  * DeletePackageTypeResponse
  */
 export type DeletePackageTypeResponse = {
@@ -11454,6 +11469,28 @@ export type WarehouseApiRoutesPackagingDeleteBatchResponses = {
 export type WarehouseApiRoutesPackagingDeleteBatchResponse =
   WarehouseApiRoutesPackagingDeleteBatchResponses[keyof WarehouseApiRoutesPackagingDeleteBatchResponses]
 
+export type WarehouseApiRoutesPackagingGetBatchData = {
+  body?: never
+  path: {
+    /**
+     * Batch Id
+     */
+    batch_id: number
+  }
+  query?: never
+  url: '/api/v1/packaging/batches/{batch_id}'
+}
+
+export type WarehouseApiRoutesPackagingGetBatchResponses = {
+  /**
+   * OK
+   */
+  200: GetBatchResponse
+}
+
+export type WarehouseApiRoutesPackagingGetBatchResponse =
+  WarehouseApiRoutesPackagingGetBatchResponses[keyof WarehouseApiRoutesPackagingGetBatchResponses]
+
 export type WarehouseApiRoutesPackagingUpdateBatchData = {
   body: BatchCreateOrUpdateSchema
   path: {
@@ -11475,6 +11512,28 @@ export type WarehouseApiRoutesPackagingUpdateBatchResponses = {
 
 export type WarehouseApiRoutesPackagingUpdateBatchResponse =
   WarehouseApiRoutesPackagingUpdateBatchResponses[keyof WarehouseApiRoutesPackagingUpdateBatchResponses]
+
+export type WarehouseApiRoutesPackagingGetBatchItemsData = {
+  body?: never
+  path: {
+    /**
+     * Batch Id
+     */
+    batch_id: number
+  }
+  query?: never
+  url: '/api/v1/packaging/batches/{batch_id}/items'
+}
+
+export type WarehouseApiRoutesPackagingGetBatchItemsResponses = {
+  /**
+   * OK
+   */
+  200: GetBatchItemsResponse
+}
+
+export type WarehouseApiRoutesPackagingGetBatchItemsResponse =
+  WarehouseApiRoutesPackagingGetBatchItemsResponses[keyof WarehouseApiRoutesPackagingGetBatchItemsResponses]
 
 export type WarehouseApiRoutesPackagingDeletePackageTypeData = {
   body?: never

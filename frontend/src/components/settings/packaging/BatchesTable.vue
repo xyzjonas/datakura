@@ -40,9 +40,11 @@
 
     <template #body-cell-barcode="props">
       <q-td>
-        <span class="font-bold light:text-primary dark:text-light font-mono">{{
-          props.row.primary_barcode?.code || '-'
-        }}</span>
+        <router-link
+          :to="{ name: 'batchDetail', params: { id: props.row.id } }"
+          class="link font-bold font-mono"
+          >{{ props.row.primary_barcode?.code || `#${props.row.id}` }}</router-link
+        >
       </q-td>
     </template>
 

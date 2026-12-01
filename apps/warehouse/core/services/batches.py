@@ -8,7 +8,7 @@ from apps.warehouse.core.schemas.packaging import BatchCreateOrUpdateSchema, Bat
 from apps.warehouse.core.services.barcode_generator import barcode_generator_service
 from apps.warehouse.core.transformation import barcode_orm_to_schema
 from apps.warehouse.models.barcode import BarcodeType, Barcode
-from apps.warehouse.models.warehouse import Batch
+from apps.warehouse.models.warehouse import Batch, WarehouseItem
 
 
 class BatchesService:
@@ -40,6 +40,29 @@ class BatchesService:
             Barcode.objects.filter(content_type=ct, code=code).values_list(
                 "object_id", flat=True
             )
+        )
+
+    @staticmethod
+    def get_batch(batch_id: int) -> Batch:
+        return Batch.objects.get(pk=batch_id)
+
+    @staticmethod
+    def get_stock_items(batch_id: int) -> QuerySet[WarehouseItem]:
+        """Items of the batch still physically in the warehouse (expedited ones omitted)."""
+        batch = Batch.objects.get(pk=batch_id)
+        return (
+            WarehouseItem.physical_stock.filter(batch=batch)
+            .select_related(
+                "stock_product",
+                "stock_product__unit_of_measure",
+                "location",
+                "location__warehouse",
+                "package_type",
+                "package_type__unit_of_measure",
+                "batch",
+                "batch__certification",
+            )
+            .order_by("stock_product__name", "created", "pk")
         )
 
     @staticmethod

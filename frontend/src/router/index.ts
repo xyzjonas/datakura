@@ -2,6 +2,7 @@ import { useAuth } from '@/composables/use-auth'
 import { useGlobalLoading } from '@/composables/use-global-loading'
 import ManufacturingOrdersView from '@/views/ManufacturingOrdersView.vue'
 import ManufacturingOrderView from '@/views/ManufacturingOrderView.vue'
+import BatchView from '@/views/BatchView.vue'
 import BatchesView from '@/views/BatchesView.vue'
 import CertificationView from '@/views/CertificationView.vue'
 import CreditNotesView from '@/views/CreditNotesView.vue'
@@ -95,6 +96,12 @@ const router = createRouter({
       path: '/batches',
       name: 'batches',
       component: BatchesView,
+    },
+    {
+      path: '/batches/:id',
+      name: 'batchDetail',
+      component: BatchView,
+      props: true,
     },
     {
       path: '/certifications/:id',

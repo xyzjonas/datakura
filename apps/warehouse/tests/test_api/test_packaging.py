@@ -5,11 +5,21 @@ from apps.warehouse.api.routes.packaging import routes
 from apps.warehouse.core.exceptions import ApiBaseException, ErrorCode
 from apps.warehouse.models.packaging import PackageType, UnitOfMeasure
 from apps.warehouse.models.warehouse import Batch, TrackingLevel
-from apps.warehouse.tests.factories.packaging import PackageTypeFactory
+from django.core.exceptions import ObjectDoesNotExist
+
+from apps.warehouse.tests.factories.order import (
+    OutboundOrderFactory,
+    OutboundOrderItemFactory,
+)
+from apps.warehouse.tests.factories.packaging import BatchFactory, PackageTypeFactory
+from apps.warehouse.tests.factories.product import StockProductFactory
 from apps.warehouse.tests.factories.warehouse import (
     InboundWarehouseOrderFactory,
     InboundWarehouseOrderItemFactory,
+    OutboundWarehouseOrderItemFactory,
+    WarehouseItemFactory,
     WarehouseLocationFactory,
+    WarehouseOrderOutFactory,
 )
 
 
@@ -321,3 +331,92 @@ def test_batch_preview_without_pickup_location_returns_error(db, client) -> None
                 "amount": 3,
             },
         )
+
+
+# ── batch detail ─────────────────────────────────────────────────────────────
+
+
+def _batch_stock(batch, product, amount, **kwargs):
+    return WarehouseItemFactory.it(
+        stock_product=product,
+        batch=batch,
+        amount=amount,
+        tracking_level=TrackingLevel.BATCH,
+        location=WarehouseLocationFactory.it(is_putaway=False),
+        **kwargs,
+    )
+
+
+def test_get_batch_detail(db, client) -> None:
+    batch = BatchFactory.it(description="Fresh")
+    batch.attach_barcode("BAT-DETAIL", is_primary=True)
+
+    res = client.get(f"/batches/{batch.pk}")
+
+    assert res.status_code == 200
+    data = res.json()["data"]
+    assert data["id"] == batch.pk
+    assert data["description"] == "Fresh"
+    assert data["primary_barcode"]["code"] == "BAT-DETAIL"
+
+
+def test_get_batch_unknown(db, client) -> None:
+    with pytest.raises(ObjectDoesNotExist):
+        client.get("/batches/99999")
+    with pytest.raises(ObjectDoesNotExist):
+        client.get("/batches/99999/items")
+
+
+def test_batch_items_lists_only_own_stock_with_location(db, client) -> None:
+    batch = BatchFactory.it()
+    other = BatchFactory.it()
+    product_a = StockProductFactory.it()
+    product_b = StockProductFactory.it()
+    wanted = [
+        _batch_stock(batch, product_a, 4),
+        _batch_stock(batch, product_b, 6),
+    ]
+    _batch_stock(other, product_a, 9)
+    WarehouseItemFactory.it(stock_product=product_a, amount=1, batch=None)
+
+    res = client.get(f"/batches/{batch.pk}/items")
+
+    assert res.status_code == 200
+    data = res.json()["data"]
+    assert sorted(i["id"] for i in data) == sorted(i.pk for i in wanted)
+    assert all(i["location"]["code"] for i in data)
+    assert {i["product"]["code"] for i in data} == {
+        product_a.code,
+        product_b.code,
+    }
+
+
+def test_batch_items_empty(db, client) -> None:
+    batch = BatchFactory.it()
+
+    res = client.get(f"/batches/{batch.pk}/items")
+
+    assert res.status_code == 200
+    assert res.json()["data"] == []
+
+
+def test_batch_items_omit_expedited(db, client) -> None:
+    batch = BatchFactory.it()
+    product = StockProductFactory.it()
+    kept = _batch_stock(batch, product, 3)
+    picked = _batch_stock(batch, product, 5)
+    outbound_order = OutboundOrderFactory.it()
+    source = OutboundOrderItemFactory.it(
+        order=outbound_order, stock_product=product, amount=5
+    )
+    OutboundWarehouseOrderItemFactory.it(
+        warehouse_order=WarehouseOrderOutFactory.it(order=outbound_order),
+        source_order_item=source,
+        stock_product=product,
+        warehouse_item=picked,
+        amount=5,
+    )
+
+    ids = [i["id"] for i in client.get(f"/batches/{batch.pk}/items").json()["data"]]
+
+    assert ids == [kept.pk]
