@@ -2441,9 +2441,13 @@ class WarehouseService:
         warehouse_order_code: str,
         new_location_code: str,
         context: RequestContext,
+        amount: Decimal | None = None,
     ) -> None:
         """
         Putaway an item while processing an inbound order.
+
+        ``amount`` allows a partial putaway of bulk goods (fungible / batch) - the rest
+        stays at the receiving location until put away as well.
         """
         warehouse_order = InboundWarehouseOrder.objects.get(code=warehouse_order_code)
         if warehouse_order.state in (
@@ -2465,8 +2469,23 @@ class WarehouseService:
         item = warehouse_order.items.get(pk=item_id)
         new_location = WarehouseLocation.objects.get(code=new_location_code)
 
+        if amount is not None:
+            if amount <= 0:
+                raise WarehouseItemBadRequestError("Amount must be positive")
+            if amount > item.amount:
+                raise WarehouseItemBadRequestError(
+                    f"Requested amount ({amount}) exceeds available amount ({item.amount})"
+                )
+            if amount != item.amount and item.tracking_level in (
+                TrackingLevel.SERIALIZED_PACKAGE,
+                TrackingLevel.SERIALIZED_PIECE,
+            ):
+                raise WarehouseItemBadRequestError(
+                    "Serialized items can only be put away as a whole"
+                )
+
         with transaction.atomic():
-            movement_service.move_item(item, context, new_location)
+            movement_service.move_item(item, context, new_location, amount)
 
             if warehouse_order.items.filter(location__is_putaway=True).count() == 0:
                 cls.transition_order(

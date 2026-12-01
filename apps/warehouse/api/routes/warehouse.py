@@ -404,6 +404,7 @@ def putaway_inbound_warehouse_order_item(
         warehouse_order_code=code,
         new_location_code=body.new_location_code,
         context=RequestContext.from_django_request(request),
+        amount=body.amount,
     )
     order = warehouse_service.get_inbound_warehouse_order(code)
     return GetWarehouseOrderResponse(data=order)
