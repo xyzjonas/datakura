@@ -1,0 +1,214 @@
+import { installQuasarPlugin } from '@quasar/quasar-app-extension-testing-unit-vitest'
+import { flushPromises, mount } from '@vue/test-utils'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { ref } from 'vue'
+import type { OutboundWarehouseOrderItemSchema } from '@/client'
+
+installQuasarPlugin()
+
+const lookupMock = vi.fn()
+const assignMock = vi.fn()
+const infoMock = vi.fn()
+
+vi.mock('@/client', () => ({
+  warehouseApiRoutesProductGetProductWarehouseInfo: (...a: unknown[]) => infoMock(...a),
+  warehouseApiRoutesWarehouseAssignOutboundWarehouseOrderItem: (...a: unknown[]) =>
+    assignMock(...a),
+}))
+vi.mock('@/composables/use-api', () => ({
+  useApi: () => ({ onResponse: (r: { data: unknown }) => r.data }),
+}))
+vi.mock('@/composables/use-print', () => ({
+  usePrint: () => ({ printBarcode: vi.fn() }),
+}))
+vi.mock('@/composables/use-barcode-lookup', () => ({
+  useBarcodeLookup: () => ({ lookup: lookupMock, loading: ref(false), error: ref(null) }),
+}))
+
+import MobilePickFlow from '../MobilePickFlow.vue'
+
+const product = { name: 'Matice', code: 'P1', unit: 'ks' }
+
+const stock = (
+  id: number,
+  amount: number,
+  level: string,
+  location: string,
+  certification: { id: number; code: string } | null = null,
+) => ({
+  id,
+  amount,
+  unit_of_measure: 'ks',
+  tracking_level: level,
+  product,
+  location: { code: location, warehouse_name: 'Sklad' },
+  batch: certification ? { id: 1, certification } : null,
+  primary_barcode: `BC-${id}`,
+})
+
+const orderItem = (patch: Partial<OutboundWarehouseOrderItemSchema> = {}) =>
+  ({
+    id: 7,
+    amount: '5',
+    unit_of_measure: 'ks',
+    product,
+    desired_package_type_name: null,
+    desired_batch_code: null,
+    required_origin_country: null,
+    ...patch,
+  }) as unknown as OutboundWarehouseOrderItemSchema
+
+const stubs = {
+  QDialog: { template: '<div><slot /></div>' },
+  QCard: { template: '<div><slot /></div>' },
+  QInnerLoading: true,
+  PackageTypeBadge: true,
+  BatchCertificationBadges: true,
+  CountryBadge: true,
+}
+
+const mountIt = async (candidates: unknown[], item = orderItem()) => {
+  infoMock.mockResolvedValue({ data: { data: [{ locations: [{ items: candidates }] }] } })
+  assignMock.mockResolvedValue({ data: { ok: true } })
+  const wrapper = mount(MobilePickFlow, {
+    props: { warehouseOrderCode: 'W1', item, show: false },
+    global: { stubs },
+  })
+  await wrapper.setProps({ show: true })
+  await flushPromises()
+  return wrapper
+}
+
+type Wrapper = Awaited<ReturnType<typeof mountIt>>
+
+const scan = async (wrapper: Wrapper, code: string, result: unknown) => {
+  lookupMock.mockResolvedValue(result)
+  await wrapper.get('input[data-test="scan-input"]').setValue(code)
+  await wrapper.get('input[data-test="scan-input"]').trigger('keydown.enter')
+  await flushPromises()
+}
+
+const asItem = (i: unknown) => ({ found: true, entity_type: 'warehouse_item', warehouse_item: i })
+
+beforeEach(() => {
+  vi.clearAllMocks()
+})
+
+describe('MobilePickFlow', () => {
+  it('lists available locations and the requested amount', async () => {
+    const w = await mountIt([stock(1, 3, 'FUNGIBLE', 'A-1'), stock(2, 9, 'FUNGIBLE', 'B-2')])
+    expect(w.findAll('[data-test="location"]')).toHaveLength(2)
+    expect(w.get('[data-test="requested"]').text()).toContain('5')
+  })
+
+  it.each([
+    ['unknown code', { found: false }, 'nebyl nalezen'],
+    [
+      'wrong product (warehouse item)',
+      asItem({ ...stock(9, 1, 'SERIALIZED_PIECE', 'A'), product: { name: 'X', code: 'P2' } }),
+      'Špatný produkt',
+    ],
+    [
+      'wrong product (product barcode)',
+      { found: true, entity_type: 'product', product: { name: 'X', code: 'P2' } },
+      'Špatný produkt',
+    ],
+    [
+      'batch of another product',
+      { found: true, entity_type: 'batch', matching_items: [] },
+      'Špatný produkt',
+    ],
+    ['a location', { found: true, entity_type: 'location', location: { code: 'A-1' } }, 'lokace'],
+  ])('shows an immediate error for %s and stays on the scan step', async (_n, result, text) => {
+    const w = await mountIt([stock(1, 3, 'FUNGIBLE', 'A-1')])
+    await scan(w, 'XYZ', result)
+    expect(w.get('[data-test="scan-error"]').text()).toContain(text)
+    expect(assignMock).not.toHaveBeenCalled()
+    expect(w.find('[data-test="scan-input"]').exists()).toBe(true)
+  })
+
+  it('auto-confirms a serialized item that fits the request', async () => {
+    const w = await mountIt([])
+    await scan(w, 'BC-1', asItem(stock(1, 5, 'SERIALIZED_PACKAGE', 'A-1')))
+    expect(assignMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        path: { code: 'W1', item_id: 7 },
+        body: { warehouse_item_id: 1, amount: null },
+      }),
+    )
+    expect(w.emitted('confirm')).toHaveLength(1)
+  })
+
+  it('prompts for unpacking when the package is larger than requested', async () => {
+    const w = await mountIt([])
+    await scan(w, 'BC-1', asItem(stock(1, 20, 'SERIALIZED_PACKAGE', 'A-1')))
+    expect(assignMock).not.toHaveBeenCalled()
+    expect(w.get('[data-test="unpack-prompt"]').text()).toContain('5')
+    expect(w.get('[data-test="unpack-prompt"]').text()).toContain('20')
+
+    await w.get('[data-test="confirm-serialized"]').trigger('click')
+    await flushPromises()
+    expect(assignMock).toHaveBeenCalledWith(
+      expect.objectContaining({ body: { warehouse_item_id: 1, amount: '5' } }),
+    )
+    expect(w.emitted('confirm')).toHaveLength(1)
+  })
+
+  it('requires acknowledgement for unrequested certified goods', async () => {
+    const w = await mountIt([])
+    await scan(w, 'BC-1', asItem(stock(1, 5, 'SERIALIZED_PACKAGE', 'A-1', { id: 1, code: 'CERT' })))
+    expect(assignMock).not.toHaveBeenCalled()
+    expect(w.find('[data-test="unrequested-certification-warning"]').exists()).toBe(true)
+    expect(w.get('[data-test="confirm-serialized"]').attributes('disabled')).toBeDefined()
+  })
+
+  describe('bulk goods', () => {
+    const candidates = () => [stock(1, 3, 'FUNGIBLE', 'A-1'), stock(2, 9, 'FUNGIBLE', 'B-2')]
+    const productScan = { found: true, entity_type: 'product', product }
+
+    it('asks for the location, then the amount, then assigns', async () => {
+      const w = await mountIt(candidates())
+      await scan(w, 'PRODUCT', productScan)
+      expect(assignMock).not.toHaveBeenCalled()
+      expect(w.find('[data-test="location-choice"]').exists()).toBe(true)
+
+      await scan(w, 'b-2', { found: false })
+      expect(w.find('input[data-test="amount-input"]').exists()).toBe(true)
+      // default = min(requested, stock)
+      expect((w.get('input[data-test="amount-input"]').element as HTMLInputElement).value).toBe('5')
+
+      await w.get('[data-test="confirm-bulk"]').trigger('click')
+      await flushPromises()
+      expect(assignMock).toHaveBeenCalledWith(
+        expect.objectContaining({ body: { warehouse_item_id: 2, amount: '5' } }),
+      )
+    })
+
+    it('rejects a location without stock', async () => {
+      const w = await mountIt(candidates())
+      await scan(w, 'PRODUCT', productScan)
+      await scan(w, 'Z-9', { found: false })
+      expect(w.get('[data-test="scan-error"]').text()).toContain('Z-9')
+      expect(w.find('input[data-test="amount-input"]').exists()).toBe(false)
+    })
+
+    it('resolves a location barcode that differs from the code', async () => {
+      const w = await mountIt(candidates())
+      await scan(w, 'PRODUCT', productScan)
+      await scan(w, '8590001', { found: true, entity_type: 'location', location: { code: 'A-1' } })
+      expect(w.find('input[data-test="amount-input"]').exists()).toBe(true)
+      // only 3 in stock at A-1 -> default capped
+      expect((w.get('input[data-test="amount-input"]').element as HTMLInputElement).value).toBe('3')
+    })
+
+    it.each([['0'], ['4'], ['-1']])('validates amount %s against stock 3', async (value) => {
+      const w = await mountIt(candidates())
+      await scan(w, 'PRODUCT', productScan)
+      await scan(w, 'A-1', { found: false })
+      await w.get('input[data-test="amount-input"]').setValue(value)
+      await flushPromises()
+      expect(w.get('[data-test="confirm-bulk"]').attributes('disabled')).toBeDefined()
+      expect(w.find('[data-test="amount-error"]').exists()).toBe(true)
+    })
+  })
+})

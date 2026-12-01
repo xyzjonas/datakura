@@ -1803,6 +1803,10 @@ export type PutawayItemRequest = {
    * New Location Code
    */
   new_location_code: string
+  /**
+   * Amount
+   */
+  amount?: number | string | null
 }
 
 /**

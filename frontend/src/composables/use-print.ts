@@ -55,6 +55,36 @@ export const usePrint = () => {
     return !!response?.data
   }
 
+  /**
+   * Prints a whole batch of labels in one go (one printer prompt, one notification).
+   * Stops at the first failure and returns how many labels were sent.
+   */
+  const printBarcodes = async (labels: { barcode: string; text?: string }[]) => {
+    if (labels.length === 0) return 0
+    const printerCode = await pickPrinter('zebra')
+    if (printerCode === null) return 0
+    let sent = 0
+    let usedPrinter = ''
+    for (const label of labels) {
+      const response = onResponse(
+        await warehouseApiRoutesPrintersPrintBarcode({
+          query: { printer_code: printerCode },
+          body: { barcode: label.barcode, text: label.text ?? '' },
+        }),
+      )
+      if (!response?.data) break
+      usedPrinter = response.data.printer_code
+      sent++
+    }
+    if (sent > 0) {
+      $q.notify({
+        type: 'positive',
+        message: `Štítky odeslány na ${usedPrinter} (${sent}/${labels.length})`,
+      })
+    }
+    return sent
+  }
+
   const printDocument = async (file: Blob, name = 'document.pdf', options?: PrintOptionsSchema) => {
     const printerCode = await pickPrinter('document')
     if (printerCode === null) return false
@@ -86,5 +116,5 @@ export const usePrint = () => {
     return !!response?.data
   }
 
-  return { printBarcode, printDocument, printRecord }
+  return { printBarcode, printBarcodes, printDocument, printRecord }
 }

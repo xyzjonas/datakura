@@ -28,6 +28,7 @@ import WarehouseInboundOrderView from '@/views/WarehouseInboundOrderView.vue'
 import WarehouseOutboundOrdersView from '@/views/WarehouseOutboundOrdersView.vue'
 import WarehouseOutboundOrderView from '@/views/WarehouseOutboundOrderView.vue'
 import WarehouseItemView from '@/views/WarehouseItemView.vue'
+import WarehouseTransferView from '@/views/WarehouseTransferView.vue'
 import WarehouseView from '@/views/WarehouseView.vue'
 import { createRouter, createWebHistory } from 'vue-router'
 import { useDrawer } from '@/composables/use-drawer'
@@ -62,6 +63,11 @@ const router = createRouter({
       name: 'warehouseOutboundOrderDetail',
       component: WarehouseOutboundOrderView,
       props: true,
+    },
+    {
+      path: '/warehouse/transfer',
+      name: 'warehouseTransfer',
+      component: WarehouseTransferView,
     },
     {
       path: '/warehouses',

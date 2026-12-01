@@ -10,6 +10,7 @@ from apps.warehouse.api.routes.warehouse import routes
 from apps.warehouse.core.exceptions import (
     MissingProductWeightError,
     WarehouseGenericError,
+    WarehouseItemBadRequestError,
     WarehouseItemNotFoundError,
 )
 from apps.warehouse.core.audit_messages import AuditMessages
@@ -194,6 +195,103 @@ def test_get_inbound_order_item_shows_outbound_link_and_done_when_assigned(
     row = next(i for i in payload["order_items"] if i["id"] == inbound_item.pk)
     assert row["outbound_order_code"] == outbound_warehouse_order.code
     assert row["pending"] is False
+
+
+def test_putaway_item_partial_amount_splits_item(db, client) -> None:
+    order = InboundWarehouseOrderFactory.create_complete(
+        state=InboundWarehouseOrderState.PENDING, amount=10, is_putaway=True
+    )
+    item = order.items.get()
+    new_location = WarehouseLocationFactory(is_putaway=False)
+
+    res = client.post(
+        f"orders-incoming/{order.code}/items/{item.pk}/putaway",
+        json={"new_location_code": new_location.code, "amount": "4"},
+    )
+
+    assert res.status_code == 200
+    item.refresh_from_db()
+    # the rest stays at the receiving location, so the order is not done yet
+    assert item.amount == 6
+    assert item.location and item.location.is_putaway
+    moved = WarehouseItem.objects.get(location__code=new_location.code)
+    assert moved.amount == 4
+    order.refresh_from_db()
+    assert order.state == InboundWarehouseOrderState.STARTED
+
+
+def test_putaway_item_partial_then_rest_completes_order(db, client) -> None:
+    order = InboundWarehouseOrderFactory.create_complete(
+        state=InboundWarehouseOrderState.PENDING, amount=10, is_putaway=True
+    )
+    item = order.items.get()
+    location = WarehouseLocationFactory(is_putaway=False)
+
+    for amount in ("4", "6"):
+        res = client.post(
+            f"orders-incoming/{order.code}/items/{item.pk}/putaway",
+            json={"new_location_code": location.code, "amount": amount},
+        )
+        assert res.status_code == 200
+
+    order.refresh_from_db()
+    assert order.state == InboundWarehouseOrderState.COMPLETED
+
+
+@pytest.mark.parametrize("amount", ["0", "-1", "10.01", "11"])
+def test_putaway_item_invalid_amount(db, client, amount) -> None:
+    order = InboundWarehouseOrderFactory.create_complete(
+        state=InboundWarehouseOrderState.PENDING, amount=10, is_putaway=True
+    )
+    item = order.items.get()
+    new_location = WarehouseLocationFactory(is_putaway=False)
+
+    with pytest.raises(WarehouseItemBadRequestError):
+        client.post(
+            f"orders-incoming/{order.code}/items/{item.pk}/putaway",
+            json={"new_location_code": new_location.code, "amount": amount},
+        )
+
+    item.refresh_from_db()
+    assert item.amount == 10
+    assert item.location and item.location.is_putaway
+
+
+def test_putaway_item_full_amount_moves_whole_item(db, client) -> None:
+    order = InboundWarehouseOrderFactory.create_complete(
+        state=InboundWarehouseOrderState.PENDING, amount=10, is_putaway=True
+    )
+    item = order.items.get()
+    new_location = WarehouseLocationFactory(is_putaway=False)
+
+    res = client.post(
+        f"orders-incoming/{order.code}/items/{item.pk}/putaway",
+        json={"new_location_code": new_location.code, "amount": "10"},
+    )
+
+    assert res.status_code == 200
+    item.refresh_from_db()
+    assert item.location == new_location
+
+
+def test_putaway_serialized_item_rejects_partial_amount(db, client) -> None:
+    order = InboundWarehouseOrderFactory(state=InboundWarehouseOrderState.PENDING)
+    item: WarehouseItem = WarehouseItemFactory(  # type: ignore
+        order_in=order,
+        tracking_level=TrackingLevel.SERIALIZED_PACKAGE,
+        amount=10,
+        location=WarehouseLocationFactory(is_putaway=True),
+    )
+    new_location = WarehouseLocationFactory(is_putaway=False)
+
+    with pytest.raises(WarehouseItemBadRequestError):
+        client.post(
+            f"orders-incoming/{order.code}/items/{item.pk}/putaway",
+            json={"new_location_code": new_location.code, "amount": "3"},
+        )
+
+    item.refresh_from_db()
+    assert item.amount == 10
 
 
 def test_putaway_item_invalid_state(db, client) -> None:

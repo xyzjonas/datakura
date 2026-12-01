@@ -292,6 +292,8 @@ class RemoveItemToCreditNoteRequest(Schema):
 
 class PutawayItemRequest(Schema):
     new_location_code: str
+    # Partial putaway of bulk goods (fungible / batch), whole item when omitted
+    amount: Decimal | None = None
 
 
 class CreateWarehouseMovementSchema(Schema):

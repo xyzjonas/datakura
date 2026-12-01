@@ -88,6 +88,53 @@ describe('usePrint', () => {
     expect(mocks.printBarcode).not.toHaveBeenCalled()
   })
 
+  describe('printBarcodes', () => {
+    const labels = [
+      { barcode: 'A', text: 'one' },
+      { barcode: 'B' },
+      { barcode: 'C', text: 'three' },
+    ]
+
+    it('prints every label with one printer prompt and one notification', async () => {
+      answerDialog('PICKED')
+      mocks.printBarcode.mockResolvedValue(ok('PICKED'))
+
+      await expect(usePrint().printBarcodes(labels)).resolves.toBe(3)
+
+      expect(mocks.dialog).toHaveBeenCalledTimes(1)
+      expect(mocks.printBarcode.mock.calls.map((c) => c[0].body)).toEqual([
+        { barcode: 'A', text: 'one' },
+        { barcode: 'B', text: '' },
+        { barcode: 'C', text: 'three' },
+      ])
+      expect(mocks.notify).toHaveBeenCalledTimes(1)
+    })
+
+    it('does nothing for an empty list', async () => {
+      await expect(usePrint().printBarcodes([])).resolves.toBe(0)
+      expect(mocks.dialog).not.toHaveBeenCalled()
+      expect(mocks.printBarcode).not.toHaveBeenCalled()
+    })
+
+    it('sends nothing when the printer picker is cancelled', async () => {
+      answerDialog(null)
+      await expect(usePrint().printBarcodes(labels)).resolves.toBe(0)
+      expect(mocks.printBarcode).not.toHaveBeenCalled()
+    })
+
+    it('stops at the first refused label and reports how many went out', async () => {
+      mocks.user.value = { default_barcode_printer: { code: 'ZEBRA-1' } }
+      mocks.printBarcode
+        .mockResolvedValueOnce(ok('ZEBRA-1'))
+        .mockResolvedValueOnce({ data: undefined })
+
+      await expect(usePrint().printBarcodes(labels)).resolves.toBe(1)
+
+      expect(mocks.printBarcode).toHaveBeenCalledTimes(2)
+      expect(mocks.notify).toHaveBeenCalledTimes(1)
+    })
+  })
+
   it('routes documents by the document default - a barcode default does not count', async () => {
     mocks.user.value = { default_barcode_printer: { code: 'ZEBRA-1' } }
     answerDialog('OFFICE')

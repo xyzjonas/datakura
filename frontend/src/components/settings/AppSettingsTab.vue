@@ -23,7 +23,8 @@
             <q-item-section>
               <q-item-label>Režim čtečky (scanner mode)</q-item-label>
               <q-item-label caption>
-                Optimalizuje výběr skladové položky pro Zebra / ruční čtečku čárových kódů
+                Kompaktní ovládání pro Zebra TC72 / TC73 a další ruční čtečky: velká tlačítka,
+                výdejky, příjemky a přesuny skenováním čárových kódů
               </q-item-label>
             </q-item-section>
             <q-item-section side>
