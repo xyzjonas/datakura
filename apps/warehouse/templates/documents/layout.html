@@ -40,10 +40,10 @@
         .barcode { display: block; margin: 0 auto; height: 3.6em; }
         td .barcode { height: 2.4em; }
         .parties { display: flex; }
-        .party { flex: 1; display: flex; flex-direction: column; align-items: center; text-align: center; }
+        .party { flex: 1; display: flex; flex-direction: column; align-items: center; text-align: left; }
         .party:not(:last-child) { padding-right: 20px; }
         .party + .party { padding-left: 20px; border-left: 1px solid #d7dee7; }
-        .party h2 { margin: 0 0 6px 0; font-size: 9px; letter-spacing: .08em; text-transform: uppercase; color: #64748b; }
+        .party h2 { margin: 0 0 6px 0; font-size: 10px; font-weight: 500; text-transform: uppercase; }
         .party p { margin: 2px 0; }
         .party-rows { text-align: left; }
         table { width: 100%; border-collapse: collapse; }
@@ -76,8 +76,16 @@
     <section class="parties">
         {% for party in parties %}
         <div class="party">
-            {% if party.title %}<h2>{{ party.title }}</h2>{% endif %}
-            <div class="party-rows">{% for row in party.rows %}<p>{% if row.label %}<span class="muted">{{ row.label }}</span> {% endif %}{% include "documents/_value.html" with value=row.value %}</p>{% endfor %}</div>
+            <div>
+                {% if party.title %}<h2>{{ party.title }}</h2>{% endif %}
+                <div class="party-rows">
+                    {% for row in party.rows %}
+                        <p>{% if row.label %}<span class="muted">{{ row.label }}</span> {% endif %}
+                            {% include "documents/_value.html" with value=row.value %}
+                        </p>
+                    {% endfor %}
+                </div>
+            </div>
         </div>
         {% endfor %}
     </section>
