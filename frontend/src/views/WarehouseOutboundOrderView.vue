@@ -1,5 +1,6 @@
 <template>
-  <div v-if="order" class="flex flex-col gap-5 flex-1">
+  <MobileOutboundOrderDetail v-if="order && scannerMode" v-model:order="order" />
+  <div v-else-if="order" class="flex flex-col gap-5 flex-1">
     <div class="flex justify-between">
       <q-breadcrumbs class="flex-[3]">
         <q-breadcrumbs-el label="Domů" :to="{ name: 'home' }" />
@@ -118,11 +119,14 @@ import OrderProgress from '@/components/OrderProgress.vue'
 import OutboundWarehouseOrderItemsList from '@/components/putaway/OutboundWarehouseOrderItemsList.vue'
 import OutboundWarehouseOrderStateBadge from '@/components/putaway/OutboundWarehouseOrderStateBadge.vue'
 import AuditLogDialog from '@/components/warehouse/AuditLogDialog.vue'
+import MobileOutboundOrderDetail from '@/components/mobile/MobileOutboundOrderDetail.vue'
 import { useApi } from '@/composables/use-api'
+import { useAppSettings } from '@/composables/use-app-settings'
 import { computed, ref } from 'vue'
 
 const props = defineProps<{ code: string }>()
 const { onResponse } = useApi()
+const { scannerMode } = useAppSettings()
 
 const response = await warehouseApiRoutesWarehouseGetOutboundWarehouseOrder({
   path: { code: props.code },
