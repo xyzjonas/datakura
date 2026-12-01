@@ -1,6 +1,5 @@
 <template>
   <div class="flex-1 min-w-0 flex flex-col gap-3" data-test="mobile-home">
-    <CodeSearch />
     <router-link
       v-for="tile in tiles"
       :key="tile.routeName"
@@ -13,6 +12,7 @@
       <span class="text-xl font-bold min-w-0 truncate">{{ tile.label }}</span>
       <q-icon name="sym_o_chevron_right" size="32px" class="ml-auto flex-none" />
     </router-link>
+    <CodeSearch class="mt-auto" />
   </div>
 </template>
 
