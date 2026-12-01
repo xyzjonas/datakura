@@ -137,6 +137,26 @@ class GetRecentOrdersActivityResponse(BaseResponse):
     data: RecentOrdersSchema
 
 
+class MonthlyValuePointSchema(BaseModel):
+    # first calendar day of the month
+    month: date
+    value: Decimal
+
+
+class MonthlyMetricSchema(BaseModel):
+    """Month-to-date value, the previous month and a trend of the last months."""
+
+    currency: str
+    current: Decimal
+    previous: Decimal
+    # oldest -> newest, the last point is the current month
+    series: list[MonthlyValuePointSchema]
+
+
+class GetMonthlyMetricResponse(BaseResponse):
+    data: MonthlyMetricSchema
+
+
 class StockProductMinimalSchema(BaseModel):
     code: str
     name: str

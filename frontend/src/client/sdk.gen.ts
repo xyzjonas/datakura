@@ -19,6 +19,10 @@ import type {
   WarehouseApiRoutesAnalyticsGetInventorySnapshotsResponses,
   WarehouseApiRoutesAnalyticsGetInventoryValueData,
   WarehouseApiRoutesAnalyticsGetInventoryValueResponses,
+  WarehouseApiRoutesAnalyticsGetMonthlyProfitData,
+  WarehouseApiRoutesAnalyticsGetMonthlyProfitResponses,
+  WarehouseApiRoutesAnalyticsGetMonthlyTurnoverData,
+  WarehouseApiRoutesAnalyticsGetMonthlyTurnoverResponses,
   WarehouseApiRoutesAnalyticsGetRecentActivityData,
   WarehouseApiRoutesAnalyticsGetRecentActivityResponses,
   WarehouseApiRoutesAnalyticsGetRecentOrdersActivityData,
@@ -4363,6 +4367,52 @@ export const warehouseApiRoutesAnalyticsGetInventoryValue = <ThrowOnError extend
       },
     ],
     url: '/api/v1/analytics/inventory-value',
+    ...options,
+  })
+}
+
+/**
+ * Get Monthly Turnover
+ */
+export const warehouseApiRoutesAnalyticsGetMonthlyTurnover = <ThrowOnError extends boolean = false>(
+  options?: Options<WarehouseApiRoutesAnalyticsGetMonthlyTurnoverData, ThrowOnError>,
+) => {
+  return (options?.client ?? client).get<
+    WarehouseApiRoutesAnalyticsGetMonthlyTurnoverResponses,
+    unknown,
+    ThrowOnError
+  >({
+    security: [
+      {
+        in: 'cookie',
+        name: 'sessionid',
+        type: 'apiKey',
+      },
+    ],
+    url: '/api/v1/analytics/monthly-turnover',
+    ...options,
+  })
+}
+
+/**
+ * Get Monthly Profit
+ */
+export const warehouseApiRoutesAnalyticsGetMonthlyProfit = <ThrowOnError extends boolean = false>(
+  options?: Options<WarehouseApiRoutesAnalyticsGetMonthlyProfitData, ThrowOnError>,
+) => {
+  return (options?.client ?? client).get<
+    WarehouseApiRoutesAnalyticsGetMonthlyProfitResponses,
+    unknown,
+    ThrowOnError
+  >({
+    security: [
+      {
+        in: 'cookie',
+        name: 'sessionid',
+        type: 'apiKey',
+      },
+    ],
+    url: '/api/v1/analytics/monthly-profit',
     ...options,
   })
 }

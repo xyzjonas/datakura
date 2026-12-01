@@ -61,6 +61,8 @@
       <WarehouseValueWidget />
       <ActiveOrdersWidget />
       <ActiveWarehouseOrdersWidget />
+      <MonthlyTurnoverWidget />
+      <MonthlyProfitWidget />
     </div>
 
     <RecentActivityWidget class="min-w-0" />
@@ -74,6 +76,8 @@ import ForegroundPanel from '@/components/ForegroundPanel.vue'
 import MovementDialog from '@/components/movement/MovementDialog.vue'
 import ActiveOrdersWidget from '@/components/widgets/ActiveOrdersWidget.vue'
 import ActiveWarehouseOrdersWidget from '@/components/widgets/ActiveWarehouseOrdersWidget.vue'
+import MonthlyProfitWidget from '@/components/widgets/MonthlyProfitWidget.vue'
+import MonthlyTurnoverWidget from '@/components/widgets/MonthlyTurnoverWidget.vue'
 import RecentActivityWidget from '@/components/widgets/RecentActivityWidget.vue'
 import RecentStockMovementsWidget from '@/components/widgets/RecentStockMovementsWidget.vue'
 import WarehouseValueWidget from '@/components/widgets/WarehouseValueWidget.vue'

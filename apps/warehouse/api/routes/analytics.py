@@ -12,6 +12,7 @@ from apps.warehouse.api.pagination import (
 from apps.warehouse.core.schemas.analytics import (
     GetInventorySnapshotResponse,
     GetLatestInventoryValueResponse,
+    GetMonthlyMetricResponse,
     GetRecentActivityResponse,
     GetRecentOrdersActivityResponse,
     GetRecentOrdersResponse,
@@ -34,6 +35,16 @@ def get_inventory_value(request: HttpRequest):
     return GetLatestInventoryValueResponse(
         data=inventory_snapshot_service.get_latest_snapshot_value()
     )
+
+
+@routes.get("/monthly-turnover", response={200: GetMonthlyMetricResponse})
+def get_monthly_turnover(request: HttpRequest):
+    return GetMonthlyMetricResponse(data=analytics_service.get_monthly_turnover())
+
+
+@routes.get("/monthly-profit", response={200: GetMonthlyMetricResponse})
+def get_monthly_profit(request: HttpRequest):
+    return GetMonthlyMetricResponse(data=analytics_service.get_monthly_profit())
 
 
 @routes.get("/recent-activity", response={200: GetRecentActivityResponse})

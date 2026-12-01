@@ -4787,6 +4787,55 @@ export type LatestInventoryValueSchema = {
 }
 
 /**
+ * GetMonthlyMetricResponse
+ */
+export type GetMonthlyMetricResponse = {
+  /**
+   * Success
+   */
+  success?: boolean
+  error?: ErrorInformation | null
+  data: MonthlyMetricSchema
+}
+
+/**
+ * MonthlyMetricSchema
+ * Month-to-date value, the previous month and a trend of the last months.
+ */
+export type MonthlyMetricSchema = {
+  /**
+   * Currency
+   */
+  currency: string
+  /**
+   * Current
+   */
+  current: string
+  /**
+   * Previous
+   */
+  previous: string
+  /**
+   * Series
+   */
+  series: Array<MonthlyValuePointSchema>
+}
+
+/**
+ * MonthlyValuePointSchema
+ */
+export type MonthlyValuePointSchema = {
+  /**
+   * Month
+   */
+  month: string
+  /**
+   * Value
+   */
+  value: string
+}
+
+/**
  * GetRecentActivityResponse
  */
 export type GetRecentActivityResponse = {
@@ -11215,6 +11264,40 @@ export type WarehouseApiRoutesAnalyticsGetInventoryValueResponses = {
 
 export type WarehouseApiRoutesAnalyticsGetInventoryValueResponse =
   WarehouseApiRoutesAnalyticsGetInventoryValueResponses[keyof WarehouseApiRoutesAnalyticsGetInventoryValueResponses]
+
+export type WarehouseApiRoutesAnalyticsGetMonthlyTurnoverData = {
+  body?: never
+  path?: never
+  query?: never
+  url: '/api/v1/analytics/monthly-turnover'
+}
+
+export type WarehouseApiRoutesAnalyticsGetMonthlyTurnoverResponses = {
+  /**
+   * OK
+   */
+  200: GetMonthlyMetricResponse
+}
+
+export type WarehouseApiRoutesAnalyticsGetMonthlyTurnoverResponse =
+  WarehouseApiRoutesAnalyticsGetMonthlyTurnoverResponses[keyof WarehouseApiRoutesAnalyticsGetMonthlyTurnoverResponses]
+
+export type WarehouseApiRoutesAnalyticsGetMonthlyProfitData = {
+  body?: never
+  path?: never
+  query?: never
+  url: '/api/v1/analytics/monthly-profit'
+}
+
+export type WarehouseApiRoutesAnalyticsGetMonthlyProfitResponses = {
+  /**
+   * OK
+   */
+  200: GetMonthlyMetricResponse
+}
+
+export type WarehouseApiRoutesAnalyticsGetMonthlyProfitResponse =
+  WarehouseApiRoutesAnalyticsGetMonthlyProfitResponses[keyof WarehouseApiRoutesAnalyticsGetMonthlyProfitResponses]
 
 export type WarehouseApiRoutesAnalyticsGetRecentActivityData = {
   body?: never
