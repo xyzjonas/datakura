@@ -15,7 +15,11 @@ export const CODE_ENTITIES: Record<CodeEntityType, CodeEntityConfig> = {
     icon: 'sym_o_package_2',
     detail: { routeName: 'warehouseItemDetail', param: 'itemId' },
   },
-  batch: { label: 'Šarže', icon: 'sym_o_barcode', listRouteName: 'batches' },
+  batch: {
+    label: 'Šarže',
+    icon: 'sym_o_barcode',
+    detail: { routeName: 'batchDetail', param: 'id' },
+  },
   location: { label: 'Skladové místo', icon: 'sym_o_location_on', listRouteName: 'warehouses' },
   product: {
     label: 'Produkt',
@@ -69,7 +73,7 @@ export const CODE_ENTITIES: Record<CodeEntityType, CodeEntityConfig> = {
   },
 }
 
-/** The entity's own page - `null` if it has none (batch, location). */
+/** The entity's own page - `null` if it has none (location). */
 export function detailRoute(match: CodeMatchSchema): RouteLocationRaw | null {
   const { detail } = CODE_ENTITIES[match.entity_type]
   if (!detail || !match.identifier) return null

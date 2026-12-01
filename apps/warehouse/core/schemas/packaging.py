@@ -88,6 +88,10 @@ class BatchCreateOrUpdateSchema(Schema):
 class GetBatchResponse(Response[BatchSchema]): ...
 
 
+class GetBatchItemsResponse(BaseResponse):
+    data: list[WarehouseItemSchema]
+
+
 class GetBatchesResponse(PaginatedResponse[BatchSchema]): ...
 
 

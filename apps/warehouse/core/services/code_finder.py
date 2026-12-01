@@ -74,6 +74,7 @@ def _barcode_match(barcode: Barcode) -> CodeMatchSchema | None:
     if isinstance(obj, Batch):
         return CodeMatchSchema(
             entity_type=CodeEntityType.BATCH,
+            identifier=str(obj.pk),
             code=barcode.code,
             title=obj.description,
         )

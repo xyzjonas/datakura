@@ -318,8 +318,12 @@ import type {
   WarehouseApiRoutesPackagingDeleteBatchResponses,
   WarehouseApiRoutesPackagingDeletePackageTypeData,
   WarehouseApiRoutesPackagingDeletePackageTypeResponses,
+  WarehouseApiRoutesPackagingGetBatchData,
   WarehouseApiRoutesPackagingGetBatchesData,
   WarehouseApiRoutesPackagingGetBatchesResponses,
+  WarehouseApiRoutesPackagingGetBatchItemsData,
+  WarehouseApiRoutesPackagingGetBatchItemsResponses,
+  WarehouseApiRoutesPackagingGetBatchResponses,
   WarehouseApiRoutesPackagingGetPackageTypesData,
   WarehouseApiRoutesPackagingGetPackageTypesResponses,
   WarehouseApiRoutesPackagingGetUnitsData,
@@ -4259,6 +4263,29 @@ export const warehouseApiRoutesPackagingDeleteBatch = <ThrowOnError extends bool
 }
 
 /**
+ * Get Batch
+ */
+export const warehouseApiRoutesPackagingGetBatch = <ThrowOnError extends boolean = false>(
+  options: Options<WarehouseApiRoutesPackagingGetBatchData, ThrowOnError>,
+) => {
+  return (options.client ?? client).get<
+    WarehouseApiRoutesPackagingGetBatchResponses,
+    unknown,
+    ThrowOnError
+  >({
+    security: [
+      {
+        in: 'cookie',
+        name: 'sessionid',
+        type: 'apiKey',
+      },
+    ],
+    url: '/api/v1/packaging/batches/{batch_id}',
+    ...options,
+  })
+}
+
+/**
  * Update Batch
  */
 export const warehouseApiRoutesPackagingUpdateBatch = <ThrowOnError extends boolean = false>(
@@ -4282,6 +4309,30 @@ export const warehouseApiRoutesPackagingUpdateBatch = <ThrowOnError extends bool
       'Content-Type': 'application/json',
       ...options.headers,
     },
+  })
+}
+
+/**
+ * Get Batch Items
+ * Warehouse items of the batch still in stock (expedited ones omitted).
+ */
+export const warehouseApiRoutesPackagingGetBatchItems = <ThrowOnError extends boolean = false>(
+  options: Options<WarehouseApiRoutesPackagingGetBatchItemsData, ThrowOnError>,
+) => {
+  return (options.client ?? client).get<
+    WarehouseApiRoutesPackagingGetBatchItemsResponses,
+    unknown,
+    ThrowOnError
+  >({
+    security: [
+      {
+        in: 'cookie',
+        name: 'sessionid',
+        type: 'apiKey',
+      },
+    ],
+    url: '/api/v1/packaging/batches/{batch_id}/items',
+    ...options,
   })
 }
 

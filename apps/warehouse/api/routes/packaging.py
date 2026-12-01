@@ -13,6 +13,7 @@ from apps.warehouse.core.schemas.packaging import (
     BatchSchema,
     DeleteBatchResponse,
     DeletePackageTypeResponse,
+    GetBatchItemsResponse,
     GetBatchResponse,
     GetPackageTypeResponse,
     GetPackageTypesResponse,
@@ -27,7 +28,10 @@ from apps.warehouse.core.schemas.packaging import (
 )
 from apps.warehouse.core.services.batches import batches_service
 from apps.warehouse.core.services.package_types import package_types_service
-from apps.warehouse.core.transformation import package_type_orm_to_schema
+from apps.warehouse.core.transformation import (
+    package_type_orm_to_schema,
+    warehouse_item_orm_to_schema,
+)
 from apps.warehouse.core.services.warehouse import warehouse_service
 from apps.warehouse.models.packaging import UnitOfMeasure
 
@@ -153,6 +157,24 @@ def create_package_type(
 @paginate(BatchesPagination)
 def get_batches(request: HttpRequest, search_term: str | None = None):
     return batches_service.get_batches(search_term).all()
+
+
+@routes.get("/batches/{batch_id}", response={200: GetBatchResponse})
+def get_batch(request: HttpRequest, batch_id: int):
+    return GetBatchResponse(
+        data=batches_service.batch_orm_to_schema(batches_service.get_batch(batch_id))
+    )
+
+
+@routes.get("/batches/{batch_id}/items", response={200: GetBatchItemsResponse})
+def get_batch_items(request: HttpRequest, batch_id: int):
+    """Warehouse items of the batch still in stock (expedited ones omitted)."""
+    return GetBatchItemsResponse(
+        data=[
+            warehouse_item_orm_to_schema(item)
+            for item in batches_service.get_stock_items(batch_id)
+        ]
+    )
 
 
 @routes.post("/batches", response={200: GetBatchResponse})
