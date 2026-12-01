@@ -30,7 +30,7 @@ const mountList = (list = items) =>
   mount(InboundOrderProductsList, {
     props: { items: list, currency: 'CZK', orderCode: 'K1' },
     global: {
-      stubs: { RouterLink: true, InboundOrderItemEditDialog: true, ConfirmDialog: true },
+      stubs: { RouterLink: true, InboundOrderItemUpsertDialog: true, ConfirmDialog: true },
     },
   })
 
