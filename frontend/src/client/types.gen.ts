@@ -7709,6 +7709,237 @@ export type DocumentRenderSchema = {
   layout?: DocumentLayoutSchema | null
 }
 
+/**
+ * GetLabelTargetsResponse
+ */
+export type GetLabelTargetsResponse = {
+  /**
+   * Success
+   */
+  success?: boolean
+  error?: ErrorInformation | null
+  /**
+   * Data
+   */
+  data: Array<LabelTargetSchema>
+}
+
+/**
+ * LabelTarget
+ * Kinds of printed labels - each has (at most) one customised layout
+ */
+export type LabelTarget = 'goods_receipt' | 'issue_note'
+
+/**
+ * LabelTargetSchema
+ */
+export type LabelTargetSchema = {
+  target: LabelTarget
+  /**
+   * Label
+   */
+  label: string
+  /**
+   * Is Default
+   */
+  is_default: boolean
+}
+
+/**
+ * GetLabelTemplateResponse
+ */
+export type GetLabelTemplateResponse = {
+  /**
+   * Success
+   */
+  success?: boolean
+  error?: ErrorInformation | null
+  data: LabelTemplateSchema
+}
+
+/**
+ * LabelCatalogSchema
+ */
+export type LabelCatalogSchema = {
+  /**
+   * Fields
+   */
+  fields: Array<CatalogFieldSchema>
+}
+
+/**
+ * LabelLayoutSchema
+ * The three lines of a label, top to bottom; `None` leaves a line out.
+ *
+ * `top` and `bottom` are one line of text - an attribute, a static text or a composite
+ * (parts chained in a row, no barcode). `middle` is the main line: an attribute or a
+ * static text which may be printed as a Code 128 barcode (`barcode`), with its plain
+ * value under it (`barcode_text`). `font_size` is in points, `bold` is double-struck.
+ */
+export type LabelLayoutSchema = {
+  page?: LabelPageSchema
+  top?: LayoutFieldSchema | null
+  middle?: LayoutFieldSchema | null
+  bottom?: LayoutFieldSchema | null
+}
+
+/**
+ * LabelPageSchema
+ * Physical label: size (mm), printer resolution, margin and text alignment.
+ *
+ * All the drawing is computed in printer dots (`mm * dpi / 25.4`), the preview and the
+ * ZPL come from the very same computation.
+ */
+export type LabelPageSchema = {
+  /**
+   * Width Mm
+   */
+  width_mm?: number
+  /**
+   * Height Mm
+   */
+  height_mm?: number
+  /**
+   * Dpi
+   */
+  dpi?: 203 | 300 | 600
+  /**
+   * Margin Mm
+   */
+  margin_mm?: number
+  /**
+   * Align
+   */
+  align?: 'left' | 'center' | 'right'
+  /**
+   * Barcode Height Mm
+   */
+  barcode_height_mm?: number
+}
+
+/**
+ * LabelTemplateSchema
+ */
+export type LabelTemplateSchema = {
+  target: LabelTarget
+  /**
+   * Label
+   */
+  label: string
+  layout: LabelLayoutSchema
+  /**
+   * Is Default
+   */
+  is_default: boolean
+  catalog: LabelCatalogSchema
+}
+
+/**
+ * LabelTemplateUpdateSchema
+ */
+export type LabelTemplateUpdateSchema = {
+  layout: LabelLayoutSchema
+}
+
+/**
+ * GetLabelRecordsResponse
+ */
+export type GetLabelRecordsResponse = {
+  /**
+   * Success
+   */
+  success?: boolean
+  error?: ErrorInformation | null
+  /**
+   * Data
+   */
+  data: Array<DocumentRecordSchema>
+}
+
+/**
+ * GetLabelItemsResponse
+ */
+export type GetLabelItemsResponse = {
+  /**
+   * Success
+   */
+  success?: boolean
+  error?: ErrorInformation | null
+  /**
+   * Data
+   */
+  data: Array<LabelItemSchema>
+}
+
+/**
+ * LabelItemSchema
+ */
+export type LabelItemSchema = {
+  /**
+   * Index
+   */
+  index: number
+  /**
+   * Label
+   */
+  label: string
+}
+
+/**
+ * GetLabelPreviewResponse
+ */
+export type GetLabelPreviewResponse = {
+  /**
+   * Success
+   */
+  success?: boolean
+  error?: ErrorInformation | null
+  data: LabelPreviewSchema
+}
+
+/**
+ * LabelPreviewSchema
+ * What would be printed: the drawing (SVG, 1 unit = 1 printer dot) and the ZPL.
+ */
+export type LabelPreviewSchema = {
+  /**
+   * Svg
+   */
+  svg: string
+  /**
+   * Zpl
+   */
+  zpl: string
+  /**
+   * Width Dots
+   */
+  width_dots: number
+  /**
+   * Height Dots
+   */
+  height_dots: number
+  /**
+   * Warnings
+   */
+  warnings: Array<string>
+}
+
+/**
+ * LabelRenderSchema
+ * Render request: the (possibly unsaved) layout over an item of a real record.
+ */
+export type LabelRenderSchema = {
+  /**
+   * Record Code
+   */
+  record_code: string
+  /**
+   * Item Index
+   */
+  item_index: number
+  layout?: LabelLayoutSchema | null
+}
+
 export type WarehouseApiRoutesAuthLoginUserData = {
   body: LoginFormSchema
   path?: never
@@ -13455,3 +13686,167 @@ export type WarehouseApiRoutesDocumentTemplatesExportDocumentPdfResponses = {
    */
   200: unknown
 }
+
+export type WarehouseApiRoutesLabelTemplatesGetLabelTargetsData = {
+  body?: never
+  path?: never
+  query?: never
+  url: '/api/v1/label-templates'
+}
+
+export type WarehouseApiRoutesLabelTemplatesGetLabelTargetsResponses = {
+  /**
+   * OK
+   */
+  200: GetLabelTargetsResponse
+}
+
+export type WarehouseApiRoutesLabelTemplatesGetLabelTargetsResponse =
+  WarehouseApiRoutesLabelTemplatesGetLabelTargetsResponses[keyof WarehouseApiRoutesLabelTemplatesGetLabelTargetsResponses]
+
+export type WarehouseApiRoutesLabelTemplatesResetLabelTemplateData = {
+  body?: never
+  path: {
+    /**
+     * LabelTarget
+     * Kinds of printed labels - each has (at most) one customised layout
+     */
+    target: 'goods_receipt' | 'issue_note'
+  }
+  query?: never
+  url: '/api/v1/label-templates/{target}'
+}
+
+export type WarehouseApiRoutesLabelTemplatesResetLabelTemplateResponses = {
+  /**
+   * OK
+   */
+  200: GetLabelTemplateResponse
+}
+
+export type WarehouseApiRoutesLabelTemplatesResetLabelTemplateResponse =
+  WarehouseApiRoutesLabelTemplatesResetLabelTemplateResponses[keyof WarehouseApiRoutesLabelTemplatesResetLabelTemplateResponses]
+
+export type WarehouseApiRoutesLabelTemplatesGetLabelTemplateData = {
+  body?: never
+  path: {
+    /**
+     * LabelTarget
+     * Kinds of printed labels - each has (at most) one customised layout
+     */
+    target: 'goods_receipt' | 'issue_note'
+  }
+  query?: never
+  url: '/api/v1/label-templates/{target}'
+}
+
+export type WarehouseApiRoutesLabelTemplatesGetLabelTemplateResponses = {
+  /**
+   * OK
+   */
+  200: GetLabelTemplateResponse
+}
+
+export type WarehouseApiRoutesLabelTemplatesGetLabelTemplateResponse =
+  WarehouseApiRoutesLabelTemplatesGetLabelTemplateResponses[keyof WarehouseApiRoutesLabelTemplatesGetLabelTemplateResponses]
+
+export type WarehouseApiRoutesLabelTemplatesUpdateLabelTemplateData = {
+  body: LabelTemplateUpdateSchema
+  path: {
+    /**
+     * LabelTarget
+     * Kinds of printed labels - each has (at most) one customised layout
+     */
+    target: 'goods_receipt' | 'issue_note'
+  }
+  query?: never
+  url: '/api/v1/label-templates/{target}'
+}
+
+export type WarehouseApiRoutesLabelTemplatesUpdateLabelTemplateResponses = {
+  /**
+   * OK
+   */
+  200: GetLabelTemplateResponse
+}
+
+export type WarehouseApiRoutesLabelTemplatesUpdateLabelTemplateResponse =
+  WarehouseApiRoutesLabelTemplatesUpdateLabelTemplateResponses[keyof WarehouseApiRoutesLabelTemplatesUpdateLabelTemplateResponses]
+
+export type WarehouseApiRoutesLabelTemplatesGetLabelRecordsData = {
+  body?: never
+  path: {
+    /**
+     * LabelTarget
+     * Kinds of printed labels - each has (at most) one customised layout
+     */
+    target: 'goods_receipt' | 'issue_note'
+  }
+  query?: {
+    /**
+     * Q
+     */
+    q?: string | null
+  }
+  url: '/api/v1/label-templates/{target}/records'
+}
+
+export type WarehouseApiRoutesLabelTemplatesGetLabelRecordsResponses = {
+  /**
+   * OK
+   */
+  200: GetLabelRecordsResponse
+}
+
+export type WarehouseApiRoutesLabelTemplatesGetLabelRecordsResponse =
+  WarehouseApiRoutesLabelTemplatesGetLabelRecordsResponses[keyof WarehouseApiRoutesLabelTemplatesGetLabelRecordsResponses]
+
+export type WarehouseApiRoutesLabelTemplatesGetLabelItemsData = {
+  body?: never
+  path: {
+    /**
+     * LabelTarget
+     * Kinds of printed labels - each has (at most) one customised layout
+     */
+    target: 'goods_receipt' | 'issue_note'
+    /**
+     * Record Code
+     */
+    record_code: string
+  }
+  query?: never
+  url: '/api/v1/label-templates/{target}/records/{record_code}/items'
+}
+
+export type WarehouseApiRoutesLabelTemplatesGetLabelItemsResponses = {
+  /**
+   * OK
+   */
+  200: GetLabelItemsResponse
+}
+
+export type WarehouseApiRoutesLabelTemplatesGetLabelItemsResponse =
+  WarehouseApiRoutesLabelTemplatesGetLabelItemsResponses[keyof WarehouseApiRoutesLabelTemplatesGetLabelItemsResponses]
+
+export type WarehouseApiRoutesLabelTemplatesPreviewLabelData = {
+  body: LabelRenderSchema
+  path: {
+    /**
+     * LabelTarget
+     * Kinds of printed labels - each has (at most) one customised layout
+     */
+    target: 'goods_receipt' | 'issue_note'
+  }
+  query?: never
+  url: '/api/v1/label-templates/{target}/preview'
+}
+
+export type WarehouseApiRoutesLabelTemplatesPreviewLabelResponses = {
+  /**
+   * OK
+   */
+  200: GetLabelPreviewResponse
+}
+
+export type WarehouseApiRoutesLabelTemplatesPreviewLabelResponse =
+  WarehouseApiRoutesLabelTemplatesPreviewLabelResponses[keyof WarehouseApiRoutesLabelTemplatesPreviewLabelResponses]

@@ -198,6 +198,20 @@ import type {
   WarehouseApiRoutesInvoicesUpdateInvoiceItemsData,
   WarehouseApiRoutesInvoicesUpdateInvoiceItemsResponses,
   WarehouseApiRoutesInvoicesUpdateInvoiceResponses,
+  WarehouseApiRoutesLabelTemplatesGetLabelItemsData,
+  WarehouseApiRoutesLabelTemplatesGetLabelItemsResponses,
+  WarehouseApiRoutesLabelTemplatesGetLabelRecordsData,
+  WarehouseApiRoutesLabelTemplatesGetLabelRecordsResponses,
+  WarehouseApiRoutesLabelTemplatesGetLabelTargetsData,
+  WarehouseApiRoutesLabelTemplatesGetLabelTargetsResponses,
+  WarehouseApiRoutesLabelTemplatesGetLabelTemplateData,
+  WarehouseApiRoutesLabelTemplatesGetLabelTemplateResponses,
+  WarehouseApiRoutesLabelTemplatesPreviewLabelData,
+  WarehouseApiRoutesLabelTemplatesPreviewLabelResponses,
+  WarehouseApiRoutesLabelTemplatesResetLabelTemplateData,
+  WarehouseApiRoutesLabelTemplatesResetLabelTemplateResponses,
+  WarehouseApiRoutesLabelTemplatesUpdateLabelTemplateData,
+  WarehouseApiRoutesLabelTemplatesUpdateLabelTemplateResponses,
   WarehouseApiRoutesManufacturingOrdersAddItemToManufacturingOrderData,
   WarehouseApiRoutesManufacturingOrdersAddItemToManufacturingOrderResponses,
   WarehouseApiRoutesManufacturingOrdersCreateManufacturingOrderData,
@@ -6833,6 +6847,187 @@ export const warehouseApiRoutesDocumentTemplatesExportDocumentPdf = <
       },
     ],
     url: '/api/v1/document-templates/{target}/pdf',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  })
+}
+
+/**
+ * Get Label Targets
+ */
+export const warehouseApiRoutesLabelTemplatesGetLabelTargets = <
+  ThrowOnError extends boolean = false,
+>(
+  options?: Options<WarehouseApiRoutesLabelTemplatesGetLabelTargetsData, ThrowOnError>,
+) => {
+  return (options?.client ?? client).get<
+    WarehouseApiRoutesLabelTemplatesGetLabelTargetsResponses,
+    unknown,
+    ThrowOnError
+  >({
+    security: [
+      {
+        in: 'cookie',
+        name: 'sessionid',
+        type: 'apiKey',
+      },
+    ],
+    url: '/api/v1/label-templates',
+    ...options,
+  })
+}
+
+/**
+ * Reset Label Template
+ * Drops the customised layout - the built-in default is used again.
+ */
+export const warehouseApiRoutesLabelTemplatesResetLabelTemplate = <
+  ThrowOnError extends boolean = false,
+>(
+  options: Options<WarehouseApiRoutesLabelTemplatesResetLabelTemplateData, ThrowOnError>,
+) => {
+  return (options.client ?? client).delete<
+    WarehouseApiRoutesLabelTemplatesResetLabelTemplateResponses,
+    unknown,
+    ThrowOnError
+  >({
+    security: [
+      {
+        in: 'cookie',
+        name: 'sessionid',
+        type: 'apiKey',
+      },
+    ],
+    url: '/api/v1/label-templates/{target}',
+    ...options,
+  })
+}
+
+/**
+ * Get Label Template
+ */
+export const warehouseApiRoutesLabelTemplatesGetLabelTemplate = <
+  ThrowOnError extends boolean = false,
+>(
+  options: Options<WarehouseApiRoutesLabelTemplatesGetLabelTemplateData, ThrowOnError>,
+) => {
+  return (options.client ?? client).get<
+    WarehouseApiRoutesLabelTemplatesGetLabelTemplateResponses,
+    unknown,
+    ThrowOnError
+  >({
+    security: [
+      {
+        in: 'cookie',
+        name: 'sessionid',
+        type: 'apiKey',
+      },
+    ],
+    url: '/api/v1/label-templates/{target}',
+    ...options,
+  })
+}
+
+/**
+ * Update Label Template
+ */
+export const warehouseApiRoutesLabelTemplatesUpdateLabelTemplate = <
+  ThrowOnError extends boolean = false,
+>(
+  options: Options<WarehouseApiRoutesLabelTemplatesUpdateLabelTemplateData, ThrowOnError>,
+) => {
+  return (options.client ?? client).put<
+    WarehouseApiRoutesLabelTemplatesUpdateLabelTemplateResponses,
+    unknown,
+    ThrowOnError
+  >({
+    security: [
+      {
+        in: 'cookie',
+        name: 'sessionid',
+        type: 'apiKey',
+      },
+    ],
+    url: '/api/v1/label-templates/{target}',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  })
+}
+
+/**
+ * Get Label Records
+ */
+export const warehouseApiRoutesLabelTemplatesGetLabelRecords = <
+  ThrowOnError extends boolean = false,
+>(
+  options: Options<WarehouseApiRoutesLabelTemplatesGetLabelRecordsData, ThrowOnError>,
+) => {
+  return (options.client ?? client).get<
+    WarehouseApiRoutesLabelTemplatesGetLabelRecordsResponses,
+    unknown,
+    ThrowOnError
+  >({
+    security: [
+      {
+        in: 'cookie',
+        name: 'sessionid',
+        type: 'apiKey',
+      },
+    ],
+    url: '/api/v1/label-templates/{target}/records',
+    ...options,
+  })
+}
+
+/**
+ * Get Label Items
+ */
+export const warehouseApiRoutesLabelTemplatesGetLabelItems = <ThrowOnError extends boolean = false>(
+  options: Options<WarehouseApiRoutesLabelTemplatesGetLabelItemsData, ThrowOnError>,
+) => {
+  return (options.client ?? client).get<
+    WarehouseApiRoutesLabelTemplatesGetLabelItemsResponses,
+    unknown,
+    ThrowOnError
+  >({
+    security: [
+      {
+        in: 'cookie',
+        name: 'sessionid',
+        type: 'apiKey',
+      },
+    ],
+    url: '/api/v1/label-templates/{target}/records/{record_code}/items',
+    ...options,
+  })
+}
+
+/**
+ * Preview Label
+ * SVG + ZPL of a (draft) layout over an item of a real record.
+ */
+export const warehouseApiRoutesLabelTemplatesPreviewLabel = <ThrowOnError extends boolean = false>(
+  options: Options<WarehouseApiRoutesLabelTemplatesPreviewLabelData, ThrowOnError>,
+) => {
+  return (options.client ?? client).post<
+    WarehouseApiRoutesLabelTemplatesPreviewLabelResponses,
+    unknown,
+    ThrowOnError
+  >({
+    security: [
+      {
+        in: 'cookie',
+        name: 'sessionid',
+        type: 'apiKey',
+      },
+    ],
+    url: '/api/v1/label-templates/{target}/preview',
     ...options,
     headers: {
       'Content-Type': 'application/json',
