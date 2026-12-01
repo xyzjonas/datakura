@@ -7352,6 +7352,36 @@ export type PaginationSchema = {
 }
 
 /**
+ * PreviewDocumentTemplatesImportResponse
+ */
+export type PreviewDocumentTemplatesImportResponse = {
+  /**
+   * Success
+   */
+  success?: boolean
+  error?: ErrorInformation | null
+  /**
+   * Data
+   */
+  data: Array<DocumentTargetSchema>
+}
+
+/**
+ * ImportDocumentTemplatesResponse
+ */
+export type ImportDocumentTemplatesResponse = {
+  /**
+   * Success
+   */
+  success?: boolean
+  error?: ErrorInformation | null
+  /**
+   * Data
+   */
+  data: Array<DocumentTargetSchema>
+}
+
+/**
  * CatalogFieldSchema
  * An attribute the admin may pick, with its default caption.
  */
@@ -13185,6 +13215,70 @@ export type WarehouseApiRoutesDocumentTemplatesApplyPageSettingsResponses = {
 
 export type WarehouseApiRoutesDocumentTemplatesApplyPageSettingsResponse =
   WarehouseApiRoutesDocumentTemplatesApplyPageSettingsResponses[keyof WarehouseApiRoutesDocumentTemplatesApplyPageSettingsResponses]
+
+export type WarehouseApiRoutesDocumentTemplatesExportDocumentTemplatesData = {
+  body?: never
+  path?: never
+  query?: never
+  url: '/api/v1/document-templates/export'
+}
+
+export type WarehouseApiRoutesDocumentTemplatesExportDocumentTemplatesResponses = {
+  /**
+   * OK
+   */
+  200: unknown
+}
+
+export type WarehouseApiRoutesDocumentTemplatesPreviewDocumentTemplatesImportData = {
+  /**
+   * FileParams
+   */
+  body: {
+    /**
+     * File
+     */
+    file: Blob | File
+  }
+  path?: never
+  query?: never
+  url: '/api/v1/document-templates/import/preview'
+}
+
+export type WarehouseApiRoutesDocumentTemplatesPreviewDocumentTemplatesImportResponses = {
+  /**
+   * OK
+   */
+  200: PreviewDocumentTemplatesImportResponse
+}
+
+export type WarehouseApiRoutesDocumentTemplatesPreviewDocumentTemplatesImportResponse =
+  WarehouseApiRoutesDocumentTemplatesPreviewDocumentTemplatesImportResponses[keyof WarehouseApiRoutesDocumentTemplatesPreviewDocumentTemplatesImportResponses]
+
+export type WarehouseApiRoutesDocumentTemplatesImportDocumentTemplatesData = {
+  /**
+   * FileParams
+   */
+  body: {
+    /**
+     * File
+     */
+    file: Blob | File
+  }
+  path?: never
+  query?: never
+  url: '/api/v1/document-templates/import'
+}
+
+export type WarehouseApiRoutesDocumentTemplatesImportDocumentTemplatesResponses = {
+  /**
+   * OK
+   */
+  200: ImportDocumentTemplatesResponse
+}
+
+export type WarehouseApiRoutesDocumentTemplatesImportDocumentTemplatesResponse =
+  WarehouseApiRoutesDocumentTemplatesImportDocumentTemplatesResponses[keyof WarehouseApiRoutesDocumentTemplatesImportDocumentTemplatesResponses]
 
 export type WarehouseApiRoutesDocumentTemplatesResetDocumentTemplateData = {
   body?: never

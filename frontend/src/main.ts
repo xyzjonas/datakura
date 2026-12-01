@@ -3,7 +3,7 @@ import App from './App.vue'
 import router from './router'
 
 import '@/assets/styles.scss'
-import { Notify, Loading, Quasar } from 'quasar'
+import { Dialog, Notify, Loading, Quasar } from 'quasar'
 
 // First reset
 import '@unocss/reset/tailwind.css'
@@ -47,7 +47,7 @@ if (!sentryDsn) {
 app.use(router)
 
 app.use(Quasar, {
-  plugins: { Notify, Loading },
+  plugins: { Notify, Loading, Dialog },
 })
 
 Notify.setDefaults({

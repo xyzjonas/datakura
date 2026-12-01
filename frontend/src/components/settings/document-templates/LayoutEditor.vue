@@ -38,7 +38,11 @@
       <FooterTextEditor v-model="model.footer.text" />
     </LayoutBlock>
 
-    <PageBlockEditor v-model="model.page" :fonts="catalog.fonts" />
+    <PageBlockEditor
+      v-model="model.page"
+      :fonts="catalog.fonts"
+      @apply-to-all="emit('apply-page-to-all')"
+    />
 
     <LayoutBlock v-model:enabled="model.pagination.enabled" title="Číslování stran" toggleable>
       <q-select
@@ -67,6 +71,7 @@ import PartyBlockEditor from './PartyBlockEditor.vue'
 import type { DocumentLayout } from './types'
 
 defineProps<{ catalog: DocumentCatalogSchema }>()
+const emit = defineEmits<{ (e: 'apply-page-to-all'): void }>()
 const model = defineModel<DocumentLayout>({ required: true })
 
 const sections = [

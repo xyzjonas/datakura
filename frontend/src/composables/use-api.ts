@@ -9,7 +9,7 @@ import { useQuasar } from 'quasar'
 //   response: Response
 // }
 
-const ERROR_CODES: { [key: string]: { title: string; caption: string } } = {
+const ERROR_CODES: { [key: string]: { title: string; caption?: string } } = {
   PACKAGING_0001: {
     title: 'Chybné balení',
     caption: 'Položka nelze rozdělit do požadovaného balení beze zbytku!',
@@ -19,6 +19,9 @@ const ERROR_CODES: { [key: string]: { title: string; caption: string } } = {
     caption:
       'Jednoho ze zákazníků můžete označit jako „vlastní firmu“. Její údaje se pak automaticky předvyplní v objednávkách a na fakturách. Označíte ji na stránce detailu zákazníka.',
   },
+  // the caption is the specific reason sent by the backend
+  TEMPLATE_0001: { title: 'Neplatný vzhled dokladu' },
+  TEMPLATE_0002: { title: 'Neplatný archiv šablon' },
 }
 
 type ResponseStub<D> = (

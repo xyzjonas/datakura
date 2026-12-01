@@ -79,6 +79,10 @@ const mountTab = async () => {
   return wrapper
 }
 
+// the button lives in the page block of the layout editor
+const applyPage = (wrapper: Awaited<ReturnType<typeof mountTab>>) =>
+  wrapper.findComponent({ name: 'LayoutEditor' }).vm.$emit('apply-page-to-all')
+
 describe('DocumentTemplatesSettingsTab - page settings for all documents', () => {
   beforeEach(() => {
     vi.clearAllMocks()
@@ -95,7 +99,7 @@ describe('DocumentTemplatesSettingsTab - page settings for all documents', () =>
   it('sends the viewed page and numbering settings to the API', async () => {
     const wrapper = await mountTab()
 
-    await wrapper.find('[data-test="apply-page"]').trigger('click')
+    await applyPage(wrapper)
     mocks.confirm()
     await flushPromises()
 
@@ -106,7 +110,7 @@ describe('DocumentTemplatesSettingsTab - page settings for all documents', () =>
   it('does nothing until the user confirms', async () => {
     const wrapper = await mountTab()
 
-    await wrapper.find('[data-test="apply-page"]').trigger('click')
+    await applyPage(wrapper)
     await flushPromises()
 
     expect(mocks.apply).not.toHaveBeenCalled()
@@ -116,7 +120,7 @@ describe('DocumentTemplatesSettingsTab - page settings for all documents', () =>
     mocks.apply.mockResolvedValue({ error: { detail: 'boom' } })
     const wrapper = await mountTab()
 
-    await wrapper.find('[data-test="apply-page"]').trigger('click')
+    await applyPage(wrapper)
     mocks.confirm()
     await flushPromises()
 
