@@ -14,6 +14,7 @@ for (const name of [
   'SellingPriceCoefficientSetting',
   'CompanyLogoSetting',
   'CodeSequenceSetting',
+  'DashboardLayoutSetting',
 ]) {
   vi.mock(`@/components/settings/${name}.vue`, () => ({ default: { template: '<div />' } }))
 }

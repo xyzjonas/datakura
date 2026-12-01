@@ -50,21 +50,21 @@
       </div>
     </ForegroundPanel>
 
-    <div class="flex items-center justify-between gap-3 flex-wrap">
-      <div>
-        <div class="text-xs font-semibold uppercase tracking-wide text-gray-5">Denní operativa</div>
-        <h2 class="mt-1 text-xl font-semibold">Klíčové ukazatele skladu</h2>
+    <template v-if="widgets.length">
+      <div class="flex items-center justify-between gap-3 flex-wrap">
+        <div>
+          <div class="text-xs font-semibold uppercase tracking-wide text-gray-5">
+            Denní operativa
+          </div>
+          <h2 class="mt-1 text-xl font-semibold">Klíčové ukazatele skladu</h2>
+        </div>
+        <div class="text-sm text-gray-5">Rychlý přehled bez otevírání jednotlivých modulů.</div>
       </div>
-      <div class="text-sm text-gray-5">Rychlý přehled bez otevírání jednotlivých modulů.</div>
-    </div>
 
-    <div class="grid w-full gap-5 xl:grid-cols-3">
-      <WarehouseValueWidget />
-      <ActiveOrdersWidget />
-      <ActiveWarehouseOrdersWidget />
-      <MonthlyTurnoverWidget />
-      <MonthlyProfitWidget />
-    </div>
+      <WidgetGrid :columns="columns">
+        <component :is="widget.component" v-for="widget in widgets" :key="widget.key" />
+      </WidgetGrid>
+    </template>
 
     <RecentActivityWidget class="min-w-0" />
     <RecentStockMovementsWidget class="min-w-0" />
@@ -76,18 +76,16 @@
 import ForegroundPanel from '@/components/ForegroundPanel.vue'
 import MobileHome from '@/components/mobile/MobileHome.vue'
 import MovementDialog from '@/components/movement/MovementDialog.vue'
-import ActiveOrdersWidget from '@/components/widgets/ActiveOrdersWidget.vue'
-import ActiveWarehouseOrdersWidget from '@/components/widgets/ActiveWarehouseOrdersWidget.vue'
-import MonthlyProfitWidget from '@/components/widgets/MonthlyProfitWidget.vue'
-import MonthlyTurnoverWidget from '@/components/widgets/MonthlyTurnoverWidget.vue'
 import RecentActivityWidget from '@/components/widgets/RecentActivityWidget.vue'
 import RecentStockMovementsWidget from '@/components/widgets/RecentStockMovementsWidget.vue'
-import WarehouseValueWidget from '@/components/widgets/WarehouseValueWidget.vue'
 import { useAppSettings } from '@/composables/use-app-settings'
+import WidgetGrid from '@/components/widgets/WidgetGrid.vue'
+import { useDashboardLayout } from '@/composables/use-dashboard-layout'
 import { ref } from 'vue'
 
 const { scannerMode } = useAppSettings()
 const movementDialogOpen = ref(false)
+const { widgets, columns } = useDashboardLayout()
 </script>
 
 <style></style>
