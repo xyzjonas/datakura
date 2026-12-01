@@ -3,7 +3,7 @@
     <q-header v-if="!noLayout && !isLoading">
       <MobileHeader v-if="scannerMode" />
       <q-toolbar v-else class="flex gap-5 p-3 items-center">
-        <SearchInput v-model="search" class="w-[512px]" />
+        <CodeSearch class="w-[512px]" />
         <div class="ml-auto flex items-center gap-10">
           <LoginInfo />
         </div>
@@ -191,18 +191,17 @@
 import { useAppSettings } from '@/composables/use-app-settings'
 import { useDrawer } from '@/composables/use-drawer'
 import { useGlobalLoading } from '@/composables/use-global-loading'
-import { computed, ref, watch } from 'vue'
+import { computed, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import AppLogo from '../AppLogo.vue'
 import MenuList from '../MenuList.vue'
-import SearchInput from '../SearchInput.vue'
+import CodeSearch from '../CodeSearch.vue'
 import BackToTopFab from './BackToTopFab.vue'
 import DrawerSelfCustomerCard from './DrawerSelfCustomerCard.vue'
 import LoginInfo from './LoginInfo.vue'
 import MobileHeader from './MobileHeader.vue'
 import ToggleDrawerButton from './ToggleDrawerButton.vue'
 
-const search = ref('')
 const { isOpened, mobileOpened } = useDrawer()
 const { scannerMode } = useAppSettings()
 

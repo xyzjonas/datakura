@@ -12,6 +12,7 @@ from apps.warehouse.api.pagination import (
 )
 from apps.warehouse.core.schemas.audit import GetAuditTimelineResponse
 from apps.warehouse.core.schemas.base import EmptyResponse
+from apps.warehouse.core.schemas.code_finder import CodeFinderResponseWrapper
 from apps.warehouse.core.schemas.context import RequestContext
 from apps.warehouse.core.schemas.warehouse import (
     AssignOutboundWarehouseOrderItemRequest,
@@ -41,6 +42,7 @@ from apps.warehouse.core.schemas.warehouse import (
     MoveItemRequest,
 )
 from apps.warehouse.core.services.audit import audit_service
+from apps.warehouse.core.services.code_finder import code_finder_service
 from apps.warehouse.core.services.order_returns import order_returns_service
 from apps.warehouse.core.services.warehouse import warehouse_service
 from apps.warehouse.core.transformation import (
@@ -137,6 +139,11 @@ def barcode_lookup(request: HttpRequest, body: BarcodeLookupRequest):
         product_code=body.product_code,
     )
     return BarcodeLookupResponseWrapper(data=result)
+
+
+@routes.get("find-code", response={200: CodeFinderResponseWrapper})
+def find_code(request: HttpRequest, code: str):
+    return CodeFinderResponseWrapper(data=code_finder_service.find(code))
 
 
 @routes.post(

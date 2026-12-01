@@ -954,6 +954,73 @@ export type BarcodeLookupRequest = {
 }
 
 /**
+ * CodeEntityType
+ */
+export type CodeEntityType =
+  | 'warehouse_item'
+  | 'batch'
+  | 'location'
+  | 'product'
+  | 'customer'
+  | 'inbound_order'
+  | 'outbound_order'
+  | 'outbound_calculation'
+  | 'invoice'
+  | 'credit_note_supplier'
+  | 'manufacturing_order'
+  | 'warehouse_inbound_order'
+  | 'warehouse_outbound_order'
+
+/**
+ * CodeFinderResponse
+ */
+export type CodeFinderResponse = {
+  /**
+   * Code
+   */
+  code: string
+  /**
+   * Matches
+   */
+  matches: Array<CodeMatchSchema>
+}
+
+/**
+ * CodeFinderResponseWrapper
+ */
+export type CodeFinderResponseWrapper = {
+  /**
+   * Success
+   */
+  success?: boolean
+  error?: ErrorInformation | null
+  data: CodeFinderResponse
+}
+
+/**
+ * CodeMatchSchema
+ */
+export type CodeMatchSchema = {
+  entity_type: CodeEntityType
+  /**
+   * Identifier
+   */
+  identifier?: string | null
+  /**
+   * Code
+   */
+  code: string
+  /**
+   * Title
+   */
+  title?: string | null
+  /**
+   * Subtitle
+   */
+  subtitle?: string | null
+}
+
+/**
  * BaseOrder
  */
 export type BaseOrder = {
@@ -8251,6 +8318,28 @@ export type WarehouseApiRoutesWarehouseBarcodeLookupResponses = {
 
 export type WarehouseApiRoutesWarehouseBarcodeLookupResponse =
   WarehouseApiRoutesWarehouseBarcodeLookupResponses[keyof WarehouseApiRoutesWarehouseBarcodeLookupResponses]
+
+export type WarehouseApiRoutesWarehouseFindCodeData = {
+  body?: never
+  path?: never
+  query: {
+    /**
+     * Code
+     */
+    code: string
+  }
+  url: '/api/v1/warehouse/find-code'
+}
+
+export type WarehouseApiRoutesWarehouseFindCodeResponses = {
+  /**
+   * OK
+   */
+  200: CodeFinderResponseWrapper
+}
+
+export type WarehouseApiRoutesWarehouseFindCodeResponse =
+  WarehouseApiRoutesWarehouseFindCodeResponses[keyof WarehouseApiRoutesWarehouseFindCodeResponses]
 
 export type WarehouseApiRoutesWarehouseGetInboundWarehouseOrdersData = {
   body?: never

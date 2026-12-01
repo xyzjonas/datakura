@@ -1,0 +1,114 @@
+import { installQuasarPlugin } from '@quasar/quasar-app-extension-testing-unit-vitest'
+import { flushPromises, mount } from '@vue/test-utils'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { ref } from 'vue'
+import { useAppSettings } from '@/composables/use-app-settings'
+import CodeSearch from '../CodeSearch.vue'
+import CodeSearchResultDialog from '../CodeSearchResultDialog.vue'
+
+installQuasarPlugin()
+
+const { find, matches, notify } = vi.hoisted(() => ({
+  find: vi.fn(),
+  matches: { value: [] as unknown[] },
+  notify: vi.fn(),
+}))
+
+vi.mock('@/composables/use-code-finder', () => ({
+  useCodeFinder: () => ({ find, loading: ref(false), matches: ref(matches.value) }),
+}))
+vi.mock('@/composables/use-app-settings', async () => {
+  const { ref } = await import('vue')
+  const scannerMode = ref(false)
+  return { useAppSettings: () => ({ scannerMode }) }
+})
+vi.mock('quasar', async (orig) => ({
+  ...(await orig<typeof import('quasar')>()),
+  useQuasar: () => ({ notify }),
+}))
+
+const mountSearch = () =>
+  mount(CodeSearch, {
+    global: { stubs: { RouterLink: true, QDialog: { template: '<div><slot /></div>' } } },
+  })
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  useAppSettings().scannerMode.value = false
+  matches.value = []
+})
+
+describe('CodeSearch (desktop)', () => {
+  it('has the code search hint', () => {
+    expect(mountSearch().get('input').attributes('placeholder')).toBe('Vyhledat podle kódu...')
+  })
+
+  it('looks the trimmed code up on Enter', async () => {
+    find.mockResolvedValue('navigated')
+    const wrapper = mountSearch()
+
+    await wrapper.get('input').setValue('  PKG-1 ')
+    await wrapper.get('input').trigger('keydown.enter')
+
+    expect(find).toHaveBeenCalledWith('PKG-1')
+  })
+
+  it('ignores an empty code', async () => {
+    const wrapper = mountSearch()
+    await wrapper.get('input').setValue('   ')
+    await wrapper.get('input').trigger('keydown.enter')
+    expect(find).not.toHaveBeenCalled()
+  })
+
+  it('warns about an unknown code', async () => {
+    find.mockResolvedValue('not-found')
+    const wrapper = mountSearch()
+
+    await wrapper.get('input').setValue('NOPE')
+    await wrapper.get('input').trigger('keydown.enter')
+    await flushPromises()
+
+    expect(notify).toHaveBeenCalledWith(expect.objectContaining({ type: 'warning' }))
+  })
+
+  it('shows what it is when there is no single page to open', async () => {
+    matches.value = [{ entity_type: 'batch', identifier: null, code: 'B-1', title: 'Šarže 1' }]
+    find.mockResolvedValue('ambiguous')
+    const wrapper = mountSearch()
+
+    await wrapper.get('input').setValue('B-1')
+    await wrapper.get('input').trigger('keydown.enter')
+    await flushPromises()
+
+    const dialog = wrapper.getComponent(CodeSearchResultDialog)
+    expect(dialog.props('modelValue')).toBe(true)
+    expect(dialog.text()).toContain('Šarže')
+    expect(dialog.text()).toContain('Šarže 1')
+  })
+})
+
+describe('CodeSearch (scanner)', () => {
+  it('uses the scan input and looks a scanned code up', async () => {
+    useAppSettings().scannerMode.value = true
+    find.mockResolvedValue('navigated')
+    const wrapper = mountSearch()
+
+    await wrapper.get('input[data-test="scan-input"]').setValue('PKG-9')
+    await wrapper.get('input[data-test="scan-input"]').trigger('keydown.enter')
+
+    expect(find).toHaveBeenCalledWith('PKG-9')
+  })
+
+  it('shows an unknown code as an error under the scan input', async () => {
+    useAppSettings().scannerMode.value = true
+    find.mockResolvedValue('not-found')
+    const wrapper = mountSearch()
+
+    await wrapper.get('input[data-test="scan-input"]').setValue('NOPE')
+    await wrapper.get('input[data-test="scan-input"]').trigger('keydown.enter')
+    await flushPromises()
+
+    expect(wrapper.get('[data-test="scan-error"]').text()).toContain('NOPE')
+    expect(notify).not.toHaveBeenCalled()
+  })
+})
