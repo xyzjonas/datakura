@@ -189,7 +189,8 @@ def test_async_is_the_default_and_goes_through_celery(db, user):
         )
 
     assert (result.queued, result.job_id) == (True, "job-1")
-    code, job, options = delay.call_args.args
+    code, job, options, audit = delay.call_args.args
+    assert audit is None  # only record prints are audited
     assert code == printer.code
     assert job == {"type": "barcode", "barcode": "WMS-9", "text": ""}
     assert options["copies"] == 1

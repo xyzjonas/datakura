@@ -2,9 +2,11 @@ from __future__ import annotations
 
 from typing import Any
 
-from django.core.exceptions import FieldDoesNotExist
+from django.contrib.contenttypes.models import ContentType
+from django.core.exceptions import FieldDoesNotExist, ObjectDoesNotExist
 from django.contrib.auth.models import User
 from django.db import models
+from loguru import logger
 
 from apps.warehouse.core.schemas.analytics import RecentActivityEntrySchema
 from apps.warehouse.core.schemas.audit import AuditTimelineEntrySchema
@@ -207,6 +209,43 @@ class AuditService:
             reason=reason,
             object_repr=object_repr,
         )
+
+    @staticmethod
+    def encode_ref(obj: models.Model, user: User | None = None) -> dict[str, Any]:
+        """JSON friendly pointer to an audited object (it travels through Celery)"""
+        content_type = ContentType.objects.get_for_model(obj, for_concrete_model=False)
+        return {
+            "app_label": content_type.app_label,
+            "model": content_type.model,
+            "pk": obj.pk,
+            "user_id": user.pk if user else None,
+        }
+
+    @staticmethod
+    def add_entry_for_ref(
+        ref: dict[str, Any] | None,
+        action: AuditAction | str,
+        changes: dict | None = None,
+        reason: str | None = None,
+    ) -> AuditLog | None:
+        """
+        Audit entry for an `encode_ref` pointer. Best effort - a vanished object
+        must never break the (print / e-mail) job being audited.
+        """
+        if not ref:
+            return None
+        try:
+            obj = ContentType.objects.get_by_natural_key(
+                ref["app_label"], ref["model"]
+            ).get_object_for_this_type(pk=ref["pk"])
+            user_id = ref.get("user_id")
+            user = User.objects.filter(pk=user_id).first() if user_id else None
+            return create_audit_log(
+                obj, action=action, user=user, changes=changes, reason=reason
+            )
+        except ObjectDoesNotExist, KeyError:
+            logger.warning("Audit target {} is gone, entry dropped", ref)
+            return None
 
     @staticmethod
     def get_logs_for_object(obj: models.Model):

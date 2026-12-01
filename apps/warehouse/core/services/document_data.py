@@ -13,9 +13,11 @@ from decimal import ROUND_HALF_UP, Decimal
 from enum import StrEnum
 from typing import Any
 
-from django.db.models import Q
+from django.core.exceptions import ObjectDoesNotExist
+from django.db.models import Model, Q
 from django.forms.models import model_to_dict
 
+from apps.warehouse.core.exceptions import NotFoundException
 from apps.warehouse.core.schemas.document_templates import DocumentRecordSchema
 from apps.warehouse.core.services.invoices import invoice_service
 from apps.warehouse.core.services.outbound_calculations import (
@@ -25,7 +27,12 @@ from apps.warehouse.core.services.outbound_orders import outbound_orders_service
 from apps.warehouse.core.services.warehouse import warehouse_service
 from apps.warehouse.models.customer import ContactPerson, Customer
 from apps.warehouse.models.document_template import DocumentTarget
+from apps.warehouse.models.orders import Invoice, OutboundCalculation, OutboundOrder
 from apps.warehouse.models.product import DEFAULT_TAX_RATE, StockProduct
+from apps.warehouse.models.warehouse import (
+    InboundWarehouseOrder,
+    OutboundWarehouseOrder,
+)
 
 MAX_RECORDS = 50
 RETURNED_SUFFIX = " (vratka)"
@@ -119,6 +126,7 @@ class DocumentSpec:
     summaries: list[FieldDef]
     list_records: Callable[[str | None], list[DocumentRecordSchema]]
     build: Callable[[str], DocumentData]
+    get_record: Callable[[str], Model]  # the record itself (audit trail)
     has_contact: bool = False  # the document has a contact person of the customer
     _by_block: dict[str, dict[str, FieldDef]] = field(
         default_factory=dict, init=False, repr=False, compare=False
@@ -279,6 +287,18 @@ def _priced_summaries(items: list[dict[str, Any]]) -> dict[str, Any]:
             Decimal("0"),
         ),
     }
+
+
+def _record_getter(model: type[Model]) -> Callable[[str], Model]:
+    """Lookup of the record by its code, for the audit trail"""
+
+    def get(code: str) -> Model:
+        try:
+            return model.objects.get(code=code)  # type: ignore[attr-defined]
+        except ObjectDoesNotExist:
+            raise NotFoundException(f"{model._meta.verbose_name} '{code}' not found")
+
+    return get
 
 
 def _record(code: str, *parts: Any) -> DocumentRecordSchema:
@@ -568,6 +588,7 @@ SPECS: dict[DocumentTarget, DocumentSpec] = {
         summaries=_PRICED_SUMMARIES,
         list_records=_list_invoices,
         build=_build_invoice,
+        get_record=_record_getter(Invoice),
     ),
     DocumentTarget.DELIVERY_NOTE: DocumentSpec(
         target=DocumentTarget.DELIVERY_NOTE,
@@ -579,6 +600,7 @@ SPECS: dict[DocumentTarget, DocumentSpec] = {
         summaries=_PRICED_SUMMARIES,
         list_records=_list_outbound_orders,
         build=_build_outbound_order,
+        get_record=_record_getter(OutboundOrder),
         has_contact=True,
     ),
     DocumentTarget.OUTBOUND_ORDER: DocumentSpec(
@@ -591,6 +613,7 @@ SPECS: dict[DocumentTarget, DocumentSpec] = {
         summaries=_PRICED_SUMMARIES,
         list_records=_list_outbound_orders,
         build=_build_outbound_order,
+        get_record=_record_getter(OutboundOrder),
         has_contact=True,
     ),
     DocumentTarget.OFFER: DocumentSpec(
@@ -600,6 +623,7 @@ SPECS: dict[DocumentTarget, DocumentSpec] = {
         summaries=_PRICED_SUMMARIES,
         list_records=_list_offers,
         build=_build_offer,
+        get_record=_record_getter(OutboundCalculation),
         has_contact=True,
     ),
     DocumentTarget.ISSUE_NOTE: DocumentSpec(
@@ -623,6 +647,7 @@ SPECS: dict[DocumentTarget, DocumentSpec] = {
         summaries=[ITEMS_COUNT, TOTAL_QUANTITY],
         list_records=_list_issue_notes,
         build=_build_issue_note,
+        get_record=_record_getter(OutboundWarehouseOrder),
         has_contact=True,
     ),
     DocumentTarget.GOODS_RECEIPT: DocumentSpec(
@@ -650,5 +675,6 @@ SPECS: dict[DocumentTarget, DocumentSpec] = {
         summaries=[TOTAL_AMOUNT, TOTAL_AMOUNT_WITH_TAX, ITEMS_COUNT, TOTAL_QUANTITY],
         list_records=_list_goods_receipts,
         build=_build_goods_receipt,
+        get_record=_record_getter(InboundWarehouseOrder),
     ),
 }

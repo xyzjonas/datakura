@@ -391,3 +391,27 @@ class AuditMessages:
             AuditLanguage.CS: "Příjemka '{code}' byla vytvořena pro návrat z výroby",
         }
     )
+    PRINT_SENT = LocalizedAuditMessage(
+        {
+            AuditLanguage.EN: "Print of '{document}' sent to printer '{printer}'",
+            AuditLanguage.CS: "Tisk '{document}' byl odeslán na tiskárnu '{printer}'",
+        }
+    )
+    PRINT_FAILED = LocalizedAuditMessage(
+        {
+            AuditLanguage.EN: "Print of '{document}' on printer '{printer}' failed: {error}",
+            AuditLanguage.CS: "Tisk '{document}' na tiskárně '{printer}' selhal: {error}",
+        }
+    )
+    PRINT_RETRIED = LocalizedAuditMessage(
+        {
+            AuditLanguage.EN: "Print of '{document}' on printer '{printer}' retried (attempt {attempt}): {error}",
+            AuditLanguage.CS: "Tisk '{document}' na tiskárně '{printer}' byl opakován (pokus {attempt}): {error}",
+        }
+    )
+    EMAIL_SENT = LocalizedAuditMessage(
+        {
+            AuditLanguage.EN: "Document '{document}' sent by e-mail to {recipients}",
+            AuditLanguage.CS: "Dokument '{document}' byl odeslán e-mailem na {recipients}",
+        }
+    )

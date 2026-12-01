@@ -1,3 +1,4 @@
+from typing import Any
 from unittest.mock import patch
 
 import pytest
@@ -13,6 +14,11 @@ from apps.warehouse.tests.factories.printer import (
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import Client
 from apps.warehouse.models.printer import Printer, UserAppSettings
+from apps.warehouse.tests.factories.order import InvoiceFactory, OutboundOrderFactory
+from apps.warehouse.tests.factories.warehouse import (
+    InboundWarehouseOrderFactory,
+    WarehouseOrderOutFactory,
+)
 
 
 @pytest.fixture
@@ -275,7 +281,8 @@ def test_print_document_uploads_pdf_to_document_default(db, user) -> None:
         )
 
     assert res.status_code == 200, res.content
-    code, job, options = delay.call_args.args
+    code, job, options, audit = delay.call_args.args
+    assert audit is None  # only record prints are audited
     assert code == printer.code
     assert job["type"] == "document"
     assert (options["copies"], options["duplex"]) == (2, True)
@@ -418,21 +425,22 @@ RENDER = (
 )
 
 
-@pytest.mark.parametrize(
-    "target",
-    [
-        "delivery_note",
-        "outbound_order",
-        "issue_note",
-        "goods_receipt",
-        "outbound_invoice",
-    ],
-)
+RECORD_FACTORIES = {
+    "delivery_note": OutboundOrderFactory,
+    "outbound_order": OutboundOrderFactory,
+    "issue_note": WarehouseOrderOutFactory,
+    "goods_receipt": InboundWarehouseOrderFactory,
+    "outbound_invoice": InvoiceFactory,
+}
+
+
+@pytest.mark.parametrize("target", list(RECORD_FACTORIES))
 def test_print_record_renders_template_and_sends_to_document_default(
     db, user, target
 ) -> None:
     printer: Printer = DocumentPrinterFactory()  # type: ignore[assignment]
     UserAppSettings.objects.create(user=user, default_document_printer=printer)
+    record: Any = RECORD_FACTORIES[target](code="OP-1")
     client = Client()
     client.force_login(user)
 
@@ -449,12 +457,14 @@ def test_print_record_renders_template_and_sends_to_document_default(
 
     assert res.status_code == 200, res.content
     assert render.call_args.args[:2] == (target, "OP-1")
-    code, job, _ = delay.call_args.args
+    code, job, _, audit = delay.call_args.args
     assert code == printer.code and job["type"] == "document"
+    assert (audit["pk"], audit["user_id"]) == (record.pk, user.pk)
 
 
 def test_print_record_explicit_printer(db, user) -> None:
     printer: Printer = DocumentPrinterFactory()  # type: ignore[assignment]
+    WarehouseOrderOutFactory(code="X")
     client = Client()
     client.force_login(user)
 
@@ -516,3 +526,23 @@ def test_print_record_validation(db, user, body) -> None:
     )
 
     assert res.status_code == 422
+
+
+def test_print_record_unknown_record_404(db, user) -> None:
+    printer: Printer = DocumentPrinterFactory()  # type: ignore[assignment]
+    client = Client()
+    client.force_login(user)
+
+    with (
+        patch(RENDER) as render,
+        patch("apps.warehouse.tasks.print_job.delay") as delay,
+    ):
+        res = client.post(
+            f"/api/v1/printers/print/record?printer_code={printer.code}",
+            data={"target": "outbound_invoice", "record_code": "NOPE"},
+            content_type="application/json",
+        )
+
+    assert res.status_code == 404
+    render.assert_not_called()
+    delay.assert_not_called()
