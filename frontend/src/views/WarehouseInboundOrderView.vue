@@ -1,5 +1,6 @@
 <template>
-  <div v-if="order" class="flex flex-col gap-5 flex-1">
+  <MobileInboundOrderDetail v-if="order && scannerMode" v-model:order="order" />
+  <div v-else-if="order" class="flex flex-col gap-5 flex-1">
     <div class="flex justify-between flex-wrap">
       <q-breadcrumbs class="mb-5 flex-[3]">
         <q-breadcrumbs-el label="Domů" :to="{ name: 'home' }" />
@@ -215,7 +216,9 @@ import InboundWarehouseOrderTimeline from '@/components/putaway/InboundWarehouse
 import type { TrackingType } from '@/components/putaway/InboundWarehouseOrderTrackDialog.vue'
 import ReceivingLocationSelect from '@/components/selects/ReceivingLocationSelect.vue'
 import AuditLogDialog from '@/components/warehouse/AuditLogDialog.vue'
+import MobileInboundOrderDetail from '@/components/mobile/MobileInboundOrderDetail.vue'
 import { useApi } from '@/composables/use-api'
+import { useAppSettings } from '@/composables/use-app-settings'
 import { getInboundWarehouseOrderStep } from '@/constants/inbound-warehouse-order'
 import { useQuasar } from 'quasar'
 import { computed, ref } from 'vue'
@@ -223,6 +226,7 @@ import { computed, ref } from 'vue'
 const props = defineProps<{ code: string }>()
 
 const { onResponse } = useApi()
+const { scannerMode } = useAppSettings()
 const $q = useQuasar()
 
 const scanDialog = ref(false)
