@@ -35,7 +35,7 @@ from .routes.label_templates import routes as label_template_routes
 api = NinjaAPI(
     auth=django_auth,
     urls_namespace="api/v1",
-    version="0.0.1.dev14",
+    version="0.0.2",
     title="DATAKURA",
     description="Datakura system API",
 )

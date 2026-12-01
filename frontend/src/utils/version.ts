@@ -7,10 +7,19 @@ export type ChangelogEntry = {
   rows: string[]
 }
 
-export const APP_VERSION = '0.0.1'
+export const APP_VERSION = '0.0.2'
 export const STORAGE_KEY = 'app-last-acknowledged-version'
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
+  {
+    version: '0.0.2',
+    releaseDate: '2026-12-01',
+    rows: [
+      'Stránka detailu šarže (#62)',
+      'Univerzální vyhledávač kódů - dohledání podle čárového kódu / obecného kódu otevře stránku příslušné entity (#61)',
+      'Atribut čárového kódu položky pro editor štítků (#60)',
+    ],
+  },
   {
     version: '0.0.1',
     releaseDate: '2026-12-01',
