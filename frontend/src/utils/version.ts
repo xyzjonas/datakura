@@ -7,10 +7,44 @@ export type ChangelogEntry = {
   rows: string[]
 }
 
-export const APP_VERSION = '0.0.1.dev13'
+export const APP_VERSION = '0.0.1'
 export const STORAGE_KEY = 'app-last-acknowledged-version'
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
+  {
+    version: '0.0.1',
+    releaseDate: '2026-12-01',
+    rows: [
+      'Konfigurovatelné rozložení klíčových ukazatelů, widgety měsíčního obratu a zisku (#57, #58)',
+      'Editor rozložení dokumentů s živým náhledem v nastavení, přizpůsobitelná rozložení nad pevnou základní šablonou',
+      'Rozšířené možnosti editoru: hlavičkové sekce, složené atributy, čárový kód, kontaktní pole, stránkování, velikost a styl písma, výběr fontu, statické texty, čas tisku, okraje stránky, logo jako umístitelný atribut, oddělovač mezi stranami, zarovnání textu stran',
+      'Šablona OP, globální nastavení stránky, bohatá patička ukotvená ke spodnímu okraji',
+      'Kód dodání na výdejce (přebírá se z nadřazené objednávky)',
+      'Normy produktů jako sloupec tabulky položek v editoru šablon',
+      'Export a import všech šablon dokumentů jako zip (#51)',
+      'Potvrzení před opuštěním editoru s neuloženými změnami (#53)',
+      'Editor šablon štítků (příjemka / výdejka) (#56)',
+      'Tiskový middleware (Zebra + tiskárny dokumentů) (#48)',
+      'Audit tisků záznamů a odeslaných e-mailů (#52)',
+      'Middleware pro e-maily (#47)',
+      'Vlastní, ručně upravitelné řádky položek s přesnými součty v haléřích, úprava řádků a příznak ruční úpravy v detailu i seznamu',
+      'Dialog s historií na detailu faktury a kompletní auditní záznam faktur',
+      'Základní měna, kurzy, fakturační měna zákazníka, záložka měn a UI pro objednávky v cizí měně',
+      'Sazba DPH na typu produktu a ceny s DPH v tiskových šablonách (#49)',
+      'Katalog norem, vazba normy na produkt, doplnění ze starých metadat, zobrazení v seznamu i detailu, výběr ve formuláři a nastavení importu',
+      'Zadání normy jako typ + hodnota s automatickým vytvořením neznámé normy',
+      'Vyhledávání zákazníků podle názvu/kódu v panelu ceníku',
+      'Zobrazení interního i zákaznického kódu',
+      'Jeden společný dialog pro vytváření i úpravu položek příchozí objednávky (#54)',
+      'Tlačítko automatického navýšení v panelu cen položky OV',
+      'Globální nastavení koeficientu prodejní ceny',
+      'Naše firma je vždy dodavatelem u prodejních objednávek/nabídek a zákazníkem u nákupních',
+      'Přepracované UI skeneru pro Zebra TC72/TC73 (#55)',
+      'Skládací panel sekcí (#50)',
+      'Storage v paměti pro vitest, experimentální localStorage v Node překrývá jsdom (#59)',
+      'Přečíslování migrací (faktury, vlastní strana) po migracích z main',
+    ],
+  },
   {
     version: '0.0.1.dev13',
     releaseDate: '2026-11-18',

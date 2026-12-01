@@ -101,7 +101,7 @@ ci-js: eslint ts-check test-js
 ci-python: lint format-check type-check test
 
 # bump version (dev|patch|minor|major), update changelog
-release BUMP="dev":
+release BUMP="minor":
     ./scripts/release.sh {{BUMP}}
 
 docker:
