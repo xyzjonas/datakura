@@ -131,10 +131,10 @@
       @reorder-item="reorderItem"
       @add-item="addItemDialog = true"
     />
-    <NewOrderItemDialog
+    <InboundOrderItemUpsertDialog
       ref="addItemDialogComponent"
       v-model:show="addItemDialog"
-      @add-item="addItem"
+      @save="addItem"
       :currency="order.currency"
       :supplier-country="order.supplier.state"
     />
@@ -196,7 +196,6 @@ import {
   warehouseApiRoutesInboundOrdersGetInboundOrder,
   warehouseApiRoutesInboundOrdersRemoveItemsFromInboundOrder,
   warehouseApiRoutesInboundOrdersReorderItemInInboundOrder,
-  warehouseApiRoutesInboundOrdersSetInboundOrderItemCertification,
   warehouseApiRoutesInboundOrdersSetInboundOrderOriginCountry,
   warehouseApiRoutesInboundOrdersTransitionInboundOrder,
   warehouseApiRoutesInboundOrdersUpdateInboundOrder,
@@ -211,11 +210,8 @@ import {
 } from '@/client'
 import { formDataBodySerializer } from '@/client/client'
 import { client } from '@/client/client.gen'
-import {
-  certificationDraftToBody,
-  multipartRequestOptions,
-  type CertificationDraft,
-} from '@/components/certification/certification-upload'
+import type { CertificationDraft } from '@/components/certification/certification-upload'
+import { useItemCertification } from '@/components/certification/use-item-certification'
 import CommentCard from '@/components/CommentCard.vue'
 import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import CopyToClipBoardButton from '@/components/CopyToClipBoardButton.vue'
@@ -231,7 +227,7 @@ import type { InvoiceUpsertSubmitPayload } from '@/components/order/invoice-uplo
 import { toInvoiceMultipartBody } from '@/components/order/invoice-upload'
 import InvoiceUpsertDialog from '@/components/order/InvoiceUpsertDialog.vue'
 import LinkedEntitiesCard from '@/components/order/LinkedEntitiesCard.vue'
-import NewOrderItemDialog from '@/components/order/NewOrderItemDialog.vue'
+import InboundOrderItemUpsertDialog from '@/components/order/InboundOrderItemUpsertDialog.vue'
 import BulkOriginCountryButton from '@/components/order/BulkOriginCountryButton.vue'
 import OrderItemsHeader from '@/components/order/OrderItemsHeader.vue'
 import OrderTotalsHeader from '@/components/order/OrderTotalsHeader.vue'
@@ -246,6 +242,7 @@ const props = defineProps<{ code: string }>()
 const order = ref<InboundOrderSchema>()
 
 const { onResponse } = useApi()
+const attachCertification = useItemCertification()
 
 const response = await warehouseApiRoutesInboundOrdersGetInboundOrder({
   path: { order_code: props.code },
@@ -278,7 +275,7 @@ await loadSelfCustomer()
 
 const addItemDialog = ref(false)
 const auditDialog = ref(false)
-const addItemDialogComponent = ref<InstanceType<typeof NewOrderItemDialog>>()
+const addItemDialogComponent = ref<InstanceType<typeof InboundOrderItemUpsertDialog>>()
 const addItem = async (
   item: InboundOrderItemCreateSchema,
   keepOpen = false,
@@ -295,16 +292,7 @@ const addItem = async (
 
   if (itemData) {
     let created = itemData.data
-    const body = certification ? certificationDraftToBody(certification) : null
-    if (body) {
-      // the certificate can only be attached to an existing row
-      const certResponse = await warehouseApiRoutesInboundOrdersSetInboundOrderItemCertification({
-        path: { order_code: order.value.code, item_index: created.index },
-        body,
-        ...multipartRequestOptions,
-      })
-      created = onResponse(certResponse)?.data ?? created
-    }
+    created = await attachCertification(order.value.code, created, certification)
     order.value.items?.push(created)
     if (addItemDialogComponent.value) {
       addItemDialogComponent.value.reset(!keepOpen)

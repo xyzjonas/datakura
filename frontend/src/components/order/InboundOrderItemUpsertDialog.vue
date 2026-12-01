@@ -3,14 +3,22 @@
     <q-card class="w-full">
       <div class="p-4 flex flex-col">
         <div class="w-full flex justify-between items-center mb-3">
-          <span class="text-2xl uppercase">Přidat položku</span>
+          <span class="text-2xl uppercase">{{
+            isEdit ? 'Upravit položku' : 'Přidat položku'
+          }}</span>
           <q-btn flat round icon="close" v-close-popup />
         </div>
         <ProductAvailability v-if="product" :product-code="product.code" class="w-fit mb-3" />
-        <q-form ref="form" class="flex flex-col gap-2" @submit="addItem">
-          <!-- <ItemSelectByName v-model="newItem" :rules="[rules.notEmpty]" class="flex-1" />
-          <PlaceSelect v-show="manualSearchItem" v-model="newPlace" :rules="[rules.notEmpty]" /> -->
-          <ProductSearchSelect ref="productSelect" v-model="product" />
+        <q-form ref="form" class="flex flex-col gap-2" @submit="submit">
+          <div v-if="isEdit && product" class="mb-1" data-test="item-product">
+            <router-link
+              :to="{ name: 'productDetail', params: { productCode: product.code } }"
+              class="link text-xl font-semibold leading-tight"
+              >{{ product.name }}</router-link
+            >
+            <div class="text-xs text-gray-5 mt-0.5">{{ product.code }}</div>
+          </div>
+          <ProductSearchSelect v-else-if="!isEdit" ref="productSelect" v-model="product" />
           <q-input
             v-model.number="item.amount"
             outlined
@@ -66,26 +74,54 @@
             label="Certifikované zboží"
             data-test="requires-certification"
           />
-          <CertificationFields
-            v-if="item.requires_certification"
-            v-model:draft="certificationDraft"
-            optional
-          />
+          <template v-if="item.requires_certification">
+            <div
+              v-if="existingCertification && !changeCertification"
+              class="flex items-start gap-3 rounded border p-3 border-positive"
+              data-test="existing-certification"
+            >
+              <q-icon name="sym_o_verified" color="positive" size="24px" />
+              <div class="flex flex-col flex-1 min-w-0 gap-0.5">
+                <span class="font-semibold">{{ existingCertification.code }}</span>
+                <span v-if="existingCertification.description" class="text-xs text-gray-6">
+                  {{ existingCertification.description }}
+                </span>
+                <CertificationFileLink :attachment="existingCertification.attachment" />
+                <BatchBadge
+                  v-if="source?.batch_code"
+                  :batch-code="source.batch_code"
+                  class="mt-1"
+                />
+              </div>
+              <q-btn
+                flat
+                dense
+                no-caps
+                label="Změnit"
+                data-test="change-certification"
+                @click="changeCertification = true"
+              />
+            </div>
+            <CertificationFields v-else v-model:draft="certificationDraft" optional />
+          </template>
           <div class="flex gap-2 mt-3">
             <q-btn
               type="submit"
               unelevated
               color="primary"
-              label="přidat"
+              :label="isEdit ? 'uložit' : 'přidat'"
               class="h-[3rem] flex-1"
+              data-test="submit"
               @click="keepOpen = false"
             />
             <q-btn
+              v-if="!isEdit"
               type="submit"
               outline
               color="primary"
               label="přidat a nový"
               class="h-[3rem] flex-1"
+              data-test="submit-and-new"
               @click="keepOpen = true"
             />
           </div>
@@ -96,11 +132,13 @@
 </template>
 
 <script setup lang="ts">
-import type { InboundOrderItemCreateSchema, ProductSchema } from '@/client'
+import type { InboundOrderItemCreateSchema, InboundOrderItemSchema, ProductSchema } from '@/client'
 import { rules } from '@/utils/rules'
 import { computed, nextTick, ref, watch } from 'vue'
 import type { QForm } from 'quasar'
+import BatchBadge from '../warehouse/BatchBadge.vue'
 import CertificationFields from '../certification/CertificationFields.vue'
+import CertificationFileLink from '../certification/CertificationFileLink.vue'
 import {
   emptyCertificationDraft,
   type CertificationDraft,
@@ -113,7 +151,7 @@ import { round } from '@/utils/round'
 
 const showDialog = defineModel('show', { default: false })
 
-export interface NewOrderItemDialogExpose {
+export interface InboundOrderItemUpsertDialogExpose {
   reset: (close?: boolean) => void
 }
 
@@ -121,7 +159,11 @@ const props = defineProps<{
   currency: string
   /** country of the supplier - the default origin country of new items */
   supplierCountry?: string | null
+  /** the row being edited - creates a new row when omitted */
+  source?: InboundOrderItemSchema
 }>()
+
+const isEdit = computed(() => !!props.source)
 
 // just for display purposes
 const productUom = ref('')
@@ -136,19 +178,57 @@ const emptyItem = (): InboundOrderItemCreateSchema => ({
   requires_certification: false,
 })
 
+const itemFromSource = (source: InboundOrderItemSchema): InboundOrderItemCreateSchema => ({
+  product_code: source.product.code,
+  product_name: source.product.name,
+  amount: source.amount,
+  total_price: round(source.total_price),
+  unit_price: round(source.unit_price),
+  origin_country: source.origin_country ?? null,
+  requires_certification: source.requires_certification,
+})
+
 const item = ref<InboundOrderItemCreateSchema>(emptyItem())
+const product = ref<ProductSchema>()
+const serverPurchasePrice = ref(0)
 /** Certificate supplied along with a certified row (attached once the row exists). */
 const certificationDraft = ref<CertificationDraft>(emptyCertificationDraft())
+/** An already attached certificate is kept unless the user chooses to replace it. */
+const changeCertification = ref(false)
+const existingCertification = computed(() => props.source?.certification ?? null)
+
+const load = () => {
+  certificationDraft.value = emptyCertificationDraft()
+  changeCertification.value = false
+  const source = props.source
+  if (!source) {
+    return
+  }
+  item.value = itemFromSource(source)
+  product.value = source.product
+  serverPurchasePrice.value = source.product.purchase_price ?? 0
+  productUom.value = source.product.unit
+}
+
+load()
+
+// every opening of the edit dialog starts from the current state of the row
+watch(showDialog, (visible) => {
+  if (visible && isEdit.value) {
+    load()
+  }
+})
 
 watch(
   () => props.supplierCountry,
   (country) => {
-    item.value.origin_country = country ?? null
+    if (!isEdit.value) {
+      item.value.origin_country = country ?? null
+    }
   },
 )
 
 const allowedPercent = 20
-const serverPurchasePrice = ref(0)
 const derivedUnitPrice = computed(() => {
   if (!item.value.amount) {
     return serverPurchasePrice.value
@@ -171,13 +251,15 @@ const priceSanityCheck = computed(() => {
   }
   return percentDifference.value > allowedPercent || percentDifference.value < -allowedPercent
 })
-const product = ref<ProductSchema>()
 
 // keyed on the code: saving a new base price swaps the product object but must not reset the prices
 watch(
   () => product.value?.code,
   () => {
     const newValue = product.value
+    if (isEdit.value) {
+      return
+    }
     if (newValue) {
       item.value.product_code = newValue.code
       item.value.product_name = newValue.name
@@ -203,7 +285,7 @@ watch(
 
 const emit = defineEmits<{
   (
-    e: 'addItem',
+    e: 'save',
     item: InboundOrderItemCreateSchema,
     keepOpen: boolean,
     certification: CertificationDraft | null,
@@ -214,20 +296,25 @@ const form = ref<QForm>()
 const productSelect = ref<InstanceType<typeof ProductSearchSelect>>()
 const keepOpen = ref(false)
 
-const addItem = () => {
+const submit = () => {
+  const replacesCertification = !existingCertification.value || changeCertification.value
   emit(
-    'addItem',
-    item.value,
+    'save',
+    { ...item.value, unit_price: derivedUnitPrice.value },
     keepOpen.value,
-    item.value.requires_certification ? certificationDraft.value : null,
+    item.value.requires_certification && replacesCertification ? certificationDraft.value : null,
   )
   keepOpen.value = false
 }
 
 const reset = (close = true) => {
-  item.value = emptyItem()
-  certificationDraft.value = emptyCertificationDraft()
-  product.value = undefined
+  if (isEdit.value) {
+    load()
+  } else {
+    item.value = emptyItem()
+    certificationDraft.value = emptyCertificationDraft()
+    product.value = undefined
+  }
   if (close) {
     showDialog.value = false
     return
@@ -238,8 +325,7 @@ const reset = (close = true) => {
   })
 }
 
-defineExpose<NewOrderItemDialogExpose>({
+defineExpose<InboundOrderItemUpsertDialogExpose>({
   reset,
 })
 </script>
-<style lang="css" scoped></style>

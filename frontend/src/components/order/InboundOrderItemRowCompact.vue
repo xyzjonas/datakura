@@ -75,16 +75,25 @@
     >?
   </ConfirmDialog>
 
-  <InboundOrderItemEditDialog
+  <InboundOrderItemUpsertDialog
+    ref="editDialogComponent"
     v-model:show="editDialog"
-    v-model:item="item"
+    :source="item"
     :currency="currency"
-    :order-code="orderCode"
+    @save="save"
   />
 </template>
 
 <script setup lang="ts">
-import type { InboundOrderItemSchema } from '@/client'
+import {
+  warehouseApiRoutesInboundOrdersUpdateItemInInboundOrder,
+  type InboundOrderItemCreateSchema,
+  type InboundOrderItemSchema,
+} from '@/client'
+import { useApi } from '@/composables/use-api'
+import { useQuasar } from 'quasar'
+import type { CertificationDraft } from '../certification/certification-upload'
+import { useItemCertification } from '../certification/use-item-certification'
 import { useOrderItemCardLayout } from '@/composables/use-order-item-card-layout'
 import { computed, ref } from 'vue'
 import OrderItemCard from './OrderItemCard.vue'
@@ -94,9 +103,9 @@ import CloseIconButton from '../common/buttons/CloseIconButton.vue'
 import EditIconButton from '../common/buttons/EditIconButton.vue'
 import ConfirmDialog from '../ConfirmDialog.vue'
 import IndexRectangle from '../IndexRectangle.vue'
-import InboundOrderItemEditDialog from './InboundOrderItemEditDialog.vue'
+import InboundOrderItemUpsertDialog from './InboundOrderItemUpsertDialog.vue'
 
-defineProps<{
+const props = defineProps<{
   currency: string
   readonly?: boolean
   orderCode: string
@@ -108,6 +117,30 @@ const item = defineModel<InboundOrderItemSchema>('item', { required: true })
 
 const cardLayout = useOrderItemCardLayout()
 const editDialog = ref(false)
+const editDialogComponent = ref<InstanceType<typeof InboundOrderItemUpsertDialog>>()
+
+const $q = useQuasar()
+const { onResponse } = useApi()
+const attachCertification = useItemCertification()
+
+const save = async (
+  body: InboundOrderItemCreateSchema,
+  _keepOpen: boolean,
+  certification: CertificationDraft | null,
+) => {
+  const res = await warehouseApiRoutesInboundOrdersUpdateItemInInboundOrder({
+    path: { order_code: props.orderCode, item_index: item.value.index },
+    body,
+  })
+  const data = onResponse(res)
+  if (!data?.data) {
+    return
+  }
+  // the certificate can only be attached to an existing row
+  item.value = await attachCertification(props.orderCode, data.data, certification)
+  $q.notify({ type: 'positive', message: 'Položka aktualizována' })
+  editDialogComponent.value?.reset(true)
+}
 const removeDialog = ref(false)
 
 const unitPrice = computed(() => Number(item.value.unit_price).toFixed(2))

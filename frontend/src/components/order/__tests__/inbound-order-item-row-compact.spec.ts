@@ -23,7 +23,7 @@ const mountRow = (item: InboundOrderItemSchema, readonly = false) =>
     global: {
       stubs: {
         RouterLink: true,
-        InboundOrderItemEditDialog: true,
+        InboundOrderItemUpsertDialog: true,
         ConfirmDialog: true,
       },
     },
