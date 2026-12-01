@@ -11,6 +11,7 @@
         <span :class="['text-xs font-bold', item.pending ? 'text-orange' : 'text-positive']">
           {{ item.pending ? 'K NASKLADNĚNÍ' : 'HOTOVO' }}
         </span>
+        <PendingWriteMarker :subject="`inbound-item:${item.id}`" class="ml-2" />
         <div class="text-base font-bold break-words leading-tight">{{ item.product.name }}</div>
         <div class="text-xs text-muted break-all">{{ item.product.code }}</div>
       </div>
@@ -72,6 +73,7 @@
 <script setup lang="ts">
 import type { InboundWarehouseOrderItemSchema, WarehouseItemSchema } from '@/client'
 import { usePrint } from '@/composables/use-print'
+import PendingWriteMarker from '../PendingWriteMarker.vue'
 import { computed, ref } from 'vue'
 import CertificationBadge from '../certification/CertificationBadge.vue'
 import CountryBadge from '../CountryBadge.vue'

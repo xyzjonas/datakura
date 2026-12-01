@@ -22,6 +22,7 @@
       <span :class="['text-xs font-bold', item.pending ? 'text-orange' : 'text-positive']">
         {{ item.pending ? 'K VYCHYSTÁNÍ' : 'PŘIŘAZENO' }}
       </span>
+      <PendingWriteMarker :subject="`outbound-item:${item.id}`" />
       <PackageTypeBadge
         v-if="item.desired_package_type_name"
         :package-type="item.desired_package_type_name"
@@ -102,6 +103,7 @@ import {
 } from '@/client'
 import { useApi } from '@/composables/use-api'
 import { usePrint } from '@/composables/use-print'
+import PendingWriteMarker from '../PendingWriteMarker.vue'
 import { computed, ref } from 'vue'
 import CountryBadge from '../CountryBadge.vue'
 import PackageTypeBadge from '../PackageTypeBadge.vue'

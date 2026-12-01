@@ -10,6 +10,7 @@
       <div class="flex flex-col gap-1">
         <span :class="['text-xs font-bold', item.pending ? 'text-orange' : 'text-positive']">
           {{ item.pending ? 'K VYCHYSTÁNÍ' : 'PŘIŘAZENO' }}
+          <PendingWriteMarker :subject="`outbound-item:${item.id}`" />
         </span>
         <router-link :to="{ name: 'productDetail', params: { productCode: item.product.code } }">
           <h5 class="link text-lg">{{ item.product.name }}</h5>
@@ -101,6 +102,7 @@ import {
 } from '@/client'
 import { useApi } from '@/composables/use-api'
 import { computed, ref } from 'vue'
+import PendingWriteMarker from '../PendingWriteMarker.vue'
 import PackageTypeBadge from '../PackageTypeBadge.vue'
 import BatchCertificationBadges from '../warehouse/BatchCertificationBadges.vue'
 import CountryBadge from '../CountryBadge.vue'

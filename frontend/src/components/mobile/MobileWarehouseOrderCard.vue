@@ -7,6 +7,7 @@
   >
     <div class="flex items-center justify-between gap-2">
       <span class="text-lg font-bold text-primary truncate min-w-0">{{ order.code }}</span>
+      <PendingWriteMarker :subject="`warehouse-order:${order.code}`" />
       <InboundWarehouseOrderStateBadge v-if="kind === 'inbound'" :state="order.state" />
       <OutboundWarehouseOrderStateBadge v-else :state="order.state" />
     </div>
@@ -36,6 +37,7 @@ import type { InboundWarehouseOrderSchema, OutboundWarehouseOrderSchema } from '
 import { formatDateTimeLong } from '@/utils/date'
 import { parentOrderPartner } from '@/utils/parent-order'
 import { computed } from 'vue'
+import PendingWriteMarker from '../PendingWriteMarker.vue'
 import OrderProgress from '../OrderProgress.vue'
 import InboundWarehouseOrderStateBadge from '../putaway/InboundWarehouseOrderStateBadge.vue'
 import OutboundWarehouseOrderStateBadge from '../putaway/OutboundWarehouseOrderStateBadge.vue'

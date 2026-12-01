@@ -21,12 +21,15 @@
 import { onMounted, ref } from 'vue'
 import MainLayout from './components/layout/MainLayout.vue'
 import { client } from './client/client.gen'
+import { resilientFetch } from '@/offline/resilient-fetch'
+import { useWriteQueueReminder } from '@/composables/use-write-queue-reminder'
 import { getCsrfFromCookie, getCsrfToken } from './utils/csrf'
-import { fetchWithEncodedPath } from './utils/encode-api-path'
 import ReleaseNotesDialog from '@/components/ReleaseNotesDialog.vue'
 import { useVersion } from './utils/version'
 import { useAppSettings } from '@/composables/use-app-settings'
 import { useRouter } from 'vue-router'
+
+useWriteQueueReminder()
 
 const showWhatsNewDialog = ref(false)
 const { pendingChangelogEntries } = useVersion()
@@ -61,7 +64,8 @@ onMounted(() => {
   }
 
   client.setConfig({
-    fetch: fetchWithEncodedPath,
+    // timeout + retry + offline ledger for writes, plain (path encoded) fetch for reads
+    fetch: resilientFetch,
     headers: {
       'X-CSRFToken': csrfToken ?? 'not-set',
     },
