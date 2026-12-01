@@ -1,5 +1,6 @@
 <template>
   <div class="flex-1 min-w-0 flex flex-col gap-3" data-test="mobile-home">
+    <CodeSearch />
     <router-link
       v-for="tile in tiles"
       :key="tile.routeName"
@@ -16,6 +17,8 @@
 </template>
 
 <script setup lang="ts">
+import CodeSearch from '@/components/CodeSearch.vue'
+
 /** Landing page of the scanner layout: the three daily chores one tap away. */
 const tiles = [
   {

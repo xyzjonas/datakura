@@ -468,6 +468,8 @@ import type {
   WarehouseApiRoutesWarehouseCreateMovementResponses,
   WarehouseApiRoutesWarehouseDissolveInboundWarehouseOrderItemData,
   WarehouseApiRoutesWarehouseDissolveInboundWarehouseOrderItemResponses,
+  WarehouseApiRoutesWarehouseFindCodeData,
+  WarehouseApiRoutesWarehouseFindCodeResponses,
   WarehouseApiRoutesWarehouseGetInboundWarehouseOrderAuditsData,
   WarehouseApiRoutesWarehouseGetInboundWarehouseOrderAuditsResponses,
   WarehouseApiRoutesWarehouseGetInboundWarehouseOrderData,
@@ -818,6 +820,29 @@ export const warehouseApiRoutesWarehouseBarcodeLookup = <ThrowOnError extends bo
       'Content-Type': 'application/json',
       ...options.headers,
     },
+  })
+}
+
+/**
+ * Find Code
+ */
+export const warehouseApiRoutesWarehouseFindCode = <ThrowOnError extends boolean = false>(
+  options: Options<WarehouseApiRoutesWarehouseFindCodeData, ThrowOnError>,
+) => {
+  return (options.client ?? client).get<
+    WarehouseApiRoutesWarehouseFindCodeResponses,
+    unknown,
+    ThrowOnError
+  >({
+    security: [
+      {
+        in: 'cookie',
+        name: 'sessionid',
+        type: 'apiKey',
+      },
+    ],
+    url: '/api/v1/warehouse/find-code',
+    ...options,
   })
 }
 
