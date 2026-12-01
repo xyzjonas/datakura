@@ -26,7 +26,9 @@ from apps.warehouse.core.services.outbound_calculations import (
 from apps.warehouse.core.services.outbound_orders import outbound_orders_service
 from apps.warehouse.core.services.warehouse import warehouse_service
 from apps.warehouse.models.customer import ContactPerson, Customer
+from apps.warehouse.models.barcode import prefetch_barcodes
 from apps.warehouse.models.document_template import DocumentTarget
+from apps.warehouse.models.warehouse import TrackingLevel, WarehouseItem
 from apps.warehouse.models.orders import Invoice, OutboundCalculation, OutboundOrder
 from apps.warehouse.models.product import DEFAULT_TAX_RATE, StockProduct
 from apps.warehouse.models.warehouse import (
@@ -111,6 +113,8 @@ ORIGIN = F("origin_country", "Země původu")
 BATCH = F("batch", "Šarže")
 NORM = F("norm", "Norma")
 DELIVERY_CODE = F("delivery_code", "Dodací kód")
+# the warehouse item's scannable code - see `_item_barcode`
+ITEM_BARCODE = F("item_barcode", "Čárový kód položky")
 
 ITEMS_COUNT = F("items_count", "Počet položek", Kind.QUANTITY)
 TOTAL_QUANTITY = F("total_quantity", "Celkové množství", Kind.QUANTITY)
@@ -438,6 +442,36 @@ def _list_goods_receipts(q: str | None) -> list[DocumentRecordSchema]:
     return [_record(o.code, _customer_name(o.order)) for o in qs[:MAX_RECORDS]]
 
 
+def _item_barcode(
+    tracking_level: TrackingLevel | None,
+    *,
+    own: str | None,
+    batch: str | None,
+    product: str | None,
+) -> str | None:
+    """The code scanned to find the item in the warehouse ("čárový kód položky").
+
+    Non-fungible (serialized) items carry their own unique barcode, batched ones the
+    batch code and fully fungible goods the product's primary EAN. Never substituted
+    by another level's code - a wrong code would make the scan find the wrong thing.
+    `tracking_level` None (item not picked yet): the requested batch, else the product.
+    """
+    if tracking_level in (
+        TrackingLevel.SERIALIZED_PIECE,
+        TrackingLevel.SERIALIZED_PACKAGE,
+    ):
+        return own
+    if tracking_level == TrackingLevel.BATCH:
+        return batch
+    if tracking_level is None and batch:
+        return batch
+    return product
+
+
+def _primary_code(barcode: Any) -> str | None:
+    return barcode.code if barcode else None
+
+
 def _stock_item(item: Any, position: int, **extra: Any) -> dict[str, Any]:
     return {
         "index": position,
@@ -465,6 +499,21 @@ def _parent_customer_codes(order_code: str) -> dict[str, str]:
     }
 
 
+def _issued_item_barcode(item: Any) -> str | None:
+    picked = item.warehouse_item
+    product = _primary_code(item.product.primary_barcode)
+    if picked is None:
+        return _item_barcode(
+            None, own=None, batch=item.desired_batch_code, product=product
+        )
+    return _item_barcode(
+        picked.tracking_level,
+        own=picked.primary_barcode,
+        batch=_primary_code(picked.batch.primary_barcode) if picked.batch else None,
+        product=product,
+    )
+
+
 def _build_issue_note(code: str) -> DocumentData:
     note = warehouse_service.get_outbound_warehouse_order(code)
     customer_codes = _parent_customer_codes(note.order.code)
@@ -475,6 +524,7 @@ def _build_issue_note(code: str) -> DocumentData:
             delivery_code=customer_codes.get(item.product.code) or item.product.code,
             batch=item.desired_batch_code,
             origin_country=item.required_origin_country,
+            item_barcode=_issued_item_barcode(item),
         )
         for position, item in enumerate(
             sorted(note.order_items, key=lambda i: i.index), 1
@@ -495,8 +545,18 @@ def _build_issue_note(code: str) -> DocumentData:
     )
 
 
+def _own_item_barcodes(item_ids: list[int]) -> dict[int, str | None]:
+    """Own primary barcode of warehouse items by id (one query for the barcodes)."""
+    items = list(WarehouseItem.objects.filter(pk__in=item_ids))
+    prefetch_barcodes(items)
+    return {i.pk: _primary_code(i.get_primary_barcode()) for i in items}
+
+
 def _build_goods_receipt(code: str) -> DocumentData:
     receipt = warehouse_service.get_inbound_warehouse_order(code)
+    own_barcodes = _own_item_barcodes(
+        [i.warehouse_item_id for i in receipt.order_items if i.warehouse_item_id]
+    )
     items = [
         _stock_item(
             item,
@@ -511,6 +571,12 @@ def _build_goods_receipt(code: str) -> DocumentData:
             ),
             batch=item.batch_barcode,
             origin_country=item.origin_country,
+            item_barcode=_item_barcode(
+                item.tracking_level,
+                own=own_barcodes.get(item.warehouse_item_id),
+                batch=item.batch_barcode,
+                product=_primary_code(item.product.primary_barcode),
+            ),
         )
         for position, item in enumerate(
             sorted(receipt.order_items, key=lambda i: i.index), 1
@@ -639,6 +705,7 @@ SPECS: dict[DocumentTarget, DocumentSpec] = {
             PRODUCT_NAME,
             NORM,
             DELIVERY_CODE,
+            ITEM_BARCODE,
             AMOUNT,
             UNIT,
             BATCH,
@@ -663,6 +730,7 @@ SPECS: dict[DocumentTarget, DocumentSpec] = {
             PRODUCT_CODE,
             PRODUCT_NAME,
             NORM,
+            ITEM_BARCODE,
             AMOUNT,
             UNIT,
             UNIT_PRICE,
