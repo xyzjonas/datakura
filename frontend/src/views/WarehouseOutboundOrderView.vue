@@ -13,6 +13,10 @@
           :record-code="order.code"
           :documents="[{ target: 'issue_note', label: 'Výdejka' }]"
         />
+        <DeliveryNoteEmailButton
+          :order-code="order.order.code"
+          :completed="order.state === 'completed'"
+        />
         <q-btn flat color="primary" icon-right="sym_o_query_stats" @click="auditDialog = true">
           <q-tooltip :offset="[0, 10]">Zobrazit historii</q-tooltip>
         </q-btn>
@@ -107,6 +111,7 @@
 
 <script setup lang="ts">
 import PrintRecordMenu from '@/components/PrintRecordMenu.vue'
+import DeliveryNoteEmailButton from '@/components/email/DeliveryNoteEmailButton.vue'
 import {
   type OutboundWarehouseOrderSchema,
   warehouseApiRoutesWarehouseGetOutboundWarehouseOrder,

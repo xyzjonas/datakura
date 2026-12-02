@@ -130,6 +130,12 @@
               description="Každá položka objednávky tohoto zákazníka musí mít jeho vlastní kód produktu, jinak nelze objednávku potvrdit. Na dokladech se pak uvádí pouze tyto kódy."
             />
             <ToggleRow
+              v-model="form.requires_order_email"
+              data-test="requires-order-email"
+              label="Zasílat potvrzení objednávky e-mailem"
+              description="Při finálním potvrzení vydané objednávky (OV) tomuto dodavateli se nabídne odeslání objednávky e-mailem. Navíc musí být zapnuté v Nastavení › E-mailové šablony (ve výchozím stavu vypnuto)."
+            />
+            <ToggleRow
               v-model="form.minimum_item_value_enabled"
               label="Zaokrouhlovat na minimální hodnotu položky"
               description="Položky s nižší celkovou cenou se zaokrouhlí nahoru na minimální hodnotu (vlastní, nebo globální). Po vypnutí se minimum pro tohoto zákazníka vůbec neuplatní."

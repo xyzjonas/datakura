@@ -20,6 +20,16 @@
         </q-btn>
         <q-btn unelevated color="primary" icon="edit" label="Upravit" @click="openEditDialog" />
         <q-btn
+          v-if="!invoice.inbound_orders?.length"
+          unelevated
+          outline
+          color="primary"
+          icon="sym_o_forward_to_inbox"
+          label="Odeslat e-mailem"
+          data-test="invoice-send-email"
+          @click="emailDialog = true"
+        />
+        <q-btn
           v-if="!invoice.paid_date"
           unelevated
           color="positive"
@@ -207,6 +217,13 @@
     title="Historie změn faktury"
   />
 
+  <EmailGateDialog
+    v-if="invoice"
+    v-model:show="emailDialog"
+    gate="invoice"
+    :record-code="invoice.code"
+  />
+
   <InvoiceUpsertDialog
     v-model:show="editDialog"
     v-model="invoiceForm"
@@ -235,6 +252,7 @@ import { client } from '@/client/client.gen'
 import InvoiceItemsTable from '@/components/invoice/InvoiceItemsTable.vue'
 import { MANUAL_EDIT_EXPLANATION } from '@/components/invoice/invoice-manual-edit'
 import CustomerCard from '@/components/customer/CustomerCard.vue'
+import EmailGateDialog from '@/components/email/EmailGateDialog.vue'
 import ForegroundPanel from '@/components/ForegroundPanel.vue'
 import InboundOrderStateBadge from '@/components/order/InboundOrderStateBadge.vue'
 import type { InvoiceUpsertSubmitPayload } from '@/components/order/invoice-upload'
@@ -265,6 +283,7 @@ const editDialog = ref(false)
 const editLoading = ref(false)
 const markPaidLoading = ref(false)
 const auditDialog = ref(false)
+const emailDialog = ref(false)
 const itemsEditing = ref(false)
 const itemsSaving = ref(false)
 const invoiceForm = ref<InvoiceStoreSchema>({

@@ -145,12 +145,17 @@
       title="Upravit objednávku"
       @create-order="updateOrder"
     />
-    <ConfirmDialog v-model="confirmDialog" title="Potvrdit vydanou objednávku?" @confirm="confirm">
+    <EmailGateDialog
+      v-model:show="confirmDialog"
+      gate="inbound_order"
+      :record-code="order.code"
+      @done="confirm"
+    >
       <span
         >objednávka přejde do stavu <InboundOrderStateBadge state="submitted" /> a nebude možné ji
         dále editovat!</span
       >
-    </ConfirmDialog>
+    </EmailGateDialog>
     <ConfirmDialog
       v-model:show="cancelDialog"
       title="Uzavřít vydanou objednávku?"
@@ -214,6 +219,7 @@ import type { CertificationDraft } from '@/components/certification/certificatio
 import { useItemCertification } from '@/components/certification/use-item-certification'
 import CommentCard from '@/components/CommentCard.vue'
 import ConfirmDialog from '@/components/ConfirmDialog.vue'
+import EmailGateDialog from '@/components/email/EmailGateDialog.vue'
 import CopyToClipBoardButton from '@/components/CopyToClipBoardButton.vue'
 import CustomerCard from '@/components/customer/CustomerCard.vue'
 import ForegroundPanel from '@/components/ForegroundPanel.vue'
@@ -366,14 +372,13 @@ const confirm = async () => {
   if (!order.value) {
     return
   }
-  const response = await warehouseApiRoutesInboundOrdersTransitionInboundOrder({
+  // the dialog has already confirmed the order (and sent the e-mail), just refresh it
+  const response = await warehouseApiRoutesInboundOrdersGetInboundOrder({
     path: { order_code: order.value.code },
-    body: { action: 'next' },
   })
   const data = onResponse(response)
   if (data) {
     order.value = data.data
-    confirmDialog.value = false
   }
 }
 
