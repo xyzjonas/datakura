@@ -134,6 +134,18 @@ import type {
   WarehouseApiRoutesEmailTestEmailSendResponses,
   WarehouseApiRoutesEmailUpdateEmailSettingsData,
   WarehouseApiRoutesEmailUpdateEmailSettingsResponses,
+  WarehouseApiRoutesGateEmailsGetEmailDocumentData,
+  WarehouseApiRoutesGateEmailsGetEmailDocumentResponses,
+  WarehouseApiRoutesGateEmailsGetEmailDraftData,
+  WarehouseApiRoutesGateEmailsGetEmailDraftResponses,
+  WarehouseApiRoutesGateEmailsGetEmailTemplatesData,
+  WarehouseApiRoutesGateEmailsGetEmailTemplatesResponses,
+  WarehouseApiRoutesGateEmailsResetEmailTemplateData,
+  WarehouseApiRoutesGateEmailsResetEmailTemplateResponses,
+  WarehouseApiRoutesGateEmailsSendGateEmailData,
+  WarehouseApiRoutesGateEmailsSendGateEmailResponses,
+  WarehouseApiRoutesGateEmailsUpdateEmailTemplateData,
+  WarehouseApiRoutesGateEmailsUpdateEmailTemplateResponses,
   WarehouseApiRoutesGroupCreateGroupData,
   WarehouseApiRoutesGroupCreateGroupResponses,
   WarehouseApiRoutesGroupGetGroupsData,
@@ -6382,6 +6394,160 @@ export const warehouseApiRoutesEmailGetEmailJob = <ThrowOnError extends boolean 
     ],
     url: '/api/v1/email-settings/jobs/{job_id}',
     ...options,
+  })
+}
+
+/**
+ * Get Email Templates
+ */
+export const warehouseApiRoutesGateEmailsGetEmailTemplates = <ThrowOnError extends boolean = false>(
+  options?: Options<WarehouseApiRoutesGateEmailsGetEmailTemplatesData, ThrowOnError>,
+) => {
+  return (options?.client ?? client).get<
+    WarehouseApiRoutesGateEmailsGetEmailTemplatesResponses,
+    unknown,
+    ThrowOnError
+  >({
+    security: [
+      {
+        in: 'cookie',
+        name: 'sessionid',
+        type: 'apiKey',
+      },
+    ],
+    url: '/api/v1/gate-emails/templates',
+    ...options,
+  })
+}
+
+/**
+ * Reset Email Template
+ * Drops the saved template - the built-in defaults are used again
+ */
+export const warehouseApiRoutesGateEmailsResetEmailTemplate = <
+  ThrowOnError extends boolean = false,
+>(
+  options: Options<WarehouseApiRoutesGateEmailsResetEmailTemplateData, ThrowOnError>,
+) => {
+  return (options.client ?? client).delete<
+    WarehouseApiRoutesGateEmailsResetEmailTemplateResponses,
+    unknown,
+    ThrowOnError
+  >({
+    security: [
+      {
+        in: 'cookie',
+        name: 'sessionid',
+        type: 'apiKey',
+      },
+    ],
+    url: '/api/v1/gate-emails/templates/{gate}',
+    ...options,
+  })
+}
+
+/**
+ * Update Email Template
+ */
+export const warehouseApiRoutesGateEmailsUpdateEmailTemplate = <
+  ThrowOnError extends boolean = false,
+>(
+  options: Options<WarehouseApiRoutesGateEmailsUpdateEmailTemplateData, ThrowOnError>,
+) => {
+  return (options.client ?? client).put<
+    WarehouseApiRoutesGateEmailsUpdateEmailTemplateResponses,
+    unknown,
+    ThrowOnError
+  >({
+    security: [
+      {
+        in: 'cookie',
+        name: 'sessionid',
+        type: 'apiKey',
+      },
+    ],
+    url: '/api/v1/gate-emails/templates/{gate}',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  })
+}
+
+/**
+ * Get Email Draft
+ * The e-mail of the gate prefilled from its template for the record
+ */
+export const warehouseApiRoutesGateEmailsGetEmailDraft = <ThrowOnError extends boolean = false>(
+  options: Options<WarehouseApiRoutesGateEmailsGetEmailDraftData, ThrowOnError>,
+) => {
+  return (options.client ?? client).get<
+    WarehouseApiRoutesGateEmailsGetEmailDraftResponses,
+    unknown,
+    ThrowOnError
+  >({
+    security: [
+      {
+        in: 'cookie',
+        name: 'sessionid',
+        type: 'apiKey',
+      },
+    ],
+    url: '/api/v1/gate-emails/{gate}/{record_code}/draft',
+    ...options,
+  })
+}
+
+/**
+ * Get Email Document
+ * PDF attached to the e-mail (preview link of the dialog)
+ */
+export const warehouseApiRoutesGateEmailsGetEmailDocument = <ThrowOnError extends boolean = false>(
+  options: Options<WarehouseApiRoutesGateEmailsGetEmailDocumentData, ThrowOnError>,
+) => {
+  return (options.client ?? client).get<
+    WarehouseApiRoutesGateEmailsGetEmailDocumentResponses,
+    unknown,
+    ThrowOnError
+  >({
+    security: [
+      {
+        in: 'cookie',
+        name: 'sessionid',
+        type: 'apiKey',
+      },
+    ],
+    url: '/api/v1/gate-emails/{gate}/{record_code}/document',
+    ...options,
+  })
+}
+
+/**
+ * Send Gate Email
+ * Confirms the record (OV / OP gates) and e-mails its PDF in the background
+ */
+export const warehouseApiRoutesGateEmailsSendGateEmail = <ThrowOnError extends boolean = false>(
+  options: Options<WarehouseApiRoutesGateEmailsSendGateEmailData, ThrowOnError>,
+) => {
+  return (options.client ?? client).post<
+    WarehouseApiRoutesGateEmailsSendGateEmailResponses,
+    unknown,
+    ThrowOnError
+  >({
+    security: [
+      {
+        in: 'cookie',
+        name: 'sessionid',
+        type: 'apiKey',
+      },
+    ],
+    url: '/api/v1/gate-emails/{gate}/{record_code}/send',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
   })
 }
 

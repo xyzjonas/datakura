@@ -21,16 +21,18 @@
     @click="cancelDialog = true"
   />
 
-  <ConfirmDialog
+  <EmailGateDialog
     v-model:show="confirmDialog"
-    title="Potvrdit přijatou objednávku?"
-    @confirm="transition('next')"
+    gate="outbound_order"
+    :record-code="order.code"
+    confirm-label="potvrdit"
+    @done="reload"
   >
     <span>
       Objednávka přejde do stavu <OutboundOrderStateBadge state="picking" /> a bude vytvořena
       výdejka.
     </span>
-  </ConfirmDialog>
+  </EmailGateDialog>
 
   <ConfirmDialog
     v-model:show="cancelDialog"
@@ -43,10 +45,12 @@
 
 <script setup lang="ts">
 import {
+  warehouseApiRoutesOutboundOrdersGetOutboundOrder,
   warehouseApiRoutesOutboundOrdersTransitionOutboundOrder,
   type OutboundOrderSchema,
 } from '@/client'
 import ConfirmDialog from '@/components/ConfirmDialog.vue'
+import EmailGateDialog from '@/components/email/EmailGateDialog.vue'
 import { useApi } from '@/composables/use-api'
 import { itemsMissingOwnCode } from '@/utils/own-codes'
 import { computed, ref } from 'vue'
@@ -65,6 +69,16 @@ const missingOwnCodes = computed(() => itemsMissingOwnCode(order.value))
 
 const confirmDialog = ref(false)
 const cancelDialog = ref(false)
+
+// the confirmation (and the e-mail) is done by the dialog, only the order is refreshed
+const reload = async () => {
+  const data = onResponse(
+    await warehouseApiRoutesOutboundOrdersGetOutboundOrder({
+      path: { order_code: order.value.code },
+    }),
+  )
+  if (data) order.value = data.data
+}
 
 const transition = async (action: 'next' | 'cancel') => {
   const response = await warehouseApiRoutesOutboundOrdersTransitionOutboundOrder({

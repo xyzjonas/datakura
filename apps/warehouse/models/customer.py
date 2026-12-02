@@ -85,6 +85,10 @@ class Customer(BaseModel):
     # these codes are shown/printed to the customer.
     requires_own_codes = models.BooleanField(default=False)
 
+    # Mail the customer (as the supplier of an inbound order, OV) a confirmation of the
+    # order once it is finally confirmed - see `EmailGate.INBOUND_ORDER`.
+    requires_order_email = models.BooleanField(default=False)
+
     # Invoicing currency override (e.g. EUR when selling abroad). Null = the base
     # currency of the app (`GlobalSettings.base_currency`).
     currency = models.CharField(

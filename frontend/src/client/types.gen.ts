@@ -1151,6 +1151,10 @@ export type CustomerBaseSchema = {
    */
   requires_own_codes?: boolean
   /**
+   * Requires Order Email
+   */
+  requires_order_email?: boolean
+  /**
    * Currency
    */
   currency?: string | null
@@ -2787,6 +2791,10 @@ export type CustomerSchema = {
    */
   requires_own_codes?: boolean
   /**
+   * Requires Order Email
+   */
+  requires_order_email?: boolean
+  /**
    * Currency
    */
   currency?: string | null
@@ -3019,6 +3027,10 @@ export type CustomerCreateOrUpdateSchema = {
    * Requires Own Codes
    */
   requires_own_codes?: boolean
+  /**
+   * Requires Order Email
+   */
+  requires_order_email?: boolean
   /**
    * Currency
    */
@@ -4022,6 +4034,10 @@ export type ShippingTypeSchema = {
    * Name
    */
   name: string
+  /**
+   * Is Personal Pickup
+   */
+  is_personal_pickup?: boolean
 }
 
 /**
@@ -5870,6 +5886,10 @@ export type ShippingTypeCreateOrUpdateSchema = {
    * Name
    */
   name: string
+  /**
+   * Is Personal Pickup
+   */
+  is_personal_pickup?: boolean
 }
 
 /**
@@ -7108,6 +7128,241 @@ export type EmailJobStatusSchema = {
    * Error
    */
   error?: string | null
+}
+
+/**
+ * EmailGate
+ * Places of the app that send a document by e-mail (see `GateEmailService`)
+ */
+export type EmailGate = 'inbound_order' | 'offer' | 'outbound_order' | 'delivery_note' | 'invoice'
+
+/**
+ * EmailTemplateSchema
+ */
+export type EmailTemplateSchema = {
+  gate: EmailGate
+  /**
+   * Label
+   */
+  label: string
+  /**
+   * Trigger
+   */
+  trigger: string
+  /**
+   * Switchable
+   */
+  switchable: boolean
+  /**
+   * Enabled
+   */
+  enabled: boolean
+  /**
+   * Subject
+   */
+  subject: string
+  /**
+   * Body
+   */
+  body: string
+  /**
+   * From Email
+   */
+  from_email: string
+  /**
+   * From Name
+   */
+  from_name: string
+  /**
+   * Placeholders
+   */
+  placeholders: {
+    [key: string]: string
+  }
+}
+
+/**
+ * GetEmailTemplatesResponse
+ */
+export type GetEmailTemplatesResponse = {
+  /**
+   * Success
+   */
+  success?: boolean
+  error?: ErrorInformation | null
+  /**
+   * Data
+   */
+  data: Array<EmailTemplateSchema>
+}
+
+/**
+ * GetEmailTemplateResponse
+ */
+export type GetEmailTemplateResponse = {
+  /**
+   * Success
+   */
+  success?: boolean
+  error?: ErrorInformation | null
+  data: EmailTemplateSchema
+}
+
+/**
+ * EmailTemplateUpdateSchema
+ */
+export type EmailTemplateUpdateSchema = {
+  /**
+   * Enabled
+   */
+  enabled?: boolean | null
+  /**
+   * Subject
+   */
+  subject?: string | null
+  /**
+   * Body
+   */
+  body?: string | null
+  /**
+   * From Email
+   */
+  from_email?: string | null
+  /**
+   * From Name
+   */
+  from_name?: string | null
+}
+
+/**
+ * EmailAttachmentInfoSchema
+ */
+export type EmailAttachmentInfoSchema = {
+  /**
+   * Filename
+   */
+  filename: string
+  /**
+   * Label
+   */
+  label: string
+}
+
+/**
+ * EmailDraftSchema
+ */
+export type EmailDraftSchema = {
+  gate: EmailGate
+  /**
+   * Record Code
+   */
+  record_code: string
+  /**
+   * Label
+   */
+  label: string
+  /**
+   * Applies
+   */
+  applies: boolean
+  /**
+   * Reason
+   */
+  reason?: string | null
+  /**
+   * Confirms
+   */
+  confirms: boolean
+  /**
+   * Smtp Configured
+   */
+  smtp_configured: boolean
+  /**
+   * To
+   */
+  to: Array<string>
+  /**
+   * Subject
+   */
+  subject: string
+  /**
+   * Body
+   */
+  body: string
+  /**
+   * From Email
+   */
+  from_email: string
+  /**
+   * From Name
+   */
+  from_name: string
+  attachment: EmailAttachmentInfoSchema
+}
+
+/**
+ * GetEmailDraftResponse
+ */
+export type GetEmailDraftResponse = {
+  /**
+   * Success
+   */
+  success?: boolean
+  error?: ErrorInformation | null
+  data: EmailDraftSchema
+}
+
+/**
+ * EmailGateDispatchResponse
+ */
+export type EmailGateDispatchResponse = {
+  /**
+   * Success
+   */
+  success?: boolean
+  error?: ErrorInformation | null
+  data: EmailGateDispatchSchema
+}
+
+/**
+ * EmailGateDispatchSchema
+ */
+export type EmailGateDispatchSchema = {
+  /**
+   * Confirmed
+   */
+  confirmed: boolean
+  email?: EmailSendResultSchema | null
+}
+
+/**
+ * EmailGateSendSchema
+ */
+export type EmailGateSendSchema = {
+  /**
+   * Send Email
+   */
+  send_email?: boolean
+  /**
+   * To
+   */
+  to?: Array<string>
+  /**
+   * Subject
+   */
+  subject?: string
+  /**
+   * Body
+   */
+  body?: string
+  /**
+   * From Email
+   */
+  from_email?: string
+  /**
+   * From Name
+   */
+  from_name?: string
 }
 
 /**
@@ -13391,6 +13646,147 @@ export type WarehouseApiRoutesEmailGetEmailJobResponses = {
 
 export type WarehouseApiRoutesEmailGetEmailJobResponse =
   WarehouseApiRoutesEmailGetEmailJobResponses[keyof WarehouseApiRoutesEmailGetEmailJobResponses]
+
+export type WarehouseApiRoutesGateEmailsGetEmailTemplatesData = {
+  body?: never
+  path?: never
+  query?: never
+  url: '/api/v1/gate-emails/templates'
+}
+
+export type WarehouseApiRoutesGateEmailsGetEmailTemplatesResponses = {
+  /**
+   * OK
+   */
+  200: GetEmailTemplatesResponse
+}
+
+export type WarehouseApiRoutesGateEmailsGetEmailTemplatesResponse =
+  WarehouseApiRoutesGateEmailsGetEmailTemplatesResponses[keyof WarehouseApiRoutesGateEmailsGetEmailTemplatesResponses]
+
+export type WarehouseApiRoutesGateEmailsResetEmailTemplateData = {
+  body?: never
+  path: {
+    /**
+     * EmailGate
+     * Places of the app that send a document by e-mail (see `GateEmailService`)
+     */
+    gate: 'inbound_order' | 'offer' | 'outbound_order' | 'delivery_note' | 'invoice'
+  }
+  query?: never
+  url: '/api/v1/gate-emails/templates/{gate}'
+}
+
+export type WarehouseApiRoutesGateEmailsResetEmailTemplateResponses = {
+  /**
+   * OK
+   */
+  200: GetEmailTemplateResponse
+}
+
+export type WarehouseApiRoutesGateEmailsResetEmailTemplateResponse =
+  WarehouseApiRoutesGateEmailsResetEmailTemplateResponses[keyof WarehouseApiRoutesGateEmailsResetEmailTemplateResponses]
+
+export type WarehouseApiRoutesGateEmailsUpdateEmailTemplateData = {
+  body: EmailTemplateUpdateSchema
+  path: {
+    /**
+     * EmailGate
+     * Places of the app that send a document by e-mail (see `GateEmailService`)
+     */
+    gate: 'inbound_order' | 'offer' | 'outbound_order' | 'delivery_note' | 'invoice'
+  }
+  query?: never
+  url: '/api/v1/gate-emails/templates/{gate}'
+}
+
+export type WarehouseApiRoutesGateEmailsUpdateEmailTemplateResponses = {
+  /**
+   * OK
+   */
+  200: GetEmailTemplateResponse
+}
+
+export type WarehouseApiRoutesGateEmailsUpdateEmailTemplateResponse =
+  WarehouseApiRoutesGateEmailsUpdateEmailTemplateResponses[keyof WarehouseApiRoutesGateEmailsUpdateEmailTemplateResponses]
+
+export type WarehouseApiRoutesGateEmailsGetEmailDraftData = {
+  body?: never
+  path: {
+    /**
+     * EmailGate
+     * Places of the app that send a document by e-mail (see `GateEmailService`)
+     */
+    gate: 'inbound_order' | 'offer' | 'outbound_order' | 'delivery_note' | 'invoice'
+    /**
+     * Record Code
+     */
+    record_code: string
+  }
+  query?: never
+  url: '/api/v1/gate-emails/{gate}/{record_code}/draft'
+}
+
+export type WarehouseApiRoutesGateEmailsGetEmailDraftResponses = {
+  /**
+   * OK
+   */
+  200: GetEmailDraftResponse
+}
+
+export type WarehouseApiRoutesGateEmailsGetEmailDraftResponse =
+  WarehouseApiRoutesGateEmailsGetEmailDraftResponses[keyof WarehouseApiRoutesGateEmailsGetEmailDraftResponses]
+
+export type WarehouseApiRoutesGateEmailsGetEmailDocumentData = {
+  body?: never
+  path: {
+    /**
+     * EmailGate
+     * Places of the app that send a document by e-mail (see `GateEmailService`)
+     */
+    gate: 'inbound_order' | 'offer' | 'outbound_order' | 'delivery_note' | 'invoice'
+    /**
+     * Record Code
+     */
+    record_code: string
+  }
+  query?: never
+  url: '/api/v1/gate-emails/{gate}/{record_code}/document'
+}
+
+export type WarehouseApiRoutesGateEmailsGetEmailDocumentResponses = {
+  /**
+   * OK
+   */
+  200: unknown
+}
+
+export type WarehouseApiRoutesGateEmailsSendGateEmailData = {
+  body: EmailGateSendSchema
+  path: {
+    /**
+     * EmailGate
+     * Places of the app that send a document by e-mail (see `GateEmailService`)
+     */
+    gate: 'inbound_order' | 'offer' | 'outbound_order' | 'delivery_note' | 'invoice'
+    /**
+     * Record Code
+     */
+    record_code: string
+  }
+  query?: never
+  url: '/api/v1/gate-emails/{gate}/{record_code}/send'
+}
+
+export type WarehouseApiRoutesGateEmailsSendGateEmailResponses = {
+  /**
+   * OK
+   */
+  200: EmailGateDispatchResponse
+}
+
+export type WarehouseApiRoutesGateEmailsSendGateEmailResponse =
+  WarehouseApiRoutesGateEmailsSendGateEmailResponses[keyof WarehouseApiRoutesGateEmailsSendGateEmailResponses]
 
 export type WarehouseApiRoutesUsersGetUsersData = {
   body?: never

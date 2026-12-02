@@ -193,6 +193,7 @@ def shipping_type_orm_to_schema(shipping_type: ShippingType) -> ShippingTypeSche
     return ShippingTypeSchema(
         id=shipping_type.pk,
         name=shipping_type.name,
+        is_personal_pickup=shipping_type.is_personal_pickup,
         created=shipping_type.created,
         changed=shipping_type.changed,
     )
@@ -473,6 +474,7 @@ def customer_orm_to_base_schema(customer: Customer) -> CustomerBaseSchema:
         else None,
         invoice_due_days=customer.invoice_due_days,
         requires_own_codes=customer.requires_own_codes,
+        requires_order_email=customer.requires_order_email,
         currency=customer.currency,
     )
 
@@ -518,6 +520,7 @@ def customer_orm_to_schema(customer: Customer) -> CustomerSchema:
         requires_origin_country=customer.requires_origin_country,
         minimum_item_value_enabled=customer.minimum_item_value_enabled,
         requires_own_codes=customer.requires_own_codes,
+        requires_order_email=customer.requires_order_email,
         currency=customer.currency,
         minimum_item_value=float(customer.minimum_item_value)
         if customer.minimum_item_value is not None

@@ -75,6 +75,7 @@ class CustomerBaseSchema(BaseSchema):
     # sales orders of this customer need the origin country on every item
     requires_origin_country: bool = False
     requires_own_codes: bool = False
+    requires_order_email: bool = False
     # invoicing currency override, null = the base currency of the app
     currency: str | None = None
 
@@ -105,6 +106,7 @@ class CustomerSchema(CustomerBaseSchema):
     minimum_item_value_enabled: bool = True
     minimum_item_value: float | None = None
     requires_own_codes: bool = False
+    requires_order_email: bool = False
 
     # Agreements
     data_collection_agreement: bool
@@ -209,6 +211,7 @@ class CustomerCreateOrUpdateSchema(Schema):
     minimum_item_value_enabled: bool = True
     minimum_item_value: float | None = Field(default=None, ge=0)
     requires_own_codes: bool = False
+    requires_order_email: bool = False
     # null = the base currency of the app
     currency: str | None = None
     default_payment_method_name: Optional[str] = None

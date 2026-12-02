@@ -7,10 +7,12 @@ from apps.warehouse.core.schemas.base import BaseSchema, PaginatedResponse, Resp
 class ShippingTypeSchema(BaseSchema):
     id: int
     name: str
+    is_personal_pickup: bool = False
 
 
 class ShippingTypeCreateOrUpdateSchema(Schema):
     name: str = Field(..., min_length=1)
+    is_personal_pickup: bool = False
 
 
 class GetShippingTypeResponse(Response[ShippingTypeSchema]): ...

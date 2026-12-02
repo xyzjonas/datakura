@@ -13,6 +13,17 @@
     </q-tooltip>
   </q-btn>
   <q-btn
+    unelevated
+    outline
+    color="primary"
+    icon="sym_o_forward_to_inbox"
+    label="Odeslat e-mailem"
+    data-test="offer-send-email"
+    :disable="!calculation.items?.length"
+    @click="emailDialog = true"
+  />
+  <EmailGateDialog v-model:show="emailDialog" gate="offer" :record-code="calculation.code" />
+  <q-btn
     v-if="editable"
     unelevated
     color="secondary"
@@ -60,6 +71,7 @@ import {
   type OutboundCalculationSchema,
 } from '@/client'
 import ConfirmDialog from '@/components/ConfirmDialog.vue'
+import EmailGateDialog from '@/components/email/EmailGateDialog.vue'
 import { useApi } from '@/composables/use-api'
 import { useAppRouter } from '@/composables/use-app-router'
 import { itemsMissingOwnCode } from '@/utils/own-codes'
@@ -78,6 +90,7 @@ const missingOwnCodes = computed(() => itemsMissingOwnCode(calculation.value))
 
 const createOrderDialog = ref(false)
 const deleteDialog = ref(false)
+const emailDialog = ref(false)
 
 const createOrder = async () => {
   const response = await warehouseApiRoutesOutboundCalculationsCreateOrderFromOutboundCalculation({

@@ -21,6 +21,9 @@ class ShippingType(BaseModel):
     """
 
     name = models.CharField(max_length=100, unique=True)
+    # The customer collects the goods in person (no carrier): the delivery note is
+    # then e-mailed to them (see `EmailGate.DELIVERY_NOTE`).
+    is_personal_pickup = models.BooleanField(default=False)
 
     class Meta(BaseModel.Meta):
         ordering = ["name"]

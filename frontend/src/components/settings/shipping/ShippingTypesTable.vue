@@ -106,6 +106,7 @@ const editingType = ref<ShippingTypeSchema | null>(null)
 
 const createDefaultForm = (): ShippingTypeCreateOrUpdateSchema => ({
   name: '',
+  is_personal_pickup: false,
 })
 
 const typeForm = ref<ShippingTypeCreateOrUpdateSchema>(createDefaultForm())
@@ -151,6 +152,7 @@ const openEditForm = (type: ShippingTypeSchema) => {
   editingType.value = type
   typeForm.value = {
     name: type.name,
+    is_personal_pickup: type.is_personal_pickup,
   }
   showEditDialog.value = true
 }
@@ -214,6 +216,13 @@ const columns: QTableColumn[] = [
     field: 'name',
     label: 'Název',
     align: 'left',
+  },
+  {
+    name: 'is_personal_pickup',
+    field: 'is_personal_pickup',
+    label: 'Osobní odběr',
+    align: 'left',
+    format: (value: boolean) => (value ? 'ano' : ''),
   },
 ]
 </script>

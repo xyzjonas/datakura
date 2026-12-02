@@ -9,6 +9,12 @@
 
         <q-form class="flex flex-col gap-3" @submit="onSubmit">
           <q-input v-model.trim="form.name" outlined label="Název" :rules="[rules.notEmpty]" />
+          <ToggleRow
+            v-model="form.is_personal_pickup"
+            data-test="shipping-type-personal-pickup"
+            label="Osobní odběr"
+            description="Zákazník si zboží vyzvedne sám (bez dopravce). Po dokončení výdejky se mu nabídne odeslání dodacího listu e-mailem - šablonu nastavíte v Nastavení › E-mailové šablony."
+          />
 
           <div class="mt-2 flex justify-end">
             <q-btn
@@ -28,6 +34,7 @@
 
 <script setup lang="ts">
 import type { ShippingTypeCreateOrUpdateSchema } from '@/client'
+import ToggleRow from '@/components/customer/ToggleRow.vue'
 import { rules } from '@/utils/rules'
 
 const showDialog = defineModel<boolean>('show', { default: false })

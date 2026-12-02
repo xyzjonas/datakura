@@ -2,7 +2,13 @@ from decimal import Decimal
 
 from factory.django import DjangoModelFactory
 
-from apps.warehouse.models.settings import CurrencyRate, EmailSettings, GlobalSettings
+from apps.warehouse.models.settings import (
+    CurrencyRate,
+    EmailGate,
+    EmailSettings,
+    EmailTemplate,
+    GlobalSettings,
+)
 
 
 class GlobalSettingsFactory(DjangoModelFactory):
@@ -41,3 +47,16 @@ class EmailSettingsFactory(DjangoModelFactory):
     from_email = "datakura@example.com"
     from_name = "Datakura"
     reply_to = ""
+
+
+class EmailTemplateFactory(DjangoModelFactory):
+    class Meta:
+        model = EmailTemplate
+        django_get_or_create = ("gate",)
+
+    gate = EmailGate.OFFER
+    enabled = True
+    subject = "Custom {code}"
+    body = "Hello {customer}"
+    from_email = ""
+    from_name = ""

@@ -119,6 +119,7 @@ const newCustomer = ref<CustomerCreateOrUpdateSchema>({
   minimum_item_value_enabled: true,
   minimum_item_value: null,
   requires_own_codes: false,
+  requires_order_email: false,
   currency: null,
   default_payment_method_name: undefined,
   state: 'CZ',

@@ -129,3 +129,33 @@ class EmailSettings(BaseModel):
     @classmethod
     def load(cls) -> "EmailSettings":
         return cls.objects.get_or_create(pk=1)[0]
+
+
+class EmailGate(models.TextChoices):
+    """Places of the app that send a document by e-mail (see `GateEmailService`)"""
+
+    INBOUND_ORDER = "inbound_order", "Potvrzení objednávky (OV)"
+    OFFER = "offer", "Nabídka (N)"
+    OUTBOUND_ORDER = "outbound_order", "Potvrzení objednávky (OP)"
+    DELIVERY_NOTE = "delivery_note", "Dodací list (OP)"
+    INVOICE = "invoice", "Faktura"
+
+
+class EmailTemplate(BaseModel):
+    """
+    Defaults of the e-mail sent at a gate. No row => the built-in defaults of the
+    gate. The send dialog is prefilled from these, the user may still edit it.
+    Subject and body may use the placeholders of the gate, e.g. `{code}`.
+    """
+
+    gate = models.CharField(max_length=32, choices=EmailGate.choices, unique=True)
+    # automatic gates only: off = the action is done without any dialog / e-mail
+    enabled = models.BooleanField(default=True)
+    subject = models.CharField(max_length=255, blank=True, default="")
+    body = models.TextField(blank=True, default="")
+    # blank = the sender of the SMTP settings
+    from_email = models.CharField(max_length=254, blank=True, default="")
+    from_name = models.CharField(max_length=255, blank=True, default="")
+
+    def __str__(self) -> str:
+        return f"E-mail template: {self.gate}"

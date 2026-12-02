@@ -86,6 +86,7 @@ import ProductSettingsTab from '@/components/settings/ProductSettingsTab.vue'
 import DocumentTemplatesSettingsTab from '@/components/settings/DocumentTemplatesSettingsTab.vue'
 import LabelTemplatesSettingsTab from '@/components/settings/LabelTemplatesSettingsTab.vue'
 import EmailSettingsTab from '@/components/settings/EmailSettingsTab.vue'
+import EmailTemplatesSettingsTab from '@/components/settings/EmailTemplatesSettingsTab.vue'
 import { useLocalStorage } from '@vueuse/core'
 import { computed, ref, shallowRef, watch, type Component } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -114,12 +115,13 @@ const validTabs = new Set([
   'documents',
   'labels',
   'email',
+  'email-templates',
   'import',
   'users',
   'account',
 ])
 
-const superuserTabs = new Set(['users', 'documents', 'labels', 'email'])
+const superuserTabs = new Set(['users', 'documents', 'labels', 'email', 'email-templates'])
 
 const selectedTab = computed<string>({
   get() {
@@ -172,6 +174,8 @@ watch(
       selectedTabComponent.value = LabelTemplatesSettingsTab
     } else if (value === 'email') {
       selectedTabComponent.value = EmailSettingsTab
+    } else if (value === 'email-templates') {
+      selectedTabComponent.value = EmailTemplatesSettingsTab
     } else if (value === 'import') {
       selectedTabComponent.value = DataImportSettingsTab
     } else if (value === 'users') {
@@ -253,6 +257,11 @@ const allItems = [
     key: 'email',
     label: 'E-mail',
     icon: 'sym_o_mail',
+  },
+  {
+    key: 'email-templates',
+    label: 'E-mailové šablony',
+    icon: 'sym_o_forward_to_inbox',
   },
   {
     key: 'users',
