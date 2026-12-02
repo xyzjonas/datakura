@@ -30,12 +30,20 @@ class BarcodeJob:
 
 
 @dataclass(frozen=True)
+class ZplJob:
+    """A finished label (ZPL), e.g. rendered from a label template"""
+
+    zpl: str
+    name: str = "label"
+
+
+@dataclass(frozen=True)
 class DocumentJob:
     content: bytes  # a PDF
     name: str = "document"
 
 
-PrintJob = BarcodeJob | DocumentJob
+PrintJob = BarcodeJob | ZplJob | DocumentJob
 
 
 class PrintBackend(Protocol):
@@ -76,17 +84,23 @@ class ZebraBackend:
     options_model = ZebraOptions
     job_type = BarcodeJob
 
-    def send(self, printer: Printer, job: BarcodeJob, options: ZebraOptions) -> None:
-        zebra_printer.print_barcode(
-            barcode=job.barcode,
-            text=job.text,
-            ip=_require_ip(printer),
-            port=printer.port,
-            copies=options.copies,
-            label_width=options.label_width,
-            label_length=options.label_length,
-            barcode_height=options.barcode_height,
-            module_width=options.module_width,
+    def send(
+        self, printer: Printer, job: BarcodeJob | ZplJob, options: ZebraOptions
+    ) -> None:
+        if isinstance(job, ZplJob):
+            zpl = job.zpl
+        else:
+            if not job.barcode:
+                raise ValueError("Barcode cannot be empty")
+            # imported here: the label service itself prints through this module
+            from apps.warehouse.core.services.label_templates import (
+                label_template_service,
+            )
+
+            # laid out for the label size set in the label editor (not fixed dots)
+            zpl = label_template_service.barcode_zpl(job.barcode, job.text)
+        zebra_printer.send_to_printer(
+            zpl, _require_ip(printer), printer.port, options.copies, timeout=5
         )
 
     def ping(self, printer: Printer) -> None:
@@ -148,6 +162,7 @@ BACKENDS: dict[str, Any] = {
 # which printer type serves which job
 JOB_PRINTER_TYPE: dict[type, str] = {
     BarcodeJob: PrinterType.ZEBRA.value,
+    ZplJob: PrinterType.ZEBRA.value,
     DocumentJob: PrinterType.DOCUMENT.value,
 }
 

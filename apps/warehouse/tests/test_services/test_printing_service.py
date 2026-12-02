@@ -1,10 +1,15 @@
+import re
 from unittest.mock import patch
 
 import pytest
 
 from apps.warehouse.core.exceptions import ApiBaseException, NotFoundException
 from apps.warehouse.core.schemas.printer import PrintOptionsSchema
-from apps.warehouse.core.services.printing.backends import BarcodeJob, DocumentJob
+from apps.warehouse.core.services.printing.backends import (
+    BarcodeJob,
+    DocumentJob,
+    ZplJob,
+)
 from apps.warehouse.core.services.printing.service import (
     decode_job,
     encode_job,
@@ -12,6 +17,9 @@ from apps.warehouse.core.services.printing.service import (
     resolve_options,
 )
 from apps.warehouse.models.printer import PrinterStatus
+from apps.warehouse.core.services.label_templates import default_layout
+from apps.warehouse.models.label_template import LabelTarget
+from apps.warehouse.tests.factories.label_template import LabelTemplateFactory
 from apps.warehouse.tasks import check_printers_status, print_job
 from apps.warehouse.tests.factories.printer import (
     DocumentPrinterFactory,
@@ -19,7 +27,7 @@ from apps.warehouse.tests.factories.printer import (
     UserAppSettingsFactory,
 )
 
-ZEBRA_SEND = "apps.warehouse.core.zebra_printer.print_barcode"
+ZEBRA_SEND = "apps.warehouse.core.zebra_printer.send_to_printer"
 RAW_SEND = "apps.warehouse.core.zebra_printer.send_to_printer"
 
 
@@ -35,17 +43,14 @@ def test_barcode_explicit_printer_in_process(db, user):
             run_async=False,
         )
 
-    send.assert_called_once_with(
-        barcode="WMS-001",
-        text="Hello",
-        ip="10.20.30.40",
-        port=9100,
-        copies=2,
-        label_width=600,
-        label_length=400,
-        barcode_height=100,
-        module_width=3,
-    )
+    send.assert_called_once()
+    zpl, ip, port, copies = send.call_args.args
+    assert (ip, port, copies) == ("10.20.30.40", 9100, 2)
+    # laid out for the label of the label editor (100x50 mm at 203 dpi by default)
+    assert "^PW799" in zpl
+    assert "^LL400" in zpl
+    assert "^FDHello^FS" in zpl
+    assert "WMS-001" in zpl
     assert (result.printer_code, result.copies, result.queued) == (
         printer.code,
         2,
@@ -176,6 +181,8 @@ def test_options_foreign_to_the_type_are_ignored(db):
 def test_job_serialization_roundtrip():
     barcode = BarcodeJob("ABC", "txt")
     document = DocumentJob(b"%PDF-1.4\x00\xff", "invoice")
+    zpl = ZplJob("^XA^XZ", "label")
+    assert decode_job(encode_job(zpl)) == zpl
     assert decode_job(encode_job(barcode)) == barcode
     assert decode_job(encode_job(document)) == document
 
@@ -224,12 +231,13 @@ def test_document_pjl_header_applies_copies_once(db):
 
 def test_test_page_per_type(db):
     zebra, doc = PrinterFactory(), DocumentPrinterFactory()
-    with patch(ZEBRA_SEND) as zebra_send, patch(RAW_SEND) as raw_send:
+    with patch(RAW_SEND) as send:
         printing_service.print_test_page(zebra.code)
         printing_service.print_test_page(doc.code)
 
-    assert zebra_send.call_args.kwargs["barcode"] == "DATAKURA-TEST"
-    assert raw_send.call_args.args[0].startswith(b"%PDF-")
+    zebra_call, doc_call = send.call_args_list
+    assert "DATAKURA-TEST" in zebra_call.args[0]
+    assert doc_call.args[0].startswith(b"%PDF-")
 
 
 def test_test_page_unknown_printer(db):
@@ -275,3 +283,28 @@ def test_ping_printer_without_ip_is_offline(db):
     printing_service.ping(printer)
     printer.refresh_from_db()
     assert printer.status == PrinterStatus.OFFLINE
+
+
+@pytest.mark.parametrize(
+    ("width_mm", "height_mm", "dpi", "print_width", "label_length"),
+    [(60, 30, 203, 480, 240), (80, 50, 203, 639, 400), (60, 30, 300, 709, 354)],
+)
+def test_barcode_label_follows_the_saved_label_size(
+    db, user, width_mm, height_mm, dpi, print_width, label_length
+):
+    """Regression: the label was printed at fixed 600x400 dots with a 50 dot font, so
+    on a small label a half of it fell out of the paper."""
+    layout = default_layout(LabelTarget.GOODS_RECEIPT).model_dump(mode="json")
+    layout["page"].update(width_mm=width_mm, height_mm=height_mm, dpi=dpi)
+    LabelTemplateFactory(target=LabelTarget.GOODS_RECEIPT, layout=layout)
+    printer = PrinterFactory()
+
+    with patch(ZEBRA_SEND) as send:
+        printing_service.print_barcode(
+            user, "WMS-001", "Premium Widget", printer.code, run_async=False
+        )
+
+    zpl = send.call_args.args[0]
+    assert f"^PW{print_width}" in zpl and f"^LL{label_length}" in zpl
+    blocks = [int(w) for w in re.findall(r"\^FB(\d+),", zpl)]
+    assert blocks and all(w < print_width for w in blocks)  # inside the margins

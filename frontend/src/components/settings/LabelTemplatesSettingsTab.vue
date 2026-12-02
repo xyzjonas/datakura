@@ -73,6 +73,18 @@
         @click="confirmReset"
       />
       <q-btn
+        flat
+        dense
+        icon="sym_o_print"
+        label="Zkušební tisk"
+        :loading="testPrinting"
+        :disable="!canTestPrint"
+        data-test="test-print"
+        @click="testPrint"
+      >
+        <q-tooltip>Vytiskne právě zobrazený náhled (i neuložený) na štítkovou tiskárnu</q-tooltip>
+      </q-btn>
+      <q-btn
         unelevated
         color="primary"
         label="uložit"
@@ -112,6 +124,7 @@ import {
 } from '@/client'
 import { useApi } from '@/composables/use-api'
 import { useLabelPreview } from '@/composables/use-label-preview'
+import { usePrint } from '@/composables/use-print'
 import { useUnsavedChangesGuard } from '@/composables/use-unsaved-changes-guard'
 import { useQuasar } from 'quasar'
 import { computed, onMounted, ref } from 'vue'
@@ -121,6 +134,7 @@ import type { LabelLayout } from './label-templates/types'
 
 const { onResponse } = useApi()
 const $q = useQuasar()
+const { printTestLabel } = usePrint()
 
 const targets = ref<LabelTargetSchema[]>([])
 const target = ref<LabelTarget>()
@@ -132,6 +146,7 @@ const recordOptions = ref<DocumentRecordSchema[]>([])
 const itemIndex = ref<number>()
 const itemOptions = ref<LabelItemSchema[]>([])
 const saving = ref(false)
+const testPrinting = ref(false)
 
 const isDirty = computed(
   () => !!template.value && JSON.stringify(layout.value) !== JSON.stringify(template.value.layout),
@@ -234,6 +249,20 @@ const save = async () => {
     }
   } finally {
     saving.value = false
+  }
+}
+
+const canTestPrint = computed(
+  () => !!target.value && !!recordCode.value && itemIndex.value !== undefined && !!layout.value,
+)
+
+const testPrint = async () => {
+  if (!target.value || !recordCode.value || itemIndex.value === undefined || !layout.value) return
+  testPrinting.value = true
+  try {
+    await printTestLabel(target.value, recordCode.value, itemIndex.value, layout.value)
+  } finally {
+    testPrinting.value = false
   }
 }
 

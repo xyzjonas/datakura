@@ -14085,3 +14085,31 @@ export type WarehouseApiRoutesLabelTemplatesPreviewLabelResponses = {
 
 export type WarehouseApiRoutesLabelTemplatesPreviewLabelResponse =
   WarehouseApiRoutesLabelTemplatesPreviewLabelResponses[keyof WarehouseApiRoutesLabelTemplatesPreviewLabelResponses]
+
+export type WarehouseApiRoutesLabelTemplatesTestPrintLabelData = {
+  body: LabelRenderSchema
+  path: {
+    /**
+     * LabelTarget
+     * Kinds of printed labels - each has (at most) one customised layout
+     */
+    target: 'goods_receipt' | 'issue_note'
+  }
+  query?: {
+    /**
+     * Printer Code
+     */
+    printer_code?: string | null
+  }
+  url: '/api/v1/label-templates/{target}/test-print'
+}
+
+export type WarehouseApiRoutesLabelTemplatesTestPrintLabelResponses = {
+  /**
+   * OK
+   */
+  200: PrintBarcodeResponse
+}
+
+export type WarehouseApiRoutesLabelTemplatesTestPrintLabelResponse =
+  WarehouseApiRoutesLabelTemplatesTestPrintLabelResponses[keyof WarehouseApiRoutesLabelTemplatesTestPrintLabelResponses]

@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+from typing import cast
+
+from django.contrib.auth.models import User
 from django.http import HttpRequest
 from ninja import Query, Router
 
@@ -13,6 +16,7 @@ from apps.warehouse.core.schemas.label_templates import (
     LabelRenderSchema,
     LabelTemplateUpdateSchema,
 )
+from apps.warehouse.core.schemas.printer import PrintBarcodeResponse
 from apps.warehouse.core.services.label_templates import label_template_service
 from apps.warehouse.models.label_template import LabelTarget
 
@@ -67,5 +71,25 @@ def preview_label(request: HttpRequest, target: LabelTarget, body: LabelRenderSc
     return GetLabelPreviewResponse(
         data=label_template_service.render_preview(
             target, body.record_code, body.item_index, body.layout
+        )
+    )
+
+
+@routes.post("/{target}/test-print", response={200: PrintBarcodeResponse})
+def test_print_label(
+    request: HttpRequest,
+    target: LabelTarget,
+    body: LabelRenderSchema,
+    printer_code: str | None = None,
+):
+    """Prints the (draft) layout over an item of a real record on a label printer."""
+    return PrintBarcodeResponse(
+        data=label_template_service.test_print(
+            cast(User, request.user),
+            target,
+            body.record_code,
+            body.item_index,
+            body.layout,
+            printer_code,
         )
     )

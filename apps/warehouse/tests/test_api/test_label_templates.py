@@ -1,12 +1,19 @@
 from typing import cast
 
+from unittest.mock import patch
+
 import pytest
 from django.contrib.auth.models import User
 from django.test import Client
 
 from apps.warehouse.core.services.label_templates import default_layout
 from apps.warehouse.models.label_template import LabelTarget, LabelTemplate
+from apps.warehouse.models.printer import Printer, UserAppSettings
 from apps.warehouse.tests.factories.label_template import LabelTemplateFactory
+from apps.warehouse.tests.factories.printer import (
+    DocumentPrinterFactory,
+    PrinterFactory,
+)
 from apps.warehouse.tests.factories.product import StockProductFactory
 from apps.warehouse.tests.factories.user import UserFactory
 from apps.warehouse.tests.factories.warehouse import InboundWarehouseOrderFactory
@@ -48,6 +55,7 @@ ENDPOINTS = [
     ("get", "/goods_receipt/records"),
     ("get", "/goods_receipt/records/X/items"),
     ("post", "/goods_receipt/preview"),
+    ("post", "/goods_receipt/test-print"),
 ]
 
 
@@ -272,3 +280,115 @@ def test_preview_with_an_invalid_draft_is_rejected(admin_client, receipt_code) -
     )
 
     assert response.status_code == 422
+
+
+# --- test print ----------------------------------------------------------------
+
+RAW_SEND = "apps.warehouse.core.zebra_printer.send_to_printer"
+
+
+def test_test_print_sends_the_draft_layout_once(admin_client, receipt_code) -> None:
+    printer = PrinterFactory(ip="10.1.1.1", defaults={"copies": 5})
+    layout = _layout()
+    layout["page"].update(width_mm=60, height_mm=30, dpi=203)
+    layout["top"] = {"text": "Draft", "show_label": False}
+
+    with patch(RAW_SEND) as send:
+        response = _send(
+            admin_client,
+            "post",
+            f"{URL}/goods_receipt/test-print?printer_code={printer.code}",
+            {"record_code": receipt_code, "item_index": 1, "layout": layout},
+        )
+
+    assert response.status_code == 200, response.json()
+    assert response.json()["data"]["printer_code"] == printer.code
+    zpl, ip, _, copies = send.call_args.args
+    assert (ip, copies) == ("10.1.1.1", 1)  # a test is a single label
+    assert "^PW480" in zpl and "^LL240" in zpl  # 60x30 mm, not the saved size
+    assert "Draft" in zpl
+    assert not LabelTemplate.objects.exists()
+
+
+def test_test_print_of_the_saved_layout_uses_the_default_printer(
+    admin_client, receipt_code
+) -> None:
+    printer: Printer = PrinterFactory()  # type: ignore[assignment]
+    user = User.objects.get(is_superuser=True)
+    UserAppSettings.objects.create(user=user, default_barcode_printer=printer)
+
+    with patch(RAW_SEND) as send:
+        response = _send(
+            admin_client,
+            "post",
+            f"{URL}/goods_receipt/test-print",
+            {"record_code": receipt_code, "item_index": 1},
+        )
+
+    assert response.status_code == 200
+    assert "^FD>:SCR-100^FS" in send.call_args.args[0]
+
+
+@pytest.mark.parametrize(
+    "printer_factory, status",
+    [(None, 400), (DocumentPrinterFactory, 400)],
+    ids=["no printer", "document printer"],
+)
+def test_test_print_needs_a_label_printer(
+    admin_client, receipt_code, printer_factory, status
+) -> None:
+    query = f"?printer_code={printer_factory().code}" if printer_factory else ""
+
+    with patch(RAW_SEND) as send:
+        response = _send(
+            admin_client,
+            "post",
+            f"{URL}/goods_receipt/test-print{query}",
+            {"record_code": receipt_code, "item_index": 1},
+        )
+
+    assert response.status_code == status
+    send.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    "body, status",
+    [
+        ({"record_code": "NOPE", "item_index": 1}, 404),
+        ({"record_code": "{code}", "item_index": 99}, 404),
+        ({"item_index": 1}, 422),
+    ],
+)
+def test_test_print_input_errors(admin_client, receipt_code, body, status) -> None:
+    printer = PrinterFactory()
+    body = {
+        k: v.format(code=receipt_code) if isinstance(v, str) else v
+        for k, v in body.items()
+    }
+
+    with patch(RAW_SEND) as send:
+        response = _send(
+            admin_client,
+            "post",
+            f"{URL}/goods_receipt/test-print?printer_code={printer.code}",
+            body,
+        )
+
+    assert response.status_code == status
+    send.assert_not_called()
+
+
+def test_test_print_connection_error_is_a_bad_gateway(
+    admin_client, receipt_code
+) -> None:
+    printer = PrinterFactory()
+
+    with patch(RAW_SEND, side_effect=ConnectionError("down")):
+        response = _send(
+            admin_client,
+            "post",
+            f"{URL}/goods_receipt/test-print?printer_code={printer.code}",
+            {"record_code": receipt_code, "item_index": 1},
+        )
+
+    assert response.status_code == 502
