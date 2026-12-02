@@ -38,8 +38,8 @@
     <q-btn
       outline
       dense
-      icon="sym_o_content_copy"
-      label="Stránku na všechny"
+      icon="sym_o_imagesearch_roller"
+      label="sjednotit"
       title="Písmo, okraje, logo a číslování stran zkopírovat do všech ostatních dokladů"
       data-test="apply-page"
       @click="emit('apply-to-all')"
