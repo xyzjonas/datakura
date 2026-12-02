@@ -59,7 +59,10 @@ class ShippingService:
         if name == UNKNOWN_SHIPPING_TYPE_NAME:
             raise WarehouseItemBadRequestError(f"'{name}' is a reserved name.")
         # idempotent: creating "on the fly" twice must not fail
-        return ShippingType.objects.get_or_create(name=name)[0]
+        shipping_type, created = ShippingType.objects.get_or_create(
+            name=name, defaults={"is_personal_pickup": body.is_personal_pickup}
+        )
+        return shipping_type
 
     @staticmethod
     def update_shipping_type(
@@ -67,6 +70,7 @@ class ShippingService:
     ) -> ShippingType:
         shipping_type = ShippingService._get_editable_type(type_id)
         shipping_type.name = body.name.strip()
+        shipping_type.is_personal_pickup = body.is_personal_pickup
         shipping_type.save()
         return shipping_type
 

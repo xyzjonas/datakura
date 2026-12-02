@@ -175,6 +175,7 @@ class CustomerService:
             requires_origin_country=params.requires_origin_country,
             minimum_item_value_enabled=params.minimum_item_value_enabled,
             requires_own_codes=params.requires_own_codes,
+            requires_order_email=params.requires_order_email,
             currency=CustomerService._validated_currency(params.currency),
             minimum_item_value=CustomerService._to_decimal_or_none(
                 params.minimum_item_value
@@ -241,6 +242,7 @@ class CustomerService:
         customer.requires_origin_country = params.requires_origin_country
         customer.minimum_item_value_enabled = params.minimum_item_value_enabled
         customer.requires_own_codes = params.requires_own_codes
+        customer.requires_order_email = params.requires_order_email
         customer.currency = CustomerService._validated_currency(params.currency)
         customer.minimum_item_value = CustomerService._to_decimal_or_none(
             params.minimum_item_value

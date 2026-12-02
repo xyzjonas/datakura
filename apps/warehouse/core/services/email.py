@@ -12,7 +12,7 @@ from __future__ import annotations
 import mimetypes
 import uuid
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from email.utils import formataddr
 
 from celery.result import AsyncResult
@@ -67,6 +67,14 @@ class EmailAttachment:
         )
 
 
+@dataclass(frozen=True)
+class EmailSender:
+    """Per mail sender override, blank = what the SMTP settings say"""
+
+    from_email: str = ""
+    from_name: str = ""
+
+
 class EmailService:
     # ------------------------------------------------------------------ settings
 
@@ -94,7 +102,7 @@ class EmailService:
                 continue
             setattr(settings, field, value.strip() if isinstance(value, str) else value)
         for field in ("from_email", "reply_to"):
-            EmailService._assert_valid_address(getattr(settings, field), blank_ok=True)
+            EmailService.assert_valid_address(getattr(settings, field), blank_ok=True)
         settings.save()
         return settings
 
@@ -108,6 +116,7 @@ class EmailService:
         attachments: Sequence[EmailAttachment] = (),
         execution: EmailExecution = "queue",
         audit: dict | None = None,
+        sender: EmailSender | None = None,
     ) -> EmailSendResultSchema:
         """
         Sends the mail (plain text + optional attachments) using the configured server.
@@ -118,17 +127,14 @@ class EmailService:
 
         `audit` (see `AuditService.encode_ref`) puts the sent mail (which documents,
         to whom) on the trail of a record once the server accepted it.
+
+        `sender` overrides the configured sender (blank parts keep the defaults).
         """
-        recipients = self._clean_recipients(to)
-        if sum(len(a.content) for a in attachments) > MAX_ATTACHMENTS_BYTES:
-            raise WarehouseItemBadRequestError(
-                f"Attachments exceed {MAX_ATTACHMENTS_BYTES // (1024 * 1024)} MB."
-            )
-        # fail fast instead of a failed job nobody watches
-        self._assert_configured(EmailSettings.load())
+        recipients = self.assert_can_send(to, attachments, sender)
+        sender_payload = asdict(sender) if sender else None
 
         if execution == "in_process":
-            self._deliver(recipients, subject, body, list(attachments))
+            self._deliver(recipients, subject, body, list(attachments), sender)
             self._log_sent(
                 audit, recipients, subject, [a.filename for a in attachments]
             )
@@ -147,6 +153,7 @@ class EmailService:
                         "body": body,
                         "attachments": staged,
                         "audit": audit,
+                        "sender": sender_payload,
                     }
                 ],
                 task_id=job_id,
@@ -156,6 +163,27 @@ class EmailService:
             raise
         logger.info("Email job {} queued for {} recipient(s)", job_id, len(recipients))
         return EmailSendResultSchema(execution=execution, job_id=job_id)
+
+    def assert_can_send(
+        self,
+        to: Sequence[str],
+        attachments: Sequence[EmailAttachment] = (),
+        sender: EmailSender | None = None,
+    ) -> list[str]:
+        """
+        Everything `send` checks up front - lets callers fail before they change
+        anything else. Returns the cleaned recipients.
+        """
+        recipients = self._clean_recipients(to)
+        if sender and sender.from_email:
+            self.assert_valid_address(sender.from_email)
+        if sum(len(a.content) for a in attachments) > MAX_ATTACHMENTS_BYTES:
+            raise WarehouseItemBadRequestError(
+                f"Attachments exceed {MAX_ATTACHMENTS_BYTES // (1024 * 1024)} MB."
+            )
+        # fail fast instead of a failed job nobody watches
+        self._assert_configured(EmailSettings.load())
+        return recipients
 
     def run_queued(self, payload: dict) -> dict:
         """Body of the Celery task. Never raises for delivery problems - reports them"""
@@ -169,8 +197,13 @@ class EmailService:
                 )
                 for item in staged
             ]
+            sender = payload.get("sender")
             self._deliver(
-                payload["to"], payload["subject"], payload["body"], attachments
+                payload["to"],
+                payload["subject"],
+                payload["body"],
+                attachments,
+                EmailSender(**sender) if sender else None,
             )
             self._log_sent(
                 payload.get("audit"),
@@ -234,13 +267,16 @@ class EmailService:
         subject: str,
         body: str,
         attachments: Sequence[EmailAttachment],
+        sender: EmailSender | None = None,
     ) -> None:
         settings = EmailSettings.load()
         self._assert_configured(settings)
+        from_email = (sender.from_email if sender else "") or settings.from_email
+        from_name = (sender.from_name if sender else "") or settings.from_name
         message = EmailMessage(
             subject=subject,
             body=body,
-            from_email=formataddr((settings.from_name, settings.from_email)),
+            from_email=formataddr((from_name, from_email)),
             to=list(to),
             reply_to=[settings.reply_to] if settings.reply_to else None,
             connection=self._connection(settings),
@@ -295,7 +331,7 @@ class EmailService:
             )
 
     @staticmethod
-    def _assert_valid_address(address: str, blank_ok: bool = False) -> None:
+    def assert_valid_address(address: str, blank_ok: bool = False) -> None:
         if not address and blank_ok:
             return
         try:
@@ -311,7 +347,7 @@ class EmailService:
         if not recipients:
             raise WarehouseItemBadRequestError("No recipient given.")
         for address in recipients:
-            cls._assert_valid_address(address)
+            cls.assert_valid_address(address)
         return recipients
 
     @staticmethod

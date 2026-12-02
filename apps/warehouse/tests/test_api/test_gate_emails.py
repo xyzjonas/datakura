@@ -1,0 +1,543 @@
+"""E-mails sent at the gates of the order flow: templates, dialog drafts, dispatch"""
+
+from typing import cast
+from unittest.mock import patch
+
+import pytest
+from django.contrib.auth.models import User
+from django.core import mail
+from django.test import Client
+
+from apps.warehouse.models.audit import AuditLog
+from apps.warehouse.models.orders import (
+    InboundOrderState,
+    OutboundOrder,
+    OutboundOrderState,
+)
+from apps.warehouse.tests.factories.customer import CustomerFactory
+from apps.warehouse.tests.factories.order import (
+    InboundOrderFactory,
+    InboundOrderItemFactory,
+    InvoiceFactory,
+    OutboundCalculationFactory,
+    OutboundOrderFactory,
+    OutboundOrderItemFactory,
+    OutboundOrderShippingFactory,
+    ShippingTypeFactory,
+)
+from apps.warehouse.tests.factories.settings import (
+    EmailSettingsFactory,
+    EmailTemplateFactory,
+)
+from apps.warehouse.tests.factories.user import UserFactory
+
+URL = "/api/v1/gate-emails"
+RENDER = "apps.warehouse.core.services.gate_emails.GateEmailService._render_pdf"
+
+
+@pytest.fixture(autouse=True)
+def pdf():
+    with patch(RENDER, return_value=b"%PDF-1.4 test") as render:
+        yield render
+
+
+@pytest.fixture
+def client(celery_inline) -> Client:
+    client = Client()
+    client.force_login(cast(User, UserFactory(superuser=True)))
+    return client
+
+
+@pytest.fixture
+def smtp(db):
+    return EmailSettingsFactory(from_email="shop@example.com", from_name="Shop")
+
+
+def send_body(**overrides) -> dict:
+    return {
+        "send_email": True,
+        "to": ["buyer@example.com"],
+        "subject": "Hi",
+        "body": "Body",
+        **overrides,
+    }
+
+
+def trail(record) -> list[AuditLog]:
+    return list(AuditLog.objects.for_object(record).order_by("pk"))
+
+
+# -------------------------------------------------------------------- templates
+
+
+@pytest.mark.django_db
+def test_templates_list_all_gates_with_defaults(client):
+    data = client.get(f"{URL}/templates").json()["data"]
+
+    assert [t["gate"] for t in data] == [
+        "inbound_order",
+        "offer",
+        "outbound_order",
+        "delivery_note",
+        "invoice",
+    ]
+    by_gate = {t["gate"]: t for t in data}
+    # OV is off by default, the other confirmations on
+    assert by_gate["inbound_order"]["enabled"] is False
+    assert by_gate["outbound_order"]["enabled"] is True
+    assert by_gate["offer"]["subject"] == "Nabídka {code}"
+    assert "code" in by_gate["offer"]["placeholders"]
+    assert by_gate["outbound_order"]["trigger"]
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("method", ["get", "put", "delete"])
+def test_templates_require_superuser(method, celery_inline):
+    normal = Client()
+    normal.force_login(cast(User, UserFactory()))
+    url = f"{URL}/templates" + ("" if method == "get" else "/offer")
+
+    assert getattr(Client(), method)(url).status_code == 401
+    assert getattr(normal, method)(url).status_code == 403
+
+
+@pytest.mark.django_db
+def test_update_template_is_partial_and_persisted(client):
+    response = client.put(
+        f"{URL}/templates/offer",
+        {"subject": "Offer {code}", "from_name": "Sales"},
+        content_type="application/json",
+    )
+
+    data = response.json()["data"]
+    assert data["subject"] == "Offer {code}"
+    assert data["from_name"] == "Sales"
+    # untouched fields keep the defaults
+    assert data["body"].startswith("Dobrý den")
+    assert data["enabled"] is True
+    assert client.get(f"{URL}/templates").json()["data"][1]["subject"] == (
+        "Offer {code}"
+    )
+
+
+@pytest.mark.django_db
+def test_update_template_toggle_off(client):
+    client.put(
+        f"{URL}/templates/outbound_order",
+        {"enabled": False},
+        content_type="application/json",
+    )
+
+    data = client.get(f"{URL}/templates").json()["data"]
+    assert {t["gate"]: t["enabled"] for t in data}["outbound_order"] is False
+
+
+@pytest.mark.django_db
+def test_update_template_rejects_bad_sender(client):
+    response = client.put(
+        f"{URL}/templates/offer",
+        {"from_email": "not-an-address"},
+        content_type="application/json",
+    )
+
+    assert response.status_code >= 400
+    assert response.json()["success"] is False
+
+
+@pytest.mark.django_db
+def test_reset_template_restores_defaults(client):
+    EmailTemplateFactory(gate="offer", subject="Mine")
+
+    data = client.delete(f"{URL}/templates/offer").json()["data"]
+
+    assert data["subject"] == "Nabídka {code}"
+
+
+@pytest.mark.django_db
+def test_unknown_gate_is_rejected(client):
+    assert client.get(f"{URL}/bogus/X-1/draft").status_code == 422
+
+
+# ----------------------------------------------------------------------- drafts
+
+
+@pytest.mark.django_db
+def test_offer_draft_is_prefilled(client, smtp):
+    customer = CustomerFactory(email="buyer@example.com", name="ACME")
+    offer = OutboundCalculationFactory(customer=customer)
+    EmailTemplateFactory(
+        gate="offer",
+        subject="Offer {code} for {customer}",
+        body="Dear {customer}, {unknown} {",
+        from_name="Sales",
+    )
+
+    data = client.get(f"{URL}/offer/{offer.code}/draft").json()["data"]
+
+    assert data["applies"] is True
+    assert data["confirms"] is False
+    assert data["to"] == ["buyer@example.com"]
+    assert data["subject"] == f"Offer {offer.code} for ACME"
+    # unknown placeholders / stray braces survive instead of failing
+    assert data["body"] == "Dear ACME, {unknown} {"
+    assert data["from_email"] == "shop@example.com"
+    assert data["from_name"] == "Sales"
+    assert data["attachment"]["filename"] == f"{offer.code}.pdf"
+    assert data["smtp_configured"] is True
+
+
+@pytest.mark.django_db
+def test_draft_without_customer_address_has_no_recipient(client, smtp):
+    offer = OutboundCalculationFactory(customer=CustomerFactory(email=""))
+
+    data = client.get(f"{URL}/offer/{offer.code}/draft").json()["data"]
+
+    assert data["to"] == []
+
+
+@pytest.mark.django_db
+def test_draft_of_unknown_record_is_404(client):
+    assert client.get(f"{URL}/offer/NOPE/draft").status_code == 404
+
+
+@pytest.mark.django_db
+def test_draft_open_to_normal_users(smtp, celery_inline):
+    normal = Client()
+    normal.force_login(cast(User, UserFactory()))
+    invoice = InvoiceFactory()
+
+    assert normal.get(f"{URL}/invoice/{invoice.code}/draft").status_code == 200
+    assert Client().get(f"{URL}/invoice/{invoice.code}/draft").status_code == 401
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("requires", "enabled", "configured", "applies"),
+    [
+        (True, True, True, True),
+        (False, True, True, False),  # the supplier does not want it
+        (True, False, True, False),  # switched off globally (the default)
+        (True, True, False, False),  # no SMTP server
+    ],
+)
+def test_inbound_order_gate_needs_customer_toggle_and_setting(
+    client, requires, enabled, configured, applies
+):
+    if configured:
+        EmailSettingsFactory()
+    EmailTemplateFactory(gate="inbound_order", enabled=enabled)
+    order = InboundOrderFactory(
+        supplier=CustomerFactory(requires_order_email=requires, email="s@example.com"),
+        state=InboundOrderState.DRAFT,
+    )
+
+    data = client.get(f"{URL}/inbound_order/{order.code}/draft").json()["data"]
+
+    assert data["applies"] is applies
+    assert data["confirms"] is True
+    assert (data["reason"] is None) is applies
+
+
+@pytest.mark.django_db
+def test_inbound_order_gate_off_by_default(client, smtp):
+    order = InboundOrderFactory(
+        supplier=CustomerFactory(requires_order_email=True),
+        state=InboundOrderState.DRAFT,
+    )
+
+    assert (
+        client.get(f"{URL}/inbound_order/{order.code}/draft").json()["data"]["applies"]
+        is False
+    )
+
+
+@pytest.mark.django_db
+def test_confirmed_order_gates_do_not_apply_again(client, smtp):
+    order = OutboundOrderFactory(state=OutboundOrderState.PICKING)
+
+    data = client.get(f"{URL}/outbound_order/{order.code}/draft").json()["data"]
+
+    assert data["applies"] is False
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("pickup", "applies"), [(True, True), (False, False)], ids=["pickup", "carrier"]
+)
+def test_delivery_note_only_for_personal_pickup(client, smtp, pickup, applies):
+    order = OutboundOrderFactory(state=OutboundOrderState.SENT)
+    OutboundOrderShippingFactory(
+        order=order,
+        shipping_type=ShippingTypeFactory(is_personal_pickup=pickup),
+        email="pickup@example.com",
+    )
+
+    data = client.get(f"{URL}/delivery_note/{order.code}/draft").json()["data"]
+
+    assert data["applies"] is applies
+    # the shipping address wins over the customer's one
+    assert data["to"][0] == "pickup@example.com"
+
+
+@pytest.mark.django_db
+def test_delivery_note_without_shipping_type_does_not_apply(client, smtp):
+    order = OutboundOrderFactory()
+
+    data = client.get(f"{URL}/delivery_note/{order.code}/draft").json()["data"]
+
+    assert data["applies"] is False
+
+
+# ---------------------------------------------------------------------- preview
+
+
+@pytest.mark.django_db
+def test_document_preview_is_the_pdf(client, pdf):
+    invoice = InvoiceFactory()
+
+    response = client.get(f"{URL}/invoice/{invoice.code}/document")
+
+    assert response.status_code == 200
+    assert response["Content-Type"] == "application/pdf"
+    assert response.content.startswith(b"%PDF")
+    pdf.assert_called_once()
+
+
+@pytest.mark.django_db
+def test_document_preview_of_unknown_record_is_404(client):
+    assert client.get(f"{URL}/invoice/NOPE/document").status_code == 404
+
+
+# --------------------------------------------------------------------- dispatch
+
+
+@pytest.mark.django_db
+def test_offer_send_mails_pdf_and_audits(client, smtp):
+    offer = OutboundCalculationFactory()
+
+    response = client.post(
+        f"{URL}/offer/{offer.code}/send",
+        send_body(from_email="sales@example.com", from_name="Sales"),
+        content_type="application/json",
+    )
+
+    data = response.json()["data"]
+    assert data["confirmed"] is False
+    assert data["email"]["job_id"]
+    (message,) = mail.outbox
+    assert message.to == ["buyer@example.com"]
+    assert message.subject == "Hi"
+    assert message.body == "Body"
+    assert message.from_email == "Sales <sales@example.com>"
+    assert [a[0] for a in message.attachments] == [f"{offer.code}.pdf"]
+    (entry,) = trail(offer)
+    assert "buyer@example.com" in entry.reason
+
+
+@pytest.mark.django_db
+def test_sender_defaults_to_smtp_settings(client, smtp):
+    invoice = InvoiceFactory()
+
+    client.post(
+        f"{URL}/invoice/{invoice.code}/send",
+        send_body(),
+        content_type="application/json",
+    )
+
+    assert mail.outbox[0].from_email == "Shop <shop@example.com>"
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "overrides",
+    [
+        {"to": []},
+        {"to": ["not-an-address"]},
+        {"from_email": "nope"},
+        {"send_email": False},  # an offer cannot be "confirmed" without a mail
+    ],
+)
+def test_invalid_send_is_refused(client, smtp, overrides):
+    offer = OutboundCalculationFactory()
+
+    response = client.post(
+        f"{URL}/offer/{offer.code}/send",
+        send_body(**overrides),
+        content_type="application/json",
+    )
+
+    assert response.status_code == 400
+    assert mail.outbox == []
+    assert trail(offer) == []
+
+
+@pytest.mark.django_db
+def test_send_without_smtp_is_refused(client):
+    offer = OutboundCalculationFactory()
+
+    response = client.post(
+        f"{URL}/offer/{offer.code}/send",
+        send_body(),
+        content_type="application/json",
+    )
+
+    assert response.status_code == 400
+    assert mail.outbox == []
+
+
+@pytest.mark.django_db
+def test_outbound_order_confirmation_transitions_and_mails(client, smtp):
+    order = OutboundOrderFactory()
+    OutboundOrderItemFactory(order=order)
+
+    response = client.post(
+        f"{URL}/outbound_order/{order.code}/send",
+        send_body(),
+        content_type="application/json",
+    )
+
+    assert response.json()["data"]["confirmed"] is True
+    order.refresh_from_db()
+    assert order.state == OutboundOrderState.PICKING
+    assert len(mail.outbox) == 1
+    # the state change and the mail are both on the trail
+    assert len(trail(order)) == 2
+
+
+@pytest.mark.django_db
+def test_outbound_order_confirm_without_mail(client, smtp):
+    order = OutboundOrderFactory()
+    OutboundOrderItemFactory(order=order)
+
+    response = client.post(
+        f"{URL}/outbound_order/{order.code}/send",
+        {"send_email": False},
+        content_type="application/json",
+    )
+
+    assert response.json()["data"] == {"confirmed": True, "email": None}
+    order.refresh_from_db()
+    assert order.state == OutboundOrderState.PICKING
+    assert mail.outbox == []
+
+
+@pytest.mark.django_db
+def test_refused_mail_does_not_confirm_the_order(client, smtp):
+    order = OutboundOrderFactory()
+    OutboundOrderItemFactory(order=order)
+
+    response = client.post(
+        f"{URL}/outbound_order/{order.code}/send",
+        send_body(to=["broken"]),
+        content_type="application/json",
+    )
+
+    assert response.status_code == 400
+    assert OutboundOrder.objects.get(pk=order.pk).state == OutboundOrderState.SUBMITTED
+
+
+@pytest.mark.django_db
+def test_failing_confirmation_sends_nothing(client, smtp):
+    order = OutboundOrderFactory()  # no items - cannot be confirmed
+
+    response = client.post(
+        f"{URL}/outbound_order/{order.code}/send",
+        send_body(),
+        content_type="application/json",
+    )
+
+    assert response.status_code == 400
+    assert mail.outbox == []
+
+
+@pytest.mark.django_db
+def test_inbound_order_confirmation_transitions_and_mails(client, smtp):
+    order = InboundOrderFactory(
+        supplier=CustomerFactory(requires_order_email=True),
+        state=InboundOrderState.DRAFT,
+    )
+    InboundOrderItemFactory(order=order)
+
+    response = client.post(
+        f"{URL}/inbound_order/{order.code}/send",
+        send_body(),
+        content_type="application/json",
+    )
+
+    assert response.json()["data"]["confirmed"] is True
+    order.refresh_from_db()
+    assert order.state == InboundOrderState.SUBMITTED
+    assert len(mail.outbox) == 1
+
+
+@pytest.mark.django_db
+def test_delivery_note_send(client, smtp):
+    order = OutboundOrderFactory(state=OutboundOrderState.SENT)
+
+    data = client.post(
+        f"{URL}/delivery_note/{order.code}/send",
+        send_body(),
+        content_type="application/json",
+    ).json()["data"]
+
+    assert data["confirmed"] is False
+    assert [a[0] for a in mail.outbox[0].attachments] == [f"{order.code}.pdf"]
+    order.refresh_from_db()
+    assert order.state == OutboundOrderState.SENT
+
+
+# ------------------------------------------------------- flags feeding the gates
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("Offer {code}", "Offer N-1"),
+        ("{code} {code}", "N-1 N-1"),
+        ("{unknown}", "{unknown}"),
+        ("{", "{"),
+        ("{} {0} {code.x}", "{} {0} {code.x}"),
+        ("{{code}}", "{N-1}"),
+        ("", ""),
+    ],
+)
+def test_fill_placeholders(text, expected):
+    from apps.warehouse.core.services.gate_emails import fill_placeholders
+
+    assert fill_placeholders(text, {"code": "N-1"}) == expected
+
+
+@pytest.mark.django_db
+def test_shipping_type_pickup_flag_roundtrip(client):
+    created = client.post(
+        "/api/v1/shipping-types",
+        {"name": "Osobní odběr", "is_personal_pickup": True},
+        content_type="application/json",
+    ).json()["data"]
+    assert created["is_personal_pickup"] is True
+
+    updated = client.put(
+        f"/api/v1/shipping-types/{created['id']}",
+        {"name": "Osobní odběr", "is_personal_pickup": False},
+        content_type="application/json",
+    ).json()["data"]
+    assert updated["is_personal_pickup"] is False
+
+
+@pytest.mark.django_db
+def test_shipping_type_pickup_defaults_off(client):
+    created = client.post(
+        "/api/v1/shipping-types", {"name": "PPL"}, content_type="application/json"
+    ).json()["data"]
+
+    assert created["is_personal_pickup"] is False
+
+
+@pytest.mark.django_db
+def test_customer_order_email_flag_defaults_off_and_is_read(client):
+    customer = CustomerFactory(requires_order_email=True)
+
+    data = client.get(f"/api/v1/customers/{customer.code}").json()["data"]
+
+    assert data["requires_order_email"] is True
+    assert CustomerFactory().requires_order_email is False
