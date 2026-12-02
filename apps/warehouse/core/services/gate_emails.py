@@ -52,6 +52,7 @@ from apps.warehouse.models.settings import EmailGate, EmailSettings, EmailTempla
 
 _COMMON_PLACEHOLDERS = {
     "code": "Číslo dokumentu",
+    "external_code": "Externí (zákaznické) číslo dokumentu",
     "customer": "Název odběratele / dodavatele",
     "contact": "Kontaktní osoba",
     "company": "Název naší firmy",
@@ -282,6 +283,7 @@ class GateEmailService:
         company = Customer.objects.filter(is_self=True, is_deleted=False).first()
         return {
             "code": context.code,
+            "external_code": getattr(context.record, "external_code", None) or "",
             "customer": context.customer.name if context.customer else "",
             "contact": context.contact_name,
             "company": company.name if company else "",

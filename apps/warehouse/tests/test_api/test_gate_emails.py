@@ -541,3 +541,35 @@ def test_customer_order_email_flag_defaults_off_and_is_read(client):
 
     assert data["requires_order_email"] is True
     assert CustomerFactory().requires_order_email is False
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("gate", "factory"),
+    [
+        ("inbound_order", InboundOrderFactory),
+        ("offer", OutboundCalculationFactory),
+        ("outbound_order", OutboundOrderFactory),
+        ("delivery_note", OutboundOrderFactory),
+        ("invoice", InvoiceFactory),
+    ],
+)
+def test_external_code_placeholder_in_every_gate(client, smtp, gate, factory):
+    record = factory(external_code="CUST-42")
+    EmailTemplateFactory(gate=gate, subject="{code} / {external_code}", body="")
+
+    data = client.get(f"{URL}/{gate}/{record.code}/draft").json()["data"]
+
+    assert data["subject"] == f"{record.code} / CUST-42"
+    templates = client.get(f"{URL}/templates").json()["data"]
+    assert all("external_code" in t["placeholders"] for t in templates)
+
+
+@pytest.mark.django_db
+def test_external_code_placeholder_empty_when_missing(client, smtp):
+    record = OutboundCalculationFactory(external_code=None)
+    EmailTemplateFactory(gate="offer", subject="[{external_code}]", body="")
+
+    data = client.get(f"{URL}/offer/{record.code}/draft").json()["data"]
+
+    assert data["subject"] == "[]"
