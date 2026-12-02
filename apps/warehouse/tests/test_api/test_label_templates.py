@@ -1,12 +1,19 @@
 from typing import cast
 
+from unittest.mock import patch
+
 import pytest
 from django.contrib.auth.models import User
 from django.test import Client
 
 from apps.warehouse.core.services.label_templates import default_layout
 from apps.warehouse.models.label_template import LabelTarget, LabelTemplate
+from apps.warehouse.models.printer import Printer, UserAppSettings
 from apps.warehouse.tests.factories.label_template import LabelTemplateFactory
+from apps.warehouse.tests.factories.printer import (
+    DocumentPrinterFactory,
+    PrinterFactory,
+)
 from apps.warehouse.tests.factories.product import StockProductFactory
 from apps.warehouse.tests.factories.user import UserFactory
 from apps.warehouse.tests.factories.warehouse import InboundWarehouseOrderFactory
@@ -48,6 +55,7 @@ ENDPOINTS = [
     ("get", "/goods_receipt/records"),
     ("get", "/goods_receipt/records/X/items"),
     ("post", "/goods_receipt/preview"),
+    ("post", "/goods_receipt/test-print"),
 ]
 
 
@@ -87,9 +95,7 @@ def test_get_returns_default_layout_and_catalog(admin_client, target) -> None:
     assert {"product_code", "product_name", "norm", "origin_country"} <= offered
     # the default layout only uses attributes the catalog offers
     used = {
-        data["layout"][line]["key"]
-        for line in ("top", "middle")
-        if data["layout"][line]
+        field["key"] for line in ("top", "middle") for field in data["layout"][line]
     }
     assert used <= offered
 
@@ -101,7 +107,7 @@ def test_get_unknown_target_is_a_validation_error(admin_client) -> None:
 def test_save_get_and_reset(admin_client) -> None:
     layout = _layout()
     layout["page"]["width_mm"] = 76
-    layout["bottom"] = None
+    layout["bottom"] = []
 
     saved = _send(admin_client, "put", f"{URL}/goods_receipt", {"layout": layout})
 
@@ -109,7 +115,7 @@ def test_save_get_and_reset(admin_client) -> None:
     assert saved.json()["data"]["is_default"] is False
     loaded = admin_client.get(f"{URL}/goods_receipt").json()["data"]
     assert loaded["layout"]["page"]["width_mm"] == 76
-    assert loaded["layout"]["bottom"] is None
+    assert loaded["layout"]["bottom"] == []
     # the other label is untouched
     assert admin_client.get(f"{URL}/issue_note").json()["data"]["is_default"] is True
 
@@ -123,16 +129,16 @@ def test_save_get_and_reset(admin_client) -> None:
 @pytest.mark.parametrize(
     "mutate, status",
     [
-        (lambda lay: lay["top"].update(key="nope"), 422),  # unknown attribute
+        (lambda lay: lay["top"][0].update(key="nope"), 422),  # unknown attribute
         (lambda lay: lay["page"].update(width_mm=5), 422),
         (lambda lay: lay["page"].update(dpi=100), 422),
         (lambda lay: lay["page"].update(margin_mm=30), 422),  # no room left
-        (lambda lay: lay["top"].update(barcode=True), 422),  # barcode on a text line
-        (lambda lay: lay["middle"].update(parts=[{"key": "norm"}], key=""), 422),
-        (lambda lay: lay["top"].update(font_size=2), 422),
-        (lambda lay: lay["top"].update(text="x" * 201), 422),
+        (lambda lay: lay["top"][0].update(barcode=True), 422),  # barcode on a text line
+        (lambda lay: lay["middle"][0].update(parts=[{"key": "norm"}], key=""), 422),
+        (lambda lay: lay["top"][0].update(font_size=2), 422),
+        (lambda lay: lay["top"][0].update(text="x" * 201), 422),
         (
-            lambda lay: lay.update(top={"key": "", "text": ""}),
+            lambda lay: lay.update(top=[{"key": "", "text": ""}]),
             422,
         ),  # neither key nor text
     ],
@@ -148,7 +154,7 @@ def test_save_rejects_invalid_layouts(admin_client, mutate, status) -> None:
 
 
 def test_save_accepts_a_label_without_lines(admin_client) -> None:
-    layout = {"page": _layout()["page"], "top": None, "middle": None, "bottom": None}
+    layout = {"page": _layout()["page"], "top": [], "middle": [], "bottom": []}
 
     response = _send(admin_client, "put", f"{URL}/goods_receipt", {"layout": layout})
 
@@ -206,7 +212,7 @@ def test_preview_of_the_saved_layout(admin_client, receipt_code) -> None:
 def test_preview_of_a_draft_layout(admin_client, receipt_code) -> None:
     layout = _layout()
     layout["page"].update(width_mm=50, height_mm=30, dpi=300)
-    layout["top"] = {"text": "Draft", "show_label": False}
+    layout["top"] = [{"text": "Draft", "show_label": False}]
 
     response = _send(
         admin_client,
@@ -224,7 +230,7 @@ def test_preview_of_a_draft_layout(admin_client, receipt_code) -> None:
 def test_preview_reports_problems_without_failing(admin_client, receipt_code) -> None:
     layout = _layout()
     layout["page"].update(width_mm=20, height_mm=15)  # too small
-    layout["top"] = {"text": "x" * 150, "show_label": False}
+    layout["top"] = [{"text": "x" * 150, "show_label": False}]
 
     data = _send(
         admin_client,
@@ -262,7 +268,7 @@ def test_preview_input_errors(admin_client, receipt_code, body, status) -> None:
 
 def test_preview_with_an_invalid_draft_is_rejected(admin_client, receipt_code) -> None:
     layout = _layout()
-    layout["top"] = {"key": "nope"}
+    layout["top"] = [{"key": "nope"}]
 
     response = _send(
         admin_client,
@@ -272,3 +278,173 @@ def test_preview_with_an_invalid_draft_is_rejected(admin_client, receipt_code) -
     )
 
     assert response.status_code == 422
+
+
+# --- test print ----------------------------------------------------------------
+
+RAW_SEND = "apps.warehouse.core.zebra_printer.send_to_printer"
+
+
+def test_test_print_sends_the_draft_layout_once(admin_client, receipt_code) -> None:
+    printer = PrinterFactory(ip="10.1.1.1", defaults={"copies": 5})
+    layout = _layout()
+    layout["page"].update(width_mm=60, height_mm=30, dpi=203)
+    layout["top"] = [{"text": "Draft", "show_label": False}]
+
+    with patch(RAW_SEND) as send:
+        response = _send(
+            admin_client,
+            "post",
+            f"{URL}/goods_receipt/test-print?printer_code={printer.code}",
+            {"record_code": receipt_code, "item_index": 1, "layout": layout},
+        )
+
+    assert response.status_code == 200, response.json()
+    assert response.json()["data"]["printer_code"] == printer.code
+    zpl, ip, _, copies = send.call_args.args
+    assert (ip, copies) == ("10.1.1.1", 1)  # a test is a single label
+    assert "^PW480" in zpl and "^LL240" in zpl  # 60x30 mm, not the saved size
+    assert "Draft" in zpl
+    assert not LabelTemplate.objects.exists()
+
+
+def test_test_print_of_the_saved_layout_uses_the_default_printer(
+    admin_client, receipt_code
+) -> None:
+    printer: Printer = PrinterFactory()  # type: ignore[assignment]
+    user = User.objects.get(is_superuser=True)
+    UserAppSettings.objects.create(user=user, default_barcode_printer=printer)
+
+    with patch(RAW_SEND) as send:
+        response = _send(
+            admin_client,
+            "post",
+            f"{URL}/goods_receipt/test-print",
+            {"record_code": receipt_code, "item_index": 1},
+        )
+
+    assert response.status_code == 200
+    assert "^FD>:SCR-100^FS" in send.call_args.args[0]
+
+
+@pytest.mark.parametrize(
+    "printer_factory, status",
+    [(None, 400), (DocumentPrinterFactory, 400)],
+    ids=["no printer", "document printer"],
+)
+def test_test_print_needs_a_label_printer(
+    admin_client, receipt_code, printer_factory, status
+) -> None:
+    query = f"?printer_code={printer_factory().code}" if printer_factory else ""
+
+    with patch(RAW_SEND) as send:
+        response = _send(
+            admin_client,
+            "post",
+            f"{URL}/goods_receipt/test-print{query}",
+            {"record_code": receipt_code, "item_index": 1},
+        )
+
+    assert response.status_code == status
+    send.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    "body, status",
+    [
+        ({"record_code": "NOPE", "item_index": 1}, 404),
+        ({"record_code": "{code}", "item_index": 99}, 404),
+        ({"item_index": 1}, 422),
+    ],
+)
+def test_test_print_input_errors(admin_client, receipt_code, body, status) -> None:
+    printer = PrinterFactory()
+    body = {
+        k: v.format(code=receipt_code) if isinstance(v, str) else v
+        for k, v in body.items()
+    }
+
+    with patch(RAW_SEND) as send:
+        response = _send(
+            admin_client,
+            "post",
+            f"{URL}/goods_receipt/test-print?printer_code={printer.code}",
+            body,
+        )
+
+    assert response.status_code == status
+    send.assert_not_called()
+
+
+def test_test_print_connection_error_is_a_bad_gateway(
+    admin_client, receipt_code
+) -> None:
+    printer = PrinterFactory()
+
+    with patch(RAW_SEND, side_effect=ConnectionError("down")):
+        response = _send(
+            admin_client,
+            "post",
+            f"{URL}/goods_receipt/test-print?printer_code={printer.code}",
+            {"record_code": receipt_code, "item_index": 1},
+        )
+
+    assert response.status_code == 502
+
+
+def test_save_and_preview_several_lines_per_section(admin_client, receipt_code) -> None:
+    layout = _layout()
+    layout["top"] = [{"text": "One", "show_label": False}, {"text": "Two"}]
+    layout["bottom"] = [{"text": "Three"}]
+
+    saved = _send(admin_client, "put", f"{URL}/goods_receipt", {"layout": layout})
+    preview = _send(
+        admin_client,
+        "post",
+        f"{URL}/goods_receipt/preview",
+        {"record_code": receipt_code, "item_index": 1},
+    )
+
+    assert saved.status_code == 200, saved.json()
+    assert [f["text"] for f in saved.json()["data"]["layout"]["top"]] == ["One", "Two"]
+    zpl = preview.json()["data"]["zpl"]
+    assert zpl.index("One") < zpl.index("Two") < zpl.index("Three")
+
+
+def test_legacy_single_line_layout_is_accepted(admin_client) -> None:
+    layout = _layout()
+    layout["top"] = {"text": "Old style"}
+    layout["bottom"] = None
+
+    response = _send(admin_client, "put", f"{URL}/goods_receipt", {"layout": layout})
+
+    assert response.status_code == 200, response.json()
+    saved = response.json()["data"]["layout"]
+    assert [f["text"] for f in saved["top"]] == ["Old style"]
+    assert saved["bottom"] == []
+
+
+@pytest.mark.parametrize(
+    "mutate",
+    [
+        lambda lay: lay.update(top=[{"text": "x"}] * 7),  # too many lines
+        lambda lay: lay.update(top=[{"text": "ok"}, {"key": "x", "barcode": True}]),
+        lambda lay: lay.update(middle=[{"key": "norm"}, {"parts": [{"key": "norm"}]}]),
+    ],
+    ids=["too many", "barcode outside the middle", "composite in the middle"],
+)
+def test_save_rejects_bad_lines_among_several(admin_client, mutate) -> None:
+    layout = _layout()
+    mutate(layout)
+
+    response = _send(admin_client, "put", f"{URL}/goods_receipt", {"layout": layout})
+
+    assert response.status_code == 422
+
+
+@pytest.mark.parametrize("target", TARGETS)
+def test_label_catalog_offers_the_base_unit_amount(admin_client, target) -> None:
+    res = _send(admin_client, "get", f"{URL}/{target}")
+
+    offered = {f["key"] for f in res.json()["data"]["catalog"]["fields"]}
+    assert {"base_amount", "base_unit"} <= offered

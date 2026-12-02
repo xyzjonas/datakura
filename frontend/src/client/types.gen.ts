@@ -7904,18 +7904,28 @@ export type LabelCatalogSchema = {
 
 /**
  * LabelLayoutSchema
- * The three lines of a label, top to bottom; `None` leaves a line out.
+ * The three sections of a label, top to bottom, each a list of lines (may be empty).
  *
- * `top` and `bottom` are one line of text - an attribute, a static text or a composite
- * (parts chained in a row, no barcode). `middle` is the main line: an attribute or a
- * static text which may be printed as a Code 128 barcode (`barcode`), with its plain
+ * A line of `top` / `bottom` is one line of text - an attribute, a static text or a
+ * composite (parts chained in a row, no barcode). A line of `middle` is an attribute or
+ * a static text which may be printed as a Code 128 barcode (`barcode`), with its plain
  * value under it (`barcode_text`). `font_size` is in points, `bold` is double-struck.
+ * Whether it all fits is not enforced - the preview / print only warns.
  */
 export type LabelLayoutSchema = {
   page?: LabelPageSchema
-  top?: LayoutFieldSchema | null
-  middle?: LayoutFieldSchema | null
-  bottom?: LayoutFieldSchema | null
+  /**
+   * Top
+   */
+  top?: Array<LayoutFieldSchema>
+  /**
+   * Middle
+   */
+  middle?: Array<LayoutFieldSchema>
+  /**
+   * Bottom
+   */
+  bottom?: Array<LayoutFieldSchema>
 }
 
 /**
@@ -14085,3 +14095,31 @@ export type WarehouseApiRoutesLabelTemplatesPreviewLabelResponses = {
 
 export type WarehouseApiRoutesLabelTemplatesPreviewLabelResponse =
   WarehouseApiRoutesLabelTemplatesPreviewLabelResponses[keyof WarehouseApiRoutesLabelTemplatesPreviewLabelResponses]
+
+export type WarehouseApiRoutesLabelTemplatesTestPrintLabelData = {
+  body: LabelRenderSchema
+  path: {
+    /**
+     * LabelTarget
+     * Kinds of printed labels - each has (at most) one customised layout
+     */
+    target: 'goods_receipt' | 'issue_note'
+  }
+  query?: {
+    /**
+     * Printer Code
+     */
+    printer_code?: string | null
+  }
+  url: '/api/v1/label-templates/{target}/test-print'
+}
+
+export type WarehouseApiRoutesLabelTemplatesTestPrintLabelResponses = {
+  /**
+   * OK
+   */
+  200: PrintBarcodeResponse
+}
+
+export type WarehouseApiRoutesLabelTemplatesTestPrintLabelResponse =
+  WarehouseApiRoutesLabelTemplatesTestPrintLabelResponses[keyof WarehouseApiRoutesLabelTemplatesTestPrintLabelResponses]

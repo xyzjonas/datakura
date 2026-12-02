@@ -6,6 +6,7 @@ const mocks = vi.hoisted(() => ({
   printBarcode: vi.fn(),
   printDocument: vi.fn(),
   printRecord: vi.fn(),
+  testLabel: vi.fn(),
   notify: vi.fn(),
   dialog: vi.fn(),
   user: { value: {} as Record<string, unknown> },
@@ -15,6 +16,7 @@ vi.mock('@/client', () => ({
   warehouseApiRoutesPrintersPrintBarcode: mocks.printBarcode,
   warehouseApiRoutesPrintersPrintDocument: mocks.printDocument,
   warehouseApiRoutesPrintersPrintRecord: mocks.printRecord,
+  warehouseApiRoutesLabelTemplatesTestPrintLabel: mocks.testLabel,
 }))
 
 vi.mock('@/components/selects/PrinterPickDialog.vue', () => ({ default: {} }))
@@ -191,5 +193,41 @@ describe('usePrint', () => {
     await expect(usePrint().printRecord('goods_receipt', 'P-1')).resolves.toBe(false)
 
     expect(mocks.printRecord).not.toHaveBeenCalled()
+  })
+
+  describe('printTestLabel', () => {
+    const layout = { page: { width_mm: 60, height_mm: 30 } } as never
+
+    it('sends the draft layout to the default barcode printer', async () => {
+      mocks.user.value = { default_barcode_printer: { code: 'ZEBRA-1' } }
+      mocks.testLabel.mockResolvedValue(ok('ZEBRA-1'))
+
+      const result = await usePrint().printTestLabel('goods_receipt', 'REC-1', 2, layout)
+
+      expect(result).toBe(true)
+      expect(mocks.testLabel).toHaveBeenCalledWith({
+        path: { target: 'goods_receipt' },
+        query: { printer_code: undefined },
+        body: { record_code: 'REC-1', item_index: 2, layout },
+      })
+      expect(mocks.notify).toHaveBeenCalledWith(expect.objectContaining({ type: 'positive' }))
+    })
+
+    it('asks for a printer when there is no default and prints nothing on cancel', async () => {
+      answerDialog(null)
+
+      const result = await usePrint().printTestLabel('goods_receipt', 'REC-1', 2, layout)
+
+      expect(result).toBe(false)
+      expect(mocks.testLabel).not.toHaveBeenCalled()
+    })
+
+    it('reports a failed print', async () => {
+      mocks.user.value = { default_barcode_printer: { code: 'ZEBRA-1' } }
+      mocks.testLabel.mockResolvedValue({ data: undefined })
+
+      expect(await usePrint().printTestLabel('goods_receipt', 'REC-1', 2, layout)).toBe(false)
+      expect(mocks.notify).not.toHaveBeenCalled()
+    })
   })
 })

@@ -1,11 +1,11 @@
 import type { LabelPageSchema, LayoutFieldSchema } from '@/client'
 
-/** The label layout as the API returns it: the page is always complete, a line may be off. */
+/** The label layout as the API returns it: the page is always complete, a section is a list of lines. */
 export interface LabelLayout {
   page: Required<LabelPageSchema>
-  top: LayoutFieldSchema | null
-  middle: LayoutFieldSchema | null
-  bottom: LayoutFieldSchema | null
+  top: LayoutFieldSchema[]
+  middle: LayoutFieldSchema[]
+  bottom: LayoutFieldSchema[]
 }
 
-export type LabelLineName = 'top' | 'middle' | 'bottom'
+export type LabelSectionName = 'top' | 'middle' | 'bottom'

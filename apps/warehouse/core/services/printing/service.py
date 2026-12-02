@@ -20,6 +20,7 @@ from apps.warehouse.core.services.printing.backends import (
     BarcodeJob,
     DocumentJob,
     PrintJob,
+    ZplJob,
     get_backend,
 )
 from apps.warehouse.core.services.audit import audit_service
@@ -68,7 +69,7 @@ def log_print_event(
     if not audit:
         return
     params = {
-        "document": job.name if isinstance(job, DocumentJob) else job.barcode,
+        "document": job.barcode if isinstance(job, BarcodeJob) else job.name,
         "printer": printer_code,
         "attempt": attempt,
         "error": error,
@@ -116,6 +117,8 @@ def encode_job(job: PrintJob) -> dict[str, Any]:
     """JSON friendly form of a job (it travels through the Celery broker)"""
     if isinstance(job, BarcodeJob):
         return {"type": "barcode", "barcode": job.barcode, "text": job.text}
+    if isinstance(job, ZplJob):
+        return {"type": "zpl", "zpl": job.zpl, "name": job.name}
     return {
         "type": "document",
         "name": job.name,
@@ -126,6 +129,8 @@ def encode_job(job: PrintJob) -> dict[str, Any]:
 def decode_job(data: dict[str, Any]) -> PrintJob:
     if data["type"] == "barcode":
         return BarcodeJob(barcode=data["barcode"], text=data.get("text", ""))
+    if data["type"] == "zpl":
+        return ZplJob(zpl=data["zpl"], name=data.get("name", "label"))
     return DocumentJob(
         content=base64.b64decode(data["content"]), name=data.get("name", "document")
     )

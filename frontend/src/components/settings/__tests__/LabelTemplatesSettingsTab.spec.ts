@@ -15,6 +15,7 @@ const mocks = vi.hoisted(() => ({
   reset: vi.fn(),
   guard: vi.fn(),
   preview: vi.fn(),
+  printTestLabel: vi.fn(),
 }))
 
 vi.mock('@/client', () => ({
@@ -40,6 +41,10 @@ vi.mock('@/composables/use-api', () => ({
   useApi: () => ({ onResponse: (response: { data?: unknown }) => response.data }),
 }))
 
+vi.mock('@/composables/use-print', () => ({
+  usePrint: () => ({ printTestLabel: mocks.printTestLabel }),
+}))
+
 vi.mock('@/composables/use-label-preview', () => ({
   useLabelPreview: (...args: unknown[]) => {
     mocks.preview(...args)
@@ -56,9 +61,9 @@ const layout = () => ({
     align: 'center',
     barcode_height_mm: 12,
   },
-  top: { key: 'product_name', show_label: false },
-  middle: { key: 'product_code', barcode: true },
-  bottom: null,
+  top: [{ key: 'product_name', show_label: false }],
+  middle: [{ key: 'product_code', barcode: true }],
+  bottom: [],
 })
 const template = (target = 'goods_receipt', isDefault = true) => ({
   target,
@@ -81,10 +86,11 @@ const mountTab = async () => {
         QSelect: true,
         QSpace: true,
         QBadge: true,
+        QTooltip: true,
         QItem: true,
         QItemSection: true,
         QBtn: {
-          props: ['disable'],
+          props: ['disable', 'loading'],
           emits: ['click'],
           template: '<button :disabled="disable" @click="$emit(\'click\')" />',
         },
@@ -250,5 +256,30 @@ describe('LabelTemplatesSettingsTab', () => {
     mocks.confirm()
     await flushPromises()
     expect(mocks.getTemplate).toHaveBeenCalledWith({ path: { target: 'issue_note' } })
+  })
+
+  it('test-prints the draft layout over the previewed item', async () => {
+    mocks.printTestLabel.mockResolvedValue(true)
+    const wrapper = await mountTab()
+    const draft = editor(wrapper).props('modelValue') as ReturnType<typeof layout>
+    draft.page.width_mm = 60 // unsaved edit - the test print must carry it
+    await flushPromises()
+
+    await button(wrapper, 'test-print').trigger('click')
+    await flushPromises()
+
+    expect(mocks.printTestLabel).toHaveBeenCalledWith(
+      'goods_receipt',
+      'REC-1',
+      1,
+      expect.objectContaining({ page: expect.objectContaining({ width_mm: 60 }) }),
+    )
+  })
+
+  it('cannot test-print without a previewed item', async () => {
+    mocks.getRecords.mockResolvedValue({ data: { data: [] } })
+    const wrapper = await mountTab()
+
+    expect(button(wrapper, 'test-print').attributes('disabled')).toBeDefined()
   })
 })

@@ -1,8 +1,11 @@
 import {
+  warehouseApiRoutesLabelTemplatesTestPrintLabel,
   warehouseApiRoutesPrintersPrintBarcode,
   warehouseApiRoutesPrintersPrintDocument,
   warehouseApiRoutesPrintersPrintRecord,
   type DocumentTarget,
+  type LabelLayoutSchema,
+  type LabelTarget,
   type PrinterSchema,
   type PrintOptionsSchema,
 } from '@/client'
@@ -116,5 +119,25 @@ export const usePrint = () => {
     return !!response?.data
   }
 
-  return { printBarcode, printBarcodes, printDocument, printRecord }
+  /** One test label of a (draft) layout over an item of a real record, printed right away */
+  const printTestLabel = async (
+    target: LabelTarget,
+    recordCode: string,
+    itemIndex: number,
+    layout: LabelLayoutSchema,
+  ) => {
+    const printerCode = await pickPrinter('zebra')
+    if (printerCode === null) return false
+    const response = onResponse(
+      await warehouseApiRoutesLabelTemplatesTestPrintLabel({
+        path: { target },
+        query: { printer_code: printerCode },
+        body: { record_code: recordCode, item_index: itemIndex, layout },
+      }),
+    )
+    if (response?.data) notifyQueued(response.data.printer_code)
+    return !!response?.data
+  }
+
+  return { printBarcode, printBarcodes, printDocument, printRecord, printTestLabel }
 }

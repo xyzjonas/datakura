@@ -214,6 +214,8 @@ import type {
   WarehouseApiRoutesLabelTemplatesPreviewLabelResponses,
   WarehouseApiRoutesLabelTemplatesResetLabelTemplateData,
   WarehouseApiRoutesLabelTemplatesResetLabelTemplateResponses,
+  WarehouseApiRoutesLabelTemplatesTestPrintLabelData,
+  WarehouseApiRoutesLabelTemplatesTestPrintLabelResponses,
   WarehouseApiRoutesLabelTemplatesUpdateLabelTemplateData,
   WarehouseApiRoutesLabelTemplatesUpdateLabelTemplateResponses,
   WarehouseApiRoutesManufacturingOrdersAddItemToManufacturingOrderData,
@@ -7154,6 +7156,36 @@ export const warehouseApiRoutesLabelTemplatesPreviewLabel = <ThrowOnError extend
       },
     ],
     url: '/api/v1/label-templates/{target}/preview',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  })
+}
+
+/**
+ * Test Print Label
+ * Prints the (draft) layout over an item of a real record on a label printer.
+ */
+export const warehouseApiRoutesLabelTemplatesTestPrintLabel = <
+  ThrowOnError extends boolean = false,
+>(
+  options: Options<WarehouseApiRoutesLabelTemplatesTestPrintLabelData, ThrowOnError>,
+) => {
+  return (options.client ?? client).post<
+    WarehouseApiRoutesLabelTemplatesTestPrintLabelResponses,
+    unknown,
+    ThrowOnError
+  >({
+    security: [
+      {
+        in: 'cookie',
+        name: 'sessionid',
+        type: 'apiKey',
+      },
+    ],
+    url: '/api/v1/label-templates/{target}/test-print',
     ...options,
     headers: {
       'Content-Type': 'application/json',

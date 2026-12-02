@@ -102,7 +102,7 @@ def test_delete_printer_unassigns_default_printer(db, client) -> None:
     assert not Printer.objects.filter(code=printer_code).exists()
 
 
-ZEBRA_SEND = "apps.warehouse.core.zebra_printer.print_barcode"
+ZEBRA_SEND = "apps.warehouse.core.zebra_printer.send_to_printer"
 RAW_SEND = "apps.warehouse.core.zebra_printer.send_to_printer"
 
 

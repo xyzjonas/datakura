@@ -1,6 +1,6 @@
 """Customisable label layouts: storage, validation and rendering over a real item.
 
-A label is three lines (text / main line with an optional barcode / text) picked from the
+A label has three sections (text / main section with optional barcodes / text), each with any number of lines, picked from the
 same attributes as the printed documents. The drawing itself is `label_renderer`; this
 service only decides what is on each line. The saved layout is also what the printing
 flow renders to ZPL (`render_zpl`), so the editor preview and the printed label match.
@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from django.contrib.auth.models import User
 from django.utils import timezone
 
 from apps.warehouse.core.exceptions import (
@@ -31,6 +32,10 @@ from apps.warehouse.core.schemas.label_templates import (
     LabelTargetSchema,
     LabelTemplateSchema,
 )
+from apps.warehouse.core.schemas.printer import (
+    PrintJobResultSchema,
+    PrintOptionsSchema,
+)
 from apps.warehouse.core.services import label_renderer
 from apps.warehouse.core.services.document_data import (
     DOCUMENT_CODE,
@@ -41,8 +46,11 @@ from apps.warehouse.core.services.document_data import (
 )
 from apps.warehouse.core.services.document_templates import format_value
 from apps.warehouse.core.services.label_renderer import Label, TextLine
+from apps.warehouse.core.services.printing.backends import ZplJob
+from apps.warehouse.core.services.printing.service import printing_service
 from apps.warehouse.models.document_template import DocumentTarget
 from apps.warehouse.models.label_template import LabelTarget, LabelTemplate
+from apps.warehouse.models.printer import PrinterType
 
 DEFAULT_PT = {"top": 12, "middle": 10, "bottom": 10}
 
@@ -53,6 +61,17 @@ def _spec(target: LabelTarget | str) -> DocumentSpec:
         return SPECS[DocumentTarget(LabelTarget(target).value)]
     except ValueError as e:
         raise NotFoundException(f"Unknown label target '{target}'") from e
+
+
+def _page(page: LabelPageSchema) -> label_renderer.Page:
+    return label_renderer.Page(
+        width_mm=page.width_mm,
+        height_mm=page.height_mm,
+        dpi=page.dpi,
+        margin_mm=page.margin_mm,
+        align=page.align,
+        barcode_height_mm=page.barcode_height_mm,
+    )
 
 
 def _defs(spec: DocumentSpec) -> dict[str, FieldDef]:
@@ -84,9 +103,9 @@ def default_layout(target: LabelTarget | str) -> LabelLayoutSchema:
         bottom = _composite(" | ", "amount", "unit", "origin_country")
     return LabelLayoutSchema(
         page=LabelPageSchema(),
-        top=top,
-        middle=_attr(code, barcode=True, barcode_text=True),
-        bottom=bottom,
+        top=[top],
+        middle=[_attr(code, barcode=True, barcode_text=True)],
+        bottom=[bottom],
     )
 
 
@@ -252,18 +271,7 @@ class LabelTemplateService:
                     barcode_text=line.barcode_text,
                 )
             )
-        page = layout.page
-        label = label_renderer.layout(
-            label_renderer.Page(
-                width_mm=page.width_mm,
-                height_mm=page.height_mm,
-                dpi=page.dpi,
-                margin_mm=page.margin_mm,
-                align=page.align,
-                barcode_height_mm=page.barcode_height_mm,
-            ),
-            lines,
-        )
+        label = label_renderer.layout(_page(layout.page), lines)
         if not lines:
             label.warnings.append("Štítek je prázdný.")
         return label
@@ -289,6 +297,59 @@ class LabelTemplateService:
     def render_zpl(cls, target: LabelTarget, record_code: str, item_index: int) -> str:
         """ZPL of the saved layout over an item - what the printing flow sends."""
         return label_renderer.to_zpl(cls.render_label(target, record_code, item_index))
+
+    @classmethod
+    def barcode_zpl(cls, barcode: str, text: str = "") -> str:
+        """ZPL of a plain barcode label (text above, barcode with its value below).
+
+        Sized and laid out by the saved label of goods receipts (the physical label stock
+        is the same for all of them), so the printer is never told a different size
+        than the one set in the label editor."""
+        layout, _ = cls.get_layout(LabelTarget.GOODS_RECEIPT)
+        top = layout.top[0] if layout.top else None
+        middle = layout.middle[0] if layout.middle else None
+        lines = []
+        if text:
+            lines.append(
+                TextLine(
+                    text=text,
+                    pt=(top and top.font_size) or DEFAULT_PT["top"],
+                    bold=top.bold if top else True,
+                )
+            )
+        lines.append(
+            TextLine(
+                text=barcode,
+                pt=(middle and middle.font_size) or DEFAULT_PT["middle"],
+                kind="barcode",
+                barcode_text=True,
+            )
+        )
+        return label_renderer.to_zpl(label_renderer.layout(_page(layout.page), lines))
+
+    @classmethod
+    def test_print(
+        cls,
+        user: User,
+        target: LabelTarget,
+        record_code: str,
+        item_index: int,
+        layout: LabelLayoutSchema | None = None,
+        printer_code: str | None = None,
+    ) -> PrintJobResultSchema:
+        """Prints the label as seen in the editor (the draft `layout`) once, right away."""
+        printer = printing_service.resolve_printer(
+            user, PrinterType.ZEBRA, printer_code
+        )
+        zpl = label_renderer.to_zpl(
+            cls.render_label(target, record_code, item_index, layout)
+        )
+        return printing_service.submit(
+            printer,
+            ZplJob(zpl, name=f"{target}-label"),
+            PrintOptionsSchema(copies=1),
+            run_async=False,
+        )
 
 
 label_template_service = LabelTemplateService()
