@@ -45,19 +45,17 @@ def test_item_barcode_by_tracking_level(level, own, batch, product, expected) ->
     assert _item_barcode(level, own=own, batch=batch, product=product) == expected
 
 
+@pytest.mark.parametrize("target", list(DocumentTarget))
+def test_item_barcode_is_not_a_document_column(target) -> None:
+    """Documents list products; the unique item codes are for the scanner / labels"""
+    assert "item_barcode" not in SPECS[target].fields_of("items")
+
+
 @pytest.mark.parametrize(
     "target", [DocumentTarget.GOODS_RECEIPT, DocumentTarget.ISSUE_NOTE]
 )
-def test_item_barcode_is_offered_for_warehouse_documents(target) -> None:
-    assert "item_barcode" in SPECS[target].fields_of("items")
-
-
-@pytest.mark.parametrize(
-    "target",
-    [t for t in DocumentTarget if t.value not in {"goods_receipt", "issue_note"}],
-)
-def test_item_barcode_is_not_offered_for_priced_documents(target) -> None:
-    assert "item_barcode" not in SPECS[target].fields_of("items")
+def test_item_barcode_is_offered_for_warehouse_labels(target) -> None:
+    assert "item_barcode" in {f.key for f in SPECS[target].label_columns}
 
 
 @pytest.fixture
@@ -85,7 +83,9 @@ def _receipt_item(product, level, *, batch_barcode=None, own=None):
     )
     if own:
         item.attach_barcode(own, is_primary=True)
-    return receipt, SPECS[DocumentTarget.GOODS_RECEIPT].build(receipt.code).items[0]
+    return receipt, SPECS[DocumentTarget.GOODS_RECEIPT].build_for_labels(
+        receipt.code
+    ).items[0]
 
 
 @pytest.mark.parametrize(
@@ -128,7 +128,7 @@ def _issue_row(product, level, *, picked: bool, batch=None, own=None):
         desired_batch=batch if not picked else None,
         index=0,
     )
-    return SPECS[DocumentTarget.ISSUE_NOTE].build(note.code).items[0]
+    return SPECS[DocumentTarget.ISSUE_NOTE].build_for_labels(note.code).items[0]
 
 
 @pytest.mark.parametrize(

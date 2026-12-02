@@ -28,7 +28,6 @@
         option-label="label"
         emit-value
         map-options
-        use-input
         input-debounce="250"
         outlined
         dense
@@ -60,24 +59,25 @@
         outline
         color="primary"
         icon="sym_o_picture_as_pdf"
-        label="Export PDF"
+        label="Náhled PDF"
         :disable="!recordCode"
         :loading="exporting"
         data-test="export-pdf"
         @click="exportPdf"
       />
-      <q-btn
-        unelevated
-        color="primary"
-        label="uložit"
-        :loading="saving"
-        :disable="!isDirty"
-        data-test="save"
-        @click="save"
-      />
     </div>
     <div v-if="template && layout" class="grid h-[75vh] grid-cols-[minmax(20rem,26rem)_1fr] gap-3">
       <div class="overflow-y-auto pr-1">
+        <q-btn
+          unelevated
+          class="w-full mb-2"
+          :color="isDirty ? 'primary' : 'positive'"
+          :label="isDirty ? 'uložit' : 'uloženo'"
+          :loading="saving"
+          :disable="!isDirty"
+          data-test="save"
+          @click="save"
+        />
         <LayoutEditor
           v-model="layout"
           :catalog="template.catalog"

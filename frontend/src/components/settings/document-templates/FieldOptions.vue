@@ -1,11 +1,24 @@
 <template>
   <div class="flex items-center gap-1">
+    <q-input
+      v-if="!hideStyle"
+      :model-value="model.font_size ?? ''"
+      type="number"
+      min="6"
+      outlined
+      dense
+      hide-bottom-space
+      label="Písmo (px)"
+      class="w-25 mr-2"
+      data-test="font-size"
+      @update:model-value="setSize"
+    />
     <q-btn
       flat
       dense
       round
       size="sm"
-      :color="model.show_label === false ? 'grey' : 'primary'"
+      :color="model.show_label === false ? 'muted' : 'primary'"
       :icon="model.show_label === false ? 'sym_o_label_off' : 'sym_o_label'"
       data-test="toggle-label"
       @click="model.show_label = model.show_label === false"
@@ -20,7 +33,7 @@
       dense
       round
       size="sm"
-      :color="model.bold ? 'primary' : 'grey'"
+      :color="model.bold ? 'primary' : 'muted'"
       icon="sym_o_format_bold"
       data-test="toggle-bold"
       @click="model.bold = !model.bold"
@@ -33,7 +46,7 @@
       dense
       round
       size="sm"
-      :color="model.muted ? 'primary' : 'grey'"
+      :color="model.muted ? 'primary' : 'muted'"
       icon="sym_o_opacity"
       data-test="toggle-muted"
       @click="model.muted = !model.muted"
@@ -46,7 +59,7 @@
         dense
         round
         size="sm"
-        :color="model.barcode ? 'primary' : 'grey'"
+        :color="model.barcode ? 'primary' : 'muted'"
         icon="sym_o_barcode"
         data-test="toggle-barcode"
         @click="model.barcode = !model.barcode"
@@ -59,7 +72,7 @@
         dense
         round
         size="sm"
-        :color="model.barcode_text ? 'primary' : 'grey'"
+        :color="model.barcode_text ? 'primary' : 'muted'"
         icon="sym_o_subtitles"
         data-test="toggle-barcode-text"
         @click="model.barcode_text = !model.barcode_text"
@@ -67,20 +80,6 @@
         <q-tooltip>Text pod čárovým kódem</q-tooltip>
       </q-btn>
     </template>
-    <q-input
-      v-if="!hideStyle"
-      :model-value="model.font_size ?? ''"
-      type="number"
-      min="6"
-      max="72"
-      outlined
-      dense
-      hide-bottom-space
-      label="Písmo"
-      class="w-20"
-      data-test="font-size"
-      @update:model-value="setSize"
-    />
   </div>
 </template>
 
