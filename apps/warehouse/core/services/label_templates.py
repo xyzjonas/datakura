@@ -58,7 +58,13 @@ def _spec(target: LabelTarget | str) -> DocumentSpec:
 def _defs(spec: DocumentSpec) -> dict[str, FieldDef]:
     """Attributes of a label by key: the item's, then the document's."""
     defs: dict[str, FieldDef] = {}
-    for field in (*spec.item_columns, DOCUMENT_CODE, *spec.header_fields, PRINTED_AT):
+    for field in (
+        *spec.item_columns,
+        *spec.label_columns,
+        DOCUMENT_CODE,
+        *spec.header_fields,
+        PRINTED_AT,
+    ):
         defs.setdefault(field.key, field)
     return defs
 
@@ -202,7 +208,7 @@ class LabelTemplateService:
                     str(v) for v in (item["product_code"], item["product_name"]) if v
                 ),
             )
-            for item in _spec(target).build(record_code).items
+            for item in _spec(target).build_for_labels(record_code).items
         ]
 
     # -- rendering
@@ -221,7 +227,7 @@ class LabelTemplateService:
             layout, _ = cls.get_layout(target)
         else:
             cls.validate(target, layout)
-        data = spec.build(record_code)
+        data = spec.build_for_labels(record_code)
         item = next((i for i in data.items if i["index"] == item_index), None)
         if item is None:
             raise NotFoundException(f"Item {item_index} not found in '{record_code}'")

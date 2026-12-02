@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
+from functools import partial
 from decimal import ROUND_HALF_UP, Decimal
 from enum import StrEnum
 from typing import Any
@@ -132,6 +133,15 @@ class DocumentSpec:
     build: Callable[[str], DocumentData]
     get_record: Callable[[str], Model]  # the record itself (audit trail)
     has_contact: bool = False  # the document has a contact person of the customer
+    # attributes only the labels print (one label per warehouse item, not per product)
+    label_columns: list[FieldDef] = field(default_factory=list)
+    # the un-aggregated rows (one per warehouse item) feeding the labels
+    build_items: Callable[[str], DocumentData] | None = None
+
+    @property
+    def build_for_labels(self) -> Callable[[str], DocumentData]:
+        return self.build_items or self.build
+
     _by_block: dict[str, dict[str, FieldDef]] = field(
         default_factory=dict, init=False, repr=False, compare=False
     )
@@ -485,6 +495,35 @@ def _stock_item(item: Any, position: int, **extra: Any) -> dict[str, Any]:
     }
 
 
+_SUMMED = ("amount", "total_price", "total_price_with_tax")
+
+
+def _aggregate(rows: list[dict[str, Any]], *keys: str) -> list[dict[str, Any]]:
+    """Merge rows that are the same thing to pick / put away.
+
+    Rows sharing the product and the requirement (`keys`, e.g. batch, origin) become
+    one with summed amounts. The order follows the first (parent order) index of each
+    group and the rows are numbered anew.
+    """
+    groups: dict[tuple, dict[str, Any]] = {}
+    for row in sorted(rows, key=lambda r: r["index"]):
+        key = tuple(row.get(k) for k in ("product_code", *keys))
+        merged = groups.get(key)
+        if merged is None:
+            groups[key] = dict(row)
+            continue
+        for name in _SUMMED:
+            if name in row:
+                merged[name] = merged[name] + row[name]
+    return [{**row, "index": i} for i, row in enumerate(groups.values(), 1)]
+
+
+def _aggregate_if(
+    aggregate: bool, rows: list[dict[str, Any]], *keys: str
+) -> list[dict[str, Any]]:
+    return _aggregate(rows, *keys) if aggregate else rows
+
+
 def _warehouse_summaries(items: list[dict[str, Any]]) -> dict[str, Any]:
     return _priced_summaries(items)
 
@@ -514,7 +553,7 @@ def _issued_item_barcode(item: Any) -> str | None:
     )
 
 
-def _build_issue_note(code: str) -> DocumentData:
+def _build_issue_note(code: str, *, aggregate: bool = True) -> DocumentData:
     note = warehouse_service.get_outbound_warehouse_order(code)
     customer_codes = _parent_customer_codes(note.order.code)
     items = [
@@ -525,11 +564,13 @@ def _build_issue_note(code: str) -> DocumentData:
             batch=item.desired_batch_code,
             origin_country=item.required_origin_country,
             item_barcode=_issued_item_barcode(item),
+            package_type=item.desired_package_type_name,
         )
         for position, item in enumerate(
             sorted(note.order_items, key=lambda i: i.index), 1
         )
     ]
+    rows = _aggregate_if(aggregate, items, "batch", "origin_country", "package_type")
     return DocumentData(
         code=note.code,
         currency=None,
@@ -540,8 +581,8 @@ def _build_issue_note(code: str) -> DocumentData:
         },
         customer=_party(note.order.customer.code, _order_contact(note.order.code)),
         supplier=_party(note.order.supplier.code),
-        items=items,
-        summaries=_warehouse_summaries(items),
+        items=rows,
+        summaries=_warehouse_summaries(rows),
     )
 
 
@@ -552,7 +593,7 @@ def _own_item_barcodes(item_ids: list[int]) -> dict[int, str | None]:
     return {i.pk: _primary_code(i.get_primary_barcode()) for i in items}
 
 
-def _build_goods_receipt(code: str) -> DocumentData:
+def _build_goods_receipt(code: str, *, aggregate: bool = True) -> DocumentData:
     receipt = warehouse_service.get_inbound_warehouse_order(code)
     own_barcodes = _own_item_barcodes(
         [i.warehouse_item_id for i in receipt.order_items if i.warehouse_item_id]
@@ -582,6 +623,7 @@ def _build_goods_receipt(code: str) -> DocumentData:
             sorted(receipt.order_items, key=lambda i: i.index), 1
         )
     ]
+    rows = _aggregate_if(aggregate, items, "batch", "origin_country", "unit_price")
     return DocumentData(
         code=receipt.code,
         currency=receipt.currency,
@@ -593,8 +635,8 @@ def _build_goods_receipt(code: str) -> DocumentData:
         },
         customer=_party(receipt.order.customer.code),
         supplier=_party(receipt.order.supplier.code),
-        items=items,
-        summaries=_warehouse_summaries(items),
+        items=rows,
+        summaries=_warehouse_summaries(rows),
     )
 
 
@@ -705,7 +747,6 @@ SPECS: dict[DocumentTarget, DocumentSpec] = {
             PRODUCT_NAME,
             NORM,
             DELIVERY_CODE,
-            ITEM_BARCODE,
             AMOUNT,
             UNIT,
             BATCH,
@@ -716,6 +757,8 @@ SPECS: dict[DocumentTarget, DocumentSpec] = {
         build=_build_issue_note,
         get_record=_record_getter(OutboundWarehouseOrder),
         has_contact=True,
+        label_columns=[ITEM_BARCODE],
+        build_items=partial(_build_issue_note, aggregate=False),
     ),
     DocumentTarget.GOODS_RECEIPT: DocumentSpec(
         target=DocumentTarget.GOODS_RECEIPT,
@@ -730,7 +773,6 @@ SPECS: dict[DocumentTarget, DocumentSpec] = {
             PRODUCT_CODE,
             PRODUCT_NAME,
             NORM,
-            ITEM_BARCODE,
             AMOUNT,
             UNIT,
             UNIT_PRICE,
@@ -744,5 +786,7 @@ SPECS: dict[DocumentTarget, DocumentSpec] = {
         list_records=_list_goods_receipts,
         build=_build_goods_receipt,
         get_record=_record_getter(InboundWarehouseOrder),
+        label_columns=[ITEM_BARCODE],
+        build_items=partial(_build_goods_receipt, aggregate=False),
     ),
 }
