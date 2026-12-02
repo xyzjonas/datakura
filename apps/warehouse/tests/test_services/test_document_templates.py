@@ -1271,16 +1271,18 @@ def test_footer_is_rendered_with_basic_formatting(records) -> None:
     assert "Thanks <strong>a lot</strong> &lt;i&gt;x&lt;/i&gt;" in html
 
 
-# --- layout CSS: table cells centred, parties centred in their halves ---------------
+# --- layout CSS: table cells centred, party blocks centred but text left-aligned ---------------
 
 
-def test_table_cells_and_parties_are_centred(records) -> None:
+def test_table_cells_centred_and_party_text_left_aligned(records) -> None:
     target = DocumentTarget.OFFER
 
     html = service.render_record_html(target, records[target])
 
     assert "vertical-align: middle" in html
-    assert re.search(r"\.party \{[^}]*text-align: center", html)
+    assert not re.search(r"\.party \{[^}]*text-align: center", html)
+    assert re.search(r"\.party-rows \{[^}]*text-align: left", html)
+    assert re.search(r'<div class="party">\s*<div>\s*<h2>', html)
 
 
 # --- footer sticks to the bottom of the (last) page --------------------------------
