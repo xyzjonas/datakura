@@ -28,6 +28,7 @@ from apps.warehouse.core.services.warehouse import warehouse_service
 from apps.warehouse.models.customer import ContactPerson, Customer
 from apps.warehouse.models.barcode import prefetch_barcodes
 from apps.warehouse.models.document_template import DocumentTarget
+from apps.warehouse.models.packaging import UnitOfMeasure
 from apps.warehouse.models.warehouse import TrackingLevel, WarehouseItem
 from apps.warehouse.models.orders import Invoice, OutboundCalculation, OutboundOrder
 from apps.warehouse.models.product import DEFAULT_TAX_RATE, StockProduct
@@ -65,6 +66,9 @@ class DocumentData:
     supplier: dict[str, Any] | None
     items: list[dict[str, Any]]
     summaries: dict[str, Any]
+
+    def __post_init__(self) -> None:
+        add_base_units(self.items)
 
 
 F = FieldDef
@@ -105,6 +109,9 @@ PRODUCT_CODE = F("product_code", "Kód")
 PRODUCT_NAME = F("product_name", "Název")
 AMOUNT = F("amount", "Množství", Kind.QUANTITY)
 UNIT = F("unit", "MJ")
+# the amount recounted to the base unit of measure: 5 x "100ks" -> 500 "ks"
+BASE_AMOUNT = F("base_amount", "Množství v základní MJ", Kind.QUANTITY)
+BASE_UNIT = F("base_unit", "Základní MJ")
 UNIT_PRICE = F("unit_price", "Cena / MJ", Kind.MONEY)
 TOTAL_PRICE = F("total_price", "Celkem", Kind.MONEY)
 UNIT_PRICE_WITH_TAX = F("unit_price_with_tax", "Cena s DPH", Kind.MONEY)
@@ -229,6 +236,25 @@ def _contact_name(contact: dict[str, Any] | None) -> str | None:
         contact.get("title_post"),
     )
     return " ".join(p for p in parts if p) or None
+
+
+def add_base_units(items: list[dict[str, Any]]) -> None:
+    """Gives every item `base_amount` / `base_unit`: its amount in the base unit of
+    measure of its unit ("5 x 100ks" -> 500 ks). A unit without a base one (or an unknown
+    one) stays as it is - the base values are then the plain amount and unit."""
+    names = {str(i["unit"]) for i in items if i.get("unit")}
+    units = {
+        u.name: u
+        for u in UnitOfMeasure.objects.filter(name__in=names).select_related("base_uom")
+    }
+    for item in items:
+        amount, unit = item.get("amount"), item.get("unit")
+        uom = units.get(str(unit)) if unit else None
+        if uom and uom.base_uom and uom.amount_of_base_uom and amount is not None:
+            item["base_amount"] = _dec(amount) * uom.amount_of_base_uom
+            item["base_unit"] = uom.base_uom.name
+        else:
+            item["base_amount"], item["base_unit"] = amount, unit
 
 
 def _dec(value: Any) -> Decimal:
@@ -609,6 +635,8 @@ _PRICED_ITEMS = [
     F("customer_product_code", "Kód zákazníka"),
     AMOUNT,
     UNIT,
+    BASE_AMOUNT,
+    BASE_UNIT,
     UNIT_PRICE,
     UNIT_PRICE_WITH_TAX,
     TOTAL_PRICE,
@@ -708,6 +736,8 @@ SPECS: dict[DocumentTarget, DocumentSpec] = {
             ITEM_BARCODE,
             AMOUNT,
             UNIT,
+            BASE_AMOUNT,
+            BASE_UNIT,
             BATCH,
             ORIGIN,
         ],
@@ -733,6 +763,8 @@ SPECS: dict[DocumentTarget, DocumentSpec] = {
             ITEM_BARCODE,
             AMOUNT,
             UNIT,
+            BASE_AMOUNT,
+            BASE_UNIT,
             UNIT_PRICE,
             UNIT_PRICE_WITH_TAX,
             TOTAL_PRICE,

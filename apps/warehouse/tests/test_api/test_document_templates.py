@@ -8,6 +8,7 @@ from django.contrib.auth.models import User
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import Client
 
+from apps.warehouse.core.services.document_data import SPECS
 from apps.warehouse.core.services.document_templates import default_layout
 from apps.warehouse.models.document_template import DocumentTarget, DocumentTemplate
 from apps.warehouse.tests.factories.customer import CustomerFactory
@@ -657,3 +658,14 @@ def test_import_preview_lists_documents_and_stores_nothing(admin_client) -> None
     }
     assert set(_saved_titles()) == {"offer"}
     assert _saved_titles()["offer"] != "Moje nabídka"
+
+
+@pytest.mark.parametrize(
+    "target",
+    [t.value for t in DocumentTarget if "amount" in SPECS[t].fields_of("items")],
+)
+def test_item_catalog_offers_the_base_unit_amount(admin_client, target) -> None:
+    res = admin_client.get(f"{URL}/{target}")
+
+    items = {f["key"]: f for f in res.json()["data"]["catalog"]["item_columns"]}
+    assert {"base_amount", "base_unit"} <= set(items)

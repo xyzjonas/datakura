@@ -440,3 +440,11 @@ def test_save_rejects_bad_lines_among_several(admin_client, mutate) -> None:
     response = _send(admin_client, "put", f"{URL}/goods_receipt", {"layout": layout})
 
     assert response.status_code == 422
+
+
+@pytest.mark.parametrize("target", TARGETS)
+def test_label_catalog_offers_the_base_unit_amount(admin_client, target) -> None:
+    res = _send(admin_client, "get", f"{URL}/{target}")
+
+    offered = {f["key"] for f in res.json()["data"]["catalog"]["fields"]}
+    assert {"base_amount", "base_unit"} <= offered
