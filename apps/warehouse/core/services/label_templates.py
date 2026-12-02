@@ -1,6 +1,6 @@
 """Customisable label layouts: storage, validation and rendering over a real item.
 
-A label is three lines (text / main line with an optional barcode / text) picked from the
+A label has three sections (text / main section with optional barcodes / text), each with any number of lines, picked from the
 same attributes as the printed documents. The drawing itself is `label_renderer`; this
 service only decides what is on each line. The saved layout is also what the printing
 flow renders to ZPL (`render_zpl`), so the editor preview and the printed label match.
@@ -103,9 +103,9 @@ def default_layout(target: LabelTarget | str) -> LabelLayoutSchema:
         bottom = _composite(" | ", "amount", "unit", "origin_country")
     return LabelLayoutSchema(
         page=LabelPageSchema(),
-        top=top,
-        middle=_attr(code, barcode=True, barcode_text=True),
-        bottom=bottom,
+        top=[top],
+        middle=[_attr(code, barcode=True, barcode_text=True)],
+        bottom=[bottom],
     )
 
 
@@ -306,7 +306,8 @@ class LabelTemplateService:
         is the same for all of them), so the printer is never told a different size
         than the one set in the label editor."""
         layout, _ = cls.get_layout(LabelTarget.GOODS_RECEIPT)
-        top, middle = layout.top, layout.middle
+        top = layout.top[0] if layout.top else None
+        middle = layout.middle[0] if layout.middle else None
         lines = []
         if text:
             lines.append(

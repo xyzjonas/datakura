@@ -77,28 +77,32 @@ def test_default_layouts_are_valid_and_use_known_attributes() -> None:
 
 def test_barcode_is_only_allowed_on_the_middle_line() -> None:
     with pytest.raises(ValidationError, match="middle"):
-        LabelLayoutSchema(top=LayoutFieldSchema(key="product_code", barcode=True))
+        LabelLayoutSchema(top=[LayoutFieldSchema(key="product_code", barcode=True)])
     with pytest.raises(ValidationError, match="middle"):
         LabelLayoutSchema(
-            bottom=LayoutFieldSchema(
-                parts=[LayoutPartSchema(key="product_code", barcode=True)]
-            )
+            bottom=[
+                LayoutFieldSchema(
+                    parts=[LayoutPartSchema(key="product_code", barcode=True)]
+                )
+            ]
         )
 
 
 def test_middle_line_cannot_be_a_composite() -> None:
-    with pytest.raises(ValidationError, match="composite"):
+    with pytest.raises(ValidationError, match="single value"):
         LabelLayoutSchema(
-            middle=LayoutFieldSchema(parts=[LayoutPartSchema(key="product_code")])
+            middle=[LayoutFieldSchema(parts=[LayoutPartSchema(key="product_code")])]
         )
 
 
 def test_a_line_is_a_single_row() -> None:
     with pytest.raises(ValidationError, match="row"):
         LabelLayoutSchema(
-            top=LayoutFieldSchema(
-                direction="column", parts=[LayoutPartSchema(key="product_code")]
-            )
+            top=[
+                LayoutFieldSchema(
+                    direction="column", parts=[LayoutPartSchema(key="product_code")]
+                )
+            ]
         )
 
 
@@ -129,20 +133,22 @@ def test_margins_must_leave_room() -> None:
 
 def test_unknown_attribute_is_rejected_also_inside_a_composite() -> None:
     layout = default_layout(LabelTarget.GOODS_RECEIPT)
-    layout.top = LayoutFieldSchema(key="nope")
+    layout.top = [LayoutFieldSchema(key="nope")]
     with pytest.raises(InvalidLabelLayoutError, match="nope"):
         service.validate(LabelTarget.GOODS_RECEIPT, layout)
 
-    layout.top = LayoutFieldSchema(
-        parts=[LayoutPartSchema(key="product_code"), LayoutPartSchema(key="zzz")]
-    )
+    layout.top = [
+        LayoutFieldSchema(
+            parts=[LayoutPartSchema(key="product_code"), LayoutPartSchema(key="zzz")]
+        )
+    ]
     with pytest.raises(InvalidLabelLayoutError, match="zzz"):
         service.validate(LabelTarget.GOODS_RECEIPT, layout)
 
 
 def test_static_text_needs_no_catalog_entry() -> None:
     layout = default_layout(LabelTarget.GOODS_RECEIPT)
-    layout.top = LayoutFieldSchema(text="Interní")
+    layout.top = [LayoutFieldSchema(text="Interní")]
 
     service.validate(LabelTarget.GOODS_RECEIPT, layout)
 
@@ -160,13 +166,13 @@ def test_save_get_and_reset(db) -> None:
     target = LabelTarget.ISSUE_NOTE
     layout = default_layout(target)
     layout.page.width_mm = 76
-    layout.bottom = None
+    layout.bottom = []
 
     saved = service.save_template(target, layout)
 
     assert saved.is_default is False
     assert saved.layout.page.width_mm == 76
-    assert saved.layout.bottom is None
+    assert saved.layout.bottom == []
     assert service.get_layout(target) == (layout, False)
     assert {t.target: t.is_default for t in service.list_targets()} == {
         LabelTarget.GOODS_RECEIPT: True,
@@ -192,7 +198,7 @@ def test_save_rejects_an_invalid_layout_and_keeps_the_old_one(db) -> None:
     target = LabelTarget.GOODS_RECEIPT
     LabelTemplateFactory(target=target)
     layout = default_layout(target)
-    layout.top = LayoutFieldSchema(key="nope")
+    layout.top = [LayoutFieldSchema(key="nope")]
 
     with pytest.raises(InvalidLabelLayoutError):
         service.save_template(target, layout)
@@ -265,7 +271,7 @@ def test_issue_label_barcodes_the_customers_code(issue_note) -> None:
 def test_preview_of_a_draft_layout_does_not_touch_the_saved_one(receipt) -> None:
     code, product = receipt
     layout = default_layout(LabelTarget.GOODS_RECEIPT)
-    layout.middle = LayoutFieldSchema(key="product_name", barcode=False)
+    layout.middle = [LayoutFieldSchema(key="product_name", barcode=False)]
 
     zpl = service.render_preview(LabelTarget.GOODS_RECEIPT, code, 1, layout).zpl
 
@@ -275,7 +281,7 @@ def test_preview_of_a_draft_layout_does_not_touch_the_saved_one(receipt) -> None
 
 def test_preview_validates_a_draft_layout(receipt) -> None:
     layout = default_layout(LabelTarget.GOODS_RECEIPT)
-    layout.top = LayoutFieldSchema(key="nope")
+    layout.top = [LayoutFieldSchema(key="nope")]
 
     with pytest.raises(InvalidLabelLayoutError):
         service.render_preview(LabelTarget.GOODS_RECEIPT, receipt[0], 1, layout)
@@ -284,7 +290,7 @@ def test_preview_validates_a_draft_layout(receipt) -> None:
 def test_saved_layout_is_what_gets_rendered(receipt) -> None:
     code, _ = receipt
     layout = default_layout(LabelTarget.GOODS_RECEIPT)
-    layout.top = LayoutFieldSchema(text="Interní sklad")
+    layout.top = [LayoutFieldSchema(text="Interní sklad")]
     service.save_template(LabelTarget.GOODS_RECEIPT, layout)
 
     zpl = service.render_zpl(LabelTarget.GOODS_RECEIPT, code, 1)
@@ -306,15 +312,17 @@ def test_unknown_record_is_not_found(db) -> None:
 def test_composite_line_joins_filled_values_and_skips_empty_ones(receipt) -> None:
     code, _ = receipt
     layout = default_layout(LabelTarget.GOODS_RECEIPT)
-    layout.top = LayoutFieldSchema(
-        show_label=False,
-        separator=" / ",
-        parts=[
-            LayoutPartSchema(key="product_code", show_label=False),
-            LayoutPartSchema(key="batch", show_label=False),  # empty
-            LayoutPartSchema(text="CZ", show_label=False),
-        ],
-    )
+    layout.top = [
+        LayoutFieldSchema(
+            show_label=False,
+            separator=" / ",
+            parts=[
+                LayoutPartSchema(key="product_code", show_label=False),
+                LayoutPartSchema(key="batch", show_label=False),  # empty
+                LayoutPartSchema(text="CZ", show_label=False),
+            ],
+        )
+    ]
 
     zpl = service.render_preview(LabelTarget.GOODS_RECEIPT, code, 1, layout).zpl
 
@@ -325,13 +333,13 @@ def test_captions_are_printed_only_when_shown(receipt) -> None:
     code, _ = receipt
     layout = default_layout(LabelTarget.GOODS_RECEIPT)
 
-    layout.top = LayoutFieldSchema(key="product_code", label="Kód:", show_label=True)
+    layout.top = [LayoutFieldSchema(key="product_code", label="Kód:", show_label=True)]
     assert (
         "Kód: SCR-100"
         in service.render_preview(LabelTarget.GOODS_RECEIPT, code, 1, layout).zpl
     )
 
-    layout.top = LayoutFieldSchema(key="product_code", label="Kód:", show_label=False)
+    layout.top = [LayoutFieldSchema(key="product_code", label="Kód:", show_label=False)]
     zpl = service.render_preview(LabelTarget.GOODS_RECEIPT, code, 1, layout).zpl
     assert "Kód:" not in zpl
 
@@ -339,9 +347,11 @@ def test_captions_are_printed_only_when_shown(receipt) -> None:
 def test_barcode_never_carries_the_caption(receipt) -> None:
     code, _ = receipt
     layout = default_layout(LabelTarget.GOODS_RECEIPT)
-    layout.middle = LayoutFieldSchema(
-        key="product_code", label="Kód:", show_label=True, barcode=True
-    )
+    layout.middle = [
+        LayoutFieldSchema(
+            key="product_code", label="Kód:", show_label=True, barcode=True
+        )
+    ]
 
     zpl = service.render_preview(LabelTarget.GOODS_RECEIPT, code, 1, layout).zpl
 
@@ -351,8 +361,8 @@ def test_barcode_never_carries_the_caption(receipt) -> None:
 def test_quantity_and_norm_are_formatted_like_in_documents(receipt) -> None:
     code, _ = receipt
     layout = default_layout(LabelTarget.GOODS_RECEIPT)
-    layout.top = LayoutFieldSchema(key="amount")
-    layout.bottom = LayoutFieldSchema(key="norm")
+    layout.top = [LayoutFieldSchema(key="amount")]
+    layout.bottom = [LayoutFieldSchema(key="norm")]
 
     zpl = service.render_preview(LabelTarget.GOODS_RECEIPT, code, 1, layout).zpl
 
@@ -404,7 +414,7 @@ def test_layout_without_lines_is_an_empty_label(receipt) -> None:
 
 def test_line_with_only_empty_values_is_left_out(receipt) -> None:
     layout = default_layout(LabelTarget.GOODS_RECEIPT)
-    layout.bottom = LayoutFieldSchema(key="batch")  # empty on this receipt
+    layout.bottom = [LayoutFieldSchema(key="batch")]  # empty on this receipt
 
     zpl = service.render_preview(LabelTarget.GOODS_RECEIPT, receipt[0], 1, layout).zpl
 
@@ -422,3 +432,91 @@ def test_dpi_scales_the_label(receipt, dpi) -> None:
 
     assert preview.width_dots == mm_to_dots(100, dpi)
     assert preview.height_dots == mm_to_dots(50, dpi)
+
+
+# --- more lines per section ------------------------------------------------------
+
+
+def _text_y(zpl: str, text: str) -> int:
+    """The y of the first text field carrying `text`."""
+    import re
+
+    return int(re.search(rf"\^FO\d+,(\d+)\^A0N[^\n]*\^FD{re.escape(text)}\^FS", zpl)[1])  # type: ignore[index]
+
+
+def test_every_section_may_have_several_lines(receipt) -> None:
+    code, _ = receipt
+    layout = default_layout(LabelTarget.GOODS_RECEIPT)
+    layout.top = [LayoutFieldSchema(text="T1"), LayoutFieldSchema(text="T2")]
+    layout.middle = [
+        LayoutFieldSchema(key="product_code", barcode=True),
+        LayoutFieldSchema(text="M2"),
+    ]
+    layout.bottom = [LayoutFieldSchema(text="B1"), LayoutFieldSchema(text="B2")]
+
+    preview = service.render_preview(LabelTarget.GOODS_RECEIPT, code, 1, layout)
+
+    ys = [_text_y(preview.zpl, t) for t in ("T1", "T2", "M2", "B1", "B2")]
+    assert ys == sorted(ys) and len(set(ys)) == 5  # top to bottom, in the set order
+    assert preview.warnings == []
+
+
+def test_lines_keep_their_own_font_size(receipt) -> None:
+    layout = default_layout(LabelTarget.GOODS_RECEIPT)
+    layout.top = [
+        LayoutFieldSchema(text="Big", font_size=20),
+        LayoutFieldSchema(text="Small", font_size=6),
+    ]
+
+    zpl = service.render_preview(LabelTarget.GOODS_RECEIPT, receipt[0], 1, layout).zpl
+
+    assert "^A0N,56^FB" in zpl and "^A0N,17^FB" in zpl  # 20 pt / 6 pt at 203 dpi
+
+
+def test_only_the_middle_section_may_hold_more_barcodes(receipt) -> None:
+    layout = default_layout(LabelTarget.GOODS_RECEIPT)
+    layout.middle = [
+        LayoutFieldSchema(key="product_code", barcode=True),
+        LayoutFieldSchema(key="product_code", barcode=True),
+    ]
+
+    zpl = service.render_preview(LabelTarget.GOODS_RECEIPT, receipt[0], 1, layout).zpl
+
+    assert zpl.count("^BCN") == 2
+
+
+def test_overflowing_lines_only_warn_and_are_still_printed(receipt) -> None:
+    """The user decides: too many lines for a small label is a warning, not an error."""
+    layout = default_layout(LabelTarget.GOODS_RECEIPT)
+    layout.page.height_mm = 20
+    layout.top = [LayoutFieldSchema(text=f"Line {i}", font_size=14) for i in range(5)]
+
+    preview = service.render_preview(LabelTarget.GOODS_RECEIPT, receipt[0], 1, layout)
+
+    assert "Obsah se nevejde na výšku štítku." in preview.warnings
+    assert all(f"Line {i}" in preview.zpl for i in range(5))
+    service.validate(LabelTarget.GOODS_RECEIPT, layout)  # saving it is allowed too
+
+
+def test_too_long_line_among_others_is_cut_with_a_warning(receipt) -> None:
+    layout = default_layout(LabelTarget.GOODS_RECEIPT)
+    layout.top = [LayoutFieldSchema(text="ok"), LayoutFieldSchema(text="x" * 150)]
+
+    preview = service.render_preview(LabelTarget.GOODS_RECEIPT, receipt[0], 1, layout)
+
+    assert len([w for w in preview.warnings if "zkrácen" in w]) == 1
+
+
+def test_section_has_a_limit_of_lines() -> None:
+    with pytest.raises(ValidationError, match="at most"):
+        LabelLayoutSchema(top=[LayoutFieldSchema(text="x")] * 7)
+
+
+@pytest.mark.parametrize(
+    "legacy, expected",
+    [(None, 0), ({"text": "old"}, 1), ([{"text": "a"}, {"text": "b"}], 2)],
+)
+def test_layout_saved_with_single_line_sections_still_loads(legacy, expected) -> None:
+    layout = LabelLayoutSchema.model_validate({"top": legacy})
+
+    assert len(layout.top) == expected

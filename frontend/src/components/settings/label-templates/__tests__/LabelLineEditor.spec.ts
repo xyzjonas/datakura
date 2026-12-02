@@ -10,15 +10,13 @@ const OPTIONS: CatalogFieldSchema[] = [
   { key: 'norm', label: 'Norma' },
 ]
 
-type Value = LayoutFieldSchema | null
-
-const mountEditor = (modelValue: Value, barcode = false) => {
+const mountEditor = (modelValue: LayoutFieldSchema, barcode = false) => {
   const wrapper = mount(LabelLineEditor, {
     props: {
       modelValue,
       options: OPTIONS,
       barcode,
-      'onUpdate:modelValue': (value: Value) => wrapper.setProps({ modelValue: value }),
+      'onUpdate:modelValue': (value: LayoutFieldSchema) => wrapper.setProps({ modelValue: value }),
     },
     global: {
       stubs: {
@@ -46,60 +44,12 @@ const mountEditor = (modelValue: Value, barcode = false) => {
   return wrapper
 }
 
-const value = (wrapper: ReturnType<typeof mountEditor>) => wrapper.props('modelValue') as Value
+const value = (wrapper: ReturnType<typeof mountEditor>) =>
+  wrapper.props('modelValue') as LayoutFieldSchema
 const has = (wrapper: ReturnType<typeof mountEditor>, test: string) =>
   wrapper.find(`[data-test="${test}"]`).exists()
 
 describe('LabelLineEditor', () => {
-  it('offers the picker for an empty line and no editor', () => {
-    const wrapper = mountEditor(null)
-
-    expect(has(wrapper, 'line')).toBe(false)
-    expect(has(wrapper, 'add-field')).toBe(true)
-    expect(wrapper.text()).toContain('Řádek se netiskne')
-  })
-
-  it('picks an attribute with its caption hidden', async () => {
-    const wrapper = mountEditor(null)
-
-    await wrapper.findAll('.option')[1]!.trigger('click')
-
-    expect(value(wrapper)).toEqual({ key: 'product_code', label: 'Kód', show_label: false })
-    expect(has(wrapper, 'line')).toBe(true)
-  })
-
-  it('picks a static text', async () => {
-    const wrapper = mountEditor(null)
-
-    await wrapper.find('[data-test="add-static"]').trigger('click')
-
-    expect(value(wrapper)).toEqual({ text: 'text', show_label: false })
-  })
-
-  it('starts a composite from the first two attributes, joined by a space', async () => {
-    const wrapper = mountEditor(null)
-
-    await wrapper.find('[data-test="add-composite"]').trigger('click')
-
-    expect(value(wrapper)).toMatchObject({
-      separator: ' ',
-      direction: 'row',
-      parts: [
-        { key: 'product_name', show_label: false },
-        { key: 'product_code', show_label: false },
-      ],
-    })
-  })
-
-  it('removes the line', async () => {
-    const wrapper = mountEditor({ key: 'norm', label: 'Norma' })
-
-    await wrapper.find('[data-test="remove"]').trigger('click')
-
-    expect(value(wrapper)).toBeNull()
-    expect(has(wrapper, 'add-field')).toBe(true)
-  })
-
   describe('text line', () => {
     it('has no barcode, no gray and no composite-direction toggle', () => {
       const wrapper = mountEditor({ key: 'norm', label: 'Norma' })
@@ -133,40 +83,11 @@ describe('LabelLineEditor', () => {
     it('treats an empty composite as a composite', () => {
       const wrapper = mountEditor({ show_label: false, parts: [] })
 
-      expect(has(wrapper, 'add-field')).toBe(true)
       expect(has(wrapper, 'separator')).toBe(true)
     })
   })
 
   describe('main (barcode) line', () => {
-    it('starts as a barcode with its value under it', async () => {
-      const wrapper = mountEditor(null, true)
-
-      await wrapper.findAll('.option')[1]!.trigger('click')
-
-      expect(value(wrapper)).toEqual({
-        key: 'product_code',
-        label: 'Kód',
-        show_label: false,
-        barcode: true,
-        barcode_text: true,
-      })
-    })
-
-    it('also makes a static text a barcode', async () => {
-      const wrapper = mountEditor(null, true)
-
-      await wrapper.find('[data-test="add-static"]').trigger('click')
-
-      expect(value(wrapper)).toMatchObject({ text: 'text', barcode: true, barcode_text: true })
-    })
-
-    it('has no composite option', () => {
-      const wrapper = mountEditor(null, true)
-
-      expect(has(wrapper, 'add-composite')).toBe(false)
-    })
-
     it('toggles the barcode and its plain value', async () => {
       const wrapper = mountEditor({ key: 'norm', barcode: true, barcode_text: true }, true)
 

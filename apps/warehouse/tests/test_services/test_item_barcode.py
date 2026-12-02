@@ -161,8 +161,8 @@ def test_issue_note_unpicked_item_barcode(product, with_batch, expected) -> None
 def test_label_is_printed_with_the_item_barcode(product) -> None:
     receipt, _ = _receipt_item(product, S, own="SER-1")
     layout, _ = label_template_service.get_layout(LabelTarget.GOODS_RECEIPT)
-    assert layout.middle is not None
-    layout.middle.key = "item_barcode"
+    assert layout.middle
+    layout.middle[0].key = "item_barcode"
 
     zpl = label_template_service.render_preview(
         LabelTarget.GOODS_RECEIPT, receipt.code, 1, layout

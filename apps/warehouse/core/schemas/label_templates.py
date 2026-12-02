@@ -1,7 +1,7 @@
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 
 from ninja import Schema
-from pydantic import Field, model_validator
+from pydantic import Field, field_validator, model_validator
 
 from apps.warehouse.core.schemas.base import Response
 from apps.warehouse.core.schemas.document_templates import (
@@ -12,6 +12,7 @@ from apps.warehouse.core.schemas.document_templates import (
 from apps.warehouse.models.label_template import LabelTarget
 
 Dpi = Literal[203, 300, 600]
+MAX_SECTION_LINES = 6
 
 
 class LabelPageSchema(Schema):
@@ -30,43 +31,56 @@ class LabelPageSchema(Schema):
     barcode_height_mm: Annotated[int, Field(ge=3, le=60)] = 12
 
 
-class LabelLayoutSchema(Schema):
-    """The three lines of a label, top to bottom; `None` leaves a line out.
+LabelLines = Annotated[list[LayoutFieldSchema], Field(max_length=MAX_SECTION_LINES)]
 
-    `top` and `bottom` are one line of text - an attribute, a static text or a composite
-    (parts chained in a row, no barcode). `middle` is the main line: an attribute or a
-    static text which may be printed as a Code 128 barcode (`barcode`), with its plain
+
+class LabelLayoutSchema(Schema):
+    """The three sections of a label, top to bottom, each a list of lines (may be empty).
+
+    A line of `top` / `bottom` is one line of text - an attribute, a static text or a
+    composite (parts chained in a row, no barcode). A line of `middle` is an attribute or
+    a static text which may be printed as a Code 128 barcode (`barcode`), with its plain
     value under it (`barcode_text`). `font_size` is in points, `bold` is double-struck.
+    Whether it all fits is not enforced - the preview / print only warns.
     """
 
     page: LabelPageSchema = Field(default_factory=LabelPageSchema)
-    top: LayoutFieldSchema | None = None
-    middle: LayoutFieldSchema | None = None
-    bottom: LayoutFieldSchema | None = None
+    top: LabelLines = Field(default_factory=list)
+    middle: LabelLines = Field(default_factory=list)
+    bottom: LabelLines = Field(default_factory=list)
+
+    @field_validator("top", "middle", "bottom", mode="before")
+    @classmethod
+    def _legacy_single_line(cls, value: Any) -> Any:
+        """Layouts saved when a section was a single line (or null) still load."""
+        if value is None:
+            return []
+        return [value] if isinstance(value, dict) else value
 
     @model_validator(mode="after")
     def _line_options(self) -> "LabelLayoutSchema":
-        for name, line in (("top", self.top), ("bottom", self.bottom)):
-            if line is not None and any(leaf.barcode for leaf in line.leaves):
-                raise ValueError(f"Only the middle line can be a barcode ('{name}')")
-        if self.middle is not None and self.middle.is_composite:
-            raise ValueError("The middle line is a single value, not a composite")
-        for line in (self.top, self.middle, self.bottom):
-            if line is not None and line.direction != "row":
+        for name, line in self.lines:
+            if name != "middle" and any(leaf.barcode for leaf in line.leaves):
+                raise ValueError(
+                    f"Only the middle section can have a barcode ('{name}')"
+                )
+            if name == "middle" and line.is_composite:
+                raise ValueError("A line of the middle section is a single value")
+            if line.direction != "row":
                 raise ValueError("A label line is a single row")
         return self
 
     @property
     def lines(self) -> list[tuple[str, LayoutFieldSchema]]:
-        """The lines that are set, top to bottom."""
+        """All the lines, top to bottom, with the name of their section."""
         return [
             (name, line)
-            for name, line in (
+            for name, section in (
                 ("top", self.top),
                 ("middle", self.middle),
                 ("bottom", self.bottom),
             )
-            if line is not None
+            for line in section
         ]
 
 

@@ -61,9 +61,9 @@ const layout = () => ({
     align: 'center',
     barcode_height_mm: 12,
   },
-  top: { key: 'product_name', show_label: false },
-  middle: { key: 'product_code', barcode: true },
-  bottom: null,
+  top: [{ key: 'product_name', show_label: false }],
+  middle: [{ key: 'product_code', barcode: true }],
+  bottom: [],
 })
 const template = (target = 'goods_receipt', isDefault = true) => ({
   target,
