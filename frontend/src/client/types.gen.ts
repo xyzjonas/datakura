@@ -7909,6 +7909,10 @@ export type DocumentCatalogSchema = {
    */
   summaries: Array<CatalogFieldSchema>
   /**
+   * Order Header Fields
+   */
+  order_header_fields?: Array<CatalogFieldSchema>
+  /**
    * Fonts
    */
   fonts: Array<CatalogFieldSchema>
@@ -7981,6 +7985,10 @@ export type HeaderBlockSchema = {
    */
   title?: string
   /**
+   * Title Multi
+   */
+  title_multi?: string
+  /**
    * Left
    */
   left?: Array<LayoutFieldSchema>
@@ -8010,6 +8018,7 @@ export type ItemsBlockSchema = {
    * Summaries
    */
   summaries?: Array<LayoutFieldSchema>
+  order_header?: OrderHeaderBlockSchema
 }
 
 /**
@@ -8113,6 +8122,21 @@ export type LayoutPartSchema = {
    * Muted
    */
   muted?: boolean
+}
+
+/**
+ * OrderHeaderBlockSchema
+ * Row printed before the items of each order (invoice only, ignored elsewhere).
+ */
+export type OrderHeaderBlockSchema = {
+  /**
+   * Enabled
+   */
+  enabled?: boolean
+  /**
+   * Fields
+   */
+  fields?: Array<LayoutFieldSchema>
 }
 
 /**
