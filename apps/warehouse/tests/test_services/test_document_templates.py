@@ -446,8 +446,6 @@ def test_long_unbroken_text_wraps_in_every_target(records, target) -> None:
     html = service.render_record_html(target, records[target])
 
     assert "overflow-wrap: anywhere;" in html
-    assert "word-break: break-word;" in html
-    assert ".party { flex: 1; min-width: 0;" in html
 
 
 @pytest.mark.parametrize("length", [1, 300, 5000])
@@ -1697,3 +1695,58 @@ def test_goods_receipt_prints_prices_with_tax(db) -> None:
     for item in data.items:
         assert item["unit_price_with_tax"] is not None
         assert item["total_price_with_tax"] is not None
+
+
+# --- real PDF layout: nothing may leave the printable area ------------------------
+
+LONG = "W" * 300
+
+
+def _overflow(html: str) -> list[tuple[str, float]]:
+    """(text, right edge) of every text box sticking out of the printable area."""
+    from weasyprint import HTML  # type: ignore
+
+    out: list[tuple[str, float]] = []
+    for page in HTML(string=html).render().pages:
+        box = page._page_box  # noqa: SLF001
+        limit = box.content_box_x() + box.width + 1
+
+        def walk(b) -> None:
+            if hasattr(b, "text") and b.position_x + b.width > limit:
+                out.append((b.text[:20], b.position_x + b.width))
+            for child in getattr(b, "children", None) or []:
+                walk(child)
+
+        walk(box)
+    return out
+
+
+@pytest.mark.parametrize("target", list(DocumentTarget))
+def test_long_unbroken_text_stays_inside_the_pdf_page(target) -> None:
+    customer = CustomerFactory(name=LONG, street=LONG, city=LONG, identification=LONG)
+    invoice = InvoiceFactory.it(customer=customer, currency="CZK", note=LONG)
+    order = OutboundOrderFactory.it(
+        customer=customer, currency="CZK", invoice=invoice, note=LONG
+    )
+    OutboundOrderItemFactory(order=order, total_price=100, unit_price=100)
+    InvoiceItemFactory.it(invoice=invoice)
+    calculation = OutboundCalculationFactory.it(customer=customer, currency="CZK")
+    OutboundCalculationItemFactory(calculation=calculation)
+    codes = {
+        DocumentTarget.GOODS_RECEIPT: InboundWarehouseOrderFactory.it(
+            order=InboundOrderFactory.it()
+        ).code,
+        DocumentTarget.ISSUE_NOTE: WarehouseOrderOutFactory.it(order=order).code,
+        DocumentTarget.OUTBOUND_ORDER: order.code,
+        DocumentTarget.DELIVERY_NOTE: order.code,
+        DocumentTarget.OUTBOUND_INVOICE: invoice.code,
+        DocumentTarget.OFFER: calculation.code,
+    }
+    layout, _ = service.get_layout(target)
+    layout.footer.enabled = True
+    layout.footer.text = LONG
+
+    html = service.render_record_html(target, codes[target], layout)
+
+    assert LONG in html
+    assert _overflow(html) == []

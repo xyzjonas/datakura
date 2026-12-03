@@ -17,9 +17,8 @@
             font-size: 11px;
             line-height: 1.45;
             background: #fff;
-            /* long unbroken text (names, notes, codes) wraps instead of overflowing; word-break is the WeasyPrint fallback */
+            /* long unbroken text (names, notes, codes) wraps instead of overflowing */
             overflow-wrap: anywhere;
-            word-break: break-word;
         }
         .page { display: flex; flex-direction: column; gap: 18px; }
         /* browser preview: one page high, the footer sticks to its bottom (the PDF measures instead, see pdf.py) */
@@ -43,9 +42,10 @@
         .barcode { display: block; margin: 0 auto; height: 3.6em; }
         td .barcode { height: 2.4em; }
         .parties { display: flex; }
-        .party { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; }
+        .party { flex: 1; min-width: 0; }  /* block, not a centering flex column: WeasyPrint lets such a child grow past the page */
         .party:not(:last-child) { padding-right: 20px; }
         .party + .party { padding-left: 20px; border-left: 1px solid #d7dee7; }
+        .party > div { width: fit-content; max-width: 100%; margin: 0 auto; }
         .party h2 { margin: 0 0 6px 0; font-size: 12px; text-transform: uppercase; color: #64748b; }
         .party p { margin: 2px 0; }
         .party-rows { text-align: left; }
