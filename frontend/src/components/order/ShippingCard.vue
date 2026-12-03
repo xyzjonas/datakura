@@ -4,7 +4,10 @@
       <span class="text-xs text-muted">DOPRAVA</span>
     </template>
 
-    <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
+    <div
+      class="grid grid-cols-1 gap-5"
+      :class="shipping.has_separate_contact ? 'md:grid-cols-[1fr_2fr_auto]' : 'md:grid-cols-3'"
+    >
       <div class="flex flex-col gap-1">
         <span class="flex items-center gap-2 text-lg font-bold text-primary">
           <q-icon name="sym_o_local_shipping" size="24px" />
@@ -30,7 +33,7 @@
         </div>
       </div>
 
-      <div class="flex flex-col gap-4">
+      <div class="flex flex-wrap gap-x-8 gap-y-4">
         <ShippingAddressView
           v-if="shipping.has_separate_contact"
           :address="contactAddress"
