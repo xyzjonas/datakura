@@ -3718,6 +3718,11 @@ export type ReorderItemSchema = {
 }
 
 /**
+ * OutboundInvoiceState
+ */
+export type OutboundInvoiceState = 'with_invoice' | 'without_invoice'
+
+/**
  * OutboundOrderItemPricingDetailsSchema
  */
 export type OutboundOrderItemPricingDetailsSchema = {
@@ -10813,6 +10818,15 @@ export type WarehouseApiRoutesOutboundOrdersGetOutboundOrdersData = {
      * Include All
      */
     include_all?: boolean
+    invoice_state?: OutboundInvoiceState | null
+    /**
+     * Shipped From
+     */
+    shipped_from?: string | null
+    /**
+     * Shipped To
+     */
+    shipped_to?: string | null
     /**
      * Ordering
      */
