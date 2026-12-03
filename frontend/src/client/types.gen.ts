@@ -3995,6 +3995,38 @@ export type OutboundOrderShippingSchema = {
    */
   phone?: string
   /**
+   * Has Separate Contact
+   */
+  has_separate_contact?: boolean
+  /**
+   * Contact Name
+   */
+  contact_name?: string
+  /**
+   * Contact State
+   */
+  contact_state?: string
+  /**
+   * Contact City
+   */
+  contact_city?: string
+  /**
+   * Contact Street
+   */
+  contact_street?: string
+  /**
+   * Contact Postal Code
+   */
+  contact_postal_code?: string
+  /**
+   * Contact Email
+   */
+  contact_email?: string
+  /**
+   * Contact Phone
+   */
+  contact_phone?: string
+  /**
    * Price
    */
   price?: number | null
@@ -4166,6 +4198,38 @@ export type OutboundOrderShippingUpsertSchema = {
    * Phone
    */
   phone?: string
+  /**
+   * Has Separate Contact
+   */
+  has_separate_contact?: boolean
+  /**
+   * Contact Name
+   */
+  contact_name?: string
+  /**
+   * Contact State
+   */
+  contact_state?: string
+  /**
+   * Contact City
+   */
+  contact_city?: string
+  /**
+   * Contact Street
+   */
+  contact_street?: string
+  /**
+   * Contact Postal Code
+   */
+  contact_postal_code?: string
+  /**
+   * Contact Email
+   */
+  contact_email?: string
+  /**
+   * Contact Phone
+   */
+  contact_phone?: string
   /**
    * Price
    */

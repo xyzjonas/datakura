@@ -59,7 +59,9 @@ class OutboundOrderShipping(BaseModel):
     "unknown" sentinel), and never deleted on its own.
 
     The address is a snapshot seeded from `OutboundOrder.contact` (overridable);
-    it is rewritten whenever the order's contact changes. The weight is not stored,
+    it is rewritten whenever the order's contact changes. With
+    `has_separate_contact` the address is the delivery one and the `contact_*` set
+    holds the contact instead (then the contact change rewrites that set). The weight is not stored,
     it is always derived from the order items.
     """
 
@@ -89,6 +91,19 @@ class OutboundOrderShipping(BaseModel):
     postal_code = models.CharField(max_length=20, blank=True, default="")
     email = models.CharField(max_length=254, blank=True, default="")
     phone = models.CharField(max_length=50, blank=True, default="")
+
+    # optional second set: contact / invoice / point of contact, used when the goods
+    # are delivered elsewhere than the contact is located (`has_separate_contact`)
+    has_separate_contact = models.BooleanField(default=False)
+    contact_name = models.CharField(max_length=255, blank=True, default="")
+    contact_state = models.CharField(
+        max_length=2, choices=STATE_CHOICES, blank=True, default="CZ"
+    )
+    contact_city = models.CharField(max_length=100, blank=True, default="")
+    contact_street = models.CharField(max_length=255, blank=True, default="")
+    contact_postal_code = models.CharField(max_length=20, blank=True, default="")
+    contact_email = models.CharField(max_length=254, blank=True, default="")
+    contact_phone = models.CharField(max_length=50, blank=True, default="")
 
     price = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
     price_with_vat = models.DecimalField(
