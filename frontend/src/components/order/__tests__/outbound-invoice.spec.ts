@@ -3,6 +3,7 @@ import {
   canGroupOutboundOrderForInvoice,
   createDefaultOutboundInvoiceForm,
   getOutboundInvoiceSelectionBlockReason,
+  getSelectableOutboundOrders,
 } from '@/components/order/outbound-invoice'
 import { describe, expect, it, vi } from 'vitest'
 
@@ -140,5 +141,37 @@ describe('outbound invoice helpers', () => {
         anchorOrder,
       ),
     ).toBe(true)
+  })
+})
+
+describe('getSelectableOutboundOrders', () => {
+  const notReady = (code: string) =>
+    buildOrder({ code, warehouse_orders: [{ ...buildOrder().warehouse_orders![0], state: 'open' }] })
+  const otherCustomer = (code: string) =>
+    buildOrder({ code, customer: { ...buildOrder().customer, code: 'CUS-002' } })
+
+  it.each([
+    ['empty list', [], []],
+    ['all ready', [buildOrder({ code: 'a' }), buildOrder({ code: 'b' })], ['a', 'b']],
+    ['skips not ready', [notReady('a'), buildOrder({ code: 'b' })], ['b']],
+    ['skips invoiced', [buildOrder({ code: 'a', invoice: { code: 'I' } as never }), buildOrder({ code: 'b' })], ['b']],
+    ['skips cancelled', [buildOrder({ code: 'a', state: 'cancelled' }), buildOrder({ code: 'b' })], ['b']],
+    ['skips no warehouse orders', [buildOrder({ code: 'a', warehouse_orders: [] }), buildOrder({ code: 'b' })], ['b']],
+    ['first ready defines customer', [buildOrder({ code: 'a' }), otherCustomer('b')], ['a']],
+    ['first ready defines currency', [buildOrder({ code: 'a', document_currency: 'EUR' }), buildOrder({ code: 'b' })], ['a']],
+    ['none ready', [notReady('a'), buildOrder({ code: 'b', state: 'cancelled' })], []],
+  ])('%s', (_name, orders, expected) => {
+    expect(getSelectableOutboundOrders(orders).selectable.map((o) => o.code)).toEqual(expected)
+  })
+
+  it('uses explicit anchor', () => {
+    const orders = [buildOrder({ code: 'a' }), otherCustomer('b')]
+    const result = getSelectableOutboundOrders(orders, orders[1])
+    expect(result.anchor?.code).toBe('b')
+    expect(result.selectable.map((o) => o.code)).toEqual(['b'])
+  })
+
+  it('has no anchor when nothing is ready', () => {
+    expect(getSelectableOutboundOrders([notReady('a')]).anchor).toBeUndefined()
   })
 })
