@@ -2,7 +2,7 @@
   <div class="flex-1">
     <q-table
       :rows="customers"
-      :columns="columns"
+      :columns="sortableColumns"
       :loading="loading"
       flat
       v-model:pagination="pagination"
@@ -85,6 +85,7 @@ import CustomerTypeIcon from '@/components/customer/CustomerTypeIcon.vue'
 import SearchInput from '@/components/SearchInput.vue'
 import { useApi } from '@/composables/use-api'
 import { useQueryCustomers } from '@/composables/query/use-customers-query'
+import { useTableSort } from '@/composables/use-table-sort'
 import { type QTableColumn, type QTableProps, useQuasar } from 'quasar'
 import { onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
@@ -99,6 +100,11 @@ const pagination = ref<NonNullable<QTableProps['pagination']>>({
   page: page.value,
   rowsNumber: pageSize.value,
 })
+
+const { ordering, onRequest, withSortable } = useTableSort(
+  { name: 'name', code: 'code' },
+  pagination,
+)
 
 const customers = ref<CustomerSchema[]>([])
 const customerGroups = ref<CustomerGroupSchema[]>([])
@@ -138,6 +144,7 @@ const fetchCustomers = async () => {
         page: page.value,
         page_size: pageSize.value,
         search_term: search.value,
+        ordering: ordering.value,
       },
     })
     if (res.error) {
@@ -217,6 +224,10 @@ const onPaginationChange = async (requestProp: { pagination: QTableProps['pagina
   if (!requestProp.pagination) {
     return
   }
+  if (onRequest(requestProp.pagination)) {
+    return
+  }
+
   pagination.value = requestProp.pagination
   if (shouldNotFetch()) {
     return
@@ -236,6 +247,8 @@ watch(currentRoute, () => {
 watch(search, () => {
   fetchCustomers()
 })
+
+watch(ordering, fetchCustomers)
 
 const columns: QTableColumn[] = [
   {
@@ -281,6 +294,8 @@ const columns: QTableColumn[] = [
   //   align: 'left',
   // },
 ]
+
+const sortableColumns = withSortable(columns)
 </script>
 
 <style lang="scss" scoped></style>
