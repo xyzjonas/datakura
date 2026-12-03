@@ -7,6 +7,7 @@ from ninja import Schema
 from pydantic import BaseModel, Field
 
 from apps.warehouse.models.document_template import DocumentTarget
+from apps.warehouse.models.label_template import LabelGate
 
 from .base import BaseResponse, Response
 from .base import BaseSchema
@@ -106,6 +107,12 @@ class SetDefaultPrinterResponse(BaseResponse):
 class PrintBarcodeRequestSchema(Schema):
     barcode: str
     text: str = ""
+    # a label at a gate of the order flow: the label (and printer) configured for the
+    # gate is printed over the item of the record (`barcode` / `text` are then unused)
+    gate: LabelGate | None = None
+    record_code: str | None = None
+    # id of the order item of the record
+    item_id: int | None = None
     options: PrintOptionsSchema | None = None
 
 

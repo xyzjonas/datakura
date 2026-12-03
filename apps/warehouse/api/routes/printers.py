@@ -89,6 +89,9 @@ def print_barcode(
             text=body.text,
             printer_code=printer_code,
             options=body.options,
+            gate=body.gate,
+            record_code=body.record_code,
+            item_id=body.item_id,
         )
     )
 

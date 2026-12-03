@@ -19,9 +19,17 @@ from apps.warehouse.core.services.label_templates import (
     default_layout,
     label_template_service as service,
 )
-from apps.warehouse.models.label_template import LabelTarget, LabelTemplate
+from apps.warehouse.models.label_template import (
+    LabelGate,
+    LabelTarget,
+    LabelTemplate,
+)
 from apps.warehouse.tests.factories.customer import CustomerFactory
-from apps.warehouse.tests.factories.label_template import LabelTemplateFactory
+from apps.warehouse.tests.factories.label_template import (
+    create_label,
+    create_printer,
+)
+from apps.warehouse.tests.factories.printer import DocumentPrinterFactory
 from apps.warehouse.tests.factories.order import (
     OutboundOrderFactory,
     OutboundOrderItemFactory,
@@ -159,62 +167,183 @@ def test_static_text_needs_no_catalog_entry() -> None:
 @pytest.mark.parametrize("target", list(LabelTarget))
 def test_nothing_saved_means_the_default(db, target) -> None:
     assert service.get_layout(target) == (default_layout(target), True)
-    assert all(t.is_default for t in service.list_targets())
+    assert service.list_templates() == []
+    assert [g.label_id for g in service.list_gates()] == [None, None]
 
 
-def test_save_get_and_reset(db) -> None:
-    target = LabelTarget.ISSUE_NOTE
-    layout = default_layout(target)
+def test_create_update_and_delete(db) -> None:
+    created = service.create_template(
+        "Velký štítek", LabelTarget.ISSUE_NOTE, gate=LabelGate.ISSUE_NOTE
+    )
+
+    assert created.layout == default_layout(LabelTarget.ISSUE_NOTE)
+    assert (created.name, created.gate, created.printer_code) == (
+        "Velký štítek",
+        LabelGate.ISSUE_NOTE,
+        None,
+    )
+    layout = default_layout(LabelTarget.ISSUE_NOTE)
     layout.page.width_mm = 76
     layout.bottom = []
+    printer = create_printer()
 
-    saved = service.save_template(target, layout)
+    updated = service.update_template(
+        created.id, "Expediční", LabelGate.ISSUE_NOTE, printer.code, layout
+    )
 
-    assert saved.is_default is False
-    assert saved.layout.page.width_mm == 76
-    assert saved.layout.bottom == []
-    assert service.get_layout(target) == (layout, False)
-    assert {t.target: t.is_default for t in service.list_targets()} == {
-        LabelTarget.GOODS_RECEIPT: True,
-        LabelTarget.ISSUE_NOTE: False,
-    }
+    assert (updated.name, updated.printer_code) == ("Expediční", printer.code)
+    assert service.get_layout(LabelTarget.ISSUE_NOTE) == (layout, False)
+    gates = {g.gate: g.label_name for g in service.list_gates()}
+    assert gates == {LabelGate.GOODS_RECEIPT: None, LabelGate.ISSUE_NOTE: "Expediční"}
 
-    assert service.reset_template(target).is_default is True
+    service.delete_template(created.id)
+
     assert not LabelTemplate.objects.exists()
+    assert service.get_layout(LabelTarget.ISSUE_NOTE)[1] is True
 
 
-def test_save_twice_updates_the_single_row(db) -> None:
-    target = LabelTarget.GOODS_RECEIPT
-    service.save_template(target, default_layout(target))
-    layout = default_layout(target)
-    layout.page.dpi = 300
-    service.save_template(target, layout)
+def test_any_number_of_labels_but_one_per_gate(db) -> None:
+    first = service.create_template(
+        "A", LabelTarget.GOODS_RECEIPT, gate=LabelGate.GOODS_RECEIPT
+    )
+    service.create_template("B", LabelTarget.GOODS_RECEIPT)
+    service.create_template("C", LabelTarget.GOODS_RECEIPT)
 
-    assert LabelTemplate.objects.filter(target=target).count() == 1
-    assert service.get_layout(target)[0].page.dpi == 300
+    # taking the gate takes it from the previous label
+    second = service.create_template(
+        "D", LabelTarget.GOODS_RECEIPT, gate=LabelGate.GOODS_RECEIPT
+    )
+
+    assert [t.name for t in service.list_templates()] == ["A", "B", "C", "D"]
+    assert service.get_template(first.id).gate is None
+    assert service.get_template(second.id).gate == LabelGate.GOODS_RECEIPT
+
+
+def test_moving_a_label_to_another_label_s_gate(db) -> None:
+    first = create_label(target=LabelTarget.GOODS_RECEIPT)
+    other = create_label(target=LabelTarget.GOODS_RECEIPT, gate=None)
+
+    service.update_template(
+        other.pk,
+        other.name,
+        LabelGate.GOODS_RECEIPT,
+        None,
+        default_layout("goods_receipt"),
+    )
+
+    first.refresh_from_db()
+    other.refresh_from_db()
+    assert (first.gate, other.gate) == (None, "goods_receipt")
+
+
+def test_unassigning_the_gate_keeps_the_label(db) -> None:
+    label = create_label()
+
+    service.update_template(
+        label.pk, label.name, None, None, default_layout(LabelTarget.GOODS_RECEIPT)
+    )
+
+    label.refresh_from_db()
+    assert label.gate is None
+    assert service.get_layout(LabelTarget.GOODS_RECEIPT)[1] is True
+
+
+@pytest.mark.parametrize("name", ["Taken", "taken", "  TAKEN "])
+def test_name_must_be_unique_ignoring_case(db, name) -> None:
+    create_label(name="Taken", gate=None)
+
+    with pytest.raises(InvalidLabelLayoutError, match="already exists"):
+        service.create_template(name, LabelTarget.GOODS_RECEIPT)
+
+    assert LabelTemplate.objects.count() == 1
+
+
+@pytest.mark.parametrize("name", ["", "   "])
+def test_name_is_required(db, name) -> None:
+    with pytest.raises(InvalidLabelLayoutError):
+        service.create_template(name, LabelTarget.GOODS_RECEIPT)
+
+
+def test_renaming_to_its_own_name_is_fine(db) -> None:
+    label = create_label(name="Mine")
+
+    service.update_template(
+        label.pk, "Mine", None, None, default_layout(LabelTarget.GOODS_RECEIPT)
+    )
+
+
+@pytest.mark.parametrize(
+    "target, gate",
+    [
+        (LabelTarget.GOODS_RECEIPT, LabelGate.ISSUE_NOTE),
+        (LabelTarget.ISSUE_NOTE, LabelGate.GOODS_RECEIPT),
+    ],
+)
+def test_label_must_fit_the_document_of_its_gate(db, target, gate) -> None:
+    with pytest.raises(InvalidLabelLayoutError, match="prints"):
+        service.create_template("X", target, gate=gate)
+
+    label = create_label(target=target, gate=None)
+    with pytest.raises(InvalidLabelLayoutError, match="prints"):
+        service.update_template(label.pk, "X", gate, None, default_layout(target))
+
+
+@pytest.mark.parametrize("printer_factory", [DocumentPrinterFactory])
+def test_only_a_label_printer_can_be_set(db, printer_factory) -> None:
+    printer = printer_factory()
+
+    with pytest.raises(InvalidLabelLayoutError, match="Zebra"):
+        service.create_template(
+            "X", LabelTarget.GOODS_RECEIPT, printer_code=printer.code
+        )
+
+
+def test_unknown_printer_is_not_found(db) -> None:
+    with pytest.raises(NotFoundException):
+        service.create_template("X", LabelTarget.GOODS_RECEIPT, printer_code="NOPE")
+
+
+def test_unknown_label_is_not_found(db) -> None:
+    with pytest.raises(NotFoundException):
+        service.get_template(999)
+    with pytest.raises(NotFoundException):
+        service.delete_template(999)
+
+
+def test_deleting_the_printer_keeps_the_label(db) -> None:
+    printer = create_printer()
+    label = create_label(printer=printer)
+
+    printer.delete()
+
+    label.refresh_from_db()
+    assert label.printer is None
 
 
 def test_save_rejects_an_invalid_layout_and_keeps_the_old_one(db) -> None:
     target = LabelTarget.GOODS_RECEIPT
-    LabelTemplateFactory(target=target)
+    label = create_label(target=target)
     layout = default_layout(target)
     layout.top = [LayoutFieldSchema(key="nope")]
 
     with pytest.raises(InvalidLabelLayoutError):
-        service.save_template(target, layout)
+        service.update_template(
+            label.pk, label.name, LabelGate(target.value), None, layout
+        )
 
     assert service.get_layout(target) == (default_layout(target), False)
 
 
-def test_templates_of_the_targets_are_independent(db) -> None:
-    LabelTemplateFactory(target=LabelTarget.GOODS_RECEIPT)
+def test_labels_of_the_gates_are_independent(db) -> None:
+    create_label(target=LabelTarget.GOODS_RECEIPT)
 
     assert service.get_layout(LabelTarget.ISSUE_NOTE)[1] is True
 
 
 @pytest.mark.parametrize("target", list(LabelTarget))
 def test_catalog_offers_item_and_document_attributes(db, target) -> None:
-    keys = {f.key for f in service.get_template(target).catalog.fields}
+    label = create_label(target=target)
+    keys = {f.key for f in service.get_template(label.pk).catalog.fields}
 
     assert keys >= {"product_code", "product_name", "norm", "amount", "unit"}
     assert keys >= {"origin_country", "batch", "code", "printed_at"}
@@ -291,7 +420,7 @@ def test_saved_layout_is_what_gets_rendered(receipt) -> None:
     code, _ = receipt
     layout = default_layout(LabelTarget.GOODS_RECEIPT)
     layout.top = [LayoutFieldSchema(text="Interní sklad")]
-    service.save_template(LabelTarget.GOODS_RECEIPT, layout)
+    create_label(layout=layout.model_dump(mode="json"))
 
     zpl = service.render_zpl(LabelTarget.GOODS_RECEIPT, code, 1)
 

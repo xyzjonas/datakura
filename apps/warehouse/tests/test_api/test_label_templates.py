@@ -53,9 +53,12 @@ def _layout(target: str = "goods_receipt") -> dict:
 
 ENDPOINTS = [
     ("get", ""),
-    ("get", "/goods_receipt"),
-    ("put", "/goods_receipt"),
-    ("delete", "/goods_receipt"),
+    ("post", ""),
+    ("get", "/targets"),
+    ("get", "/gates"),
+    ("get", "/1"),
+    ("put", "/1"),
+    ("delete", "/1"),
     ("get", "/goods_receipt/records"),
     ("get", "/goods_receipt/records/X/items"),
     ("post", "/goods_receipt/preview"),
@@ -76,24 +79,55 @@ def test_regular_user_is_forbidden(db, method, path) -> None:
     assert _send(client, method, f"{URL}{path}").status_code == 403
 
 
-# --- targets / get / save / reset --------------------------------------------
+# --- targets / gates / create / get / save / delete --------------------------
 
 
-def test_list_targets(admin_client) -> None:
-    data = admin_client.get(URL).json()["data"]
+def _create(client, **body):
+    body = {"name": "Label", "target": "goods_receipt", **body}
+    return _send(client, "post", URL, body)
 
-    assert [t["target"] for t in data] == TARGETS
-    assert [t["label"] for t in data] == ["Příjemka", "Výdejka"]
-    assert all(t["is_default"] for t in data)
+
+def _save(client, label_id: int, layout: dict, **body):
+    body = {"name": "Label", "layout": layout, **body}
+    return _send(client, "put", f"{URL}/{label_id}", body)
+
+
+@pytest.fixture
+def label_id(admin_client) -> int:
+    return _create(admin_client, gate="goods_receipt").json()["data"]["id"]
+
+
+def test_list_targets_and_gates(admin_client) -> None:
+    targets = admin_client.get(f"{URL}/targets").json()["data"]
+    gates = admin_client.get(f"{URL}/gates").json()["data"]
+
+    assert [t["target"] for t in targets] == TARGETS
+    assert [t["label"] for t in targets] == ["Příjemka", "Výdejka"]
+    assert [(g["gate"], g["target"], g["label_id"]) for g in gates] == [
+        ("goods_receipt", "goods_receipt", None),
+        ("issue_note", "issue_note", None),
+    ]
+
+
+def test_gates_show_their_label(admin_client, label_id) -> None:
+    gates = {g["gate"]: g for g in admin_client.get(f"{URL}/gates").json()["data"]}
+
+    assert gates["goods_receipt"]["label_id"] == label_id
+    assert gates["goods_receipt"]["label_name"] == "Label"
+    assert gates["issue_note"]["label_id"] is None
+
+
+def test_no_labels_at_first(admin_client) -> None:
+    assert admin_client.get(URL).json()["data"] == []
 
 
 @pytest.mark.parametrize("target", TARGETS)
-def test_get_returns_default_layout_and_catalog(admin_client, target) -> None:
-    response = admin_client.get(f"{URL}/{target}")
+def test_create_returns_default_layout_and_catalog(admin_client, target) -> None:
+    response = _create(admin_client, target=target)
 
-    assert response.status_code == 200
+    assert response.status_code == 200, response.json()
     data = response.json()["data"]
-    assert data["is_default"] is True
+    assert (data["name"], data["target"], data["gate"]) == ("Label", target, None)
     assert data["layout"] == _layout(target)
     offered = {f["key"] for f in data["catalog"]["fields"]}
     assert {"product_code", "product_name", "norm", "origin_country"} <= offered
@@ -104,30 +138,119 @@ def test_get_returns_default_layout_and_catalog(admin_client, target) -> None:
     assert used <= offered
 
 
-def test_get_unknown_target_is_a_validation_error(admin_client) -> None:
-    assert admin_client.get(f"{URL}/offer").status_code == 422
+@pytest.mark.parametrize(
+    "body, status",
+    [
+        ({"name": ""}, 422),
+        ({"name": "x" * 101}, 422),
+        ({"name": "   "}, 422),
+        ({"target": "offer"}, 422),
+        ({"gate": "nowhere"}, 422),
+        ({"target": "issue_note", "gate": "goods_receipt"}, 422),  # not its document
+        ({"printer_code": "NOPE"}, 404),
+    ],
+)
+def test_create_input_errors(admin_client, body, status) -> None:
+    assert _create(admin_client, **body).status_code == status
+    assert not LabelTemplate.objects.exists()
 
 
-def test_save_get_and_reset(admin_client) -> None:
+def test_create_with_a_document_printer_is_rejected(admin_client) -> None:
+    printer = DocumentPrinterFactory()
+
+    assert _create(admin_client, printer_code=printer.code).status_code == 422
+
+
+def test_create_with_a_layout(admin_client) -> None:
+    layout = _layout()
+    layout["page"]["width_mm"] = 76
+
+    data = _create(admin_client, layout=layout).json()["data"]
+
+    assert data["layout"]["page"]["width_mm"] == 76
+
+
+def test_duplicate_name_is_rejected(admin_client) -> None:
+    assert _create(admin_client, name="Same").status_code == 200
+
+    assert _create(admin_client, name="same").status_code == 422
+    assert LabelTemplate.objects.count() == 1
+
+
+def test_list_and_get(admin_client, label_id) -> None:
+    _create(admin_client, name="Another")
+
+    listed = admin_client.get(URL).json()["data"]
+    loaded = admin_client.get(f"{URL}/{label_id}").json()["data"]
+
+    assert [(x["name"], x["gate"]) for x in listed] == [
+        ("Another", None),
+        ("Label", "goods_receipt"),
+    ]
+    assert listed[1]["gate_label"] == "Příjemka - interní štítek"
+    assert listed[1]["target_label"] == "Příjemka"
+    assert loaded["id"] == label_id
+    assert loaded["layout"] == _layout()
+
+
+def test_get_unknown_label_is_404(admin_client) -> None:
+    assert admin_client.get(f"{URL}/999").status_code == 404
+
+
+def test_save_get_and_delete(admin_client, label_id) -> None:
     layout = _layout()
     layout["page"]["width_mm"] = 76
     layout["bottom"] = []
+    printer = PrinterFactory()
 
-    saved = _send(admin_client, "put", f"{URL}/goods_receipt", {"layout": layout})
+    saved = _save(
+        admin_client,
+        label_id,
+        layout,
+        name="Renamed",
+        gate="goods_receipt",
+        printer_code=printer.code,
+    )
 
-    assert saved.status_code == 200
-    assert saved.json()["data"]["is_default"] is False
-    loaded = admin_client.get(f"{URL}/goods_receipt").json()["data"]
+    assert saved.status_code == 200, saved.json()
+    assert saved.json()["data"]["printer_code"] == printer.code
+    loaded = admin_client.get(f"{URL}/{label_id}").json()["data"]
+    assert loaded["name"] == "Renamed"
     assert loaded["layout"]["page"]["width_mm"] == 76
     assert loaded["layout"]["bottom"] == []
-    # the other label is untouched
-    assert admin_client.get(f"{URL}/issue_note").json()["data"]["is_default"] is True
 
-    reset = admin_client.delete(f"{URL}/goods_receipt")
+    deleted = admin_client.delete(f"{URL}/{label_id}")
 
-    assert reset.json()["data"]["is_default"] is True
-    assert reset.json()["data"]["layout"] == _layout()
+    assert deleted.status_code == 200
     assert not LabelTemplate.objects.exists()
+    assert admin_client.delete(f"{URL}/{label_id}").status_code == 404
+
+
+def test_save_can_unassign_the_gate_and_the_printer(admin_client, label_id) -> None:
+    saved = _save(admin_client, label_id, _layout(), gate=None, printer_code=None)
+
+    assert saved.json()["data"]["gate"] is None
+    assert saved.json()["data"]["printer_code"] is None
+
+
+def test_choosing_a_gate_takes_it_from_the_other_label(admin_client, label_id) -> None:
+    other = _create(admin_client, name="Other").json()["data"]["id"]
+
+    _save(admin_client, other, _layout(), name="Other", gate="goods_receipt")
+
+    assert LabelTemplate.objects.get(pk=other).gate == "goods_receipt"
+    assert LabelTemplate.objects.get(pk=label_id).gate is None
+
+
+def test_save_to_a_gate_of_another_document_is_rejected(admin_client, label_id) -> None:
+    saved = _save(admin_client, label_id, _layout(), gate="issue_note")
+
+    assert saved.status_code == 422
+    assert LabelTemplate.objects.get(pk=label_id).gate == "goods_receipt"
+
+
+def test_save_unknown_label_is_404(admin_client) -> None:
+    assert _save(admin_client, 999, _layout()).status_code == 404
 
 
 @pytest.mark.parametrize(
@@ -147,20 +270,20 @@ def test_save_get_and_reset(admin_client) -> None:
         ),  # neither key nor text
     ],
 )
-def test_save_rejects_invalid_layouts(admin_client, mutate, status) -> None:
+def test_save_rejects_invalid_layouts(admin_client, label_id, mutate, status) -> None:
     layout = _layout()
     mutate(layout)
 
-    response = _send(admin_client, "put", f"{URL}/goods_receipt", {"layout": layout})
+    response = _save(admin_client, label_id, layout)
 
     assert response.status_code == status
-    assert not LabelTemplate.objects.exists()
+    assert LabelTemplate.objects.get(pk=label_id).layout == _layout()
 
 
-def test_save_accepts_a_label_without_lines(admin_client) -> None:
+def test_save_accepts_a_label_without_lines(admin_client, label_id) -> None:
     layout = {"page": _layout()["page"], "top": [], "middle": [], "bottom": []}
 
-    response = _send(admin_client, "put", f"{URL}/goods_receipt", {"layout": layout})
+    response = _save(admin_client, label_id, layout)
 
     assert response.status_code == 200
 
@@ -396,12 +519,14 @@ def test_test_print_connection_error_is_a_bad_gateway(
     assert response.status_code == 502
 
 
-def test_save_and_preview_several_lines_per_section(admin_client, receipt_code) -> None:
+def test_save_and_preview_several_lines_per_section(
+    admin_client, label_id, receipt_code
+) -> None:
     layout = _layout()
     layout["top"] = [{"text": "One", "show_label": False}, {"text": "Two"}]
     layout["bottom"] = [{"text": "Three"}]
 
-    saved = _send(admin_client, "put", f"{URL}/goods_receipt", {"layout": layout})
+    saved = _save(admin_client, label_id, layout, gate="goods_receipt")
     preview = _send(
         admin_client,
         "post",
@@ -415,12 +540,12 @@ def test_save_and_preview_several_lines_per_section(admin_client, receipt_code) 
     assert zpl.index("One") < zpl.index("Two") < zpl.index("Three")
 
 
-def test_legacy_single_line_layout_is_accepted(admin_client) -> None:
+def test_legacy_single_line_layout_is_accepted(admin_client, label_id) -> None:
     layout = _layout()
     layout["top"] = {"text": "Old style"}
     layout["bottom"] = None
 
-    response = _send(admin_client, "put", f"{URL}/goods_receipt", {"layout": layout})
+    response = _save(admin_client, label_id, layout)
 
     assert response.status_code == 200, response.json()
     saved = response.json()["data"]["layout"]
@@ -437,18 +562,19 @@ def test_legacy_single_line_layout_is_accepted(admin_client) -> None:
     ],
     ids=["too many", "barcode outside the middle", "composite in the middle"],
 )
-def test_save_rejects_bad_lines_among_several(admin_client, mutate) -> None:
+def test_save_rejects_bad_lines_among_several(admin_client, label_id, mutate) -> None:
     layout = _layout()
     mutate(layout)
 
-    response = _send(admin_client, "put", f"{URL}/goods_receipt", {"layout": layout})
+    response = _save(admin_client, label_id, layout)
 
     assert response.status_code == 422
 
 
 @pytest.mark.parametrize("target", TARGETS)
 def test_label_catalog_offers_the_base_unit_amount(admin_client, target) -> None:
-    res = _send(admin_client, "get", f"{URL}/{target}")
+    created = _create(admin_client, target=target).json()["data"]
+    res = _send(admin_client, "get", f"{URL}/{created['id']}")
 
     offered = {f["key"] for f in res.json()["data"]["catalog"]["fields"]}
     assert {"base_amount", "base_unit"} <= offered
