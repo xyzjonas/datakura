@@ -1,6 +1,6 @@
 <template>
   <q-dialog v-model="showDialog" position="bottom">
-    <q-card class="w-full" :class="{ '!max-w-[min(95vw,1200px)]': form.has_separate_contact }">
+    <q-card class="w-full">
       <div class="p-4">
         <div class="w-full flex items-center mb-4 gap-2">
           <span class="text-2xl uppercase">{{ title }}</span>
@@ -63,8 +63,8 @@
             @update:model-value="onToggleSeparate"
           />
 
-          <div class="flex flex-wrap gap-6">
-            <div class="flex flex-col gap-3 flex-1 min-w-[20rem]">
+          <div class="flex flex-wrap flex-col gap-6">
+            <div class="flex flex-col gap-3 flex-1">
               <div class="flex items-center justify-between">
                 <span class="text-xs text-muted uppercase">
                   {{ form.has_separate_contact ? 'Kontaktní údaje' : 'Adresa' }}
@@ -81,16 +81,22 @@
                   @click="loadFromContact"
                 />
               </div>
-              <ShippingAddressFields v-model="primaryAddress" data-testid="shipping-primary-fields" />
+              <ShippingAddressFields
+                v-model="primaryAddress"
+                data-testid="shipping-primary-fields"
+              />
             </div>
 
             <div
               v-if="form.has_separate_contact"
-              class="flex flex-col gap-3 flex-1 min-w-[20rem]"
+              class="flex flex-col gap-3 flex-1"
               data-testid="shipping-delivery-section"
             >
               <span class="text-xs text-muted uppercase leading-[2rem]">Doručovací adresa</span>
-              <ShippingAddressFields v-model="form.address" data-testid="shipping-delivery-fields" />
+              <ShippingAddressFields
+                v-model="form.address"
+                data-testid="shipping-delivery-fields"
+              />
             </div>
           </div>
 
@@ -181,8 +187,18 @@ const primaryAddress = computed<ShippingAddress>({
 /** the single address becomes the contact, a fresh empty delivery address appears (and back) */
 const onToggleSeparate = (on: boolean) => {
   form.value = on
-    ? { ...form.value, has_separate_contact: true, contact: form.value.address, address: emptyAddress() }
-    : { ...form.value, has_separate_contact: false, address: form.value.contact, contact: emptyAddress() }
+    ? {
+        ...form.value,
+        has_separate_contact: true,
+        contact: form.value.address,
+        address: emptyAddress(),
+      }
+    : {
+        ...form.value,
+        has_separate_contact: false,
+        address: form.value.contact,
+        contact: emptyAddress(),
+      }
 }
 
 const onSubmit = () => {
