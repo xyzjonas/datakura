@@ -335,6 +335,26 @@ def test_pdf_of_the_draft(admin_client, invoice_code) -> None:
     assert invoice_code in response["Content-Disposition"]
 
 
+def test_invoice_codes_are_a_header_field_and_rendered(admin_client) -> None:
+    invoice = InvoiceFactory.it(currency="CZK", codes="SO001, SO002")
+    template = admin_client.get(f"{URL}/outbound_invoice").json()["data"]
+    assert {"key": "codes", "label": "Kódy"}.items() <= next(
+        f for f in template["catalog"]["header_fields"] if f["key"] == "codes"
+    ).items()
+    layout = _layout("outbound_invoice")
+    layout["header"]["left"].append({"key": "codes", "label": "Kódy"})
+
+    response = _send(
+        admin_client,
+        "post",
+        f"{URL}/outbound_invoice/preview",
+        {"record_code": invoice.code, "layout": layout},
+    )
+
+    assert response.status_code == 200
+    assert "SO001, SO002" in response.json()["data"]
+
+
 def test_invoice_pdf_endpoint_uses_the_saved_layout(admin_client, invoice_code) -> None:
     layout = _layout("outbound_invoice")
     layout["header"]["title"] = "Saved invoice"

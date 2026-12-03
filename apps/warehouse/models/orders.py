@@ -162,6 +162,8 @@ class Invoice(BaseModel):
     paid_date = models.DateField(null=True, blank=True)
     currency = models.CharField(max_length=3, choices=CURRENCY_CHOICES, default="CZK")
     note = models.TextField(null=True, blank=True)
+    # free-text list of the invoiced order codes, printed on the invoice
+    codes = models.TextField(null=True, blank=True)
     document = models.FileField(
         upload_to=invoice_document_upload_to,
         null=True,

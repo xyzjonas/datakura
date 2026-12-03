@@ -201,6 +201,7 @@ class InvoiceFactory(DjangoModelFactory):
     paid_date = None
     currency = CURRENCY_CHOICES[0][0]
     note = factory.Faker("text", max_nb_chars=200)
+    codes = None
 
 
 class InvoiceItemFactory(DjangoModelFactory):
