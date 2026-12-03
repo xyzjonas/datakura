@@ -126,3 +126,6 @@ import-customers-json FILE:
 
 backfill-norms:
     uv run manage.py backfill_norms
+
+run-agent:
+    ./scripts/agent-loop.sh
