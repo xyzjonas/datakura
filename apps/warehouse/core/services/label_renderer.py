@@ -14,6 +14,7 @@ from dataclasses import dataclass, field
 from typing import Literal
 
 from django.utils.html import escape
+from PIL import Image
 
 from apps.warehouse.core.services import barcode_svg
 
@@ -52,8 +53,9 @@ class TextLine:
     text: str
     pt: float
     bold: bool = False
-    kind: Literal["text", "barcode"] = "text"
+    kind: Literal["text", "barcode", "logo"] = "text"
     barcode_text: bool = False  # barcode only: the plain value under it
+    image: Image.Image | None = field(default=None, compare=False)  # logo only
 
 
 @dataclass(frozen=True)
@@ -99,10 +101,46 @@ class DrawBarcode:
 
 
 @dataclass
+class DrawImage:
+    """A 1-bit bitmap: `data` is `height` rows of `bytes_per_row` bytes, 1 = black."""
+
+    x: int
+    y: int
+    width: int
+    height: int
+    data: bytes
+
+    @property
+    def bytes_per_row(self) -> int:
+        return (self.width + 7) // 8
+
+    def black_runs(self) -> list[tuple[int, int, int]]:
+        """(x, y, length) of every horizontal run of black dots."""
+        runs = []
+        stride = self.bytes_per_row
+        for row in range(self.height):
+            chunk = self.data[row * stride : (row + 1) * stride]
+            start = None
+            for col in range(self.width):
+                black = chunk[col // 8] >> (7 - col % 8) & 1
+                if black and start is None:
+                    start = col
+                elif not black and start is not None:
+                    runs.append((start, row, col - start))
+                    start = None
+            if start is not None:
+                runs.append((start, row, self.width - start))
+        return runs
+
+
+Item = DrawText | DrawBarcode | DrawImage
+
+
+@dataclass
 class Label:
     width: int
     height: int
-    items: list[DrawText | DrawBarcode] = field(default_factory=list)
+    items: list[Item] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
 
 
@@ -173,7 +211,7 @@ def _text_item(spec: Page, line: TextLine, warnings: list[str]) -> DrawText:
 
 def _barcode_items(
     spec: Page, line: TextLine, warnings: list[str]
-) -> list[DrawText | DrawBarcode] | None:
+) -> list[Item] | None:
     """Barcode (+ its value); None when it cannot be printed as one."""
     data = sanitize(line.text)
     if not barcode_encodable(data):
@@ -188,7 +226,7 @@ def _barcode_items(
         warnings.append(f"Čárový kód se nevejde na štítek, tiskne se jako text: {data}")
         return None
     height = mm_to_dots(spec.barcode_height_mm, spec.dpi)
-    items: list[DrawText | DrawBarcode] = [
+    items: list[Item] = [
         DrawBarcode(_aligned_x(spec, modules * module), 0, module, height, data)
     ]
     if line.barcode_text:
@@ -200,7 +238,38 @@ def _barcode_items(
     return items
 
 
-def _extent(items: list[DrawText | DrawBarcode]) -> int:
+LOGO_THRESHOLD = 128  # darker than this prints black (transparency counts as white)
+
+
+def logo_bitmap(image: Image.Image, width: int, height: int) -> bytes:
+    """The image flattened onto white, scaled and thresholded to packed 1-bit rows."""
+    rgba = image.convert("RGBA")
+    flat = Image.new("RGBA", rgba.size, (255, 255, 255, 255))
+    flat.alpha_composite(rgba)
+    gray = flat.convert("L").resize((width, height), Image.Resampling.LANCZOS)
+    black = gray.point(lambda p: 255 if p < LOGO_THRESHOLD else 0).convert("1")
+    return black.tobytes()  # rows padded to whole bytes, 1 = black
+
+
+def _logo_items(spec: Page, line: TextLine, warnings: list[str]) -> list[Item] | None:
+    """The logo as a bitmap `font size` tall (shrunk to the printable area); None without one."""
+    image = line.image
+    if image is None or not image.width or not image.height:
+        warnings.append("Logo není nahráno, na štítku se netiskne.")
+        return None
+    area_w = spec.width - 2 * spec.margin
+    area_h = spec.height - 2 * spec.margin
+    height = pt_to_dots(line.pt, spec.dpi)
+    width = max(1, round(height * image.width / image.height))
+    if height > area_h or width > area_w:
+        scale = min(area_h / height, area_w / width)
+        height, width = max(1, int(height * scale)), max(1, int(width * scale))
+        warnings.append("Logo bylo zmenšeno, aby se vešlo na štítek.")
+    data = logo_bitmap(image, width, height)
+    return [DrawImage(_aligned_x(spec, width), 0, width, height, data)]
+
+
+def _extent(items: list[Item]) -> int:
     return max(i.y + i.height for i in items)
 
 
@@ -208,13 +277,17 @@ def layout(page: Page, lines: list[TextLine]) -> Label:
     """Stacks the lines top to bottom: the first at the top margin, the last at the bottom
     one, the free space shared evenly between them (a single line sits in the middle)."""
     label = Label(page.width, page.height)
-    blocks: list[list[DrawText | DrawBarcode]] = []
+    blocks: list[list[Item]] = []
     for line in lines:
-        items = (
-            _barcode_items(page, line, label.warnings)
-            if line.kind == "barcode"
-            else None
-        )
+        items: list[Item] | None = None
+        if line.kind == "logo":
+            items = _logo_items(page, line, label.warnings)
+            if items is None:
+                continue
+            blocks.append(items)
+            continue
+        if line.kind == "barcode":
+            items = _barcode_items(page, line, label.warnings)
         if items is None:
             items = [_text_item(page, line, label.warnings)]
         blocks.append(items)
@@ -256,7 +329,13 @@ def _zpl_text(item: DrawText, x: int) -> str:
 def to_zpl(label: Label) -> str:
     commands = ["^XA", "^CI28", f"^PW{label.width}", f"^LL{label.height}", "^LH0,0"]
     for item in label.items:
-        if isinstance(item, DrawBarcode):
+        if isinstance(item, DrawImage):
+            total = len(item.data)
+            commands.append(
+                f"^FO{item.x},{item.y}^GFA,{total},{total},{item.bytes_per_row},"
+                f"{item.data.hex().upper()}^FS"
+            )
+        elif isinstance(item, DrawBarcode):
             # ">:" = start in subset B, so the bars match the preview byte for byte
             commands.append(f"^BY{item.module},3,{item.height}")
             commands.append(
@@ -293,7 +372,13 @@ def to_svg(label: Label) -> str:
     """The label as an SVG, 1 unit = 1 printer dot."""
     parts: list[str] = []
     for item in label.items:
-        if isinstance(item, DrawBarcode):
+        if isinstance(item, DrawImage):
+            path = "".join(
+                f"M{item.x + x} {item.y + y}h{length}v1h-{length}z"
+                for x, y, length in item.black_runs()
+            )
+            parts.append(f'<path d="{path}"/>')
+        elif isinstance(item, DrawBarcode):
             bars, _ = barcode_svg.bars(item.data)
             rects = "".join(
                 f'<rect x="{item.x + offset * item.module}" y="{item.y}" '

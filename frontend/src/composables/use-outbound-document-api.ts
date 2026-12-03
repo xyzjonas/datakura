@@ -41,6 +41,12 @@ export type OutboundDocumentListQuery = {
   customer_code?: string | null
   stock_product_code?: string | null
   include_all?: boolean
+  invoice_state?: 'with_invoice' | 'without_invoice' | null
+  /** inclusive `YYYY-MM-DD` */
+  shipped_from?: string | null
+  shipped_to?: string | null
+  /** orders only - calculations have no server-side sorting */
+  ordering?: string
 }
 
 const KIND_KEY: InjectionKey<OutboundDocumentKind> = Symbol('outbound-document-kind')
@@ -66,16 +72,25 @@ export const useOutboundDocumentApi = (kind?: MaybeRefOrGetter<OutboundDocumentK
   const isCalculation = () => (toValue(kind) ?? injectedKind) === 'calculation'
 
   const list = (query: OutboundDocumentListQuery) => {
+    const { ordering, ...rest } = query
     const cleaned = {
-      ...query,
+      ...rest,
       search_term: query.search_term || undefined,
       customer_code: query.customer_code || undefined,
       stock_product_code: query.stock_product_code || undefined,
       include_all: query.include_all || undefined,
+      invoice_state: query.invoice_state || undefined,
+      shipped_from: query.shipped_from || undefined,
+      shipped_to: query.shipped_to || undefined,
     }
-    return isCalculation()
-      ? warehouseApiRoutesOutboundCalculationsGetOutboundCalculations({ query: cleaned })
-      : warehouseApiRoutesOutboundOrdersGetOutboundOrders({ query: cleaned })
+    if (isCalculation()) {
+      return warehouseApiRoutesOutboundCalculationsGetOutboundCalculations({
+        query: cleaned,
+      })
+    }
+    return warehouseApiRoutesOutboundOrdersGetOutboundOrders({
+      query: { ...cleaned, ordering: ordering || undefined },
+    })
   }
 
   const get = (code: string) =>

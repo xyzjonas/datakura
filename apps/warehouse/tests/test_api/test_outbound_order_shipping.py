@@ -320,3 +320,120 @@ def test_clearing_the_type_falls_back_to_the_sentinel(db) -> None:
 
     shipping.refresh_from_db()
     assert shipping.shipping_type_id == UNKNOWN_SHIPPING_TYPE_ID
+
+
+_CONTACT_PAYLOAD = {
+    "has_separate_contact": True,
+    "contact_name": "  Office Worker ",
+    "contact_state": "SK",
+    "contact_city": "Brno",
+    "contact_street": "Office 1",
+    "contact_postal_code": "60200",
+    "contact_email": "office@example.cz",
+    "contact_phone": "+420 111 222 333",
+}
+
+
+def test_legacy_shipping_has_no_separate_contact(db) -> None:
+    client = TestClient(routes)
+    order = OutboundOrderFactory.it()
+
+    data = client.get(f"/{order.code}").json()["data"]["shipping"]
+
+    assert data["has_separate_contact"] is False
+    assert data["contact_name"] == ""
+    assert data["contact_city"] == ""
+
+
+def test_upsert_persists_the_separate_contact_set(db) -> None:
+    client = TestClient(routes)
+    order = OutboundOrderFactory.it()
+
+    res = client.put(
+        f"/{order.code}/shipping",
+        json=_payload(ShippingTypeFactory.it(), **_CONTACT_PAYLOAD),
+    )
+
+    data = res.json()["data"]["shipping"]
+    assert data["has_separate_contact"] is True
+    assert data["contact_name"] == "Office Worker"
+    assert data["contact_state"] == "SK"
+    assert data["contact_city"] == "Brno"
+    assert data["contact_email"] == "office@example.cz"
+    # the shipping set is independent
+    assert data["city"] == "LITOVEL"
+    assert OutboundOrderShipping.objects.get().contact_phone == "+420 111 222 333"
+
+
+def test_toggling_off_clears_the_contact_set(db) -> None:
+    client = TestClient(routes)
+    order = OutboundOrderFactory.it()
+    ppl = ShippingTypeFactory.it()
+    client.put(f"/{order.code}/shipping", json=_payload(ppl, **_CONTACT_PAYLOAD))
+
+    # stale contact values are sent, but the toggle is off
+    res = client.put(
+        f"/{order.code}/shipping",
+        json=_payload(ppl, **{**_CONTACT_PAYLOAD, "has_separate_contact": False}),
+    )
+
+    data = res.json()["data"]["shipping"]
+    assert data["has_separate_contact"] is False
+    assert data["contact_name"] == ""
+    assert data["contact_city"] == ""
+    assert data["contact_state"] == "CZ"
+    assert data["city"] == "LITOVEL"
+
+
+def test_toggle_on_with_empty_contact_set_is_allowed(db) -> None:
+    client = TestClient(routes)
+    order = OutboundOrderFactory.it()
+
+    res = client.put(
+        f"/{order.code}/shipping",
+        json=_payload(ShippingTypeFactory.it(), has_separate_contact=True),
+    )
+
+    assert res.status_code == 200
+    assert res.json()["data"]["shipping"]["has_separate_contact"] is True
+
+
+def test_invalid_contact_state_is_rejected(db) -> None:
+    client = TestClient(routes)
+    order = OutboundOrderFactory.it()
+
+    res = client.put(
+        f"/{order.code}/shipping",
+        json=_payload(ShippingTypeFactory.it(), contact_state="CZE"),
+    )
+
+    assert res.status_code == 422
+
+
+@pytest.mark.parametrize("separate", [False, True])
+def test_contact_change_rewrites_only_the_relevant_set(db, separate: bool) -> None:
+    client = TestClient(routes)
+    order = OutboundOrderFactory.it()
+    first, second = (ContactPersonFactory.it(customer=order.customer) for _ in range(2))
+    client.put(f"/{order.code}", json=_order_update_payload(order, contact_id=first.id))
+    client.put(
+        f"/{order.code}/shipping",
+        json=_payload(
+            ShippingTypeFactory.it(),
+            **{**_CONTACT_PAYLOAD, "has_separate_contact": separate},
+        ),
+    )
+
+    res = client.put(
+        f"/{order.code}", json=_order_update_payload(order, contact_id=second.id)
+    )
+
+    data = res.json()["data"]["shipping"]
+    if separate:
+        assert data["contact_name"] == second.get_full_name()
+        assert data["contact_email"] == second.email
+        assert data["city"] == "LITOVEL"
+        assert data["name"] == "Svitlana Zherstenko"
+    else:
+        assert data["name"] == second.get_full_name()
+        assert data["contact_name"] == ""

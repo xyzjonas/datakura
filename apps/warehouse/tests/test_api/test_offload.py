@@ -8,14 +8,19 @@ from ninja.testing import TestClient
 from apps.warehouse.api.routes.warehouse import routes
 from apps.warehouse.core.exceptions import WarehouseGenericError
 from apps.warehouse.core.services.warehouse import warehouse_service
+from apps.warehouse.models.orders import InboundOrderState
 from apps.warehouse.models.warehouse import (
     InboundWarehouseOrder,
     InboundWarehouseOrderItem,
     InboundWarehouseOrderState,
+    WarehouseItem,
 )
+from apps.warehouse.tests.factories.order import InboundOrderFactory
 from apps.warehouse.tests.factories.warehouse import (
     InboundWarehouseOrderFactory,
     InboundWarehouseOrderItemFactory,
+    WarehouseItemFactory,
+    WarehouseLocationFactory,
 )
 
 
@@ -259,3 +264,178 @@ def test_warehouse_order_schema_includes_parent_code(db, context) -> None:
 
     assert child_schema.parent_order
     assert child_schema.parent_order.code == parent.code
+
+
+# ---------------------------------------------------------------------------
+# Auto-completion of emptied warehouse orders
+# ---------------------------------------------------------------------------
+
+
+def _confirmed_parent(
+    state: InboundWarehouseOrderState, amounts: list[int], **kwargs
+) -> tuple[InboundWarehouseOrder, list[WarehouseItem]]:
+    inbound = InboundOrderFactory.it(state=InboundOrderState.PUTAWAY)
+    parent = InboundWarehouseOrderFactory.it(order=inbound, state=state, **kwargs)
+    location = WarehouseLocationFactory(is_putaway=True)
+    items = [
+        WarehouseItemFactory.it(order_in=parent, amount=Decimal(a), location=location)
+        for a in amounts
+    ]
+    return parent, items
+
+
+@pytest.mark.parametrize(
+    "state",
+    [InboundWarehouseOrderState.PENDING, InboundWarehouseOrderState.STARTED],
+)
+def test_offload_all_items_completes_parent_and_inbound_order(
+    db, context, state
+) -> None:
+    parent, items = _confirmed_parent(state, [5, 7])
+
+    warehouse_service.offload_items_to_child_order(
+        parent.code,
+        [(items[0].pk, Decimal("5")), (items[1].pk, Decimal("7"))],
+        context,
+    )
+
+    parent.refresh_from_db()
+    assert parent.state == InboundWarehouseOrderState.COMPLETED
+    # child stays open and carries the items -> inbound order is not completed
+    child = parent.derived_orders.get()
+    assert child.state == InboundWarehouseOrderState.PENDING
+    assert child.items.count() == 2
+    assert parent.order is not None
+    parent.order.refresh_from_db()
+    assert parent.order.state == InboundOrderState.PUTAWAY
+
+
+def test_offload_partial_keeps_parent_open(db, context) -> None:
+    parent, items = _confirmed_parent(InboundWarehouseOrderState.PENDING, [10, 4])
+
+    warehouse_service.offload_items_to_child_order(
+        parent.code,
+        [(items[0].pk, Decimal("10")), (items[1].pk, Decimal("1"))],
+        context,
+    )
+
+    parent.refresh_from_db()
+    assert parent.state == InboundWarehouseOrderState.PENDING
+    assert parent.items.count() == 1
+
+
+def test_offload_draft_does_not_complete_parent(db, context) -> None:
+    parent = InboundWarehouseOrderFactory.it(state=InboundWarehouseOrderState.DRAFT)
+    item = InboundWarehouseOrderItemFactory.it(
+        warehouse_order=parent, amount=Decimal("5")
+    )
+
+    warehouse_service.offload_items_to_child_order(
+        parent.code, [(item.pk, Decimal("5"))], context
+    )
+
+    parent.refresh_from_db()
+    assert parent.state == InboundWarehouseOrderState.DRAFT
+
+
+def test_confirm_emptied_draft_completes_order(db, context) -> None:
+    inbound = InboundOrderFactory.it(state=InboundOrderState.RECEIVING)
+    parent = InboundWarehouseOrderFactory.it(
+        order=inbound,
+        state=InboundWarehouseOrderState.DRAFT,
+        pickup_location=WarehouseLocationFactory(is_putaway=True),
+    )
+    item = InboundWarehouseOrderItemFactory.it(
+        warehouse_order=parent, amount=Decimal("5")
+    )
+    warehouse_service.offload_items_to_child_order(
+        parent.code, [(item.pk, Decimal("5"))], context
+    )
+
+    warehouse_service.confirm_draft(parent.code, context)
+
+    parent.refresh_from_db()
+    assert parent.state == InboundWarehouseOrderState.COMPLETED
+    # the child draft is still open
+    inbound.refresh_from_db()
+    assert inbound.state == InboundOrderState.PUTAWAY
+
+
+def test_confirm_emptied_draft_completes_inbound_order_without_open_siblings(
+    db, context
+) -> None:
+    inbound = InboundOrderFactory.it(state=InboundOrderState.RECEIVING)
+    parent = InboundWarehouseOrderFactory.it(
+        order=inbound,
+        state=InboundWarehouseOrderState.DRAFT,
+        pickup_location=WarehouseLocationFactory(is_putaway=True),
+    )
+
+    warehouse_service.confirm_draft(parent.code, context)
+
+    parent.refresh_from_db()
+    inbound.refresh_from_db()
+    assert parent.state == InboundWarehouseOrderState.COMPLETED
+    assert inbound.state == InboundOrderState.COMPLETED
+
+
+@pytest.mark.parametrize(
+    "state",
+    [
+        InboundWarehouseOrderState.DRAFT,
+        InboundWarehouseOrderState.COMPLETED,
+        InboundWarehouseOrderState.CANCELLED,
+    ],
+)
+def test_complete_if_empty_ignores_other_states(db, context, state) -> None:
+    order = InboundWarehouseOrderFactory.it(state=state)
+
+    assert (
+        warehouse_service.complete_inbound_order_if_empty(order.code, context) is False
+    )
+
+    order.refresh_from_db()
+    assert order.state == state
+
+
+def test_complete_if_empty_is_idempotent(db, context) -> None:
+    order = InboundWarehouseOrderFactory.it(
+        order=InboundOrderFactory.it(state=InboundOrderState.PUTAWAY),
+        state=InboundWarehouseOrderState.PENDING,
+    )
+
+    assert warehouse_service.complete_inbound_order_if_empty(order.code, context)
+    assert not warehouse_service.complete_inbound_order_if_empty(order.code, context)
+
+
+def test_complete_if_empty_keeps_order_with_items(db, context) -> None:
+    order, _ = _confirmed_parent(InboundWarehouseOrderState.PENDING, [3])
+
+    assert not warehouse_service.complete_inbound_order_if_empty(order.code, context)
+
+    order.refresh_from_db()
+    assert order.state == InboundWarehouseOrderState.PENDING
+
+
+def test_api_offload_all_items_returns_completed_parent(db, client) -> None:
+    parent, items = _confirmed_parent(InboundWarehouseOrderState.PENDING, [6])
+
+    res = client.post(
+        f"orders-incoming/{parent.code}/offload",
+        json={"items": [{"item_id": items[0].pk, "amount": 6}]},
+    )
+
+    assert res.status_code == 200
+    assert res.json()["data"]["state"] == "completed"
+
+
+def test_api_offload_partial_returns_open_parent(db, client) -> None:
+    parent, items = _confirmed_parent(InboundWarehouseOrderState.PENDING, [6])
+
+    res = client.post(
+        f"orders-incoming/{parent.code}/offload",
+        json={"items": [{"item_id": items[0].pk, "amount": 2}]},
+    )
+
+    assert res.status_code == 200
+    assert res.json()["data"]["state"] == "pending"

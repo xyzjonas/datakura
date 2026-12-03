@@ -218,7 +218,7 @@ def test_catalog_offers_item_and_document_attributes(db, target) -> None:
 
     assert keys >= {"product_code", "product_name", "norm", "amount", "unit"}
     assert keys >= {"origin_country", "batch", "code", "printed_at"}
-    assert "logo" not in keys
+    assert "logo" in keys
     assert ("delivery_code" in keys) is (target is LabelTarget.ISSUE_NOTE)
 
 

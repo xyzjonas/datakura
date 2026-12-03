@@ -38,6 +38,19 @@
           hint=""
           class="min-w-[300px] flex-1"
         />
+        <template v-if="!calculations">
+          <q-select
+            v-model="invoiceState"
+            :options="invoiceStateOptions"
+            label="Faktura"
+            dense
+            outlined
+            emit-value
+            map-options
+            class="min-w-[180px]"
+          />
+          <DateRangeFilter v-model="shippedRange" placeholder="Datum expedice" />
+        </template>
         <q-toggle v-model="includeAll" label="Zobrazit vše" color="primary" />
       </div>
     </template>
@@ -76,7 +89,9 @@
           :indeterminate="someVisibleSelected && !allVisibleSelected"
           :disable="visibleSelectableOrders.length === 0"
           @update:model-value="toggleVisibleSelection"
-        />
+        >
+          <q-tooltip v-if="selectAllHint">{{ selectAllHint }}</q-tooltip>
+        </q-checkbox>
       </q-th>
     </template>
 
@@ -159,18 +174,22 @@ import { type CustomerSchema, type OutboundOrderSchema } from '@/client'
 import OutboundOrderGridCard from '@/components/order/OutboundOrderGridCard.vue'
 import OutboundOrderStateBadge from '@/components/order/OutboundOrderStateBadge.vue'
 import OutboundWarehouseOrderStateBadge from '@/components/putaway/OutboundWarehouseOrderStateBadge.vue'
+import DateRangeFilter from '@/components/common/DateRangeFilter.vue'
 import SearchInput from '@/components/SearchInput.vue'
 import CustomerSearchSelect from '@/components/selects/CustomerSearchSelect.vue'
 import StockProductSearchSelect from '@/components/selects/StockProductSearchSelect.vue'
 import { useQueryProducts } from '@/composables/query/use-products-query'
 import { useApi } from '@/composables/use-api'
+import { useTableSort } from '@/composables/use-table-sort'
 import { useOutboundDocumentApi } from '@/composables/use-outbound-document-api'
+import { currentMonthRange } from '@/utils/date'
 import { calculateTotalPrice } from '@/utils/total-price'
 import { useQuasar, type QTableColumn, type QTableProps } from 'quasar'
 import { computed, onMounted, ref, watch } from 'vue'
 import CustomerLink from '../links/CustomerLink.vue'
 import {
   canGroupOutboundOrderForInvoice,
+  getSelectableOutboundOrders,
   getOutboundInvoiceSelectionBlockReason,
   outboundInvoiceSelectionReasonLabel,
 } from './outbound-invoice'
@@ -196,7 +215,22 @@ const emit = defineEmits<{
 const selectedOrders = defineModel<OutboundOrderSchema[]>('selectedOrders', { default: [] })
 const customerFilter = defineModel<CustomerSchema | undefined>('customerFilter')
 
-const { page, pageSize, search, stockProductCode, includeAll } = useQueryProducts()
+const {
+  page,
+  pageSize,
+  search,
+  stockProductCode,
+  includeAll,
+  invoiceState,
+  shippedRange,
+  shippedRangeTouched,
+} = useQueryProducts()
+
+const invoiceStateOptions = [
+  { label: 'Všechny', value: null },
+  { label: 'Bez faktury', value: 'without_invoice' },
+  { label: 'S fakturou', value: 'with_invoice' },
+]
 const { onResponse } = useApi()
 const outboundDocumentApi = useOutboundDocumentApi(() =>
   props.calculations ? 'calculation' : 'order',
@@ -208,6 +242,20 @@ const pagination = ref<Pagination>({
   page: page.value,
   rowsNumber: pageSize.value,
 })
+
+// calculations have no server-side sorting
+const { ordering, onRequest, withSortable } = useTableSort(
+  props.calculations
+    ? {}
+    : {
+        code: 'code',
+        state: 'state',
+        calculationCode: 'calculation',
+        created: 'created',
+        customer: 'customer',
+      },
+  pagination,
+)
 
 const orders = ref<OutboundOrderSchema[]>([])
 const loading = ref(false)
@@ -222,6 +270,14 @@ const fetchOrders = async () => {
       customer_code: customerFilter.value?.code,
       stock_product_code: stockProductCode.value,
       include_all: includeAll.value,
+      ...(props.calculations
+        ? {}
+        : {
+            invoice_state: invoiceState.value,
+            shipped_from: shippedRange.value.from,
+            shipped_to: shippedRange.value.to,
+          }),
+      ordering: ordering.value,
     })
     const data = onResponse(response)
     if (data) {
@@ -238,7 +294,20 @@ const fetchOrders = async () => {
   }
 }
 
-onMounted(fetchOrders)
+// invoicing starts from the orders shipped this month (the range can be cleared)
+const applyDefaultShippedRange = () => {
+  if (props.invoiceMode && !props.calculations && !shippedRangeTouched.value) {
+    shippedRange.value = currentMonthRange()
+    return true
+  }
+  return false
+}
+
+onMounted(() => {
+  if (!applyDefaultShippedRange()) {
+    fetchOrders()
+  }
+})
 
 const shouldNotFetch = () => {
   return pagination.value.rowsPerPage === pageSize.value && pagination.value.page === page.value
@@ -246,6 +315,10 @@ const shouldNotFetch = () => {
 
 const onPaginationChange = async (requestProp: { pagination: QTableProps['pagination'] }) => {
   if (!requestProp.pagination) {
+    return
+  }
+
+  if (onRequest(requestProp.pagination)) {
     return
   }
 
@@ -263,13 +336,20 @@ watch(search, fetchOrders)
 watch(() => customerFilter.value?.code, fetchOrders)
 watch(stockProductCode, fetchOrders)
 watch(includeAll, fetchOrders)
+watch(invoiceState, fetchOrders)
+watch(() => `${shippedRange.value.from}|${shippedRange.value.to}`, fetchOrders)
+watch(ordering, fetchOrders)
 
 watch(
   () => props.invoiceMode,
   (isEnabled) => {
-    if (!isEnabled) {
+    if (isEnabled) {
+      applyDefaultShippedRange()
+    } else {
       selectedOrders.value = []
+      return
     }
+    includeAll.value = true
   },
 )
 
@@ -320,22 +400,26 @@ const toggleOrderSelection = (order: OutboundOrderSchema, checked: boolean) => {
   )
 }
 
-const visibleSelectionAnchor = computed(() => {
-  if (selectionAnchor.value) {
-    return selectionAnchor.value
+const visibleSelection = computed(() =>
+  getSelectableOutboundOrders(orders.value, selectionAnchor.value),
+)
+const visibleSelectionAnchor = computed(() => visibleSelection.value.anchor)
+const visibleSelectableOrders = computed(() => visibleSelection.value.selectable)
+
+const hasMixedVisibleGroups = computed(() =>
+  orders.value.some(
+    (order) =>
+      canGroupOutboundOrderForInvoice(order) && !visibleSelectableOrders.value.includes(order),
+  ),
+)
+
+const selectAllHint = computed(() => {
+  if (!visibleSelectableOrders.value.length) {
+    return 'No invoiceable orders on this page'
   }
-
-  return orders.value.find((order) => canGroupOutboundOrderForInvoice(order))
-})
-
-const visibleSelectableOrders = computed(() => {
-  if (!visibleSelectionAnchor.value) {
-    return []
-  }
-
-  return orders.value.filter((order) =>
-    canGroupOutboundOrderForInvoice(order, visibleSelectionAnchor.value),
-  )
+  return hasMixedVisibleGroups.value
+    ? 'Only orders of the first customer and currency are selected'
+    : ''
 })
 
 const allVisibleSelected = computed(
@@ -447,7 +531,7 @@ const columns = computed<QTableColumn[]>(() => {
   ]
 
   if (!props.invoiceMode) {
-    return baseColumns
+    return withSortable(baseColumns)
   }
 
   return [
@@ -457,7 +541,7 @@ const columns = computed<QTableColumn[]>(() => {
       label: '',
       align: 'left',
     },
-    ...baseColumns,
+    ...withSortable(baseColumns),
   ]
 })
 

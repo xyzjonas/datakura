@@ -56,7 +56,7 @@ from apps.warehouse.models.document_template import DocumentTarget, DocumentTemp
 
 LAYOUT_TEMPLATE = "documents/layout.html"
 DATE_FORMAT = "d. m. Y"
-RIGHT_ALIGNED = {Kind.QUANTITY, Kind.MONEY}
+RIGHT_ALIGNED = {Kind.QUANTITY, Kind.MONEY, Kind.PERCENT}
 LOGO_KEY = "logo"
 FOOTER_CSS_CLASS = "footer"
 FOOTER_GAP_TOLERANCE = 2  # px kept free so rounding never opens a new page
@@ -298,6 +298,9 @@ def format_value(value: Any, kind: Kind, currency: str | None = None) -> str:
         # no trailing zeros: 3.5000 -> 3.5
         number = Decimal(str(value)).normalize()
         return floatformat(number, min(4, max(0, -number.as_tuple().exponent)))  # type: ignore[operator]
+    if kind is Kind.PERCENT:
+        number = Decimal(str(value)).normalize()
+        return f"{floatformat(number, max(0, -number.as_tuple().exponent))} %"  # type: ignore[operator]
     if kind is Kind.MONEY:
         text = floatformat(value, 2)
         return f"{text} {currency}" if currency else text

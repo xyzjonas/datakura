@@ -7,6 +7,7 @@ which attributes the admin may pick for each block.
 
 from __future__ import annotations
 
+from collections import defaultdict
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from functools import partial
@@ -48,6 +49,7 @@ class Kind(StrEnum):
     DATETIME = "datetime"
     QUANTITY = "quantity"  # up to 4 decimals
     MONEY = "money"  # 2 decimals + the currency of the document
+    PERCENT = "percent"  # no trailing zeros + " %"
     LOGO = "logo"  # the uploaded logo image (a data URL)
 
 
@@ -117,6 +119,7 @@ UNIT_PRICE = F("unit_price", "Cena / MJ", Kind.MONEY)
 TOTAL_PRICE = F("total_price", "Celkem", Kind.MONEY)
 UNIT_PRICE_WITH_TAX = F("unit_price_with_tax", "Cena s DPH", Kind.MONEY)
 TOTAL_PRICE_WITH_TAX = F("total_price_with_tax", "Cena celkem s DPH", Kind.MONEY)
+TAX_RATE = F("tax_rate", "Sazba DPH", Kind.PERCENT)
 ORIGIN = F("origin_country", "Země původu")
 BATCH = F("batch", "Šarže")
 NORM = F("norm", "Norma")
@@ -281,6 +284,17 @@ def _with_tax(amount: Any, tax_rate: Any) -> Decimal:
     return (_dec(amount) * (1 + rate / 100)).quantize(Decimal("0.01"), ROUND_HALF_UP)
 
 
+def _total_with_tax(items: list[dict[str, Any]]) -> Decimal:
+    """Czech rule: VAT is applied to the sum of the net rows of each rate, not per row."""
+    net_by_rate: dict[Decimal, Decimal] = defaultdict(Decimal)
+    for item in items:
+        rate = DEFAULT_TAX_RATE if item.get("tax_rate") is None else item["tax_rate"]
+        net_by_rate[_dec(rate)] += _dec(item.get("total_price"))
+    return sum(
+        (_with_tax(net, rate) for rate, net in net_by_rate.items()), Decimal("0")
+    )
+
+
 def _tax_rates_by_code(codes: Iterable[str]) -> dict[str, Decimal]:
     """VAT rate (of the product type) by product code."""
     return dict(
@@ -322,10 +336,7 @@ def _priced_summaries(items: list[dict[str, Any]]) -> dict[str, Any]:
         "items_count": len(items),
         "total_quantity": _sum(items, "amount"),
         "total_amount": _sum(items, "total_price"),
-        "total_amount_with_tax": sum(
-            (_with_tax(i.get("total_price"), i.get("tax_rate")) for i in items),
-            Decimal("0"),
-        ),
+        "total_amount_with_tax": _total_with_tax(items),
     }
 
 
@@ -682,6 +693,7 @@ _PRICED_ITEMS = [
     BASE_UNIT,
     UNIT_PRICE,
     UNIT_PRICE_WITH_TAX,
+    TAX_RATE,
     TOTAL_PRICE,
     TOTAL_PRICE_WITH_TAX,
     ORIGIN,
@@ -811,6 +823,7 @@ SPECS: dict[DocumentTarget, DocumentSpec] = {
             BASE_UNIT,
             UNIT_PRICE,
             UNIT_PRICE_WITH_TAX,
+            TAX_RATE,
             TOTAL_PRICE,
             TOTAL_PRICE_WITH_TAX,
             BATCH,

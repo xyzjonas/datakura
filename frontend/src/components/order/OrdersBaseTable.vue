@@ -2,7 +2,7 @@
   <div>
     <q-table
       :rows="orders"
-      :columns="columns"
+      :columns="sortableColumns"
       :loading="loading"
       loading-label="Načítám"
       flat
@@ -108,6 +108,7 @@ import OutboundWarehouseOrderStateBadge from '@/components/putaway/OutboundWareh
 import SearchInput from '@/components/SearchInput.vue'
 import StockProductSearchSelect from '@/components/selects/StockProductSearchSelect.vue'
 import { useQueryProducts } from '@/composables/query/use-products-query'
+import { useTableSort } from '@/composables/use-table-sort'
 import { calculateTotalPrice } from '@/utils/total-price'
 import { type QTableColumn, type QTableProps } from 'quasar'
 import { computed, onMounted, ref, watch, type Ref } from 'vue'
@@ -152,6 +153,11 @@ const orderGridCardComponent = computed(() =>
   orderType === 'outbound' ? OutboundOrderGridCard : InboundOrderGridCard,
 )
 
+const { ordering, onRequest, withSortable } = useTableSort(
+  { code: 'code', state: 'state', created: 'created', partner: partnerField },
+  pagination,
+)
+
 const orders = ref<Order[]>([])
 const loading = ref(false)
 
@@ -169,6 +175,10 @@ const onPaginationChange = async (requestProp: { pagination: QTableProps['pagina
   if (!requestProp.pagination) {
     return
   }
+  if (onRequest(requestProp.pagination)) {
+    return
+  }
+
   pagination.value = requestProp.pagination
   if (shouldNotFetch()) {
     return
@@ -188,6 +198,7 @@ watch(currentRoute, () => {
 watch(search, fetch)
 watch(stockProductCode, fetch)
 watch(includeAll, fetch)
+watch(ordering, fetch)
 
 const columns: QTableColumn[] = [
   {
@@ -251,6 +262,7 @@ const columns: QTableColumn[] = [
     align: 'left',
   },
 ]
+const sortableColumns = withSortable(columns)
 </script>
 
 <style lang="scss" scoped></style>

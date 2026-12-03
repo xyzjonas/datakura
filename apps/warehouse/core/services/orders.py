@@ -25,6 +25,7 @@ from apps.warehouse.core.schemas.orders import (
     InboundOrderSchema,
 )
 from apps.warehouse.core.audit_messages import AuditMessages
+from apps.warehouse.core.services.ordering import OrderingMap, lower, ordering_service
 from apps.warehouse.core.services import audit_service
 from apps.warehouse.core.services.code_sequence import (
     generate_next_sequential_code,
@@ -66,6 +67,16 @@ def _get_month_range(date: datetime) -> tuple[datetime, datetime]:
     return date.replace(day=1, hour=0, minute=0, second=0, microsecond=0), last_day
 
 
+INBOUND_ORDERS_ORDERING: OrderingMap = {
+    "code": "code",
+    "created": "created",
+    "state": "state",
+    "supplier": lower("supplier__name"),
+    "currency": "currency",
+    "requested_delivery_date": "requested_delivery_date",
+}
+
+
 class OrdersService:
     @staticmethod
     def _compute_unit_price(amount: Decimal, total_price: Decimal) -> Decimal:
@@ -81,6 +92,7 @@ class OrdersService:
         stock_product_code: str | None = None,
         include_all: bool = False,
         supplier_code: str | None = None,
+        ordering: str | None = None,
     ) -> QuerySet[InboundOrder]:
         qs = inbound_orders_for_schema()
         if not include_all and not search_term:
@@ -102,7 +114,7 @@ class OrdersService:
         if supplier_code:
             qs = qs.filter(supplier__code=supplier_code)
 
-        return qs
+        return ordering_service.apply(qs, ordering, INBOUND_ORDERS_ORDERING)
 
     @staticmethod
     def _get_customer_or_none(customer_code: str | None) -> Customer | None:

@@ -196,6 +196,67 @@ def test_draft_without_customer_address_has_no_recipient(client, smtp):
 
 
 @pytest.mark.django_db
+@pytest.mark.parametrize(
+    "gate, factory, to",
+    [
+        ("invoice", InvoiceFactory, ["bill@x.cz", "acc@y.cz"]),
+        ("offer", OutboundCalculationFactory, ["main@x.cz"]),
+        ("outbound_order", OutboundOrderFactory, ["main@x.cz"]),
+    ],
+)
+def test_billing_emails_only_apply_to_invoices(client, smtp, gate, factory, to):
+    customer = CustomerFactory(email="main@x.cz", invoice_emails="bill@x.cz, acc@y.cz")
+    record = factory(customer=customer)
+
+    data = client.get(f"{URL}/{gate}/{record.code}/draft").json()["data"]
+
+    assert data["to"] == to
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "invoice_emails, to",
+    [
+        ("", ["main@x.cz"]),
+        (" , ", ["main@x.cz"]),
+        ("a@x.cz", ["a@x.cz"]),
+        ("a@x.cz, a@x.cz,b@x.cz", ["a@x.cz", "b@x.cz"]),
+    ],
+)
+def test_invoice_draft_falls_back_to_main_email(client, smtp, invoice_emails, to):
+    invoice = InvoiceFactory(
+        customer=CustomerFactory(email="main@x.cz", invoice_emails=invoice_emails)
+    )
+
+    data = client.get(f"{URL}/invoice/{invoice.code}/draft").json()["data"]
+
+    assert data["to"] == to
+
+
+@pytest.mark.django_db
+def test_invoice_without_any_address_has_no_recipient(client, smtp):
+    invoice = InvoiceFactory(customer=CustomerFactory(email="", invoice_emails=""))
+
+    assert client.get(f"{URL}/invoice/{invoice.code}/draft").json()["data"]["to"] == []
+
+
+@pytest.mark.django_db
+def test_invoice_is_sent_to_all_billing_addresses(client, smtp):
+    invoice = InvoiceFactory(
+        customer=CustomerFactory(email="main@x.cz", invoice_emails="a@x.cz, b@x.cz")
+    )
+    to = client.get(f"{URL}/invoice/{invoice.code}/draft").json()["data"]["to"]
+
+    client.post(
+        f"{URL}/invoice/{invoice.code}/send",
+        send_body(to=to),
+        content_type="application/json",
+    )
+
+    assert mail.outbox[0].to == ["a@x.cz", "b@x.cz"]
+
+
+@pytest.mark.django_db
 def test_draft_of_unknown_record_is_404(client):
     assert client.get(f"{URL}/offer/NOPE/draft").status_code == 404
 

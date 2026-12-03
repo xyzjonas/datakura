@@ -9,7 +9,7 @@
 
         <q-form class="flex flex-col gap-3" @submit="onSubmit">
           <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-            <ShippingTypeSelect v-model="form.shipping_type" />
+            <ShippingTypeSelect v-model="form.shipping_type" :rules="[rules.notEmpty]" />
             <q-input v-model.trim="form.package_number" outlined label="Číslo balíku" />
           </div>
 
@@ -56,34 +56,48 @@
             />
           </div>
 
-          <div class="flex items-center justify-between">
-            <span class="text-xs text-muted uppercase">Adresa</span>
-            <q-btn
-              v-if="contact"
-              flat
-              dense
-              no-caps
-              color="primary"
-              icon="sym_o_contact_page"
-              label="načíst z kontaktu"
-              data-testid="shipping-load-contact"
-              @click="loadFromContact"
-            />
-          </div>
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-            <q-input v-model.trim="form.name" outlined label="Jméno / Název" />
-            <q-select
-              v-model="form.state"
-              outlined
-              label="Stát"
-              :options="SHIPPING_STATES"
-              emit-value
-            />
-            <q-input v-model.trim="form.street" outlined label="Ulice" />
-            <q-input v-model.trim="form.city" outlined label="Město" />
-            <q-input v-model.trim="form.postal_code" outlined label="PSČ" />
-            <q-input v-model.trim="form.email" outlined type="email" label="Email" />
-            <q-input v-model.trim="form.phone" outlined label="Telefon" />
+          <q-toggle
+            :model-value="form.has_separate_contact"
+            label="Doručit na jinou adresu"
+            data-testid="shipping-separate-toggle"
+            @update:model-value="onToggleSeparate"
+          />
+
+          <div class="flex flex-wrap flex-col gap-6">
+            <div class="flex flex-col gap-3 flex-1">
+              <div class="flex items-center justify-between">
+                <span class="text-xs text-muted uppercase">
+                  {{ form.has_separate_contact ? 'Kontaktní údaje' : 'Adresa' }}
+                </span>
+                <q-btn
+                  v-if="contact"
+                  flat
+                  dense
+                  no-caps
+                  color="primary"
+                  icon="sym_o_contact_page"
+                  label="načíst z kontaktu"
+                  data-testid="shipping-load-contact"
+                  @click="loadFromContact"
+                />
+              </div>
+              <ShippingAddressFields
+                v-model="primaryAddress"
+                data-testid="shipping-primary-fields"
+              />
+            </div>
+
+            <div
+              v-if="form.has_separate_contact"
+              class="flex flex-col gap-3 flex-1"
+              data-testid="shipping-delivery-section"
+            >
+              <span class="text-xs text-muted uppercase leading-[2rem]">Doručovací adresa</span>
+              <ShippingAddressFields
+                v-model="form.address"
+                data-testid="shipping-delivery-fields"
+              />
+            </div>
           </div>
 
           <div class="mt-2 flex justify-end">
@@ -104,13 +118,16 @@
 
 <script setup lang="ts">
 import type { ContactPersonSchema, OutboundOrderShippingUpsertSchema } from '@/client'
+import ShippingAddressFields from '@/components/order/ShippingAddressFields.vue'
 import ShippingTypeSelect from '@/components/selects/ShippingTypeSelect.vue'
 import {
-  SHIPPING_STATES,
   addressFromContact,
+  emptyAddress,
   toShippingUpsertBody,
+  type ShippingAddress,
   type ShippingForm,
 } from '@/utils/shipping-form'
+import { rules } from '@/utils/rules'
 import { computed } from 'vue'
 
 const showDialog = defineModel<boolean>('show', { default: false })
@@ -145,7 +162,43 @@ const nonNegative = (val: number | string | null) =>
   val === null || val === '' || Number(val) >= 0 || 'Pole musí být číslo větší nebo rovno 0'
 
 const loadFromContact = () => {
-  form.value = { ...form.value, ...addressFromContact(props.contact) }
+  const seeded = addressFromContact(props.contact)
+  if (!seeded) {
+    return
+  }
+  // with a separate contact the delivery address stays, the contact set follows
+  if (form.value.has_separate_contact) {
+    form.value = { ...form.value, contact: seeded }
+  } else {
+    form.value = { ...form.value, address: seeded }
+  }
+}
+
+/** the contact set when a separate delivery address is on, the one and only address otherwise */
+const primaryAddress = computed<ShippingAddress>({
+  get: () => (form.value.has_separate_contact ? form.value.contact : form.value.address),
+  set: (value) => {
+    form.value = form.value.has_separate_contact
+      ? { ...form.value, contact: value }
+      : { ...form.value, address: value }
+  },
+})
+
+/** the single address becomes the contact, a fresh empty delivery address appears (and back) */
+const onToggleSeparate = (on: boolean) => {
+  form.value = on
+    ? {
+        ...form.value,
+        has_separate_contact: true,
+        contact: form.value.address,
+        address: emptyAddress(),
+      }
+    : {
+        ...form.value,
+        has_separate_contact: false,
+        address: form.value.contact,
+        contact: emptyAddress(),
+      }
 }
 
 const onSubmit = () => {

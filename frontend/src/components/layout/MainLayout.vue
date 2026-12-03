@@ -179,7 +179,10 @@
       <q-page
         v-else
         :padding="!scannerMode"
-        :class="['flex gap-2 flex-nowrap', { 'p-2 max-w-full overflow-x-hidden': scannerMode }]"
+        :class="[
+          'flex gap-2 flex-nowrap [&>*]:min-w-0',
+          { 'p-2 max-w-full overflow-x-hidden': scannerMode },
+        ]"
       >
         <slot></slot>
       </q-page>

@@ -23,6 +23,9 @@ vi.mock('@/composables/query/use-products-query', async () => {
       search: ref(''),
       stockProductCode: ref<string | null>(null),
       includeAll: ref(false),
+      invoiceState: ref<string | null>(null),
+      shippedRange: ref({ from: null, to: null }),
+      shippedRangeTouched: ref(true),
     }),
   }
 })
@@ -37,6 +40,7 @@ vi.mock('vue-router', async (importOriginal) => {
   const actual = await importOriginal<typeof import('vue-router')>()
   return {
     ...actual,
+    useRoute: () => ({ query: {} }),
     useRouter: () => ({ push: mocks.routerPush }),
   }
 })

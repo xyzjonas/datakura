@@ -508,3 +508,82 @@ def test_update_customer_requires_own_codes(db, client, flag) -> None:
     assert res.json()["data"]["requires_own_codes"] is flag
     customer.refresh_from_db()
     assert customer.requires_own_codes is flag
+
+
+@pytest.mark.parametrize(
+    "raw, stored",
+    [
+        ("", ""),
+        ("   ", ""),
+        ("a@x.cz", "a@x.cz"),
+        ("a@x.cz,b@y.cz", "a@x.cz, b@y.cz"),
+        ("  a@x.cz ,\t b@y.cz  ", "a@x.cz, b@y.cz"),
+        ("a@x.cz, a@x.cz,b@y.cz,a@x.cz", "a@x.cz, b@y.cz"),
+        ("a@x.cz,, ,", "a@x.cz"),
+    ],
+)
+def test_update_customer_invoice_emails_are_normalised(db, client, raw, stored) -> None:
+    customer = cast(Customer, CustomerFactoryWithContacts())
+
+    res = client.put(
+        f"/{customer.code}", json=_customer_payload(customer, invoice_emails=raw)
+    )
+
+    assert res.status_code == 200
+    assert res.json()["data"]["invoice_emails"] == stored
+    customer.refresh_from_db()
+    assert customer.invoice_emails == stored
+
+
+@pytest.mark.parametrize(
+    "raw",
+    [
+        "not-an-address",
+        "a@x.cz, nope",
+        "a@x.cz;b@y.cz",
+        "a@",
+        "@x.cz",
+        # normalised value ("a@x.cz, ...") exceeds the 500 chars column
+        ",".join(f"u{i:03d}@example.com" for i in range(30)),
+    ],
+)
+def test_update_customer_rejects_bad_invoice_emails(db, client, raw) -> None:
+    customer = cast(Customer, CustomerFactoryWithContacts(invoice_emails="ok@x.cz"))
+
+    res = client.put(
+        f"/{customer.code}", json=_customer_payload(customer, invoice_emails=raw)
+    )
+
+    assert res.status_code == 422
+    customer.refresh_from_db()
+    assert customer.invoice_emails == "ok@x.cz"
+
+
+def test_create_customer_invoice_emails(db, client) -> None:
+    from apps.warehouse.tests.factories.customer import CustomerGroupFactory
+
+    group = CustomerGroupFactory()
+    payload = {
+        "code": "BILLING",
+        "name": "Billing",
+        "customer_type": "FIRMA",
+        "price_type": "FIRMY",
+        "customer_group_code": group.code,
+    }
+
+    res = client.post("/", json={**payload, "invoice_emails": " a@x.cz,b@y.cz "})
+    assert res.status_code == 200
+    assert res.json()["data"]["invoice_emails"] == "a@x.cz, b@y.cz"
+    assert Customer.objects.get(code="BILLING").invoice_emails == "a@x.cz, b@y.cz"
+
+    res = client.post("/", json={**payload, "code": "BAD", "invoice_emails": "nope"})
+    assert res.status_code == 422
+    assert not Customer.objects.filter(code="BAD").exists()
+
+
+def test_customer_invoice_emails_default_blank(db, client) -> None:
+    customer = cast(Customer, CustomerFactoryWithContacts())
+
+    res = client.get(f"/{customer.code}")
+
+    assert res.json()["data"]["invoice_emails"] == ""

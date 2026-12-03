@@ -223,6 +223,14 @@ def outbound_order_shipping_orm_to_schema(
         postal_code=shipping.postal_code,
         email=shipping.email,
         phone=shipping.phone,
+        has_separate_contact=shipping.has_separate_contact,
+        contact_name=shipping.contact_name,
+        contact_state=shipping.contact_state,
+        contact_city=shipping.contact_city,
+        contact_street=shipping.contact_street,
+        contact_postal_code=shipping.contact_postal_code,
+        contact_email=shipping.contact_email,
+        contact_phone=shipping.contact_phone,
         price=_opt_float(shipping.price),
         price_with_vat=_opt_float(shipping.price_with_vat),
         created=shipping.created,
@@ -522,6 +530,7 @@ def customer_orm_to_schema(customer: Customer) -> CustomerSchema:
         minimum_item_value_enabled=customer.minimum_item_value_enabled,
         requires_own_codes=customer.requires_own_codes,
         requires_order_email=customer.requires_order_email,
+        invoice_emails=customer.invoice_emails,
         currency=customer.currency,
         minimum_item_value=float(customer.minimum_item_value)
         if customer.minimum_item_value is not None

@@ -113,14 +113,41 @@ class ShippingService:
         if order.contact is None:
             return
         shipping = cls.ensure_order_shipping(order)
+        # separate contact: the delivery address stays, the contact set follows
+        prefix = "contact_" if shipping.has_separate_contact else ""
         for field, value in cls.address_from_contact(order.contact).items():
-            setattr(shipping, field, value)
+            setattr(shipping, f"{prefix}{field}", value)
         shipping.save()
 
     @staticmethod
     def _schema(order: OutboundOrder) -> OutboundOrderSchema:
         # re-fetches: drops the cached (stale) reverse one-to-one relation
         return outbound_order_schema_with_pricing(order)
+
+    @staticmethod
+    def _contact_values(params: OutboundOrderShippingUpsertSchema) -> dict[str, object]:
+        """The second (contact) set; blanked when the toggle is off (no stale data)."""
+        if not params.has_separate_contact:
+            return dict(
+                has_separate_contact=False,
+                contact_name="",
+                contact_state=_DEFAULT_STATE,
+                contact_city="",
+                contact_street="",
+                contact_postal_code="",
+                contact_email="",
+                contact_phone="",
+            )
+        return dict(
+            has_separate_contact=True,
+            contact_name=params.contact_name.strip(),
+            contact_state=params.contact_state,
+            contact_city=params.contact_city.strip(),
+            contact_street=params.contact_street.strip(),
+            contact_postal_code=params.contact_postal_code.strip(),
+            contact_email=params.contact_email.strip(),
+            contact_phone=params.contact_phone.strip(),
+        )
 
     @classmethod
     def upsert_order_shipping(
@@ -149,6 +176,7 @@ class ShippingService:
             postal_code=params.postal_code.strip(),
             email=params.email.strip(),
             phone=params.phone.strip(),
+            **cls._contact_values(params),
             price=_to_decimal(params.price),
             price_with_vat=_to_decimal(params.price_with_vat),
         )

@@ -26,15 +26,15 @@ routes = Router(tags=["invoice"])
 
 @routes.get("/outbound", response={200: list[InvoiceSchema]})
 @paginate(InvoicesPagination)
-def get_outbound_invoices(request: HttpRequest):
-    qs = cast(QuerySet[Invoice], invoice_service.get_outbound_invoices())
+def get_outbound_invoices(request: HttpRequest, ordering: str | None = None):
+    qs = cast(QuerySet[Invoice], invoice_service.get_outbound_invoices(ordering))
     return qs.all()
 
 
 @routes.get("/inbound", response={200: list[InvoiceSchema]})
 @paginate(InvoicesPagination)
-def get_inbound_invoices(request: HttpRequest):
-    qs = cast(QuerySet[Invoice], invoice_service.get_inbound_invoices())
+def get_inbound_invoices(request: HttpRequest, ordering: str | None = None):
+    qs = cast(QuerySet[Invoice], invoice_service.get_inbound_invoices(ordering))
     return qs.all()
 
 

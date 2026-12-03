@@ -66,6 +66,12 @@ class LabelLayoutSchema(Schema):
                 )
             if name == "middle" and line.is_composite:
                 raise ValueError("A line of the middle section is a single value")
+            if line.is_composite and any(
+                not leaf.text and leaf.key == "logo" for leaf in line.leaves
+            ):
+                raise ValueError("The logo cannot be part of a composite line")
+            if name == "middle" and line.barcode and line.key == "logo":
+                raise ValueError("The logo cannot be a barcode")
             if line.direction != "row":
                 raise ValueError("A label line is a single row")
         return self

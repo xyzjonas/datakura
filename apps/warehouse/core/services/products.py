@@ -7,6 +7,7 @@ from django.db import IntegrityError, transaction
 from django.db.models import Case, IntegerField, Q, QuerySet, Value, When
 
 from apps.warehouse.core.exceptions import WarehouseGenericError
+from apps.warehouse.core.services.ordering import OrderingMap, lower, ordering_service
 from apps.warehouse.core.services.norms import norms_service
 from apps.warehouse.core.schemas.type import ProductTypeCreateOrUpdateSchema
 from apps.warehouse.core.schemas.product import (
@@ -39,6 +40,14 @@ from apps.warehouse.models.product import (
 )
 
 
+PRODUCTS_ORDERING: OrderingMap = {
+    "code": "code",
+    "name": lower("name"),
+    "type": lower("type__name"),
+    "group": lower("group__name"),
+}
+
+
 class StockProductsService:
     @staticmethod
     def search(qs: QuerySet[StockProduct], term: str) -> QuerySet[StockProduct]:
@@ -61,6 +70,15 @@ class StockProductsService:
             )
             .order_by("search_rank", "code")
         )
+
+    @staticmethod
+    def order(
+        qs: QuerySet[StockProduct], ordering: str | None
+    ) -> QuerySet[StockProduct]:
+        """Apply the `ordering` param; without it keep the current order."""
+        if not (ordering and ordering.strip()):
+            return qs
+        return ordering_service.apply(qs, ordering, PRODUCTS_ORDERING)
 
     @staticmethod
     def _derive_discount_percent(base_price: Decimal, final_price: Decimal) -> Decimal:

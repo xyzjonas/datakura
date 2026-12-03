@@ -22,6 +22,7 @@ from apps.warehouse.core.schemas.invoice import (
     InvoiceStoreSchema,
     OutboundInvoiceCreateSchema,
 )
+from apps.warehouse.core.services.ordering import OrderingMap, lower, ordering_service
 from apps.warehouse.core.services import audit_service
 from apps.warehouse.core.services.settings import settings_service
 from apps.warehouse.core.transformation import invoice_orm_to_detail_schema
@@ -46,6 +47,19 @@ def _get_end_of_month(date: datetime) -> datetime:
 def _get_month_range(date: datetime) -> tuple[datetime, datetime]:
     last_day = _get_end_of_month(date)
     return date.replace(day=1, hour=0, minute=0, second=0, microsecond=0), last_day
+
+
+# only columns of the invoice itself or to-one relations (queryset is DISTINCT)
+INVOICES_ORDERING: OrderingMap = {
+    "code": "code",
+    "created": "created",
+    "issued_date": "issued_date",
+    "due_date": "due_date",
+    "paid_date": "paid_date",
+    "currency": "currency",
+    "customer": lower("customer__name"),
+    "supplier": lower("supplier__name"),
+}
 
 
 class InvoicesService:
@@ -234,22 +248,16 @@ class InvoicesService:
         return invoice.outbound_orders or invoice.inbound_orders
 
     @classmethod
-    def get_outbound_invoices(cls) -> QuerySet[Invoice]:
-        return (
-            cls._get_invoice_queryset()
-            .filter(outbound_orders__isnull=False)
-            .distinct()
-            .order_by("-created")
+    def get_outbound_invoices(cls, ordering: str | None = None) -> QuerySet[Invoice]:
+        qs = (
+            cls._get_invoice_queryset().filter(outbound_orders__isnull=False).distinct()
         )
+        return ordering_service.apply(qs, ordering, INVOICES_ORDERING, ("-created",))
 
     @classmethod
-    def get_inbound_invoices(cls) -> QuerySet[Invoice]:
-        return (
-            cls._get_invoice_queryset()
-            .filter(inbound_orders__isnull=False)
-            .distinct()
-            .order_by("-created")
-        )
+    def get_inbound_invoices(cls, ordering: str | None = None) -> QuerySet[Invoice]:
+        qs = cls._get_invoice_queryset().filter(inbound_orders__isnull=False).distinct()
+        return ordering_service.apply(qs, ordering, INVOICES_ORDERING, ("-created",))
 
     @staticmethod
     def _has_completed_warehouse_order(order: OutboundOrder) -> bool:

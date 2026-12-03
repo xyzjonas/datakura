@@ -266,7 +266,9 @@ class GateEmailService:
             emails = cls._first_emails(customer.email)
         elif spec.gate == EmailGate.INVOICE:
             customer = record.customer
-            emails = cls._first_emails(customer.email if customer else None)
+            emails = cls._first_emails(
+                *(customer.invoice_emails.split(",") if customer else ()),
+            ) or cls._first_emails(customer.email if customer else None)
         else:
             customer = record.customer
             shipping = getattr(record, "shipping", None)
@@ -351,7 +353,8 @@ class GateEmailService:
             reason=reason,
             confirms=spec.confirms,
             smtp_configured=settings.is_configured,
-            to=context.emails[:1],
+            # invoices go to all billing addresses, the rest to the main one only
+            to=context.emails if spec.gate == EmailGate.INVOICE else context.emails[:1],
             subject=fill_placeholders(template.subject, values),
             body=fill_placeholders(template.body, values),
             from_email=template.from_email or settings.from_email,
