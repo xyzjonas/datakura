@@ -63,4 +63,39 @@ describe('ScanInput', () => {
     await input(wrapper).setValue('X')
     expect(wrapper.find('[data-test="scan-error"]').exists()).toBe(false)
   })
+
+  describe('autofocus', () => {
+    const mountAttached = () => mount(ScanInput, { attachTo: document.body })
+
+    afterEach(() => {
+      document.body.innerHTML = ''
+    })
+
+    it('focuses itself on mount', async () => {
+      const wrapper = mountAttached()
+      await vi.advanceTimersByTimeAsync(0)
+      expect(document.activeElement).toBe(input(wrapper).element)
+      wrapper.unmount()
+    })
+
+    it('takes the focus back when the dialog stole it while opening', async () => {
+      const wrapper = mountAttached()
+      await vi.advanceTimersByTimeAsync(0)
+      ;(document.activeElement as HTMLElement).blur()
+      await vi.advanceTimersByTimeAsync(400)
+      expect(document.activeElement).toBe(input(wrapper).element)
+      wrapper.unmount()
+    })
+
+    it('does not steal the focus from another input the user chose', async () => {
+      const other = document.createElement('input')
+      document.body.appendChild(other)
+      const wrapper = mountAttached()
+      await vi.advanceTimersByTimeAsync(0)
+      other.focus()
+      await vi.advanceTimersByTimeAsync(400)
+      expect(document.activeElement).toBe(other)
+      wrapper.unmount()
+    })
+  })
 })
