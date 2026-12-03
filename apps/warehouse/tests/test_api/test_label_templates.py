@@ -1,12 +1,16 @@
+from io import BytesIO
 from typing import cast
 
 from unittest.mock import patch
 
 import pytest
 from django.contrib.auth.models import User
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import Client
+from PIL import Image
 
 from apps.warehouse.core.services.label_templates import default_layout
+from apps.warehouse.core.services.settings import settings_service
 from apps.warehouse.models.label_template import LabelTarget, LabelTemplate
 from apps.warehouse.models.printer import Printer, UserAppSettings
 from apps.warehouse.tests.factories.label_template import LabelTemplateFactory
@@ -448,3 +452,142 @@ def test_label_catalog_offers_the_base_unit_amount(admin_client, target) -> None
 
     offered = {f["key"] for f in res.json()["data"]["catalog"]["fields"]}
     assert {"base_amount", "base_unit"} <= offered
+
+
+# --- logo --------------------------------------------------------------------
+
+
+def _png(color=(0, 0, 0, 255)) -> SimpleUploadedFile:
+    buffer = BytesIO()
+    Image.new("RGBA", (80, 40), color).save(buffer, format="PNG")
+    return SimpleUploadedFile("l.png", buffer.getvalue(), content_type="image/png")
+
+
+@pytest.fixture
+def logo(settings, tmp_path) -> None:
+    settings.MEDIA_ROOT = tmp_path
+    settings_service.set_logo(_png())
+
+
+def _with_logo_line(section: str = "top", **options) -> dict:
+    layout = _layout()
+    layout[section] = [{"key": "logo", "show_label": False, **options}]
+    return layout
+
+
+@pytest.mark.parametrize("target", TARGETS)
+def test_label_catalog_offers_the_logo(admin_client, target) -> None:
+    fields = admin_client.get(f"{URL}/{target}").json()["data"]["catalog"]["fields"]
+
+    assert {"key": "logo", "label": "Logo"} in fields
+
+
+@pytest.mark.parametrize("section", ["top", "middle", "bottom"])
+def test_save_accepts_the_logo_in_any_section(admin_client, section) -> None:
+    layout = _with_logo_line(section)
+
+    response = _send(admin_client, "put", f"{URL}/goods_receipt", {"layout": layout})
+
+    assert response.status_code == 200
+    assert response.json()["data"]["layout"][section][0]["key"] == "logo"
+
+
+@pytest.mark.parametrize(
+    "mutate",
+    [
+        lambda layout: layout["top"].__setitem__(
+            0,
+            {
+                "show_label": False,
+                "parts": [{"key": "logo"}, {"key": "amount"}],
+            },
+        ),
+        lambda layout: layout["middle"].__setitem__(
+            0, {"key": "logo", "barcode": True, "show_label": False}
+        ),
+        lambda layout: layout["top"].__setitem__(
+            0, {"key": "logo", "barcode": True, "show_label": False}
+        ),
+    ],
+    ids=["composite", "middle-barcode", "top-barcode"],
+)
+def test_save_rejects_a_logo_as_part_of_composite_or_barcode(
+    admin_client, mutate
+) -> None:
+    layout = _layout()
+    mutate(layout)
+
+    response = _send(admin_client, "put", f"{URL}/goods_receipt", {"layout": layout})
+
+    assert response.status_code == 422
+    assert not LabelTemplate.objects.exists()
+
+
+def test_preview_prints_the_logo_bitmap(admin_client, receipt_code, logo) -> None:
+    response = _send(
+        admin_client,
+        "post",
+        f"{URL}/goods_receipt/preview",
+        {
+            "record_code": receipt_code,
+            "item_index": 1,
+            "layout": _with_logo_line(font_size=20),
+        },
+    )
+
+    data = response.json()["data"]
+    assert response.status_code == 200
+    assert "^GFA," in data["zpl"]
+    assert "<path" in data["svg"]
+    assert data["warnings"] == []
+
+
+def test_preview_without_a_logo_warns_and_still_renders(
+    admin_client, receipt_code, settings, tmp_path
+) -> None:
+    settings.MEDIA_ROOT = tmp_path
+
+    response = _send(
+        admin_client,
+        "post",
+        f"{URL}/goods_receipt/preview",
+        {"record_code": receipt_code, "item_index": 1, "layout": _with_logo_line()},
+    )
+
+    data = response.json()["data"]
+    assert response.status_code == 200
+    assert "^GFA" not in data["zpl"]
+    assert any("Logo" in w for w in data["warnings"])
+
+
+def test_preview_of_a_transparent_logo_is_blank(
+    admin_client, receipt_code, settings, tmp_path
+) -> None:
+    settings.MEDIA_ROOT = tmp_path
+    settings_service.set_logo(_png((0, 0, 0, 0)))
+
+    response = _send(
+        admin_client,
+        "post",
+        f"{URL}/goods_receipt/preview",
+        {"record_code": receipt_code, "item_index": 1, "layout": _with_logo_line()},
+    )
+
+    assert response.status_code == 200
+    assert "<path" in response.json()["data"]["svg"]
+    assert 'd=""' in response.json()["data"]["svg"]
+
+
+def test_test_print_sends_the_logo(admin_client, receipt_code, logo) -> None:
+    printer = PrinterFactory(ip="10.1.1.1")
+
+    with patch(RAW_SEND) as send:
+        response = _send(
+            admin_client,
+            "post",
+            f"{URL}/goods_receipt/test-print?printer_code={printer.code}",
+            {"record_code": receipt_code, "item_index": 1, "layout": _with_logo_line()},
+        )
+
+    assert response.status_code == 200, response.json()
+    assert "^GFA," in send.call_args.args[0]

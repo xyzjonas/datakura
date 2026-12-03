@@ -35,6 +35,7 @@ class CustomerFactory(DjangoModelFactory):
     # Basic Information
     name = factory.Faker("company")
     email = factory.Faker("company_email")
+    invoice_emails = ""
     phone = factory.Faker("phone_number")
     code = factory.Sequence(lambda n: f"CUST{n:06d}")
 

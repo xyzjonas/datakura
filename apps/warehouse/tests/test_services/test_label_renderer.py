@@ -1,8 +1,12 @@
+import re
+
 import pytest
+from PIL import Image
 
 from apps.warehouse.core.services import barcode_svg
 from apps.warehouse.core.services.label_renderer import (
     DrawBarcode,
+    DrawImage,
     DrawText,
     Page,
     TextLine,
@@ -327,3 +331,143 @@ def test_text_positions_match_between_zpl_and_svg() -> None:
 
     assert f"^FO{item.x},{item.y}^A0N,{item.height}" in to_zpl(label)
     assert f'<text x="{item.x}"' in to_svg(label)
+
+
+# --- logo ----------------------------------------------------------------------
+
+
+def _logo_image(mode="RGBA", size=(60, 30), color=(0, 0, 0, 255)):
+    return Image.new(mode, size, color)
+
+
+def _logo_label(image, pt=20, **page_kwargs):
+    return layout(
+        page(**page_kwargs),
+        [TextLine("", pt, kind="logo", image=image)],
+    )
+
+
+def _bitmap(item: DrawImage) -> list[list[int]]:
+    stride = item.bytes_per_row
+    return [
+        [
+            item.data[row * stride + col // 8] >> (7 - col % 8) & 1
+            for col in range(item.width)
+        ]
+        for row in range(item.height)
+    ]
+
+
+@pytest.mark.parametrize(
+    "size, pt, expected",
+    [
+        ((60, 30), 20, (112, 56)),  # wide: height from the font size, 2:1
+        ((30, 60), 20, (28, 56)),  # tall
+        ((10, 10), 1, (3, 3)),  # tiny height
+    ],
+)
+def test_logo_size_follows_the_font_size_and_aspect(size, pt, expected) -> None:
+    label = _logo_label(_logo_image(size=size), pt=pt)
+
+    (item,) = label.items
+    assert isinstance(item, DrawImage)
+    assert (item.width, item.height) == expected
+    assert label.warnings == []
+
+
+def test_logo_wider_than_the_label_is_shrunk_with_a_warning() -> None:
+    label = _logo_label(_logo_image(size=(1000, 10)), pt=20, width_mm=20)
+
+    (item,) = label.items
+    assert isinstance(item, DrawImage)
+    assert item.width <= label.width - 2 * page(width_mm=20).margin
+    assert any("zmenšeno" in w for w in label.warnings)
+
+
+@pytest.mark.parametrize("align", ["left", "center", "right"])
+def test_logo_follows_the_page_alignment(align) -> None:
+    label = _logo_label(_logo_image(), align=align)
+
+    (item,) = label.items
+    margin = page().margin
+    free = label.width - 2 * margin - item.width
+    assert item.x == margin + {"left": 0, "center": free // 2, "right": free}[align]
+
+
+def test_missing_logo_is_skipped_with_a_warning() -> None:
+    label = layout(
+        page(), [TextLine("Hi", 12), TextLine("", 12, kind="logo", image=None)]
+    )
+
+    assert [type(i) for i in label.items] == [DrawText]
+    assert any("Logo" in w for w in label.warnings)
+
+
+@pytest.mark.parametrize(
+    "image, black",
+    [
+        (Image.new("RGBA", (10, 10), (0, 0, 0, 0)), 0),  # transparent = white
+        (Image.new("RGBA", (10, 10), (0, 0, 0, 255)), 1),
+        (Image.new("RGB", (10, 10), (255, 0, 0)), 1),  # red is dark enough
+        (Image.new("L", (10, 10), 200), 0),  # light gray
+        (Image.new("P", (10, 10), 0), 1),
+    ],
+)
+def test_logo_is_flattened_on_white_and_thresholded(image, black) -> None:
+    label = _logo_label(image, pt=8)
+
+    (item,) = label.items
+    assert isinstance(item, DrawImage)
+    assert {v for row in _bitmap(item) for v in row} == {black}
+
+
+def test_logo_zpl_byte_count_is_consistent() -> None:
+    label = _logo_label(_logo_image(size=(13, 7)), pt=5)
+    (item,) = label.items
+    assert isinstance(item, DrawImage)
+
+    zpl = to_zpl(label)
+
+    command = next(c for c in zpl.splitlines() if "^GFA" in c)
+    head, _, rest = command.partition("^GFA,")
+    total, same, per_row, hexdata = rest.removesuffix("^FS").split(",")
+    assert total == same == str(len(item.data))
+    assert int(per_row) == (item.width + 7) // 8
+    assert int(total) == int(per_row) * item.height
+    assert len(hexdata) == 2 * int(total)
+    assert head == f"^FO{item.x},{item.y}"
+
+
+def test_logo_svg_draws_the_same_pixels_as_the_zpl() -> None:
+    image = Image.new("RGBA", (16, 8), (255, 255, 255, 255))
+    for x in range(0, 16, 3):  # a striped logo
+        for y in range(8):
+            image.putpixel((x, y), (0, 0, 0, 255))
+    label = _logo_label(image, pt=5)
+    (item,) = label.items
+    assert isinstance(item, DrawImage)
+
+    svg = to_svg(label)
+
+    drawn = set()
+    for x, y, length in re.findall(r"M(\d+) (\d+)h(\d+)v1h", svg):
+        drawn |= {(int(x) + i, int(y)) for i in range(int(length))}
+    expected = {
+        (item.x + c, item.y + r)
+        for r, row in enumerate(_bitmap(item))
+        for c, v in enumerate(row)
+        if v
+    }
+    assert drawn == expected and expected
+
+
+def test_logo_stacks_with_the_text_lines() -> None:
+    label = layout(
+        page(),
+        [TextLine("Top", 12), TextLine("", 12, kind="logo", image=_logo_image())],
+    )
+
+    top, logo = label.items
+    assert isinstance(logo, DrawImage)
+    assert top.y < logo.y
+    assert logo.y + logo.height == label.height - page().margin

@@ -22,7 +22,7 @@
     </div>
     <q-table
       :rows="orders"
-      :columns="columns"
+      :columns="sortableColumns"
       :loading="loading"
       loading-label="Načítám"
       flat
@@ -121,6 +121,7 @@ import SearchInput from '@/components/SearchInput.vue'
 import HideManufacturingToggle from '@/components/warehouse/HideManufacturingToggle.vue'
 import MobileWarehouseOrderList from '@/components/mobile/MobileWarehouseOrderList.vue'
 import { useQueryProducts } from '@/composables/query/use-products-query'
+import { useTableSort } from '@/composables/use-table-sort'
 import { useAppSettings } from '@/composables/use-app-settings'
 import { type QTableColumn, type QTableProps } from 'quasar'
 import { computed, onMounted, ref, watch } from 'vue'
@@ -135,6 +136,11 @@ const pagination = ref<NonNullable<QTableProps['pagination']>>({
   rowsNumber: pageSize.value,
 })
 
+const { ordering, onRequest, withSortable } = useTableSort(
+  { code: 'code', state: 'state', order: 'order', created: 'created' },
+  pagination,
+)
+
 const orders = ref<InboundWarehouseOrderSchema[]>([])
 const loading = ref(false)
 const fetchOrders = async () => {
@@ -146,6 +152,7 @@ const fetchOrders = async () => {
         page_size: pageSize.value,
         search_term: search.value,
         hide_manufacturing: hideManufacturing.value,
+        ordering: ordering.value,
       },
     })
     if (res.data?.data) {
@@ -167,6 +174,10 @@ const onPaginationChange = async (requestProp: { pagination: QTableProps['pagina
   if (!requestProp.pagination) {
     return
   }
+  if (onRequest(requestProp.pagination)) {
+    return
+  }
+
   pagination.value = requestProp.pagination
   if (shouldNotFetch()) {
     return
@@ -195,6 +206,8 @@ watch([search, hideManufacturing], () => {
   }
   fetchOrders()
 })
+
+watch(ordering, fetchOrders)
 
 const columns: QTableColumn[] = [
   {
@@ -252,6 +265,8 @@ const columns: QTableColumn[] = [
     align: 'left',
   },
 ]
+
+const sortableColumns = withSortable(columns)
 </script>
 
 <style lang="scss" scoped></style>

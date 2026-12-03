@@ -59,6 +59,14 @@
           <div class="grid grid-cols-2 gap-2">
             <q-input v-model.trim="form.email" outlined label="Email" type="email" />
             <q-input v-model.trim="form.phone" outlined label="Telefon" />
+            <q-input
+              v-model.trim="form.invoice_emails"
+              data-test="invoice-emails"
+              outlined
+              label="Fakturační e-mail"
+              hint="Více adres oddělte čárkou"
+              class="col-span-2"
+            />
           </div>
 
           <!-- Business Settings -->

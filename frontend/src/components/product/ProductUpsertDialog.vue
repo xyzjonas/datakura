@@ -23,10 +23,10 @@
             :rules="[rules.notEmpty]"
           />
 
-          <ProductTypeSelect v-model="form.type" />
+          <ProductTypeSelect v-model="form.type" :rules="[rules.notEmpty]" />
           <ProductGroupSelect v-model="form.group" />
 
-          <UnitOfMeasureSelect v-model="form.unit" />
+          <UnitOfMeasureSelect v-model="form.unit" :rules="[rules.notEmpty]" />
           <q-input
             v-model.number="form.unit_weight"
             outlined

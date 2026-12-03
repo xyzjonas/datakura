@@ -98,6 +98,7 @@ def get_products(
     search_term: str | None = None,
     product_type: str | None = None,
     product_group: str | None = None,
+    ordering: str | None = None,
 ):
     qs = cast(
         QuerySet[StockProduct],
@@ -116,7 +117,7 @@ def get_products(
     if product_group:
         qs = qs.filter(group__name=product_group)
 
-    return qs.all()
+    return stock_product_service.order(qs, ordering).all()
 
 
 @routes.post("", response={200: GetProductResponse})

@@ -16,7 +16,7 @@
     </div>
     <q-table
       :rows="products"
-      :columns="columns"
+      :columns="sortableColumns"
       :loading="loading"
       loading-label="Načítám"
       flat
@@ -106,6 +106,7 @@ import ProductTypeSelect from '@/components/selects/ProductTypeSelect.vue'
 import ProductGroupSelect from '@/components/selects/ProductGroupSelect.vue'
 import SearchInput from '@/components/SearchInput.vue'
 import { useQueryProducts } from '@/composables/query/use-products-query'
+import { useTableSort } from '@/composables/use-table-sort'
 import { useApi } from '@/composables/use-api'
 import { type QTableColumn, type QTableProps } from 'quasar'
 import { onMounted, ref, watch } from 'vue'
@@ -119,6 +120,11 @@ const pagination = ref<NonNullable<QTableProps['pagination']>>({
   page: page.value,
   rowsNumber: pageSize.value,
 })
+
+const { ordering, onRequest, withSortable } = useTableSort(
+  { name: 'name', code: 'code', group: 'group', type: 'type' },
+  pagination,
+)
 
 const products = ref<ProductSchema[]>([])
 const creating = ref(false)
@@ -173,6 +179,7 @@ const fetchProducts = async () => {
         search_term: search.value,
         product_type: productType.value ?? undefined,
         product_group: productGroup.value ?? undefined,
+        ordering: ordering.value,
       },
     })
     if (res.data?.data) {
@@ -194,6 +201,10 @@ const onPaginationChange = async (requestProp: { pagination: QTableProps['pagina
   if (!requestProp.pagination) {
     return
   }
+  if (onRequest(requestProp.pagination)) {
+    return
+  }
+
   pagination.value = requestProp.pagination
   if (shouldNotFetch()) {
     return
@@ -213,6 +224,8 @@ watch(currentRoute, () => {
 watch(search, fetchProducts)
 watch(productType, fetchProducts)
 watch(productGroup, fetchProducts)
+
+watch(ordering, fetchProducts)
 
 const columns: QTableColumn[] = [
   {
@@ -265,6 +278,8 @@ const columns: QTableColumn[] = [
     field: (item: ProductSchema) => (item.base_price ? `${item.base_price} ${item.currency}` : '-'),
   },
 ]
+
+const sortableColumns = withSortable(columns)
 </script>
 
 <style lang="scss" scoped></style>

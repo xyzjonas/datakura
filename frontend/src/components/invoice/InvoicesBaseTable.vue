@@ -59,6 +59,7 @@
 import type { InvoiceSchema } from '@/client'
 import { useInvoicesQuery } from '@/composables/query/use-invoices-query'
 import { useAppRouter } from '@/composables/use-app-router'
+import { useTableSort } from '@/composables/use-table-sort'
 import { type QTableColumn, type QTableProps, useQuasar } from 'quasar'
 import { computed, onMounted, ref, watch, type Ref } from 'vue'
 import { useRouter } from 'vue-router'
@@ -84,6 +85,18 @@ const pagination = ref<Pagination>({
   rowsNumber: pageSize.value,
 })
 
+const { ordering, onRequest, withSortable } = useTableSort(
+  {
+    code: 'code',
+    created: 'created',
+    issuedDate: 'issued_date',
+    dueDate: 'due_date',
+    partner: props.direction === 'outbound' ? 'customer' : 'supplier',
+    currency: 'currency',
+  },
+  pagination,
+)
+
 const invoices = ref<InvoiceSchema[]>([])
 const loading = ref(false)
 
@@ -102,6 +115,10 @@ const onPaginationChange = async (requestProp: { pagination: QTableProps['pagina
     return
   }
 
+  if (onRequest(requestProp.pagination)) {
+    return
+  }
+
   pagination.value = requestProp.pagination
   if (shouldNotFetch()) {
     return
@@ -112,6 +129,8 @@ const onPaginationChange = async (requestProp: { pagination: QTableProps['pagina
   setTimeout(() => fetch(), 2)
 }
 
+watch(ordering, fetch)
+
 watch(currentRoute, () => {
   if (!shouldNotFetch()) {
     fetch()
@@ -121,62 +140,64 @@ watch(currentRoute, () => {
 const resolvePartnerName = (invoice: InvoiceSchema) =>
   props.direction === 'outbound' ? (invoice.customer?.name ?? '-') : (invoice.supplier?.name ?? '-')
 
-const columns = computed<QTableColumn[]>(() => [
-  {
-    name: 'code',
-    field: 'code',
-    label: 'Kód',
-    align: 'left',
-  },
-  {
-    name: 'paid',
-    field: (row: InvoiceSchema) => !!row.paid_date,
-    label: 'Zaplaceno',
-    align: 'left',
-  },
-  {
-    name: 'created',
-    field: 'created',
-    label: 'Datum vytvoření',
-    format: (val: string) =>
-      `${new Date(val).toLocaleDateString()} - ${new Date(val).toLocaleTimeString()}`,
-    align: 'left',
-  },
-  {
-    name: 'issuedDate',
-    field: 'issued_date',
-    label: 'Vystaveno',
-    align: 'left',
-  },
-  {
-    name: 'dueDate',
-    field: 'due_date',
-    label: 'Splatnost',
-    align: 'left',
-  },
-  {
-    name: 'externalCode',
-    field: 'external_code',
-    label: 'Číslo objednávky zákazníka',
-    align: 'left',
-  },
-  {
-    name: 'partner',
-    field: resolvePartnerName,
-    label: props.direction === 'outbound' ? 'Odběratel' : 'Dodavatel',
-    align: 'left',
-  },
-  {
-    name: 'paymentMethod',
-    field: (invoice: InvoiceSchema) => invoice.payment_method?.name,
-    label: 'Platební metoda',
-    align: 'left',
-  },
-  {
-    name: 'currency',
-    field: 'currency',
-    label: 'Měna',
-    align: 'left',
-  },
-])
+const columns = computed<QTableColumn[]>(() =>
+  withSortable<QTableColumn>([
+    {
+      name: 'code',
+      field: 'code',
+      label: 'Kód',
+      align: 'left',
+    },
+    {
+      name: 'paid',
+      field: (row: InvoiceSchema) => !!row.paid_date,
+      label: 'Zaplaceno',
+      align: 'left',
+    },
+    {
+      name: 'created',
+      field: 'created',
+      label: 'Datum vytvoření',
+      format: (val: string) =>
+        `${new Date(val).toLocaleDateString()} - ${new Date(val).toLocaleTimeString()}`,
+      align: 'left',
+    },
+    {
+      name: 'issuedDate',
+      field: 'issued_date',
+      label: 'Vystaveno',
+      align: 'left',
+    },
+    {
+      name: 'dueDate',
+      field: 'due_date',
+      label: 'Splatnost',
+      align: 'left',
+    },
+    {
+      name: 'externalCode',
+      field: 'external_code',
+      label: 'Číslo objednávky zákazníka',
+      align: 'left',
+    },
+    {
+      name: 'partner',
+      field: resolvePartnerName,
+      label: props.direction === 'outbound' ? 'Odběratel' : 'Dodavatel',
+      align: 'left',
+    },
+    {
+      name: 'paymentMethod',
+      field: (invoice: InvoiceSchema) => invoice.payment_method?.name,
+      label: 'Platební metoda',
+      align: 'left',
+    },
+    {
+      name: 'currency',
+      field: 'currency',
+      label: 'Měna',
+      align: 'left',
+    },
+  ]),
+)
 </script>

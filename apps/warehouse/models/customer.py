@@ -46,6 +46,9 @@ class Customer(BaseModel):
     # Basic Information
     name = models.CharField(max_length=255)
     email = models.EmailField(validators=[EmailValidator()], blank=True)
+    # Billing addresses, comma separated (normalised by the API); invoices are mailed
+    # here instead of `email` when set - see `EmailGate.INVOICE`.
+    invoice_emails = models.CharField(max_length=500, blank=True)
     phone = models.CharField(max_length=50, blank=True)
     code = models.CharField(max_length=50, unique=True)
 

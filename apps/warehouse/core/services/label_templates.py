@@ -39,13 +39,15 @@ from apps.warehouse.core.schemas.printer import (
 from apps.warehouse.core.services import label_renderer
 from apps.warehouse.core.services.document_data import (
     DOCUMENT_CODE,
+    LOGO,
     PRINTED_AT,
     SPECS,
     DocumentSpec,
     FieldDef,
 )
-from apps.warehouse.core.services.document_templates import format_value
+from apps.warehouse.core.services.document_templates import LOGO_KEY, format_value
 from apps.warehouse.core.services.label_renderer import Label, TextLine
+from apps.warehouse.core.services.settings import settings_service
 from apps.warehouse.core.services.printing.backends import ZplJob
 from apps.warehouse.core.services.printing.service import printing_service
 from apps.warehouse.models.document_template import DocumentTarget
@@ -83,6 +85,7 @@ def _defs(spec: DocumentSpec) -> dict[str, FieldDef]:
         DOCUMENT_CODE,
         *spec.header_fields,
         PRINTED_AT,
+        LOGO,
     ):
         defs.setdefault(field.key, field)
     return defs
@@ -135,6 +138,10 @@ def _line_text(
     if text and line.is_composite and line.show_label and line.label:
         text = f"{line.label} {text}"
     return text
+
+
+def _is_logo(line: LayoutFieldSchema) -> bool:
+    return not line.is_composite and not line.text and line.key == LOGO_KEY
 
 
 class LabelTemplateService:
@@ -258,7 +265,19 @@ class LabelTemplateService:
         }
         defs = _defs(spec)
         lines = []
+        logo = None
         for name, line in layout.lines:
+            if _is_logo(line):
+                logo = logo or settings_service.get_logo_image()
+                lines.append(
+                    TextLine(
+                        text="",
+                        pt=line.font_size or DEFAULT_PT[name],
+                        kind="logo",
+                        image=logo,
+                    )
+                )
+                continue
             text = _line_text(line, values, defs, data.currency)
             if not text:
                 continue

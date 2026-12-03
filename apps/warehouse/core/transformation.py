@@ -529,6 +529,7 @@ def customer_orm_to_schema(customer: Customer) -> CustomerSchema:
         minimum_item_value_enabled=customer.minimum_item_value_enabled,
         requires_own_codes=customer.requires_own_codes,
         requires_order_email=customer.requires_order_email,
+        invoice_emails=customer.invoice_emails,
         currency=customer.currency,
         minimum_item_value=float(customer.minimum_item_value)
         if customer.minimum_item_value is not None

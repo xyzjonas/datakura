@@ -4,11 +4,28 @@ from datetime import date
 from typing import Optional
 
 from ninja import Schema
-from pydantic import ConfigDict, Field
+from django.core.exceptions import ValidationError as DjangoValidationError
+from django.core.validators import validate_email
+from pydantic import ConfigDict, Field, field_validator
 
 from apps.warehouse.core.schemas.base import BaseResponse
 from .base import BaseSchema, PaginatedResponse
 from .product import DiscountGroupSchema
+
+
+def normalize_email_list(value: str | None) -> str:
+    """'a@x.cz;  b@y.cz,, a@x.cz' -> 'a@x.cz, b@y.cz' (ValueError on a bad address)"""
+    addresses: list[str] = []
+    for address in (value or "").split(","):
+        address = address.strip()
+        if not address or address in addresses:
+            continue
+        try:
+            validate_email(address)
+        except DjangoValidationError:
+            raise ValueError(f"'{address}' is not a valid e-mail address") from None
+        addresses.append(address)
+    return ", ".join(addresses)
 
 
 class CustomerGroupSchema(BaseSchema):
@@ -84,6 +101,7 @@ class CustomerSchema(CustomerBaseSchema):
     """Schema for Customer output"""
 
     email: Optional[str] = None
+    invoice_emails: str = ""
     phone: Optional[str] = None
 
     # Address
@@ -187,6 +205,8 @@ class CustomerCreateOrUpdateSchema(Schema):
 
     name: str
     email: Optional[str] = None
+    # comma separated billing addresses, blank = invoices go to `email`
+    invoice_emails: str = ""
     phone: Optional[str] = None
     code: str
 
@@ -235,3 +255,11 @@ class CustomerCreateOrUpdateSchema(Schema):
     # Additional Fields
     note: Optional[str] = None
     register_information: Optional[str] = None
+
+    @field_validator("invoice_emails")
+    @classmethod
+    def _normalize_invoice_emails(cls, value: str) -> str:
+        normalized = normalize_email_list(value)
+        if len(normalized) > 500:
+            raise ValueError("Billing e-mails are too long (max 500 characters)")
+        return normalized

@@ -5,7 +5,7 @@ from django.db import migrations, models
 
 class Migration(migrations.Migration):
     dependencies = [
-        ("warehouse", "0123_gate_emails"),
+        ("warehouse", "0124_customer_invoice_emails"),
     ]
 
     operations = [
