@@ -281,6 +281,7 @@ def invoice_orm_to_schema(invoice: Invoice) -> InvoiceSchema:
         paid_date=invoice.paid_date,
         currency=invoice.currency,
         note=invoice.note,
+        codes=invoice.codes,
         document=invoice_document_to_schema(invoice) if invoice.document else None,
         is_manually_edited=invoice.is_manually_edited,
         created=invoice.created,

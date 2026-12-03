@@ -1,6 +1,8 @@
 from datetime import date, timedelta
+from importlib import import_module
 
 import pytest
+from django.apps import apps
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import Client
 from django.test.client import BOUNDARY, MULTIPART_CONTENT, encode_multipart
@@ -9,7 +11,8 @@ from ninja.testing import TestClient
 
 from apps.warehouse.api.routes.invoices import routes
 from apps.warehouse.core.exceptions import WarehouseItemBadRequestError
-from apps.warehouse.models.orders import OutboundOrderState
+from apps.warehouse.models.audit import AuditLog
+from apps.warehouse.models.orders import Invoice, OutboundOrderState
 from apps.warehouse.tests.factories.customer import CustomerFactory
 from apps.warehouse.tests.factories.order import (
     InboundOrderFactory,
@@ -570,3 +573,113 @@ def test_invoice_without_optional_fields_is_listed_and_rendered(db) -> None:
     assert detail.status_code == 200
     assert detail.json()["data"]["payment_method"] is None
     assert html.status_code == 200
+
+
+def _invoiceable_order(customer):
+    order = OutboundOrderFactory.it(
+        customer=customer,
+        currency="CZK",
+        invoice=None,
+        state=OutboundOrderState.SUBMITTED,
+    )
+    WarehouseOrderOutFactory.it(
+        order=order, state=OutboundWarehouseOrderState.COMPLETED
+    )
+    OutboundOrderItemFactory(
+        order=order, amount=1, unit_price=10, total_price=10, index=0
+    )
+    return order
+
+
+@pytest.mark.parametrize(
+    ("order_count", "reverse", "duplicate", "codes", "expected"),
+    [
+        (1, False, False, None, "joined"),
+        (3, False, False, None, "joined"),
+        (3, True, False, None, "joined"),  # selection order is preserved
+        (2, False, True, None, "joined"),  # duplicates are removed
+        (2, False, False, "MY-CODES", "MY-CODES"),  # explicit value wins
+        (2, False, False, "", ""),  # blank = explicit clear
+    ],
+)
+def test_create_outbound_invoice_codes(
+    db, order_count, reverse, duplicate, codes, expected
+) -> None:
+    CustomerFactory(is_self=True)
+    customer = CustomerFactory()
+    orders = [_invoiceable_order(customer) for _ in range(order_count)]
+    order_codes = [order.code for order in orders]
+    if reverse:
+        order_codes.reverse()
+    if duplicate:
+        order_codes.append(order_codes[0])
+    payload = {
+        "order_codes": order_codes,
+        "issued_date": "2026-04-01",
+        "payment_method_name": "Bank transfer",
+        "taxable_supply_date": "2026-04-01",
+    }
+    if codes is not None:
+        payload["codes"] = codes
+
+    response = TestClient(routes).post("/outbound", json=payload)
+
+    assert response.status_code == 200
+    if expected == "joined":
+        expected = ", ".join(dict.fromkeys(order_codes))
+    assert response.json()["data"]["codes"] == expected
+    invoice = Invoice.objects.get(code=response.json()["data"]["code"])
+    assert invoice.codes == expected
+    detail = TestClient(routes).get(f"/{invoice.code}").json()["data"]
+    assert detail["codes"] == expected
+
+
+@pytest.mark.parametrize(
+    ("old", "new"),
+    [(None, "SO1, SO2"), ("SO1", "SO1, SO2"), ("SO1", None), ("SO1", "")],
+)
+def test_update_invoice_codes_is_persisted_and_audited(db, old, new) -> None:
+    invoice = InvoiceFactory.it(currency="CZK", codes=old)
+    data = {"code": invoice.code}
+    if new is not None:
+        data["codes"] = new
+
+    response = TestClient(routes).put(f"/{invoice.code}", data=data)
+
+    assert response.status_code == 200
+    invoice.refresh_from_db()
+    assert invoice.codes == new
+    assert response.json()["data"]["codes"] == new
+    logs = [
+        log
+        for log in AuditLog.objects.for_object(invoice)  # type: ignore
+        if "codes" in (log.changes or {})
+    ]
+    assert len(logs) == 1
+    assert logs[0].changes["codes"] == {"old": old, "new": new}
+
+
+def test_invoice_list_exposes_codes(db) -> None:
+    invoice = InvoiceFactory.it(currency="CZK", codes="SO1, SO2")
+    OutboundOrderFactory.it(customer=invoice.customer, invoice=invoice)
+
+    response = TestClient(routes).get("/outbound")
+
+    assert response.status_code == 200
+    assert [i["codes"] for i in response.json()["data"]] == ["SO1, SO2"]
+
+
+def test_backfill_codes_migration(db) -> None:
+    migration = import_module("apps.warehouse.migrations.0126_invoice_codes")
+    customer = CustomerFactory()
+    invoice = InvoiceFactory.it(customer=customer, currency="CZK", codes=None)
+    empty_invoice = InvoiceFactory.it(customer=customer, currency="CZK", codes=None)
+    first = OutboundOrderFactory.it(customer=customer, invoice=invoice)
+    second = OutboundOrderFactory.it(customer=customer, invoice=invoice)
+
+    migration.backfill_codes(apps, None)
+
+    invoice.refresh_from_db()
+    empty_invoice.refresh_from_db()
+    assert invoice.codes == f"{first.code}, {second.code}"
+    assert empty_invoice.codes is None

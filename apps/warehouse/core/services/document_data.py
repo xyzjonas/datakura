@@ -408,6 +408,7 @@ def _build_invoice(code: str) -> DocumentData:
             "external_code": invoice.external_code,
             "currency": invoice.currency,
             "note": invoice.note,
+            "codes": invoice.codes,
         },
         customer=_party(invoice.customer.code if invoice.customer else None),
         supplier=_party(invoice.supplier.code if invoice.supplier else None),
@@ -727,6 +728,7 @@ SPECS: dict[DocumentTarget, DocumentSpec] = {
             F("external_code", "Externí číslo"),
             F("currency", "Měna"),
             F("note", "Poznámka"),
+            F("codes", "Kódy"),
         ],
         item_columns=[
             *_PRICED_ITEMS[:4],

@@ -204,6 +204,7 @@ describe('InvoiceUpsertDialog', () => {
           external_code: undefined,
           paid_date: undefined,
           note: undefined,
+          codes: undefined,
         },
         invoiceFile: null,
       },

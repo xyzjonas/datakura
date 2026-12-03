@@ -3464,6 +3464,10 @@ export type InvoiceSchema = {
    * Note
    */
   note?: string | null
+  /**
+   * Codes
+   */
+  codes?: string | null
   document?: MediaFileSchema | null
   /**
    * Is Manually Edited
@@ -3612,6 +3616,10 @@ export type InvoiceStoreSchema = {
    * Note
    */
   note?: string | null
+  /**
+   * Codes
+   */
+  codes?: string | null
 }
 
 /**
@@ -5566,6 +5574,10 @@ export type InvoiceDetailSchema = {
    * Note
    */
   note?: string | null
+  /**
+   * Codes
+   */
+  codes?: string | null
   document?: MediaFileSchema | null
   /**
    * Is Manually Edited
@@ -5831,6 +5843,10 @@ export type OutboundInvoiceCreateSchema = {
    * Note
    */
   note?: string | null
+  /**
+   * Codes
+   */
+  codes?: string | null
 }
 
 /**
@@ -10559,6 +10575,10 @@ export type WarehouseApiRoutesInboundOrdersStoreInboundOrderInvoiceData = {
      * Note
      */
     note?: string | null
+    /**
+     * Codes
+     */
+    codes?: string | null
   }
   path: {
     /**
@@ -11071,6 +11091,10 @@ export type WarehouseApiRoutesOutboundOrdersStoreOutboundOrderInvoiceData = {
      * Note
      */
     note?: string | null
+    /**
+     * Codes
+     */
+    codes?: string | null
   }
   path: {
     /**
@@ -12441,6 +12465,10 @@ export type WarehouseApiRoutesInvoicesUpdateInvoiceData = {
      * Note
      */
     note?: string | null
+    /**
+     * Codes
+     */
+    codes?: string | null
   }
   path: {
     /**
