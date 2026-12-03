@@ -9,7 +9,7 @@
 
         <q-form class="flex flex-col gap-3" @submit="onSubmit">
           <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-            <ShippingTypeSelect v-model="form.shipping_type" />
+            <ShippingTypeSelect v-model="form.shipping_type" :rules="[rules.notEmpty]" />
             <q-input v-model.trim="form.package_number" outlined label="Číslo balíku" />
           </div>
 
@@ -111,6 +111,7 @@ import {
   toShippingUpsertBody,
   type ShippingForm,
 } from '@/utils/shipping-form'
+import { rules } from '@/utils/rules'
 import { computed } from 'vue'
 
 const showDialog = defineModel<boolean>('show', { default: false })
