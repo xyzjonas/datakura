@@ -4,6 +4,7 @@
 
 - Use `just` for all the tasks like lint, test, build, openAPI regen, etc.
 - Use plain `just` to simulate a CI run - this needs to pass before commit!
+- The migration check (`just check-migrations`) is part of plain `just`. On failure renumber the new migration, point its dependency to the latest one on origin/main, rebase and re-run.
 
 
 ## Git
