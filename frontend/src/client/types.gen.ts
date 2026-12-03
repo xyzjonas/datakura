@@ -2803,6 +2803,10 @@ export type CustomerSchema = {
    */
   email?: string | null
   /**
+   * Invoice Emails
+   */
+  invoice_emails?: string
+  /**
    * Phone
    */
   phone?: string | null
@@ -2955,6 +2959,10 @@ export type CustomerCreateOrUpdateSchema = {
    * Email
    */
   email?: string | null
+  /**
+   * Invoice Emails
+   */
+  invoice_emails?: string
   /**
    * Phone
    */
@@ -3896,6 +3904,10 @@ export type OutboundOrderSchema = {
    * Fulfilled Date
    */
   fulfilled_date?: string | null
+  /**
+   * Print Warning
+   */
+  print_warning?: string | null
   /**
    * Warehouse Orders
    */

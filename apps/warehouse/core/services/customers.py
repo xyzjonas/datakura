@@ -158,6 +158,7 @@ class CustomerService:
         customer = Customer.objects.create(
             name=params.name,
             email=params.email or "",
+            invoice_emails=params.invoice_emails,
             phone=params.phone or "",
             code=params.code,
             street=params.street or "",
@@ -225,6 +226,7 @@ class CustomerService:
         # Update fields
         customer.name = params.name
         customer.email = params.email or ""
+        customer.invoice_emails = params.invoice_emails
         customer.phone = params.phone or ""
         customer.code = params.code
         customer.street = params.street or ""

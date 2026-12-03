@@ -23,6 +23,7 @@
         :options="stockItems"
         label="Zásoby (položka)"
         class="mb-3"
+        :rules="[rules.notEmpty]"
         @update:model-value="onItemSelected"
       />
     </template>
@@ -65,6 +66,7 @@
         label="Cílové místo"
         class="mb-3"
         :dense="false"
+        :rules="[rules.notEmpty]"
       />
 
       <div class="text-xs text-negative mb-2" v-if="submitError">{{ submitError }}</div>
@@ -75,7 +77,6 @@
         class="w-full"
         label="Přesunout"
         :loading="submitLoading"
-        :disable="!locationCode"
       />
     </template>
 
@@ -100,6 +101,7 @@ import {
 } from '@/client'
 import WarehouseLocationSearchSelect from '@/components/selects/WarehouseLocationSearchSelect.vue'
 import StockProductSearchSelect from '@/components/selects/StockProductSearchSelect.vue'
+import { rules } from '@/utils/rules'
 import { computed, nextTick, onMounted, ref, useTemplateRef, watch } from 'vue'
 
 const props = defineProps<{ itemId?: number }>()
