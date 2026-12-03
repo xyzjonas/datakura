@@ -1,3 +1,4 @@
+import datetime
 from typing import cast
 
 from django.core.files.uploadedfile import UploadedFile as DjangoUploadedFile
@@ -26,7 +27,10 @@ from apps.warehouse.core.schemas.shipping import OutboundOrderShippingUpsertSche
 from apps.warehouse.core.services.audit import audit_service
 from apps.warehouse.core.services.order_returns import order_returns_service
 from apps.warehouse.core.services.shipping import shipping_service
-from apps.warehouse.core.services.outbound_orders import outbound_orders_service
+from apps.warehouse.core.services.outbound_orders import (
+    OutboundInvoiceState,
+    outbound_orders_service,
+)
 from apps.warehouse.models.orders import OutboundOrder
 
 routes = Router(tags=["outbound_order"])
@@ -40,6 +44,9 @@ def get_outbound_orders(
     stock_product_code: str | None = None,
     customer_code: str | None = None,
     include_all: bool = False,
+    invoice_state: OutboundInvoiceState | None = None,
+    shipped_from: datetime.date | None = None,
+    shipped_to: datetime.date | None = None,
 ):
     """List sales orders (calculations have their own endpoints)."""
     qs = cast(
@@ -49,6 +56,9 @@ def get_outbound_orders(
             stock_product_code=stock_product_code,
             customer_code=customer_code,
             include_all=include_all,
+            invoice_state=invoice_state,
+            shipped_from=shipped_from,
+            shipped_to=shipped_to,
         ),
     )
     return qs.all()
