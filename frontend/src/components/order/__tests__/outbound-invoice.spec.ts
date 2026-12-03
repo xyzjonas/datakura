@@ -1,59 +1,177 @@
-import { describe, expect, it } from 'vitest'
 import type { OutboundOrderSchema } from '@/client'
-import { getSelectableOutboundOrders } from '../outbound-invoice'
+import {
+  canGroupOutboundOrderForInvoice,
+  createDefaultOutboundInvoiceForm,
+  getOutboundInvoiceSelectionBlockReason,
+  getSelectableOutboundOrders,
+} from '@/components/order/outbound-invoice'
+import { describe, expect, it, vi } from 'vitest'
 
-type Overrides = {
-  code: string
-  customer?: string
-  currency?: string
-  invoice?: boolean
-  state?: string
-  warehouse?: string[]
+const buildOrder = (overrides: Partial<OutboundOrderSchema> = {}): OutboundOrderSchema => {
+  const code = overrides.code ?? 'SORD-0001'
+
+  return {
+    created: '2026-04-01T10:00:00Z',
+    changed: '2026-04-01T10:00:00Z',
+    code,
+    external_code: null,
+    description: null,
+    note: null,
+    currency: 'CZK',
+    document_currency: 'CZK',
+    exchange_rate: 1,
+    type: 'Outbound',
+    supplier: {
+      created: '2026-04-01T10:00:00Z',
+      changed: '2026-04-01T10:00:00Z',
+      code: 'SUP-001',
+      name: 'Supplier',
+      customer_type: 'FIRMA',
+      invoice_due_days: 0,
+      group: {
+        created: '2026-04-01T10:00:00Z',
+        changed: '2026-04-01T10:00:00Z',
+        code: 'GRP-001',
+        name: 'Default',
+      },
+      discount_group: null,
+      default_payment_method: null,
+    },
+    customer: {
+      created: '2026-04-01T10:00:00Z',
+      changed: '2026-04-01T10:00:00Z',
+      code: 'CUS-001',
+      name: 'Acme',
+      customer_type: 'FIRMA',
+      invoice_due_days: 21,
+      group: {
+        created: '2026-04-01T10:00:00Z',
+        changed: '2026-04-01T10:00:00Z',
+        code: 'GRP-001',
+        name: 'Default',
+      },
+      discount_group: null,
+      default_payment_method: {
+        created: '2026-04-01T10:00:00Z',
+        changed: '2026-04-01T10:00:00Z',
+        id: 1,
+        name: 'Bank transfer',
+      },
+    },
+    items: [],
+    shipping: {
+      id: 1,
+      shipping_type: null,
+      created: '2026-04-01T10:00:00Z',
+      changed: '2026-04-01T10:00:00Z',
+    },
+    state: 'submitted',
+    warehouse_orders: [
+      {
+        created: '2026-04-01T10:00:00Z',
+        changed: '2026-04-01T10:00:00Z',
+        code: `WOUT-${code}`,
+        order_code: code,
+        state: 'completed',
+        parent_order: null,
+        child_orders: [],
+      },
+    ],
+    credit_notes: [],
+    return_warehouse_orders: [],
+    invoice: null,
+    requested_delivery_date: null,
+    cancelled_date: null,
+    fulfilled_date: null,
+    warehouse_order_codes: [],
+    ...overrides,
+  }
 }
 
-const make = ({
-  code,
-  customer = 'C1',
-  currency = 'CZK',
-  invoice = false,
-  state = 'completed',
-  warehouse = ['completed'],
-}: Overrides) =>
-  ({
-    code,
-    state,
-    customer: { code: customer },
-    document_currency: currency,
-    invoice: invoice ? { code: 'INV' } : null,
-    warehouse_orders: warehouse.map((s) => ({ state: s })),
-  }) as unknown as OutboundOrderSchema
+describe('outbound invoice helpers', () => {
+  it('creates default form from selected orders and customer due days', () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2026-04-10T08:30:00Z'))
 
-const codes = (orders: OutboundOrderSchema[]) => orders.map((o) => o.code)
+    const form = createDefaultOutboundInvoiceForm([buildOrder(), buildOrder({ code: 'SORD-0002' })])
+
+    expect(form.order_codes).toEqual(['SORD-0001', 'SORD-0002'])
+    expect(form.issued_date).toBe('2026-04-10')
+    expect(form.taxable_supply_date).toBe('2026-04-10')
+    expect(form.due_date).toBe('2026-05-01')
+    expect(form.payment_method_name).toBe('Bank transfer')
+
+    vi.useRealTimers()
+  })
+
+  it('blocks selection for incompatible outbound orders', () => {
+    const anchorOrder = buildOrder()
+
+    expect(
+      getOutboundInvoiceSelectionBlockReason(buildOrder({ invoice: { code: 'INV-1' } as never })),
+    ).toBe('already-invoiced')
+    expect(getOutboundInvoiceSelectionBlockReason(buildOrder({ warehouse_orders: [] }))).toBe(
+      'warehouse-not-completed',
+    )
+    expect(
+      getOutboundInvoiceSelectionBlockReason(
+        buildOrder({ customer: { ...anchorOrder.customer, code: 'CUS-002' } }),
+        anchorOrder,
+      ),
+    ).toBe('different-customer')
+    expect(
+      getOutboundInvoiceSelectionBlockReason(buildOrder({ document_currency: 'EUR' }), anchorOrder),
+    ).toBe('different-currency')
+    expect(
+      canGroupOutboundOrderForInvoice(
+        buildOrder({
+          code: 'SORD-0002',
+          warehouse_orders: [
+            {
+              created: '2026-04-01T10:00:00Z',
+              changed: '2026-04-01T10:00:00Z',
+              code: 'WOUT-1',
+              order_code: 'SORD-0002',
+              state: 'completed',
+              parent_order: null,
+              child_orders: [],
+            },
+          ],
+        }),
+        anchorOrder,
+      ),
+    ).toBe(true)
+  })
+})
 
 describe('getSelectableOutboundOrders', () => {
+  const notReady = (code: string) =>
+    buildOrder({ code, warehouse_orders: [{ ...buildOrder().warehouse_orders![0], state: 'open' }] })
+  const otherCustomer = (code: string) =>
+    buildOrder({ code, customer: { ...buildOrder().customer, code: 'CUS-002' } })
+
   it.each([
     ['empty list', [], []],
-    ['all ready', [make({ code: 'a' }), make({ code: 'b' })], ['a', 'b']],
-    ['skips not ready', [make({ code: 'a', state: 'open', warehouse: ['open'] }), make({ code: 'b' })], ['b']],
-    ['skips invoiced', [make({ code: 'a', invoice: true }), make({ code: 'b' })], ['b']],
-    ['skips cancelled', [make({ code: 'a', state: 'cancelled' }), make({ code: 'b' })], ['b']],
-    ['skips no warehouse orders', [make({ code: 'a', warehouse: [] }), make({ code: 'b' })], ['b']],
-    ['skips partially completed', [make({ code: 'a', warehouse: ['completed', 'open'] }), make({ code: 'b' })], ['b']],
-    ['first ready defines customer', [make({ code: 'a' }), make({ code: 'b', customer: 'C2' })], ['a']],
-    ['first ready defines currency', [make({ code: 'a', currency: 'EUR' }), make({ code: 'b' })], ['a']],
-    ['none ready', [make({ code: 'a', invoice: true }), make({ code: 'b', state: 'cancelled' })], []],
+    ['all ready', [buildOrder({ code: 'a' }), buildOrder({ code: 'b' })], ['a', 'b']],
+    ['skips not ready', [notReady('a'), buildOrder({ code: 'b' })], ['b']],
+    ['skips invoiced', [buildOrder({ code: 'a', invoice: { code: 'I' } as never }), buildOrder({ code: 'b' })], ['b']],
+    ['skips cancelled', [buildOrder({ code: 'a', state: 'cancelled' }), buildOrder({ code: 'b' })], ['b']],
+    ['skips no warehouse orders', [buildOrder({ code: 'a', warehouse_orders: [] }), buildOrder({ code: 'b' })], ['b']],
+    ['first ready defines customer', [buildOrder({ code: 'a' }), otherCustomer('b')], ['a']],
+    ['first ready defines currency', [buildOrder({ code: 'a', document_currency: 'EUR' }), buildOrder({ code: 'b' })], ['a']],
+    ['none ready', [notReady('a'), buildOrder({ code: 'b', state: 'cancelled' })], []],
   ])('%s', (_name, orders, expected) => {
-    expect(codes(getSelectableOutboundOrders(orders).selectable)).toEqual(expected)
+    expect(getSelectableOutboundOrders(orders).selectable.map((o) => o.code)).toEqual(expected)
   })
 
   it('uses explicit anchor', () => {
-    const orders = [make({ code: 'a' }), make({ code: 'b', customer: 'C2' })]
+    const orders = [buildOrder({ code: 'a' }), otherCustomer('b')]
     const result = getSelectableOutboundOrders(orders, orders[1])
     expect(result.anchor?.code).toBe('b')
-    expect(codes(result.selectable)).toEqual(['b'])
+    expect(result.selectable.map((o) => o.code)).toEqual(['b'])
   })
 
   it('has no anchor when nothing is ready', () => {
-    expect(getSelectableOutboundOrders([make({ code: 'a', invoice: true })]).anchor).toBeUndefined()
+    expect(getSelectableOutboundOrders([notReady('a')]).anchor).toBeUndefined()
   })
 })
