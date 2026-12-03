@@ -1,4 +1,6 @@
+import datetime
 from decimal import Decimal
+from enum import StrEnum
 from collections.abc import Iterable
 from typing import cast
 
@@ -19,6 +21,7 @@ from apps.warehouse.core.schemas.orders import (
     OutboundOrderItemSchema,
     OutboundOrderSchema,
 )
+from apps.warehouse.core.services.ordering import OrderingMap, lower, ordering_service
 from apps.warehouse.core.services import audit_service
 from apps.warehouse.core.services.code_sequence import (
     generate_next_sequential_code,
@@ -70,6 +73,22 @@ from apps.warehouse.models.warehouse import (
     OutboundWarehouseOrderState,
     WarehouseItem,
 )
+
+
+ORDERS_ORDERING: OrderingMap = {
+    "code": "code",
+    "created": "created",
+    "state": "state",
+    "customer": lower("customer__name"),
+    "currency": "currency",
+    "calculation": "calculation__code",
+    "requested_delivery_date": "requested_delivery_date",
+}
+
+
+class OutboundInvoiceState(StrEnum):
+    WITH_INVOICE = "with_invoice"
+    WITHOUT_INVOICE = "without_invoice"
 
 
 class OutboundOrdersService:
@@ -233,9 +252,19 @@ class OutboundOrdersService:
         stock_product_code: str | None = None,
         customer_code: str | None = None,
         include_all: bool = False,
+        invoice_state: OutboundInvoiceState | None = None,
+        shipped_from: datetime.date | None = None,
+        shipped_to: datetime.date | None = None,
+        ordering: str | None = None,
     ) -> QuerySet[OutboundOrder]:
+        """
+        `shipped_*` bounds are inclusive local (Europe/Prague) dates of `fulfilled_date`;
+        orders not shipped yet are excluded when a bound is set. Any of the invoice /
+        shipped filters lifts the default hiding of finished orders.
+        """
         qs = outbound_orders_for_schema()
-        if not include_all and not search_term:
+        has_extra_filter = bool(invoice_state or shipped_from or shipped_to)
+        if not include_all and not search_term and not has_extra_filter:
             qs = qs.exclude(
                 state__in=[
                     OutboundOrderState.CANCELLED,
@@ -259,7 +288,17 @@ class OutboundOrdersService:
         if customer_code:
             qs = qs.filter(customer__code=customer_code)
 
-        return qs
+        if invoice_state == OutboundInvoiceState.WITH_INVOICE:
+            qs = qs.filter(invoice__isnull=False)
+        elif invoice_state == OutboundInvoiceState.WITHOUT_INVOICE:
+            qs = qs.filter(invoice__isnull=True)
+
+        if shipped_from:
+            qs = qs.filter(fulfilled_date__date__gte=shipped_from)
+        if shipped_to:
+            qs = qs.filter(fulfilled_date__date__lte=shipped_to)
+
+        return ordering_service.apply(qs, ordering, ORDERS_ORDERING)
 
     @staticmethod
     def _get_customer_or_none(customer_code: str | None) -> Customer | None:

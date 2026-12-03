@@ -11,6 +11,7 @@ from apps.warehouse.core.schemas.customer import (
     CustomerCreateOrUpdateSchema,
     ContactPersonCreateOrUpdateSchema,
 )
+from apps.warehouse.core.services.ordering import OrderingMap, lower, ordering_service
 from apps.warehouse.core.services.audit import audit_service
 from apps.warehouse.core.services.settings import settings_service
 from apps.warehouse.core.audit_messages import AuditMessages
@@ -19,6 +20,14 @@ from apps.warehouse.core.transformation import customer_orm_to_schema
 from apps.warehouse.models.customer import Customer, ContactPerson, CustomerGroup
 from apps.warehouse.models.orders import InvoicePaymentMethod
 from apps.warehouse.models.product import PriceGroup
+
+
+CUSTOMERS_ORDERING: OrderingMap = {
+    "code": "code",
+    "name": lower("name"),
+    "email": lower("email"),
+    "city": lower("city"),
+}
 
 
 class CustomerService:
@@ -43,6 +52,7 @@ class CustomerService:
         is_deleted: bool = False,
         is_active: bool = True,
         is_self: bool | None = None,
+        ordering: str | None = None,
     ) -> QuerySet[Customer]:
         queryset = CustomerService._get_customer_queryset().filter(
             is_deleted=is_deleted,
@@ -61,7 +71,9 @@ class CustomerService:
                 | Q(identification__icontains=normalized_search_term)
             )
 
-        return queryset.all()
+        return ordering_service.apply(
+            queryset, ordering, CUSTOMERS_ORDERING, default=("name",)
+        )
 
     @staticmethod
     def get_self_customer():

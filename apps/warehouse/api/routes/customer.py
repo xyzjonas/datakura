@@ -36,12 +36,14 @@ def get_customers(
     is_deleted: bool = False,
     is_active: bool = True,
     is_self: bool | None = None,
+    ordering: str | None = None,
 ):
     return customer_service.list_customers(
         search_term=search_term,
         is_deleted=is_deleted,
         is_active=is_active,
         is_self=is_self,
+        ordering=ordering,
     )
 
 

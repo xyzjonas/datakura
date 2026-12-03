@@ -59,6 +59,21 @@ export const canGroupOutboundOrderForInvoice = (
   anchorOrder?: OutboundOrderSchema,
 ) => getOutboundInvoiceSelectionBlockReason(order, anchorOrder) === null
 
+export const getSelectableOutboundOrders = (
+  orders: OutboundOrderSchema[],
+  anchor?: OutboundOrderSchema,
+): { anchor?: OutboundOrderSchema; selectable: OutboundOrderSchema[] } => {
+  const resolvedAnchor = anchor ?? orders.find((order) => canGroupOutboundOrderForInvoice(order))
+  if (!resolvedAnchor) {
+    return { anchor: undefined, selectable: [] }
+  }
+
+  return {
+    anchor: resolvedAnchor,
+    selectable: orders.filter((order) => canGroupOutboundOrderForInvoice(order, resolvedAnchor)),
+  }
+}
+
 export const createDefaultOutboundInvoiceForm = (
   selectedOrders: OutboundOrderSchema[],
 ): OutboundInvoiceCreateSchema => {

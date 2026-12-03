@@ -91,6 +91,24 @@ describe('ShippingCard', () => {
     expect(wrapper.text()).not.toContain('číslo balíku')
   })
 
+  it('shows both sets only when the contact is separate', () => {
+    expect(mountCard().find('[data-testid="shipping-contact"]').exists()).toBe(false)
+
+    const wrapper = mountCard({
+      shipping: {
+        ...shipping,
+        has_separate_contact: true,
+        contact_name: 'Office Worker',
+        contact_city: 'Brno',
+        contact_postal_code: '60200',
+      } as OutboundOrderShippingSchema,
+    })
+
+    expect(wrapper.get('[data-testid="shipping-contact"]').text()).toContain('Office Worker')
+    expect(wrapper.get('[data-testid="shipping-contact"]').text()).toContain('60200 Brno')
+    expect(wrapper.get('[data-testid="shipping-address"]').text()).toContain('78401 LITOVEL')
+  })
+
   it('emits edit', async () => {
     const wrapper = mountCard()
 

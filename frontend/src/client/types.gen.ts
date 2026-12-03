@@ -3718,6 +3718,11 @@ export type ReorderItemSchema = {
 }
 
 /**
+ * OutboundInvoiceState
+ */
+export type OutboundInvoiceState = 'with_invoice' | 'without_invoice'
+
+/**
  * OutboundOrderItemPricingDetailsSchema
  */
 export type OutboundOrderItemPricingDetailsSchema = {
@@ -3990,6 +3995,38 @@ export type OutboundOrderShippingSchema = {
    */
   phone?: string
   /**
+   * Has Separate Contact
+   */
+  has_separate_contact?: boolean
+  /**
+   * Contact Name
+   */
+  contact_name?: string
+  /**
+   * Contact State
+   */
+  contact_state?: string
+  /**
+   * Contact City
+   */
+  contact_city?: string
+  /**
+   * Contact Street
+   */
+  contact_street?: string
+  /**
+   * Contact Postal Code
+   */
+  contact_postal_code?: string
+  /**
+   * Contact Email
+   */
+  contact_email?: string
+  /**
+   * Contact Phone
+   */
+  contact_phone?: string
+  /**
    * Price
    */
   price?: number | null
@@ -4161,6 +4198,38 @@ export type OutboundOrderShippingUpsertSchema = {
    * Phone
    */
   phone?: string
+  /**
+   * Has Separate Contact
+   */
+  has_separate_contact?: boolean
+  /**
+   * Contact Name
+   */
+  contact_name?: string
+  /**
+   * Contact State
+   */
+  contact_state?: string
+  /**
+   * Contact City
+   */
+  contact_city?: string
+  /**
+   * Contact Street
+   */
+  contact_street?: string
+  /**
+   * Contact Postal Code
+   */
+  contact_postal_code?: string
+  /**
+   * Contact Email
+   */
+  contact_email?: string
+  /**
+   * Contact Phone
+   */
+  contact_phone?: string
   /**
    * Price
    */
@@ -8650,6 +8719,10 @@ export type WarehouseApiRoutesWarehouseGetInboundWarehouseOrdersData = {
      */
     hide_manufacturing?: boolean
     /**
+     * Ordering
+     */
+    ordering?: string | null
+    /**
      * Page
      */
     page?: number
@@ -8704,6 +8777,10 @@ export type WarehouseApiRoutesWarehouseGetOutboundWarehouseOrdersData = {
      * Hide Manufacturing
      */
     hide_manufacturing?: boolean
+    /**
+     * Ordering
+     */
+    ordering?: string | null
     /**
      * Page
      */
@@ -9222,6 +9299,10 @@ export type WarehouseApiRoutesProductGetProductsData = {
      * Product Group
      */
     product_group?: string | null
+    /**
+     * Ordering
+     */
+    ordering?: string | null
     /**
      * Page
      */
@@ -9955,6 +10036,10 @@ export type WarehouseApiRoutesCustomerGetCustomersData = {
      */
     is_self?: boolean | null
     /**
+     * Ordering
+     */
+    ordering?: string | null
+    /**
      * Page
      */
     page?: number
@@ -10316,6 +10401,10 @@ export type WarehouseApiRoutesInboundOrdersGetInboundOrdersData = {
      * Supplier Code
      */
     supplier_code?: string | null
+    /**
+     * Ordering
+     */
+    ordering?: string | null
     /**
      * Page
      */
@@ -10793,6 +10882,19 @@ export type WarehouseApiRoutesOutboundOrdersGetOutboundOrdersData = {
      * Include All
      */
     include_all?: boolean
+    invoice_state?: OutboundInvoiceState | null
+    /**
+     * Shipped From
+     */
+    shipped_from?: string | null
+    /**
+     * Shipped To
+     */
+    shipped_to?: string | null
+    /**
+     * Ordering
+     */
+    ordering?: string | null
     /**
      * Page
      */
@@ -12196,6 +12298,10 @@ export type WarehouseApiRoutesInvoicesGetOutboundInvoicesData = {
   path?: never
   query?: {
     /**
+     * Ordering
+     */
+    ordering?: string | null
+    /**
      * Page
      */
     page?: number
@@ -12238,6 +12344,10 @@ export type WarehouseApiRoutesInvoicesGetInboundInvoicesData = {
   body?: never
   path?: never
   query?: {
+    /**
+     * Ordering
+     */
+    ordering?: string | null
     /**
      * Page
      */

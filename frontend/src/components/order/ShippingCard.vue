@@ -4,7 +4,10 @@
       <span class="text-xs text-muted">DOPRAVA</span>
     </template>
 
-    <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
+    <div
+      class="grid grid-cols-1 gap-5"
+      :class="shipping.has_separate_contact ? 'md:grid-cols-[1fr_2fr_auto]' : 'md:grid-cols-3'"
+    >
       <div class="flex flex-col gap-1">
         <span class="flex items-center gap-2 text-lg font-bold text-primary">
           <q-icon name="sym_o_local_shipping" size="24px" />
@@ -30,17 +33,18 @@
         </div>
       </div>
 
-      <div class="flex flex-col gap-0.5 text-sm" data-testid="shipping-address">
-        <strong class="text-base">{{ shipping.name || '—' }}</strong>
-        <span>{{ shipping.street }}</span>
-        <span>{{ [shipping.postal_code, shipping.city].filter(Boolean).join(' ') }}</span>
-        <span class="text-muted">{{ shipping.state }}</span>
-        <span v-if="shipping.email" class="flex items-center gap-1 mt-1">
-          <q-icon name="sym_o_mail" size="16px" class="text-muted" />{{ shipping.email }}
-        </span>
-        <span v-if="shipping.phone" class="flex items-center gap-1">
-          <q-icon name="sym_o_call" size="16px" class="text-muted" />{{ shipping.phone }}
-        </span>
+      <div class="flex flex-wrap gap-x-8 gap-y-4">
+        <ShippingAddressView
+          v-if="shipping.has_separate_contact"
+          :address="contactAddress"
+          label="Kontakt"
+          data-testid="shipping-contact"
+        />
+        <ShippingAddressView
+          :address="shippingAddress"
+          :label="shipping.has_separate_contact ? 'Doručení' : undefined"
+          data-testid="shipping-address"
+        />
       </div>
 
       <div class="flex flex-col gap-1 md:items-end">
@@ -63,6 +67,8 @@
 import type { OutboundOrderShippingSchema } from '@/client'
 import CopyToClipBoardButton from '@/components/CopyToClipBoardButton.vue'
 import ForegroundPanel from '@/components/ForegroundPanel.vue'
+import ShippingAddressView from '@/components/order/ShippingAddressView.vue'
+import type { ShippingAddress } from '@/utils/shipping-form'
 import { computed } from 'vue'
 
 const props = defineProps<{
@@ -78,6 +84,26 @@ const emit = defineEmits<{
 }>()
 
 const formattedWeight = computed(() => (Math.round(props.weight * 100) / 100).toFixed(2))
+
+const shippingAddress = computed<ShippingAddress>(() => ({
+  name: props.shipping.name ?? '',
+  state: props.shipping.state ?? '',
+  city: props.shipping.city ?? '',
+  street: props.shipping.street ?? '',
+  postal_code: props.shipping.postal_code ?? '',
+  email: props.shipping.email ?? '',
+  phone: props.shipping.phone ?? '',
+}))
+
+const contactAddress = computed<ShippingAddress>(() => ({
+  name: props.shipping.contact_name ?? '',
+  state: props.shipping.contact_state ?? '',
+  city: props.shipping.contact_city ?? '',
+  street: props.shipping.contact_street ?? '',
+  postal_code: props.shipping.contact_postal_code ?? '',
+  email: props.shipping.contact_email ?? '',
+  phone: props.shipping.contact_phone ?? '',
+}))
 
 const dimensions = computed(() => {
   const { width, height, depth } = props.shipping ?? {}

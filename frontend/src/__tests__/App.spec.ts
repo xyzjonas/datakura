@@ -61,6 +61,23 @@ describe('App', () => {
     expect(wrapper.text()).toContain('You did it!')
   })
 
+  it('lets the routed view shrink so wide tables scroll themselves', async () => {
+    const router = createTestRouter()
+    router.push('/')
+    await router.isReady()
+
+    const wrapper = mount(App, {
+      global: {
+        plugins: [router],
+        stubs: quasarStubs,
+      },
+    })
+
+    const viewWrapper = wrapper.get('div.flex.flex-1')
+    expect(viewWrapper.classes()).toEqual(expect.arrayContaining(['min-w-0', '[&>*]:min-w-0']))
+    expect(viewWrapper.text()).toContain('You did it!')
+  })
+
   it('shows whats new dialog until current version is acknowledged', async () => {
     const router = createTestRouter()
     router.push('/')
