@@ -3897,6 +3897,10 @@ export type OutboundOrderSchema = {
    */
   fulfilled_date?: string | null
   /**
+   * Print Warning
+   */
+  print_warning?: string | null
+  /**
    * Warehouse Orders
    */
   warehouse_orders?: Array<OutboundWarehouseOrderBaseSchema>
