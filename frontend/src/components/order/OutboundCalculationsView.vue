@@ -10,15 +10,11 @@
       <OutboundDocumentCreateButton kind="calculation" />
     </div>
 
-    <OutboundOrdersTable v-model:customer-filter="customerFilter" calculations />
+    <OutboundOrdersTable calculations />
   </div>
 </template>
 
 <script setup lang="ts">
-import type { CustomerSchema } from '@/client'
 import OutboundDocumentCreateButton from '@/components/order/OutboundDocumentCreateButton.vue'
 import OutboundOrdersTable from '@/components/order/OutboundOrdersTable.vue'
-import { ref } from 'vue'
-
-const customerFilter = ref<CustomerSchema>()
 </script>

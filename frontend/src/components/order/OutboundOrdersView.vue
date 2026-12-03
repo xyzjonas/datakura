@@ -40,9 +40,7 @@
 
     <OutboundOrdersTable
       v-model:selected-orders="selectedOrders"
-      v-model:customer-filter="customerFilter"
       :invoice-mode="invoiceMode"
-      @apply-customer-filter="applyCustomerFilter"
     />
 
     <OutboundInvoiceCreateDialog
@@ -75,16 +73,11 @@ import OutboundOrdersTable from './OutboundOrdersTable.vue'
 const { onResponse } = useApi()
 
 const selectedOrders = ref<OutboundOrderSchema[]>([])
-const customerFilter = ref<CustomerSchema>()
 const invoiceMode = ref(false)
 const invoiceDialog = ref(false)
 const invoiceLoading = ref(false)
 const selfCustomer = ref<CustomerSchema>()
 const $q = useQuasar()
-
-const applyCustomerFilter = (customer?: CustomerSchema) => {
-  customerFilter.value = customer
-}
 
 const loadSelfCustomer = async () => {
   const response = await client.get<{ 200: GetCustomerResponse }>({

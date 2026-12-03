@@ -8,6 +8,8 @@ import OutboundOrdersTable from '../OutboundOrdersTable.vue'
 const mocks = vi.hoisted(() => ({
   getOutboundOrders: vi.fn(),
   routerPush: vi.fn(),
+  customerCode: { value: null as string | null },
+  customerFilter: { value: undefined as CustomerSchema | undefined },
 }))
 
 vi.mock('@/client', () => ({
@@ -24,6 +26,17 @@ vi.mock('@/composables/query/use-products-query', async () => {
       stockProductCode: ref<string | null>(null),
       includeAll: ref(false),
     }),
+  }
+})
+
+vi.mock('@/composables/use-customer-filter', async () => {
+  const { ref } = await import('vue')
+  return {
+    useCustomerFilter: () => {
+      mocks.customerCode = ref<string | null>(mocks.customerCode.value)
+      mocks.customerFilter = ref<CustomerSchema | undefined>(mocks.customerFilter.value)
+      return mocks
+    },
   }
 })
 
@@ -110,6 +123,8 @@ describe('OutboundOrdersTable', () => {
   beforeEach(() => {
     mocks.getOutboundOrders.mockReset()
     mocks.routerPush.mockReset()
+    mocks.customerCode = { value: null }
+    mocks.customerFilter = { value: undefined }
     mocks.getOutboundOrders.mockResolvedValue({
       data: {
         data: [order],
@@ -119,10 +134,8 @@ describe('OutboundOrdersTable', () => {
   })
 
   it('sends customer_code query when customer filter exists', async () => {
+    mocks.customerCode = { value: 'CUS-001' }
     mount(OutboundOrdersTable, {
-      props: {
-        customerFilter: customer,
-      },
       global: {
         stubs: {
           SearchInput: true,
@@ -153,7 +166,7 @@ describe('OutboundOrdersTable', () => {
     )
   })
 
-  it('emits customer when filter icon next to customer cell clicked', async () => {
+  it('applies customer filter when filter icon next to customer cell clicked', async () => {
     const wrapper = mount(OutboundOrdersTable, {
       global: {
         stubs: {
@@ -180,6 +193,6 @@ describe('OutboundOrdersTable', () => {
     await flushPromises()
     await wrapper.get('button[aria-label="Filtrovat odberatele"]').trigger('click')
 
-    expect(wrapper.emitted('applyCustomerFilter')?.at(-1)).toEqual([customer])
+    expect(mocks.customerFilter.value).toEqual(customer)
   })
 })

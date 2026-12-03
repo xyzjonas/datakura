@@ -126,7 +126,7 @@
             size="sm"
             icon="sym_o_filter_alt"
             aria-label="Filtrovat odberatele"
-            @click.stop="emit('applyCustomerFilter', props.row.customer)"
+            @click.stop="customerFilter = props.row.customer"
           >
             <q-tooltip>Filtrovat tohoto odberatele</q-tooltip>
           </q-btn>
@@ -157,7 +157,7 @@
 </template>
 
 <script setup lang="ts">
-import { type CustomerSchema, type OutboundOrderSchema } from '@/client'
+import { type OutboundOrderSchema } from '@/client'
 import OutboundOrderGridCard from '@/components/order/OutboundOrderGridCard.vue'
 import OutboundOrderStateBadge from '@/components/order/OutboundOrderStateBadge.vue'
 import OutboundWarehouseOrderStateBadge from '@/components/putaway/OutboundWarehouseOrderStateBadge.vue'
@@ -165,6 +165,7 @@ import SearchInput from '@/components/SearchInput.vue'
 import CustomerSearchSelect from '@/components/selects/CustomerSearchSelect.vue'
 import StockProductSearchSelect from '@/components/selects/StockProductSearchSelect.vue'
 import { useQueryProducts } from '@/composables/query/use-products-query'
+import { useCustomerFilter } from '@/composables/use-customer-filter'
 import { useApi } from '@/composables/use-api'
 import { useTableSort } from '@/composables/use-table-sort'
 import { useOutboundDocumentApi } from '@/composables/use-outbound-document-api'
@@ -193,14 +194,9 @@ const props = withDefaults(
   },
 )
 
-const emit = defineEmits<{
-  applyCustomerFilter: [customer: CustomerSchema | undefined]
-}>()
-
 const selectedOrders = defineModel<OutboundOrderSchema[]>('selectedOrders', { default: [] })
-const customerFilter = defineModel<CustomerSchema | undefined>('customerFilter')
-
 const { page, pageSize, search, stockProductCode, includeAll } = useQueryProducts()
+const { customerCode, customerFilter } = useCustomerFilter()
 const { onResponse } = useApi()
 const outboundDocumentApi = useOutboundDocumentApi(() =>
   props.calculations ? 'calculation' : 'order',
@@ -237,7 +233,7 @@ const fetchOrders = async () => {
       page: page.value,
       page_size: pageSize.value,
       search_term: search.value,
-      customer_code: customerFilter.value?.code,
+      customer_code: customerCode.value ?? undefined,
       stock_product_code: stockProductCode.value,
       include_all: includeAll.value,
       ordering: ordering.value,
@@ -283,7 +279,7 @@ const onPaginationChange = async (requestProp: { pagination: QTableProps['pagina
 }
 
 watch(search, fetchOrders)
-watch(() => customerFilter.value?.code, fetchOrders)
+watch(customerCode, fetchOrders)
 watch(stockProductCode, fetchOrders)
 watch(includeAll, fetchOrders)
 watch(ordering, fetchOrders)
