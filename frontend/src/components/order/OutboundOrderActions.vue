@@ -53,6 +53,7 @@ import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import EmailGateDialog from '@/components/email/EmailGateDialog.vue'
 import { useApi } from '@/composables/use-api'
 import { itemsMissingOwnCode } from '@/utils/own-codes'
+import { useQuasar } from 'quasar'
 import { computed, ref } from 'vue'
 import OutboundOrderStateBadge from './OutboundOrderStateBadge.vue'
 
@@ -60,6 +61,7 @@ defineProps<{ editable: boolean }>()
 
 const order = defineModel<OutboundOrderSchema>('order', { required: true })
 const { onResponse } = useApi()
+const $q = useQuasar()
 
 // a freshly created order has to be checked and confirmed by hand, only then
 // the warehouse order is created
@@ -88,6 +90,7 @@ const transition = async (action: 'next' | 'cancel') => {
   const data = onResponse(response)
   if (data) {
     order.value = data.data
+    if (data.data.print_warning) $q.notify({ type: 'warning', message: data.data.print_warning })
   }
 }
 </script>

@@ -50,7 +50,11 @@ vi.mock('@/composables/use-app-router', () => ({
 
 vi.mock('vue-router', async (importOriginal) => {
   const actual = await importOriginal<typeof import('vue-router')>()
-  return { ...actual, useRouter: () => ({ currentRoute: ref({}), push: vi.fn() }) }
+  return {
+    ...actual,
+    useRoute: () => ({ query: {} }),
+    useRouter: () => ({ currentRoute: ref({}), push: vi.fn() }),
+  }
 })
 
 installQuasarPlugin()
@@ -112,6 +116,17 @@ describe('OutboundOrdersTable calculations', () => {
     expect(mocks.getOutboundOrders).not.toHaveBeenCalled()
     expect(wrapper.text()).not.toContain('Kalkulace')
     expect(wrapper.text()).not.toContain('Vydejka')
+    // no server-side sorting for calculations
+    expect(mocks.getOutboundCalculations.mock.calls[0][0].query).not.toHaveProperty('ordering')
+    expect(wrapper.findAll('th.sortable')).toHaveLength(0)
+  })
+
+  it('orders table has sortable columns and asks the API with the URL ordering', async () => {
+    const wrapper = mount(OutboundOrdersTable, { global: { stubs } })
+    await flushPromises()
+
+    expect(wrapper.findAll('th.sortable').length).toBeGreaterThan(0)
+    expect(mocks.getOutboundOrders.mock.calls[0][0].query.ordering).toBeUndefined()
   })
 })
 

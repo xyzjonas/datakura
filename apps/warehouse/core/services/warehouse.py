@@ -39,6 +39,7 @@ from apps.warehouse.core.schemas.warehouse import (
     BarcodeLookupResponse,
     MoveItemRequest,
 )
+from apps.warehouse.core.services.ordering import OrderingMap, ordering_service
 from apps.warehouse.core.services.audit import audit_service
 from apps.warehouse.core.services.credit_notes import credit_notes_service
 from apps.warehouse.core.services.manufacturing import manufacturing_orders_service
@@ -305,6 +306,14 @@ class MovementService:
 
 
 movement_service = MovementService()
+
+
+WAREHOUSE_ORDERS_ORDERING: OrderingMap = {
+    "code": "code",
+    "created": "created",
+    "state": "state",
+    "order": "order__code",
+}
 
 
 class WarehouseService:
@@ -601,6 +610,7 @@ class WarehouseService:
         search_term: str | None = None,
         include_all: bool = False,
         hide_manufacturing: bool = False,
+        ordering: str | None = None,
     ) -> QuerySet[InboundWarehouseOrder]:
         qs = inbound_warehouse_orders_for_schema()
         if hide_manufacturing:
@@ -618,13 +628,14 @@ class WarehouseService:
                 | Q(manufacturing_order__code__icontains=search_term)
                 | Q(return_order__code__icontains=search_term)
             )
-        return qs.all()
+        return ordering_service.apply(qs, ordering, WAREHOUSE_ORDERS_ORDERING)
 
     @staticmethod
     def list_outbound_warehouse_orders(
         search_term: str | None = None,
         include_all: bool = False,
         hide_manufacturing: bool = False,
+        ordering: str | None = None,
     ) -> QuerySet[OutboundWarehouseOrder]:
         qs = outbound_warehouse_orders_for_schema()
         if hide_manufacturing:
@@ -641,7 +652,7 @@ class WarehouseService:
                 | Q(order__code__icontains=search_term)
                 | Q(manufacturing_order__code__icontains=search_term)
             )
-        return qs.all()
+        return ordering_service.apply(qs, ordering, WAREHOUSE_ORDERS_ORDERING)
 
     @staticmethod
     def get_outbound_warehouse_order_model(code: str) -> OutboundWarehouseOrder:
@@ -2319,6 +2330,8 @@ class WarehouseService:
                 CreditNoteState.CONFIRMED,
                 context=context,
             )
+        # Everything was offloaded to a child order: nothing left to put away.
+        cls.complete_inbound_order_if_empty(code, context)
 
     @classmethod
     def transition_inbound_order(
@@ -2435,6 +2448,52 @@ class WarehouseService:
         )
 
     @classmethod
+    def _complete_inbound_warehouse_order(
+        cls, warehouse_order: InboundWarehouseOrder, context: RequestContext
+    ) -> None:
+        """Complete the warehouse order, then its parent InboundOrder if all siblings are done."""
+        cls.transition_order(
+            warehouse_order.code,
+            InboundWarehouseOrderState.COMPLETED,
+            context=context,
+        )
+        inbound_order = warehouse_order.order
+        if (
+            inbound_order
+            and not inbound_order.warehouse_orders.exclude(
+                state=InboundWarehouseOrderState.COMPLETED
+            ).exists()
+        ):
+            inbound_orders_service.transition_order(
+                inbound_order.code,
+                context=context,
+                target_state=InboundOrderState.COMPLETED,
+            )
+
+    @classmethod
+    def complete_inbound_order_if_empty(
+        cls, warehouse_order_code: str, context: RequestContext
+    ) -> bool:
+        """
+        Complete a confirmed inbound warehouse order that has no items left.
+
+        Idempotent: orders that still hold items or are not PENDING/STARTED are untouched.
+        Returns True if the order was completed.
+        """
+        warehouse_order = InboundWarehouseOrder.objects.select_related("order").get(
+            code=warehouse_order_code
+        )
+        if warehouse_order.state not in (
+            InboundWarehouseOrderState.PENDING,
+            InboundWarehouseOrderState.STARTED,
+        ):
+            return False
+        if warehouse_order.items.exists():
+            return False
+        cls._complete_inbound_warehouse_order(warehouse_order, context)
+        return True
+
+    @classmethod
     def putaway_item(
         cls,
         item_id: int,
@@ -2488,23 +2547,7 @@ class WarehouseService:
             movement_service.move_item(item, context, new_location, amount)
 
             if warehouse_order.items.filter(location__is_putaway=True).count() == 0:
-                cls.transition_order(
-                    warehouse_order_code,
-                    InboundWarehouseOrderState.COMPLETED,
-                    context=context,
-                )
-                if warehouse_order.order:
-                    if (
-                        warehouse_order.order.warehouse_orders.exclude(
-                            state=InboundWarehouseOrderState.COMPLETED
-                        ).count()
-                        == 0
-                    ):
-                        inbound_orders_service.transition_order(
-                            warehouse_order.order.code,
-                            context=context,
-                            target_state=InboundOrderState.COMPLETED,
-                        )
+                cls._complete_inbound_warehouse_order(warehouse_order, context)
             else:
                 cls.transition_order(
                     warehouse_order_code,
@@ -2742,6 +2785,9 @@ class WarehouseService:
                 ),
                 changes={"child_order": child_order.code},
             )
+
+            if parent_order.state != InboundWarehouseOrderState.DRAFT:
+                cls.complete_inbound_order_if_empty(parent_code, context)
 
         return cls.get_inbound_warehouse_order(parent_code)
 

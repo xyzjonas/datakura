@@ -76,7 +76,9 @@
           :indeterminate="someVisibleSelected && !allVisibleSelected"
           :disable="visibleSelectableOrders.length === 0"
           @update:model-value="toggleVisibleSelection"
-        />
+        >
+          <q-tooltip v-if="selectAllHint">{{ selectAllHint }}</q-tooltip>
+        </q-checkbox>
       </q-th>
     </template>
 
@@ -164,6 +166,7 @@ import CustomerSearchSelect from '@/components/selects/CustomerSearchSelect.vue'
 import StockProductSearchSelect from '@/components/selects/StockProductSearchSelect.vue'
 import { useQueryProducts } from '@/composables/query/use-products-query'
 import { useApi } from '@/composables/use-api'
+import { useTableSort } from '@/composables/use-table-sort'
 import { useOutboundDocumentApi } from '@/composables/use-outbound-document-api'
 import { calculateTotalPrice } from '@/utils/total-price'
 import { useQuasar, type QTableColumn, type QTableProps } from 'quasar'
@@ -171,6 +174,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 import CustomerLink from '../links/CustomerLink.vue'
 import {
   canGroupOutboundOrderForInvoice,
+  getSelectableOutboundOrders,
   getOutboundInvoiceSelectionBlockReason,
   outboundInvoiceSelectionReasonLabel,
 } from './outbound-invoice'
@@ -209,6 +213,20 @@ const pagination = ref<Pagination>({
   rowsNumber: pageSize.value,
 })
 
+// calculations have no server-side sorting
+const { ordering, onRequest, withSortable } = useTableSort(
+  props.calculations
+    ? {}
+    : {
+        code: 'code',
+        state: 'state',
+        calculationCode: 'calculation',
+        created: 'created',
+        customer: 'customer',
+      },
+  pagination,
+)
+
 const orders = ref<OutboundOrderSchema[]>([])
 const loading = ref(false)
 
@@ -222,6 +240,7 @@ const fetchOrders = async () => {
       customer_code: customerFilter.value?.code,
       stock_product_code: stockProductCode.value,
       include_all: includeAll.value,
+      ordering: ordering.value,
     })
     const data = onResponse(response)
     if (data) {
@@ -249,6 +268,10 @@ const onPaginationChange = async (requestProp: { pagination: QTableProps['pagina
     return
   }
 
+  if (onRequest(requestProp.pagination)) {
+    return
+  }
+
   pagination.value = requestProp.pagination
   if (shouldNotFetch()) {
     return
@@ -263,13 +286,16 @@ watch(search, fetchOrders)
 watch(() => customerFilter.value?.code, fetchOrders)
 watch(stockProductCode, fetchOrders)
 watch(includeAll, fetchOrders)
+watch(ordering, fetchOrders)
 
 watch(
   () => props.invoiceMode,
   (isEnabled) => {
     if (!isEnabled) {
       selectedOrders.value = []
+      return
     }
+    includeAll.value = true
   },
 )
 
@@ -320,22 +346,26 @@ const toggleOrderSelection = (order: OutboundOrderSchema, checked: boolean) => {
   )
 }
 
-const visibleSelectionAnchor = computed(() => {
-  if (selectionAnchor.value) {
-    return selectionAnchor.value
+const visibleSelection = computed(() =>
+  getSelectableOutboundOrders(orders.value, selectionAnchor.value),
+)
+const visibleSelectionAnchor = computed(() => visibleSelection.value.anchor)
+const visibleSelectableOrders = computed(() => visibleSelection.value.selectable)
+
+const hasMixedVisibleGroups = computed(() =>
+  orders.value.some(
+    (order) =>
+      canGroupOutboundOrderForInvoice(order) && !visibleSelectableOrders.value.includes(order),
+  ),
+)
+
+const selectAllHint = computed(() => {
+  if (!visibleSelectableOrders.value.length) {
+    return 'No invoiceable orders on this page'
   }
-
-  return orders.value.find((order) => canGroupOutboundOrderForInvoice(order))
-})
-
-const visibleSelectableOrders = computed(() => {
-  if (!visibleSelectionAnchor.value) {
-    return []
-  }
-
-  return orders.value.filter((order) =>
-    canGroupOutboundOrderForInvoice(order, visibleSelectionAnchor.value),
-  )
+  return hasMixedVisibleGroups.value
+    ? 'Only orders of the first customer and currency are selected'
+    : ''
 })
 
 const allVisibleSelected = computed(
@@ -447,7 +477,7 @@ const columns = computed<QTableColumn[]>(() => {
   ]
 
   if (!props.invoiceMode) {
-    return baseColumns
+    return withSortable(baseColumns)
   }
 
   return [
@@ -457,7 +487,7 @@ const columns = computed<QTableColumn[]>(() => {
       label: '',
       align: 'left',
     },
-    ...baseColumns,
+    ...withSortable(baseColumns),
   ]
 })
 

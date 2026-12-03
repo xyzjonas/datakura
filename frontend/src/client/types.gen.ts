@@ -2803,6 +2803,10 @@ export type CustomerSchema = {
    */
   email?: string | null
   /**
+   * Invoice Emails
+   */
+  invoice_emails?: string
+  /**
    * Phone
    */
   phone?: string | null
@@ -2955,6 +2959,10 @@ export type CustomerCreateOrUpdateSchema = {
    * Email
    */
   email?: string | null
+  /**
+   * Invoice Emails
+   */
+  invoice_emails?: string
   /**
    * Phone
    */
@@ -3896,6 +3904,10 @@ export type OutboundOrderSchema = {
    * Fulfilled Date
    */
   fulfilled_date?: string | null
+  /**
+   * Print Warning
+   */
+  print_warning?: string | null
   /**
    * Warehouse Orders
    */
@@ -8638,6 +8650,10 @@ export type WarehouseApiRoutesWarehouseGetInboundWarehouseOrdersData = {
      */
     hide_manufacturing?: boolean
     /**
+     * Ordering
+     */
+    ordering?: string | null
+    /**
      * Page
      */
     page?: number
@@ -8692,6 +8708,10 @@ export type WarehouseApiRoutesWarehouseGetOutboundWarehouseOrdersData = {
      * Hide Manufacturing
      */
     hide_manufacturing?: boolean
+    /**
+     * Ordering
+     */
+    ordering?: string | null
     /**
      * Page
      */
@@ -9210,6 +9230,10 @@ export type WarehouseApiRoutesProductGetProductsData = {
      * Product Group
      */
     product_group?: string | null
+    /**
+     * Ordering
+     */
+    ordering?: string | null
     /**
      * Page
      */
@@ -9943,6 +9967,10 @@ export type WarehouseApiRoutesCustomerGetCustomersData = {
      */
     is_self?: boolean | null
     /**
+     * Ordering
+     */
+    ordering?: string | null
+    /**
      * Page
      */
     page?: number
@@ -10304,6 +10332,10 @@ export type WarehouseApiRoutesInboundOrdersGetInboundOrdersData = {
      * Supplier Code
      */
     supplier_code?: string | null
+    /**
+     * Ordering
+     */
+    ordering?: string | null
     /**
      * Page
      */
@@ -10781,6 +10813,10 @@ export type WarehouseApiRoutesOutboundOrdersGetOutboundOrdersData = {
      * Include All
      */
     include_all?: boolean
+    /**
+     * Ordering
+     */
+    ordering?: string | null
     /**
      * Page
      */
@@ -12184,6 +12220,10 @@ export type WarehouseApiRoutesInvoicesGetOutboundInvoicesData = {
   path?: never
   query?: {
     /**
+     * Ordering
+     */
+    ordering?: string | null
+    /**
      * Page
      */
     page?: number
@@ -12226,6 +12266,10 @@ export type WarehouseApiRoutesInvoicesGetInboundInvoicesData = {
   body?: never
   path?: never
   query?: {
+    /**
+     * Ordering
+     */
+    ordering?: string | null
     /**
      * Page
      */
