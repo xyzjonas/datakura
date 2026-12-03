@@ -80,6 +80,27 @@ export function useQueryProducts() {
     },
   })
 
+  const customerCode = computed<string | null>({
+    get() {
+      const raw = route.query.customer
+      if (raw) {
+        return `${raw}`
+      }
+      return null
+    },
+    set(val: string | null) {
+      const query = { ...route.query }
+      // a different result set - start from the first page again
+      delete query.page
+      if (val) {
+        query.customer = val
+      } else {
+        delete query.customer
+      }
+      router.push({ query })
+    },
+  })
+
   const productType = computed<string | null>({
     get() {
       const raw = route.query.product_type
@@ -161,5 +182,6 @@ export function useQueryProducts() {
     stockProductCode,
     includeAll,
     hideManufacturing,
+    customerCode,
   }
 }
