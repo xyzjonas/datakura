@@ -441,6 +441,37 @@ def test_parties_are_separated_by_a_divider_not_cards(records) -> None:
     assert "background: #f6f8fb" not in html
 
 
+@pytest.mark.parametrize("target", list(DocumentTarget))
+def test_long_unbroken_text_wraps_in_every_target(records, target) -> None:
+    html = service.render_record_html(target, records[target])
+
+    assert "overflow-wrap: anywhere;" in html
+    assert "word-break: break-word;" in html
+    assert ".party { flex: 1; min-width: 0;" in html
+
+
+@pytest.mark.parametrize("length", [1, 300, 5000])
+def test_footer_with_long_unbroken_text_renders_html_and_pdf(records, length) -> None:
+    target = DocumentTarget.OFFER
+    layout, _ = service.get_layout(target)
+    layout.footer.enabled = True
+    layout.footer.text = "x" * length
+
+    html = service.render_record_html(target, records[target], layout)
+    pdf = service.render_record_pdf(target, records[target], layout)
+
+    assert "x" * length in html
+    assert pdf.startswith(b"%PDF")
+
+
+def test_numeric_cells_stay_on_one_line(records) -> None:
+    html = service.render_record_html(
+        DocumentTarget.OFFER, records[DocumentTarget.OFFER]
+    )
+
+    assert ".right { text-align: right; white-space: nowrap; }" in html
+
+
 @pytest.mark.django_db
 def test_legacy_logo_block_is_migrated_to_an_attribute() -> None:
     layout = default_layout(DocumentTarget.OFFER).model_dump(mode="json")
