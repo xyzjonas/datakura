@@ -1,5 +1,6 @@
 <template>
   <q-select
+    ref="selectRef"
     v-model="modelValue"
     outlined
     clearable
@@ -13,9 +14,11 @@
     :options="options"
     :label="label"
     :dense="dense"
+    :autofocus="autofocus"
     clear-icon="sym_o_close_small"
     placeholder="...hledat místo"
     @filter="filterFn"
+    @keyup.enter="onEnter"
   >
     <template #no-option>
       <q-item>
@@ -30,16 +33,18 @@ import {
   warehouseApiRoutesWarehouseGetWarehouseLocations,
   type WarehouseLocationSchema,
 } from '@/client'
-import { ref } from 'vue'
+import { ref, useTemplateRef } from 'vue'
 
 withDefaults(
   defineProps<{
     label?: string
     dense?: boolean
+    autofocus?: boolean
   }>(),
   {
     label: 'Cílové místo',
     dense: true,
+    autofocus: false,
   },
 )
 
@@ -61,6 +66,21 @@ const load = async () => {
 }
 
 load()
+
+const selectRef = useTemplateRef<{ focus: () => void; hidePopup: () => void }>('selectRef')
+
+const focus = () => selectRef.value?.focus()
+defineExpose({ focus })
+
+/** Scanner wedge: typed/scanned text + Enter selects the exact (case-insensitive) code match. */
+const onEnter = (e: KeyboardEvent) => {
+  const q = (e.target as HTMLInputElement).value.trim().toLowerCase()
+  if (!q) return
+  const match = allLocations.find((l) => l.code.toLowerCase() === q)
+  if (!match) return
+  modelValue.value = match.code
+  selectRef.value?.hidePopup()
+}
 
 const filterFn = (value: string, update: (fn: () => void) => void) => {
   const q = value.toLowerCase()

@@ -37,12 +37,14 @@
           <q-input
             outlined
             v-model="search"
+            autofocus
             label="Kód skladového místa"
             hint="Vyhledejte skladové místo podle kódu"
             class="mt-5"
             @update:model-value="debouncedSearch"
             :debounce="300"
             :loading="loading"
+            @keydown.enter.prevent="onScanEnter"
           ></q-input>
 
           <q-list separator class="mt-3">
@@ -152,6 +154,20 @@ watch(showDialog, (newValue) => {
     fetchLocationsWithSameProduct()
   }
 })
+
+/** Scanner wedge: Enter on an exact (case-insensitive) code selects and confirms it. */
+const onScanEnter = async () => {
+  const code = search.value.trim().toLowerCase()
+  if (!code) return
+  const result = await warehouseApiRoutesWarehouseGetWarehouseLocations({
+    query: { search_term: code, page_size: 50 },
+  })
+  const data = onResponse(result)
+  const match = data?.data.find((l) => l.code.toLowerCase() === code)
+  if (!match) return
+  selectedLocation.value = match
+  onConfirm()
+}
 
 const onConfirm = () => {
   if (selectedLocation.value) {
