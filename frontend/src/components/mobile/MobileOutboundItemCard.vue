@@ -167,7 +167,11 @@ const printLabel = async () => {
   if (!barcode) return
   printing.value = true
   try {
-    await printBarcode(barcode, props.item.product.name)
+    await printBarcode(barcode, props.item.product.name, undefined, {
+      gate: 'issue_note',
+      recordCode: props.warehouseOrderCode,
+      itemId: props.item.id,
+    })
   } finally {
     printing.value = false
   }

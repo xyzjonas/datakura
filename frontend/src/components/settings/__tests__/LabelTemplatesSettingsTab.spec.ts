@@ -7,12 +7,16 @@ import LabelTemplatesSettingsTab from '../LabelTemplatesSettingsTab.vue'
 const mocks = vi.hoisted(() => ({
   notify: vi.fn(),
   confirm: vi.fn(),
+  dialog: vi.fn(),
   getTargets: vi.fn(),
+  getGates: vi.fn(),
+  getTemplates: vi.fn(),
   getTemplate: vi.fn(),
+  create: vi.fn(),
+  remove: vi.fn(),
   getRecords: vi.fn(),
   getItems: vi.fn(),
   update: vi.fn(),
-  reset: vi.fn(),
   guard: vi.fn(),
   preview: vi.fn(),
   printTestLabel: vi.fn(),
@@ -20,18 +24,24 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('@/client', () => ({
   warehouseApiRoutesLabelTemplatesGetLabelTargets: mocks.getTargets,
+  warehouseApiRoutesLabelTemplatesGetLabelGates: mocks.getGates,
+  warehouseApiRoutesLabelTemplatesGetLabelTemplates: mocks.getTemplates,
   warehouseApiRoutesLabelTemplatesGetLabelTemplate: mocks.getTemplate,
+  warehouseApiRoutesLabelTemplatesCreateLabelTemplate: mocks.create,
+  warehouseApiRoutesLabelTemplatesDeleteLabelTemplate: mocks.remove,
   warehouseApiRoutesLabelTemplatesGetLabelRecords: mocks.getRecords,
   warehouseApiRoutesLabelTemplatesGetLabelItems: mocks.getItems,
   warehouseApiRoutesLabelTemplatesUpdateLabelTemplate: mocks.update,
-  warehouseApiRoutesLabelTemplatesResetLabelTemplate: mocks.reset,
 }))
 
 vi.mock('quasar', async (importOriginal) => ({
   ...(await importOriginal<typeof import('quasar')>()),
   useQuasar: () => ({
     notify: mocks.notify,
-    dialog: () => ({ onOk: (fn: () => void) => mocks.confirm.mockImplementation(fn) }),
+    dialog: (options: unknown) => {
+      mocks.dialog(options)
+      return { onOk: (fn: (arg?: unknown) => void) => mocks.confirm.mockImplementation(fn) }
+    },
   }),
 }))
 
@@ -65,16 +75,34 @@ const layout = () => ({
   middle: [{ key: 'product_code', barcode: true }],
   bottom: [],
 })
-const template = (target = 'goods_receipt', isDefault = true) => ({
+const template = (id = 1, target = 'goods_receipt') => ({
+  id,
+  name: id === 1 ? 'Příjem' : 'Expedice',
   target,
-  label: target === 'goods_receipt' ? 'Příjemka' : 'Výdejka',
-  is_default: isDefault,
+  target_label: target === 'goods_receipt' ? 'Příjemka' : 'Výdejka',
+  gate: target,
+  gate_label: null,
+  printer_code: null,
   layout: layout(),
   catalog: { fields: [{ key: 'product_code', label: 'Kód' }] },
 })
+// what the list of labels carries of a label (no layout, no catalog)
+const listItem = (full: ReturnType<typeof template>) => ({
+  id: full.id,
+  name: full.name,
+  target: full.target,
+  target_label: full.target_label,
+  gate: full.gate,
+  gate_label: full.gate_label,
+  printer_code: full.printer_code,
+})
 const targets = [
-  { target: 'goods_receipt', label: 'Příjemka', is_default: true },
-  { target: 'issue_note', label: 'Výdejka', is_default: true },
+  { target: 'goods_receipt', label: 'Příjemka' },
+  { target: 'issue_note', label: 'Výdejka' },
+]
+const gates = [
+  { gate: 'goods_receipt', label: 'Příjemka - interní štítek', target: 'goods_receipt' },
+  { gate: 'issue_note', label: 'Výdejka - expediční štítek', target: 'issue_note' },
 ]
 
 const mountTab = async () => {
@@ -84,6 +112,8 @@ const mountTab = async () => {
         LabelEditor: true,
         LabelPreview: true,
         QSelect: true,
+        QInput: true,
+        PrinterSelect: true,
         QSpace: true,
         QBadge: true,
         QTooltip: true,
@@ -104,17 +134,27 @@ const mountTab = async () => {
 const editor = (wrapper: Awaited<ReturnType<typeof mountTab>>) =>
   wrapper.findComponent({ name: 'LabelEditor' })
 // the first select of the tab picks the label
-const selectLabel = (wrapper: Awaited<ReturnType<typeof mountTab>>, target: string) =>
-  wrapper.findAllComponents({ name: 'QSelect' })[0]!.vm.$emit('update:modelValue', target)
+const selectLabel = (wrapper: Awaited<ReturnType<typeof mountTab>>, id: number) =>
+  wrapper.findAllComponents({ name: 'QSelect' })[0]!.vm.$emit('update:modelValue', id)
+// the other controls of the label, by their data-test
+const control = (wrapper: Awaited<ReturnType<typeof mountTab>>, test: string) =>
+  wrapper
+    .findAllComponents({ name: 'QSelect' })
+    .concat(wrapper.findAllComponents({ name: 'QInput' }))
+    .concat(wrapper.findAllComponents({ name: 'PrinterSelect' }))
+    .find((c) => c.attributes('data-test') === test)!
 const button = (wrapper: Awaited<ReturnType<typeof mountTab>>, test: string) =>
   wrapper.find(`[data-test="${test}"]`)
 
 describe('LabelTemplatesSettingsTab', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    const all = [template(1, 'goods_receipt'), template(2, 'issue_note')]
     mocks.getTargets.mockResolvedValue({ data: { data: targets } })
+    mocks.getGates.mockResolvedValue({ data: { data: gates } })
+    mocks.getTemplates.mockResolvedValue({ data: { data: all.map(listItem) } })
     mocks.getTemplate.mockImplementation(async ({ path }) => ({
-      data: { data: template(path.target) },
+      data: { data: all.find((t) => t.id === path.label_id) },
     }))
     mocks.getRecords.mockResolvedValue({
       data: {
@@ -132,18 +172,24 @@ describe('LabelTemplatesSettingsTab', () => {
         ],
       },
     })
-    mocks.update.mockImplementation(async ({ body }) => ({
+    mocks.update.mockImplementation(async ({ path, body }) => ({
       data: {
-        data: { ...template(), is_default: false, layout: JSON.parse(JSON.stringify(body.layout)) },
+        data: {
+          ...template(path.label_id),
+          ...body,
+          printer_code: body.printer_code,
+          layout: JSON.parse(JSON.stringify(body.layout)),
+        },
       },
     }))
-    mocks.reset.mockResolvedValue({ data: { data: template() } })
+    mocks.create.mockResolvedValue({ data: { data: template(2, 'issue_note') } })
+    mocks.remove.mockResolvedValue({ data: { success: true } })
   })
 
   it('loads the first label with its first record and first item', async () => {
     await mountTab()
 
-    expect(mocks.getTemplate).toHaveBeenCalledWith({ path: { target: 'goods_receipt' } })
+    expect(mocks.getTemplate).toHaveBeenCalledWith({ path: { label_id: 1 } })
     expect(mocks.getRecords).toHaveBeenCalledWith({
       path: { target: 'goods_receipt' },
       query: { q: undefined },
@@ -163,11 +209,13 @@ describe('LabelTemplatesSettingsTab', () => {
   })
 
   it('shows nothing but the controls when there is no label', async () => {
-    mocks.getTargets.mockResolvedValue({ data: { data: [] } })
+    mocks.getTemplates.mockResolvedValue({ data: { data: [] } })
     const wrapper = await mountTab()
 
     expect(editor(wrapper).exists()).toBe(false)
     expect(mocks.getTemplate).not.toHaveBeenCalled()
+    expect(button(wrapper, 'create').exists()).toBe(true)
+    expect(button(wrapper, 'delete').attributes('disabled')).toBeDefined()
   })
 
   it('survives a document without records', async () => {
@@ -176,6 +224,12 @@ describe('LabelTemplatesSettingsTab', () => {
 
     expect(mocks.getItems).not.toHaveBeenCalled()
     expect(editor(wrapper).exists()).toBe(true)
+  })
+
+  it('offers only the gates printing the document of the label', async () => {
+    const wrapper = await mountTab()
+
+    expect(control(wrapper, 'gate').props('options')).toEqual([gates[0]])
   })
 
   it('is clean until edited, then saves the draft and is clean again', async () => {
@@ -191,13 +245,34 @@ describe('LabelTemplatesSettingsTab', () => {
     await flushPromises()
 
     expect(mocks.update).toHaveBeenCalledWith({
-      path: { target: 'goods_receipt' },
+      path: { label_id: 1 },
       body: {
+        name: 'Příjem',
+        gate: 'goods_receipt',
+        printer_code: null,
         layout: expect.objectContaining({ page: expect.objectContaining({ width_mm: 76 }) }),
       },
     })
     expect(mocks.notify).toHaveBeenCalledWith(expect.objectContaining({ type: 'positive' }))
     expect(button(wrapper, 'save').attributes('disabled')).toBeDefined()
+  })
+
+  it.each([
+    ['name', 'Jiný název', { name: 'Jiný název' }],
+    ['gate', null, { gate: null }],
+    ['printer', 'ZEBRA-1', { printer_code: 'ZEBRA-1' }],
+  ])('saves a changed %s even though the layout is untouched', async (test, value, expected) => {
+    const wrapper = await mountTab()
+
+    control(wrapper, test).vm.$emit('update:modelValue', value)
+    await flushPromises()
+    expect(button(wrapper, 'save').attributes('disabled')).toBeUndefined()
+    await button(wrapper, 'save').trigger('click')
+    await flushPromises()
+
+    expect(mocks.update).toHaveBeenCalledWith(
+      expect.objectContaining({ body: expect.objectContaining(expected) }),
+    )
   })
 
   it('stays dirty and silent when saving fails', async () => {
@@ -213,34 +288,26 @@ describe('LabelTemplatesSettingsTab', () => {
     expect(button(wrapper, 'save').attributes('disabled')).toBeUndefined()
   })
 
-  it('resets to the default only after confirmation', async () => {
-    mocks.getTemplate.mockResolvedValue({ data: { data: template('goods_receipt', false) } })
-    const wrapper = await mountTab()
-
-    await button(wrapper, 'reset').trigger('click')
-    await flushPromises()
-    expect(mocks.reset).not.toHaveBeenCalled()
-
-    mocks.confirm()
-    await flushPromises()
-
-    expect(mocks.reset).toHaveBeenCalledWith({ path: { target: 'goods_receipt' } })
-    expect(mocks.notify).toHaveBeenCalledWith(expect.objectContaining({ type: 'positive' }))
-  })
-
-  it('cannot reset a label that is already the default', async () => {
-    const wrapper = await mountTab()
-
-    expect(button(wrapper, 'reset').attributes('disabled')).toBeDefined()
-  })
-
   it('switches the label at once when nothing is edited', async () => {
     const wrapper = await mountTab()
 
-    selectLabel(wrapper, 'issue_note')
+    selectLabel(wrapper, 2)
     await flushPromises()
 
-    expect(mocks.getTemplate).toHaveBeenLastCalledWith({ path: { target: 'issue_note' } })
+    expect(mocks.getTemplate).toHaveBeenLastCalledWith({ path: { label_id: 2 } })
+    expect(mocks.dialog).not.toHaveBeenCalled()
+  })
+
+  it('reloads the preview records only when the document changes', async () => {
+    const wrapper = await mountTab()
+    mocks.getRecords.mockClear()
+
+    selectLabel(wrapper, 2) // a label of another document
+    await flushPromises()
+
+    expect(mocks.getRecords).toHaveBeenCalledWith(
+      expect.objectContaining({ path: { target: 'issue_note' } }),
+    )
   })
 
   it('asks before throwing away edits when switching the label', async () => {
@@ -249,13 +316,80 @@ describe('LabelTemplatesSettingsTab', () => {
     await flushPromises()
     mocks.getTemplate.mockClear()
 
-    selectLabel(wrapper, 'issue_note')
+    selectLabel(wrapper, 2)
     await flushPromises()
     expect(mocks.getTemplate).not.toHaveBeenCalled()
 
     mocks.confirm()
     await flushPromises()
-    expect(mocks.getTemplate).toHaveBeenCalledWith({ path: { target: 'issue_note' } })
+    expect(mocks.getTemplate).toHaveBeenCalledWith({ path: { label_id: 2 } })
+  })
+
+  it('creates a label from the dialog and opens it', async () => {
+    const wrapper = await mountTab()
+    mocks.getTemplate.mockClear()
+
+    await button(wrapper, 'create').trigger('click')
+    expect(mocks.dialog).toHaveBeenCalledWith(
+      expect.objectContaining({ componentProps: { targets } }),
+    )
+    await mocks.confirm({ name: 'Expedice', target: 'issue_note' })
+    await flushPromises()
+
+    expect(mocks.create).toHaveBeenCalledWith({ body: { name: 'Expedice', target: 'issue_note' } })
+    expect(mocks.getTemplate).toHaveBeenCalledWith({ path: { label_id: 2 } })
+    expect(mocks.notify).toHaveBeenCalledWith(expect.objectContaining({ type: 'positive' }))
+  })
+
+  it('opens nothing when the creation is refused', async () => {
+    mocks.create.mockResolvedValue({ error: { detail: 'taken' } })
+    const wrapper = await mountTab()
+    mocks.getTemplate.mockClear()
+
+    await button(wrapper, 'create').trigger('click')
+    await mocks.confirm({ name: 'Příjem', target: 'goods_receipt' })
+    await flushPromises()
+
+    expect(mocks.getTemplate).not.toHaveBeenCalled()
+    expect(mocks.notify).not.toHaveBeenCalled()
+  })
+
+  it('deletes only after confirmation and opens the next label', async () => {
+    const wrapper = await mountTab()
+    mocks.getTemplates.mockResolvedValue({ data: { data: [listItem(template(2, 'issue_note'))] } })
+
+    await button(wrapper, 'delete').trigger('click')
+    await flushPromises()
+    expect(mocks.remove).not.toHaveBeenCalled()
+
+    mocks.confirm()
+    await flushPromises()
+
+    expect(mocks.remove).toHaveBeenCalledWith({ path: { label_id: 1 } })
+    expect(mocks.getTemplate).toHaveBeenLastCalledWith({ path: { label_id: 2 } })
+  })
+
+  it('empties the tab when the last label is deleted', async () => {
+    const wrapper = await mountTab()
+    mocks.getTemplates.mockResolvedValue({ data: { data: [] } })
+
+    await button(wrapper, 'delete').trigger('click')
+    mocks.confirm()
+    await flushPromises()
+
+    expect(editor(wrapper).exists()).toBe(false)
+  })
+
+  it('keeps the label when the deletion fails', async () => {
+    mocks.remove.mockResolvedValue({ error: { detail: 'boom' } })
+    const wrapper = await mountTab()
+
+    await button(wrapper, 'delete').trigger('click')
+    mocks.confirm()
+    await flushPromises()
+
+    expect(editor(wrapper).exists()).toBe(true)
+    expect(mocks.notify).not.toHaveBeenCalled()
   })
 
   it('test-prints the draft layout over the previewed item', async () => {

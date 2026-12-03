@@ -106,7 +106,11 @@ const print = async () => {
   if (!barcode.value) return
   printing.value = true
   try {
-    await printBarcode(barcode.value, props.item.product.name)
+    await printBarcode(barcode.value, props.item.product.name, undefined, {
+      gate: 'goods_receipt',
+      recordCode: props.warehouseOrderCode,
+      itemId: props.item.id,
+    })
   } finally {
     printing.value = false
   }

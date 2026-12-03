@@ -102,13 +102,13 @@
       </template>
       <div class="flex flex-col gap-2 p-2">
         <q-btn
-          v-if="group.barcodes.length > 0"
+          v-if="group.labels.length > 0"
           unelevated
           no-caps
           color="primary"
           icon="sym_o_print"
           class="touch-btn"
-          :label="`Vytisknout všechny štítky (${group.barcodes.length})`"
+          :label="`Vytisknout všechny štítky (${group.labels.length})`"
           :loading="printingGroup === group.code"
           data-test="group-print-all"
           @click="printGroup(group)"
@@ -156,7 +156,8 @@ type Group = {
   totalAmount: number
   pending: number
   done: number
-  barcodes: string[]
+  /** the labels to print: the barcode of the item and the order item it belongs to */
+  labels: { barcode: string; itemId: number }[]
 }
 
 const order = defineModel<InboundWarehouseOrderSchema>('order', { required: true })
@@ -200,14 +201,15 @@ const groups = computed<Group[]>(() => {
       totalAmount: 0,
       pending: 0,
       done: 0,
-      barcodes: [],
+      labels: [],
     }
     group.items.push(item)
     group.totalAmount += Number(item.amount)
     if (item.pending) group.pending++
     else group.done++
     const barcode = order.value.items.find((w) => w.id === item.warehouse_item_id)?.primary_barcode
-    if (barcode && !group.barcodes.includes(barcode)) group.barcodes.push(barcode)
+    if (barcode && !group.labels.some((l) => l.barcode === barcode))
+      group.labels.push({ barcode, itemId: item.id })
     map.set(item.product.code, group)
   }
   return [...map.values()]
@@ -228,7 +230,13 @@ watch(putawayShown, (shown) => {
 const printGroup = async (group: Group) => {
   printingGroup.value = group.code
   try {
-    await printBarcodes(group.barcodes.map((barcode) => ({ barcode, text: group.name })))
+    await printBarcodes(
+      group.labels.map(({ barcode, itemId }) => ({
+        barcode,
+        text: group.name,
+        context: { gate: 'goods_receipt', recordCode: order.value.code, itemId },
+      })),
+    )
   } finally {
     printingGroup.value = null
   }

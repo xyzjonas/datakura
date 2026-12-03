@@ -226,6 +226,12 @@ import type {
   WarehouseApiRoutesInvoicesUpdateInvoiceItemsData,
   WarehouseApiRoutesInvoicesUpdateInvoiceItemsResponses,
   WarehouseApiRoutesInvoicesUpdateInvoiceResponses,
+  WarehouseApiRoutesLabelTemplatesCreateLabelTemplateData,
+  WarehouseApiRoutesLabelTemplatesCreateLabelTemplateResponses,
+  WarehouseApiRoutesLabelTemplatesDeleteLabelTemplateData,
+  WarehouseApiRoutesLabelTemplatesDeleteLabelTemplateResponses,
+  WarehouseApiRoutesLabelTemplatesGetLabelGatesData,
+  WarehouseApiRoutesLabelTemplatesGetLabelGatesResponses,
   WarehouseApiRoutesLabelTemplatesGetLabelItemsData,
   WarehouseApiRoutesLabelTemplatesGetLabelItemsResponses,
   WarehouseApiRoutesLabelTemplatesGetLabelRecordsData,
@@ -234,10 +240,10 @@ import type {
   WarehouseApiRoutesLabelTemplatesGetLabelTargetsResponses,
   WarehouseApiRoutesLabelTemplatesGetLabelTemplateData,
   WarehouseApiRoutesLabelTemplatesGetLabelTemplateResponses,
+  WarehouseApiRoutesLabelTemplatesGetLabelTemplatesData,
+  WarehouseApiRoutesLabelTemplatesGetLabelTemplatesResponses,
   WarehouseApiRoutesLabelTemplatesPreviewLabelData,
   WarehouseApiRoutesLabelTemplatesPreviewLabelResponses,
-  WarehouseApiRoutesLabelTemplatesResetLabelTemplateData,
-  WarehouseApiRoutesLabelTemplatesResetLabelTemplateResponses,
   WarehouseApiRoutesLabelTemplatesTestPrintLabelData,
   WarehouseApiRoutesLabelTemplatesTestPrintLabelResponses,
   WarehouseApiRoutesLabelTemplatesUpdateLabelTemplateData,
@@ -7315,6 +7321,60 @@ export const warehouseApiRoutesDocumentTemplatesExportDocumentPdf = <
 }
 
 /**
+ * Get Label Templates
+ */
+export const warehouseApiRoutesLabelTemplatesGetLabelTemplates = <
+  ThrowOnError extends boolean = false,
+>(
+  options?: Options<WarehouseApiRoutesLabelTemplatesGetLabelTemplatesData, ThrowOnError>,
+) => {
+  return (options?.client ?? client).get<
+    WarehouseApiRoutesLabelTemplatesGetLabelTemplatesResponses,
+    unknown,
+    ThrowOnError
+  >({
+    security: [
+      {
+        in: 'cookie',
+        name: 'sessionid',
+        type: 'apiKey',
+      },
+    ],
+    url: '/api/v1/label-templates',
+    ...options,
+  })
+}
+
+/**
+ * Create Label Template
+ */
+export const warehouseApiRoutesLabelTemplatesCreateLabelTemplate = <
+  ThrowOnError extends boolean = false,
+>(
+  options: Options<WarehouseApiRoutesLabelTemplatesCreateLabelTemplateData, ThrowOnError>,
+) => {
+  return (options.client ?? client).post<
+    WarehouseApiRoutesLabelTemplatesCreateLabelTemplateResponses,
+    unknown,
+    ThrowOnError
+  >({
+    security: [
+      {
+        in: 'cookie',
+        name: 'sessionid',
+        type: 'apiKey',
+      },
+    ],
+    url: '/api/v1/label-templates',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  })
+}
+
+/**
  * Get Label Targets
  */
 export const warehouseApiRoutesLabelTemplatesGetLabelTargets = <
@@ -7334,22 +7394,19 @@ export const warehouseApiRoutesLabelTemplatesGetLabelTargets = <
         type: 'apiKey',
       },
     ],
-    url: '/api/v1/label-templates',
+    url: '/api/v1/label-templates/targets',
     ...options,
   })
 }
 
 /**
- * Reset Label Template
- * Drops the customised layout - the built-in default is used again.
+ * Get Label Gates
  */
-export const warehouseApiRoutesLabelTemplatesResetLabelTemplate = <
-  ThrowOnError extends boolean = false,
->(
-  options: Options<WarehouseApiRoutesLabelTemplatesResetLabelTemplateData, ThrowOnError>,
+export const warehouseApiRoutesLabelTemplatesGetLabelGates = <ThrowOnError extends boolean = false>(
+  options?: Options<WarehouseApiRoutesLabelTemplatesGetLabelGatesData, ThrowOnError>,
 ) => {
-  return (options.client ?? client).delete<
-    WarehouseApiRoutesLabelTemplatesResetLabelTemplateResponses,
+  return (options?.client ?? client).get<
+    WarehouseApiRoutesLabelTemplatesGetLabelGatesResponses,
     unknown,
     ThrowOnError
   >({
@@ -7360,7 +7417,33 @@ export const warehouseApiRoutesLabelTemplatesResetLabelTemplate = <
         type: 'apiKey',
       },
     ],
-    url: '/api/v1/label-templates/{target}',
+    url: '/api/v1/label-templates/gates',
+    ...options,
+  })
+}
+
+/**
+ * Delete Label Template
+ * The gate of the label prints the built-in default layout again.
+ */
+export const warehouseApiRoutesLabelTemplatesDeleteLabelTemplate = <
+  ThrowOnError extends boolean = false,
+>(
+  options: Options<WarehouseApiRoutesLabelTemplatesDeleteLabelTemplateData, ThrowOnError>,
+) => {
+  return (options.client ?? client).delete<
+    WarehouseApiRoutesLabelTemplatesDeleteLabelTemplateResponses,
+    unknown,
+    ThrowOnError
+  >({
+    security: [
+      {
+        in: 'cookie',
+        name: 'sessionid',
+        type: 'apiKey',
+      },
+    ],
+    url: '/api/v1/label-templates/{label_id}',
     ...options,
   })
 }
@@ -7385,7 +7468,7 @@ export const warehouseApiRoutesLabelTemplatesGetLabelTemplate = <
         type: 'apiKey',
       },
     ],
-    url: '/api/v1/label-templates/{target}',
+    url: '/api/v1/label-templates/{label_id}',
     ...options,
   })
 }
@@ -7410,7 +7493,7 @@ export const warehouseApiRoutesLabelTemplatesUpdateLabelTemplate = <
         type: 'apiKey',
       },
     ],
-    url: '/api/v1/label-templates/{target}',
+    url: '/api/v1/label-templates/{label_id}',
     ...options,
     headers: {
       'Content-Type': 'application/json',

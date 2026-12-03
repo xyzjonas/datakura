@@ -90,6 +90,47 @@ describe('usePrint', () => {
     expect(mocks.printBarcode).not.toHaveBeenCalled()
   })
 
+  describe('at a gate of the order flow', () => {
+    const context = { gate: 'goods_receipt', recordCode: 'P-1', itemId: 7 } as const
+    const gateBody = { gate: 'goods_receipt', record_code: 'P-1', item_id: 7 }
+
+    it('sends the gate and leaves the printer to the server, even without a default', async () => {
+      mocks.printBarcode.mockResolvedValue(ok('GATE-PRINTER'))
+
+      await expect(usePrint().printBarcode('ABC', 'name', undefined, context)).resolves.toBe(true)
+
+      expect(mocks.dialog).not.toHaveBeenCalled()
+      expect(mocks.printBarcode).toHaveBeenCalledWith({
+        query: { printer_code: undefined },
+        body: { barcode: 'ABC', text: 'name', options: undefined, ...gateBody },
+      })
+    })
+
+    it('sends the gate of every label of a batch', async () => {
+      mocks.printBarcode.mockResolvedValue(ok('GATE-PRINTER'))
+      const labels = [
+        { barcode: 'A', context },
+        { barcode: 'B', context: { ...context, itemId: 8 } },
+      ]
+
+      await expect(usePrint().printBarcodes(labels)).resolves.toBe(2)
+
+      expect(mocks.dialog).not.toHaveBeenCalled()
+      expect(mocks.printBarcode.mock.calls.map((c) => c[0].body)).toEqual([
+        { barcode: 'A', text: '', ...gateBody },
+        { barcode: 'B', text: '', ...gateBody, item_id: 8 },
+      ])
+    })
+
+    it('reports failure when the server refuses (e.g. no printer anywhere)', async () => {
+      mocks.printBarcode.mockResolvedValue({ data: undefined })
+
+      await expect(usePrint().printBarcode('ABC', '', undefined, context)).resolves.toBe(false)
+
+      expect(mocks.notify).not.toHaveBeenCalled()
+    })
+  })
+
   describe('printBarcodes', () => {
     const labels = [
       { barcode: 'A', text: 'one' },
