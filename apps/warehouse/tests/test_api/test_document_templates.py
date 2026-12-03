@@ -243,6 +243,27 @@ def test_logo_is_selectable_in_every_party_and_header_block(
     assert "logo" in {f["key"] for f in template["catalog"][f"{block}_fields"]}
 
 
+@pytest.mark.parametrize(
+    "target, offered",
+    [
+        ("outbound_invoice", True),
+        ("delivery_note", True),
+        ("outbound_order", True),
+        ("offer", True),
+        ("goods_receipt", True),
+        ("issue_note", False),
+    ],
+)
+def test_tax_rate_is_selectable_item_column(admin_client, target, offered) -> None:
+    template = admin_client.get(f"{URL}/{target}").json()["data"]
+
+    columns = {f["key"]: f["label"] for f in template["catalog"]["item_columns"]}
+    assert ("tax_rate" in columns) is offered
+    if offered:
+        assert columns["tax_rate"] == "Sazba DPH"
+    assert "tax_rate" not in {c["key"] for c in template["layout"]["items"]["columns"]}
+
+
 @pytest.mark.parametrize("block", ["item_columns", "summaries"])
 def test_logo_is_not_offered_in_the_items_table(admin_client, block) -> None:
     template = admin_client.get(f"{URL}/offer").json()["data"]

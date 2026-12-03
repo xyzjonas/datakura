@@ -48,6 +48,7 @@ class Kind(StrEnum):
     DATETIME = "datetime"
     QUANTITY = "quantity"  # up to 4 decimals
     MONEY = "money"  # 2 decimals + the currency of the document
+    PERCENT = "percent"  # no trailing zeros + " %"
     LOGO = "logo"  # the uploaded logo image (a data URL)
 
 
@@ -117,6 +118,7 @@ UNIT_PRICE = F("unit_price", "Cena / MJ", Kind.MONEY)
 TOTAL_PRICE = F("total_price", "Celkem", Kind.MONEY)
 UNIT_PRICE_WITH_TAX = F("unit_price_with_tax", "Cena s DPH", Kind.MONEY)
 TOTAL_PRICE_WITH_TAX = F("total_price_with_tax", "Cena celkem s DPH", Kind.MONEY)
+TAX_RATE = F("tax_rate", "Sazba DPH", Kind.PERCENT)
 ORIGIN = F("origin_country", "Země původu")
 BATCH = F("batch", "Šarže")
 NORM = F("norm", "Norma")
@@ -681,6 +683,7 @@ _PRICED_ITEMS = [
     BASE_UNIT,
     UNIT_PRICE,
     UNIT_PRICE_WITH_TAX,
+    TAX_RATE,
     TOTAL_PRICE,
     TOTAL_PRICE_WITH_TAX,
     ORIGIN,
@@ -809,6 +812,7 @@ SPECS: dict[DocumentTarget, DocumentSpec] = {
             BASE_UNIT,
             UNIT_PRICE,
             UNIT_PRICE_WITH_TAX,
+            TAX_RATE,
             TOTAL_PRICE,
             TOTAL_PRICE_WITH_TAX,
             BATCH,

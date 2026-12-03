@@ -114,6 +114,12 @@ def records(db) -> dict[DocumentTarget, str]:
         (Decimal("1250"), Kind.MONEY, "CZK", "1250.00 CZK"),
         (-12.345, Kind.MONEY, None, "-12.35"),
         (0, Kind.MONEY, "EUR", "0.00 EUR"),
+        (21, Kind.PERCENT, None, "21 %"),
+        (Decimal("12.00"), Kind.PERCENT, None, "12 %"),
+        (Decimal("10.5"), Kind.PERCENT, None, "10.5 %"),
+        (0, Kind.PERCENT, None, "0 %"),
+        (Decimal("0.00"), Kind.PERCENT, None, "0 %"),
+        (None, Kind.PERCENT, None, ""),
         ("not a date", Kind.DATE, None, "not a date"),
     ],
 )
@@ -321,6 +327,47 @@ def test_items_columns_and_summaries_follow_the_layout(records) -> None:
     assert "Product" not in html and "Cena / MJ" not in html
     assert "100.00 CZK" in html
     assert html.index("Lines") < html.index("Grand total")
+
+
+@pytest.mark.parametrize(
+    "target",
+    [t for t in DocumentTarget if t is not DocumentTarget.ISSUE_NOTE],
+)
+def test_tax_rate_column_is_offered_but_not_in_default_layout(target) -> None:
+    columns = {f.key: f for f in SPECS[target].item_columns}
+
+    assert columns["tax_rate"].label == "Sazba DPH"
+    assert columns["tax_rate"].kind is Kind.PERCENT
+    assert "tax_rate" not in {c.key for c in default_layout(target).items.columns}
+
+
+def test_issue_note_has_no_tax_rate_column() -> None:
+    assert "tax_rate" not in {
+        f.key for f in SPECS[DocumentTarget.ISSUE_NOTE].item_columns
+    }
+
+
+def test_invoice_order_code_column_position_is_unchanged() -> None:
+    keys = [f.key for f in SPECS[DocumentTarget.OUTBOUND_INVOICE].item_columns]
+
+    assert keys.index("order_code") == 4
+    assert keys.index("tax_rate") > keys.index("unit_price_with_tax")
+
+
+@pytest.mark.parametrize(
+    "target",
+    [t for t in DocumentTarget if t is not DocumentTarget.ISSUE_NOTE],
+)
+def test_tax_rate_column_is_rendered(records, target) -> None:
+    layout = default_layout(target)
+    layout.items.columns = [
+        LayoutFieldSchema(key="product_code", label="Code"),
+        LayoutFieldSchema(key="tax_rate", label="VAT"),
+    ]
+
+    html = service.render_record_html(target, records[target], layout)
+
+    assert ">VAT<" in html
 
 
 @pytest.mark.django_db
