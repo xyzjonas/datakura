@@ -109,6 +109,12 @@
                 hint="Číslo faktury v systému partnera."
               />
               <q-input
+                v-model.trim="form.codes"
+                outlined
+                label="Kódy"
+                hint="Seznam kódů objednávek vytištěný na faktuře."
+              />
+              <q-input
                 v-model.trim="form.note"
                 outlined
                 label="Poznámka"

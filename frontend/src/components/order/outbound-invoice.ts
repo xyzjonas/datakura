@@ -74,6 +74,7 @@ export const createDefaultOutboundInvoiceForm = (
     taxable_supply_date: toIsoDate(today),
     paid_date: undefined,
     note: undefined,
+    codes: selectedOrders.map((order) => order.code).join(', '),
   }
 }
 
