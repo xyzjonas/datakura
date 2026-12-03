@@ -1579,6 +1579,32 @@ def test_summary_with_tax_adds_each_row_by_its_own_rate() -> None:
     ]
 
 
+@pytest.mark.parametrize(
+    "rows, expected",
+    [
+        # 3 x 0.10 at 21 %: per-sum 0.30 * 1.21 = 0.363 -> 0.36 (per-row would be 0.37)
+        ([("0.10", 21)] * 3, "0.36"),
+        # 10 x 0.01 at 21 %: per-sum 0.121 -> 0.12 (per-row would be 0.10)
+        ([("0.01", 21)] * 10, "0.12"),
+        # rates are grouped: 100 * 1.21 + 50 * 1.12 + 10 * 1.00
+        ([("100", 21), ("50", 12), ("10", 0)], "187.00"),
+        # unknown rate falls back to the default one
+        ([("100", None)], "121.00"),
+        # returned goods (negative rows) are subtracted inside their rate group
+        ([("100", 21), ("-40", 21)], "72.60"),
+        # half up on the sum
+        ([("0.50", 21), ("0.50", 21)], "1.21"),
+        ([], "0"),
+    ],
+)
+def test_summary_with_tax_applies_vat_to_the_sums_per_rate(rows, expected) -> None:
+    from apps.warehouse.core.services.document_data import _priced_summaries
+
+    items = [{"total_price": Decimal(p), "tax_rate": r, "amount": 1} for p, r in rows]
+
+    assert _priced_summaries(items)["total_amount_with_tax"] == Decimal(expected)
+
+
 def test_summary_with_tax_of_no_items_is_zero() -> None:
     from apps.warehouse.core.services.document_data import _priced_summaries
 
