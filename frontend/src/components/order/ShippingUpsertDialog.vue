@@ -56,8 +56,21 @@
             />
           </div>
 
+          <q-toggle
+            v-model="form.has_separate_contact"
+            label="Doručit na jinou adresu"
+            data-testid="shipping-separate-toggle"
+          />
+
+          <template v-if="form.has_separate_contact">
+            <span class="text-xs text-muted uppercase">Kontaktní / fakturační údaje</span>
+            <ShippingAddressFields v-model="form.contact" data-testid="shipping-contact-fields" />
+          </template>
+
           <div class="flex items-center justify-between">
-            <span class="text-xs text-muted uppercase">Adresa</span>
+            <span class="text-xs text-muted uppercase">
+              {{ form.has_separate_contact ? 'Doručovací adresa' : 'Adresa' }}
+            </span>
             <q-btn
               v-if="contact"
               flat
@@ -70,21 +83,7 @@
               @click="loadFromContact"
             />
           </div>
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-            <q-input v-model.trim="form.name" outlined label="Jméno / Název" />
-            <q-select
-              v-model="form.state"
-              outlined
-              label="Stát"
-              :options="SHIPPING_STATES"
-              emit-value
-            />
-            <q-input v-model.trim="form.street" outlined label="Ulice" />
-            <q-input v-model.trim="form.city" outlined label="Město" />
-            <q-input v-model.trim="form.postal_code" outlined label="PSČ" />
-            <q-input v-model.trim="form.email" outlined type="email" label="Email" />
-            <q-input v-model.trim="form.phone" outlined label="Telefon" />
-          </div>
+          <ShippingAddressFields v-model="form.address" data-testid="shipping-address-fields" />
 
           <div class="mt-2 flex justify-end">
             <q-btn
@@ -104,13 +103,9 @@
 
 <script setup lang="ts">
 import type { ContactPersonSchema, OutboundOrderShippingUpsertSchema } from '@/client'
+import ShippingAddressFields from '@/components/order/ShippingAddressFields.vue'
 import ShippingTypeSelect from '@/components/selects/ShippingTypeSelect.vue'
-import {
-  SHIPPING_STATES,
-  addressFromContact,
-  toShippingUpsertBody,
-  type ShippingForm,
-} from '@/utils/shipping-form'
+import { addressFromContact, toShippingUpsertBody, type ShippingForm } from '@/utils/shipping-form'
 import { computed } from 'vue'
 
 const showDialog = defineModel<boolean>('show', { default: false })
@@ -145,7 +140,16 @@ const nonNegative = (val: number | string | null) =>
   val === null || val === '' || Number(val) >= 0 || 'Pole musí být číslo větší nebo rovno 0'
 
 const loadFromContact = () => {
-  form.value = { ...form.value, ...addressFromContact(props.contact) }
+  const seeded = addressFromContact(props.contact)
+  if (!seeded) {
+    return
+  }
+  // with a separate contact the delivery address stays, the contact set follows
+  if (form.value.has_separate_contact) {
+    form.value = { ...form.value, contact: seeded }
+  } else {
+    form.value = { ...form.value, address: seeded }
+  }
 }
 
 const onSubmit = () => {
