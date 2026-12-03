@@ -17,6 +17,8 @@
             font-size: 11px;
             line-height: 1.45;
             background: #fff;
+            /* long unbroken text (names, notes, codes) wraps instead of overflowing */
+            overflow-wrap: anywhere;
         }
         .page { display: flex; flex-direction: column; gap: 18px; }
         /* browser preview: one page high, the footer sticks to its bottom (the PDF measures instead, see pdf.py) */
@@ -40,9 +42,10 @@
         .barcode { display: block; margin: 0 auto; height: 3.6em; }
         td .barcode { height: 2.4em; }
         .parties { display: flex; }
-        .party { flex: 1; display: flex; flex-direction: column; align-items: center; }
+        .party { flex: 1; min-width: 0; }  /* block, not a centering flex column: WeasyPrint lets such a child grow past the page */
         .party:not(:last-child) { padding-right: 20px; }
         .party + .party { padding-left: 20px; border-left: 1px solid #d7dee7; }
+        .party > div { width: fit-content; max-width: 100%; margin: 0 auto; }
         .party h2 { margin: 0 0 6px 0; font-size: 12px; text-transform: uppercase; color: #64748b; }
         .party p { margin: 2px 0; }
         .party-rows { text-align: left; }
@@ -52,6 +55,7 @@
         tr { page-break-inside: avoid; }
         .right { text-align: right; white-space: nowrap; }
         .summaries { align-self: flex-end; min-width: 240px; }
+        .summaries div span { min-width: 0; }
         .summaries div { display: flex; justify-content: space-between; gap: 24px; padding: 4px 0; border-bottom: 1px solid #e5eaf0; }
         .summaries div:last-child { font-size: 14px; font-weight: 700; border-bottom: 0; }
         .footer { break-inside: avoid; margin-top: 6px; padding-top: 8px; border-top: 1px solid #d7dee7; color: #64748b; font-size: 9px; white-space: pre-wrap; text-align: center; }
