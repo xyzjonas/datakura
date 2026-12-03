@@ -18,6 +18,12 @@ const stubs = {
     template: '<input :value="modelValue" :readonly="readonly" />',
   },
   QSelect: { template: '<select />' },
+  QToggle: {
+    props: { modelValue: Boolean },
+    emits: ['update:modelValue'],
+    template:
+      '<input type="checkbox" :checked="modelValue" @change="$emit(\'update:modelValue\', $event.target.checked)" />',
+  },
   QBtn: { template: '<button type="button"><slot /></button>' },
   ShippingTypeSelect: { template: '<div />' },
 }
@@ -102,15 +108,45 @@ describe('ShippingUpsertDialog', () => {
     expect(updated.address.city).toBe('Work site')
   })
 
-  it('shows the second set only when the toggle is on', () => {
+  it('shows the delivery section only when the toggle is on', () => {
     expect(
-      mountDialog(emptyShippingForm()).find('[data-testid="shipping-contact-fields"]').exists(),
+      mountDialog(emptyShippingForm()).find('[data-testid="shipping-delivery-section"]').exists(),
     ).toBe(false)
     expect(
       mountDialog(formWith({ has_separate_contact: true }))
-        .find('[data-testid="shipping-contact-fields"]')
+        .find('[data-testid="shipping-delivery-section"]')
         .exists(),
     ).toBe(true)
+  })
+
+  it('toggling on keeps the address as contact and opens an empty delivery set', async () => {
+    const wrapper = mountDialog(
+      formWith({ address: { ...emptyAddress(), city: 'Brno', name: 'Office' } }),
+    )
+
+    await wrapper.get('[data-testid="shipping-separate-toggle"]').setValue(true)
+
+    const [updated] = wrapper.emitted('update:modelValue')!.at(-1) as [ShippingForm]
+    expect(updated.has_separate_contact).toBe(true)
+    expect(updated.contact).toMatchObject({ city: 'Brno', name: 'Office' })
+    expect(updated.address).toEqual(emptyAddress())
+  })
+
+  it('toggling off keeps the contact as the single address', async () => {
+    const wrapper = mountDialog(
+      formWith({
+        has_separate_contact: true,
+        contact: { ...emptyAddress(), city: 'Brno' },
+        address: { ...emptyAddress(), city: 'Work site' },
+      }),
+    )
+
+    await wrapper.get('[data-testid="shipping-separate-toggle"]').setValue(false)
+
+    const [updated] = wrapper.emitted('update:modelValue')!.at(-1) as [ShippingForm]
+    expect(updated.has_separate_contact).toBe(false)
+    expect(updated.address.city).toBe('Brno')
+    expect(updated.contact).toEqual(emptyAddress())
   })
 
   it('submits the contact set only with the toggle on', async () => {

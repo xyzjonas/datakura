@@ -1,6 +1,6 @@
 <template>
   <q-dialog v-model="showDialog" position="bottom">
-    <q-card class="w-full">
+    <q-card class="w-full" :class="{ '!max-w-[min(95vw,1200px)]': form.has_separate_contact }">
       <div class="p-4">
         <div class="w-full flex items-center mb-4 gap-2">
           <span class="text-2xl uppercase">{{ title }}</span>
@@ -57,33 +57,42 @@
           </div>
 
           <q-toggle
-            v-model="form.has_separate_contact"
+            :model-value="form.has_separate_contact"
             label="Doručit na jinou adresu"
             data-testid="shipping-separate-toggle"
+            @update:model-value="onToggleSeparate"
           />
 
-          <template v-if="form.has_separate_contact">
-            <span class="text-xs text-muted uppercase">Kontaktní / fakturační údaje</span>
-            <ShippingAddressFields v-model="form.contact" data-testid="shipping-contact-fields" />
-          </template>
+          <div class="flex flex-wrap gap-6">
+            <div class="flex flex-col gap-3 flex-1 min-w-[20rem]">
+              <div class="flex items-center justify-between">
+                <span class="text-xs text-muted uppercase">
+                  {{ form.has_separate_contact ? 'Kontaktní údaje' : 'Adresa' }}
+                </span>
+                <q-btn
+                  v-if="contact"
+                  flat
+                  dense
+                  no-caps
+                  color="primary"
+                  icon="sym_o_contact_page"
+                  label="načíst z kontaktu"
+                  data-testid="shipping-load-contact"
+                  @click="loadFromContact"
+                />
+              </div>
+              <ShippingAddressFields v-model="primaryAddress" data-testid="shipping-primary-fields" />
+            </div>
 
-          <div class="flex items-center justify-between">
-            <span class="text-xs text-muted uppercase">
-              {{ form.has_separate_contact ? 'Doručovací adresa' : 'Adresa' }}
-            </span>
-            <q-btn
-              v-if="contact"
-              flat
-              dense
-              no-caps
-              color="primary"
-              icon="sym_o_contact_page"
-              label="načíst z kontaktu"
-              data-testid="shipping-load-contact"
-              @click="loadFromContact"
-            />
+            <div
+              v-if="form.has_separate_contact"
+              class="flex flex-col gap-3 flex-1 min-w-[20rem]"
+              data-testid="shipping-delivery-section"
+            >
+              <span class="text-xs text-muted uppercase leading-[2rem]">Doručovací adresa</span>
+              <ShippingAddressFields v-model="form.address" data-testid="shipping-delivery-fields" />
+            </div>
           </div>
-          <ShippingAddressFields v-model="form.address" data-testid="shipping-address-fields" />
 
           <div class="mt-2 flex justify-end">
             <q-btn
@@ -105,7 +114,13 @@
 import type { ContactPersonSchema, OutboundOrderShippingUpsertSchema } from '@/client'
 import ShippingAddressFields from '@/components/order/ShippingAddressFields.vue'
 import ShippingTypeSelect from '@/components/selects/ShippingTypeSelect.vue'
-import { addressFromContact, toShippingUpsertBody, type ShippingForm } from '@/utils/shipping-form'
+import {
+  addressFromContact,
+  emptyAddress,
+  toShippingUpsertBody,
+  type ShippingAddress,
+  type ShippingForm,
+} from '@/utils/shipping-form'
 import { rules } from '@/utils/rules'
 import { computed } from 'vue'
 
@@ -151,6 +166,23 @@ const loadFromContact = () => {
   } else {
     form.value = { ...form.value, address: seeded }
   }
+}
+
+/** the contact set when a separate delivery address is on, the one and only address otherwise */
+const primaryAddress = computed<ShippingAddress>({
+  get: () => (form.value.has_separate_contact ? form.value.contact : form.value.address),
+  set: (value) => {
+    form.value = form.value.has_separate_contact
+      ? { ...form.value, contact: value }
+      : { ...form.value, address: value }
+  },
+})
+
+/** the single address becomes the contact, a fresh empty delivery address appears (and back) */
+const onToggleSeparate = (on: boolean) => {
+  form.value = on
+    ? { ...form.value, has_separate_contact: true, contact: form.value.address, address: emptyAddress() }
+    : { ...form.value, has_separate_contact: false, address: form.value.contact, contact: emptyAddress() }
 }
 
 const onSubmit = () => {
