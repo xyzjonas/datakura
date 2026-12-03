@@ -13,6 +13,7 @@
       >SKLAD</router-link
     >
     <q-space />
+    <IncognitoToggleButton size="lg" />
     <q-btn
       flat
       round
@@ -56,6 +57,7 @@
 
 <script setup lang="ts">
 import { useAuth } from '@/composables/use-auth'
+import IncognitoToggleButton from './IncognitoToggleButton.vue'
 import { useDrawer } from '@/composables/use-drawer'
 
 const { mobileOpened } = useDrawer()

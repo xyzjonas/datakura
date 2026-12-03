@@ -10,14 +10,17 @@
         Hodnota ve skladové ceně: {{ formattedPurchaseValue }}
         {{ order.currency }}
       </span>
-      <span>Marže: <MarginPercent :margin="orderMargin" /></span>
-      <span>Přirážka: <MarginPercent :margin="orderMargin" markup /></span>
-      <span>Zisk: <MarginText :margin="orderMargin" :currency="order.currency" /></span>
+      <template v-if="!incognitoMode">
+        <span>Marže: <MarginPercent :margin="orderMargin" /></span>
+        <span>Přirážka: <MarginPercent :margin="orderMargin" markup /></span>
+        <span>Zisk: <MarginText :margin="orderMargin" :currency="order.currency" /></span>
+      </template>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
+import { useAppSettings } from '@/composables/use-app-settings'
 import { useOrderTotals, type OrderTotalsSource } from '@/composables/use-order-totals'
 import MarginPercent from './MarginPercent.vue'
 import MarginText from './MarginText.vue'
@@ -27,6 +30,7 @@ type Props = {
   order: OrderTotalsSource
 }
 
+const { incognitoMode } = useAppSettings()
 const props = defineProps<Props>()
 const { formattedTotalPrice, formattedPurchaseValue, orderMargin } = useOrderTotals(
   () => props.order,

@@ -96,7 +96,11 @@
     </div>
 
     <!-- 3. margin / markup incl. the new purchase price -->
-    <div class="grid grid-cols-3 gap-2 text-center text-xs" data-test="impact">
+    <div
+      v-if="!incognitoMode"
+      class="grid grid-cols-3 gap-2 text-center text-xs"
+      data-test="impact"
+    >
       <div class="flex flex-col">
         <span class="text-gray-6">Marže</span>
         <MarginPercent :margin="margin" :danger="belowMinimum" data-test="impact-margin" />
@@ -117,6 +121,7 @@
 </template>
 
 <script setup lang="ts">
+import { useAppSettings } from '@/composables/use-app-settings'
 import { warehouseApiRoutesProductUpdateProductBasePrice, type ProductSchema } from '@/client'
 import { loadMinimumMarkupPercent, useMinimumProfit } from '@/composables/use-minimum-profit'
 import { useApi } from '@/composables/use-api'
@@ -142,6 +147,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 import MarginPercent from './MarginPercent.vue'
 import MarginText from './MarginText.vue'
 
+const { incognitoMode } = useAppSettings()
 const props = defineProps<{
   currency: string
   /** unit price of the stock about to be bought */

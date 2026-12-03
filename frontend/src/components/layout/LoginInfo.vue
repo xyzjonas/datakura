@@ -30,6 +30,15 @@
             <q-item-section avatar><q-icon :name="link.icon"></q-icon></q-item-section>
             <q-item-section>{{ link.label }}</q-item-section>
           </q-item>
+          <q-item
+            clickable
+            v-close-popup
+            data-test="incognito-menu-item"
+            @click="toggleIncognito()"
+          >
+            <q-item-section avatar><q-icon name="sym_o_visibility_off"></q-icon></q-item-section>
+            <q-item-section>{{ incognitoMode ? 'Zobrazit marže' : 'Skrýt marže' }}</q-item-section>
+          </q-item>
           <q-separator></q-separator>
           <q-item clickable v-close-popup href="/admin">
             <q-item-section avatar
@@ -48,6 +57,7 @@
 </template>
 
 <script setup lang="ts">
+import { useAppSettings } from '@/composables/use-app-settings'
 import { useAuth } from '@/composables/use-auth'
 import UserAvatar from '@/components/user/UserAvatar.vue'
 import { formatDateTimeLong } from '@/utils/date'
@@ -55,6 +65,8 @@ import { roleLabel } from '@/utils/role-label'
 import { computed } from 'vue'
 
 const { user, expiryDate, signout } = useAuth()
+const { incognitoMode } = useAppSettings()
+const toggleIncognito = () => (incognitoMode.value = !incognitoMode.value)
 
 const settingsLinks = computed(() => [
   { tab: 'account', label: 'Můj profil', icon: 'sym_o_account_circle' },

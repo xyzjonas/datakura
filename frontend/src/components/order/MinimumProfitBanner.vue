@@ -1,6 +1,6 @@
 <template>
   <q-banner
-    v-if="itemCount || orderBelow"
+    v-if="!incognitoMode && (itemCount || orderBelow)"
     rounded
     class="bg-light-red text-red"
     data-test="minimum-profit-banner"
@@ -20,7 +20,10 @@
 </template>
 
 <script setup lang="ts">
+import { useAppSettings } from '@/composables/use-app-settings'
 import { markupToMargin } from '@/utils/minimum-profit'
+
+const { incognitoMode } = useAppSettings()
 
 defineProps<{
   /** Number of items below the minimum profit. */

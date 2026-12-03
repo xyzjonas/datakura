@@ -16,7 +16,7 @@
           :reason="reason"
           :price-source="priceSource"
         />
-        <span class="text-xs">Marže: <MarginPercent :margin="margin" /></span>
+        <span v-if="!incognitoMode" class="text-xs">Marže: <MarginPercent :margin="margin" /></span>
       </div>
     </div>
     <q-input
@@ -79,11 +79,13 @@
 </template>
 
 <script setup lang="ts">
+import { useAppSettings } from '@/composables/use-app-settings'
 import { calculateMargin } from '@/utils/margin'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import MarginPercent from './MarginPercent.vue'
 import PriceExplanationButton from './PriceExplanationButton.vue'
 
+const { incognitoMode } = useAppSettings()
 const props = withDefaults(
   defineProps<{
     modelValue: number | null | undefined
