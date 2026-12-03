@@ -19,6 +19,7 @@ from apps.warehouse.core.schemas.orders import (
     OutboundOrderItemSchema,
     OutboundOrderSchema,
 )
+from apps.warehouse.core.services.ordering import OrderingMap, lower, ordering_service
 from apps.warehouse.core.services import audit_service
 from apps.warehouse.core.services.code_sequence import (
     generate_next_sequential_code,
@@ -69,6 +70,17 @@ from apps.warehouse.models.warehouse import (
     OutboundWarehouseOrderState,
     WarehouseItem,
 )
+
+
+ORDERS_ORDERING: OrderingMap = {
+    "code": "code",
+    "created": "created",
+    "state": "state",
+    "customer": lower("customer__name"),
+    "currency": "currency",
+    "calculation": "calculation__code",
+    "requested_delivery_date": "requested_delivery_date",
+}
 
 
 class OutboundOrdersService:
@@ -232,6 +244,7 @@ class OutboundOrdersService:
         stock_product_code: str | None = None,
         customer_code: str | None = None,
         include_all: bool = False,
+        ordering: str | None = None,
     ) -> QuerySet[OutboundOrder]:
         qs = outbound_orders_for_schema()
         if not include_all and not search_term:
@@ -258,7 +271,7 @@ class OutboundOrdersService:
         if customer_code:
             qs = qs.filter(customer__code=customer_code)
 
-        return qs
+        return ordering_service.apply(qs, ordering, ORDERS_ORDERING)
 
     @staticmethod
     def _get_customer_or_none(customer_code: str | None) -> Customer | None:

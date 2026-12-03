@@ -39,6 +39,7 @@ from apps.warehouse.core.schemas.warehouse import (
     BarcodeLookupResponse,
     MoveItemRequest,
 )
+from apps.warehouse.core.services.ordering import OrderingMap, ordering_service
 from apps.warehouse.core.services.audit import audit_service
 from apps.warehouse.core.services.credit_notes import credit_notes_service
 from apps.warehouse.core.services.manufacturing import manufacturing_orders_service
@@ -305,6 +306,14 @@ class MovementService:
 
 
 movement_service = MovementService()
+
+
+WAREHOUSE_ORDERS_ORDERING: OrderingMap = {
+    "code": "code",
+    "created": "created",
+    "state": "state",
+    "order": "order__code",
+}
 
 
 class WarehouseService:
@@ -601,6 +610,7 @@ class WarehouseService:
         search_term: str | None = None,
         include_all: bool = False,
         hide_manufacturing: bool = False,
+        ordering: str | None = None,
     ) -> QuerySet[InboundWarehouseOrder]:
         qs = inbound_warehouse_orders_for_schema()
         if hide_manufacturing:
@@ -618,13 +628,14 @@ class WarehouseService:
                 | Q(manufacturing_order__code__icontains=search_term)
                 | Q(return_order__code__icontains=search_term)
             )
-        return qs.all()
+        return ordering_service.apply(qs, ordering, WAREHOUSE_ORDERS_ORDERING)
 
     @staticmethod
     def list_outbound_warehouse_orders(
         search_term: str | None = None,
         include_all: bool = False,
         hide_manufacturing: bool = False,
+        ordering: str | None = None,
     ) -> QuerySet[OutboundWarehouseOrder]:
         qs = outbound_warehouse_orders_for_schema()
         if hide_manufacturing:
@@ -641,7 +652,7 @@ class WarehouseService:
                 | Q(order__code__icontains=search_term)
                 | Q(manufacturing_order__code__icontains=search_term)
             )
-        return qs.all()
+        return ordering_service.apply(qs, ordering, WAREHOUSE_ORDERS_ORDERING)
 
     @staticmethod
     def get_outbound_warehouse_order_model(code: str) -> OutboundWarehouseOrder:

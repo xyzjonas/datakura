@@ -40,6 +40,7 @@ def get_outbound_orders(
     stock_product_code: str | None = None,
     customer_code: str | None = None,
     include_all: bool = False,
+    ordering: str | None = None,
 ):
     """List sales orders (calculations have their own endpoints)."""
     qs = cast(
@@ -49,6 +50,7 @@ def get_outbound_orders(
             stock_product_code=stock_product_code,
             customer_code=customer_code,
             include_all=include_all,
+            ordering=ordering,
         ),
     )
     return qs.all()
