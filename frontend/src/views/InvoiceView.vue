@@ -296,6 +296,7 @@ const invoiceForm = ref<InvoiceStoreSchema>({
   external_code: undefined,
   paid_date: undefined,
   note: undefined,
+  codes: undefined,
   customer_code: undefined,
   supplier_code: undefined,
 })
@@ -315,6 +316,7 @@ const toInvoiceForm = (currentInvoice?: InvoiceDetailModel): InvoiceStoreSchema 
   external_code: currentInvoice?.external_code ?? undefined,
   paid_date: currentInvoice?.paid_date ?? undefined,
   note: currentInvoice?.note ?? undefined,
+  codes: currentInvoice?.codes ?? undefined,
   customer_code: currentInvoice?.customer?.code,
   supplier_code: currentInvoice?.supplier?.code,
 })

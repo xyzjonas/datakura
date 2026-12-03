@@ -35,6 +35,14 @@ class OutboundOrderShippingSchema(BaseSchema):
     postal_code: str = ""
     email: str = ""
     phone: str = ""
+    has_separate_contact: bool = False
+    contact_name: str = ""
+    contact_state: str = ""
+    contact_city: str = ""
+    contact_street: str = ""
+    contact_postal_code: str = ""
+    contact_email: str = ""
+    contact_phone: str = ""
     price: float | None = None
     price_with_vat: float | None = None
 
@@ -54,5 +62,13 @@ class OutboundOrderShippingUpsertSchema(Schema):
     postal_code: str = ""
     email: str = ""
     phone: str = ""
+    has_separate_contact: bool = False
+    contact_name: str = ""
+    contact_state: str = Field("CZ", max_length=2)
+    contact_city: str = ""
+    contact_street: str = ""
+    contact_postal_code: str = ""
+    contact_email: str = ""
+    contact_phone: str = ""
     price: float | None = Field(None, ge=0)
     price_with_vat: float | None = Field(None, ge=0)

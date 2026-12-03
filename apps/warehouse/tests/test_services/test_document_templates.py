@@ -114,6 +114,12 @@ def records(db) -> dict[DocumentTarget, str]:
         (Decimal("1250"), Kind.MONEY, "CZK", "1250.00 CZK"),
         (-12.345, Kind.MONEY, None, "-12.35"),
         (0, Kind.MONEY, "EUR", "0.00 EUR"),
+        (21, Kind.PERCENT, None, "21 %"),
+        (Decimal("12.00"), Kind.PERCENT, None, "12 %"),
+        (Decimal("10.5"), Kind.PERCENT, None, "10.5 %"),
+        (0, Kind.PERCENT, None, "0 %"),
+        (Decimal("0.00"), Kind.PERCENT, None, "0 %"),
+        (None, Kind.PERCENT, None, ""),
         ("not a date", Kind.DATE, None, "not a date"),
     ],
 )
@@ -323,6 +329,47 @@ def test_items_columns_and_summaries_follow_the_layout(records) -> None:
     assert html.index("Lines") < html.index("Grand total")
 
 
+@pytest.mark.parametrize(
+    "target",
+    [t for t in DocumentTarget if t is not DocumentTarget.ISSUE_NOTE],
+)
+def test_tax_rate_column_is_offered_but_not_in_default_layout(target) -> None:
+    columns = {f.key: f for f in SPECS[target].item_columns}
+
+    assert columns["tax_rate"].label == "Sazba DPH"
+    assert columns["tax_rate"].kind is Kind.PERCENT
+    assert "tax_rate" not in {c.key for c in default_layout(target).items.columns}
+
+
+def test_issue_note_has_no_tax_rate_column() -> None:
+    assert "tax_rate" not in {
+        f.key for f in SPECS[DocumentTarget.ISSUE_NOTE].item_columns
+    }
+
+
+def test_invoice_order_code_column_position_is_unchanged() -> None:
+    keys = [f.key for f in SPECS[DocumentTarget.OUTBOUND_INVOICE].item_columns]
+
+    assert keys.index("order_code") == 4
+    assert keys.index("tax_rate") > keys.index("unit_price_with_tax")
+
+
+@pytest.mark.parametrize(
+    "target",
+    [t for t in DocumentTarget if t is not DocumentTarget.ISSUE_NOTE],
+)
+def test_tax_rate_column_is_rendered(records, target) -> None:
+    layout = default_layout(target)
+    layout.items.columns = [
+        LayoutFieldSchema(key="product_code", label="Code"),
+        LayoutFieldSchema(key="tax_rate", label="VAT"),
+    ]
+
+    html = service.render_record_html(target, records[target], layout)
+
+    assert ">VAT<" in html
+
+
 @pytest.mark.django_db
 def test_returned_goods_are_subtracted_in_the_total() -> None:
     customer = CustomerFactory()
@@ -439,6 +486,35 @@ def test_parties_are_separated_by_a_divider_not_cards(records) -> None:
     assert "border-left: 1px solid" in html
     assert "border-radius" not in html
     assert "background: #f6f8fb" not in html
+
+
+@pytest.mark.parametrize("target", list(DocumentTarget))
+def test_long_unbroken_text_wraps_in_every_target(records, target) -> None:
+    html = service.render_record_html(target, records[target])
+
+    assert "overflow-wrap: anywhere;" in html
+
+
+@pytest.mark.parametrize("length", [1, 300, 5000])
+def test_footer_with_long_unbroken_text_renders_html_and_pdf(records, length) -> None:
+    target = DocumentTarget.OFFER
+    layout, _ = service.get_layout(target)
+    layout.footer.enabled = True
+    layout.footer.text = "x" * length
+
+    html = service.render_record_html(target, records[target], layout)
+    pdf = service.render_record_pdf(target, records[target], layout)
+
+    assert "x" * length in html
+    assert pdf.startswith(b"%PDF")
+
+
+def test_numeric_cells_stay_on_one_line(records) -> None:
+    html = service.render_record_html(
+        DocumentTarget.OFFER, records[DocumentTarget.OFFER]
+    )
+
+    assert ".right { text-align: right; white-space: nowrap; }" in html
 
 
 @pytest.mark.django_db
@@ -1579,6 +1655,32 @@ def test_summary_with_tax_adds_each_row_by_its_own_rate() -> None:
     ]
 
 
+@pytest.mark.parametrize(
+    "rows, expected",
+    [
+        # 3 x 0.10 at 21 %: per-sum 0.30 * 1.21 = 0.363 -> 0.36 (per-row would be 0.37)
+        ([("0.10", 21)] * 3, "0.36"),
+        # 10 x 0.01 at 21 %: per-sum 0.121 -> 0.12 (per-row would be 0.10)
+        ([("0.01", 21)] * 10, "0.12"),
+        # rates are grouped: 100 * 1.21 + 50 * 1.12 + 10 * 1.00
+        ([("100", 21), ("50", 12), ("10", 0)], "187.00"),
+        # unknown rate falls back to the default one
+        ([("100", None)], "121.00"),
+        # returned goods (negative rows) are subtracted inside their rate group
+        ([("100", 21), ("-40", 21)], "72.60"),
+        # half up on the sum
+        ([("0.50", 21), ("0.50", 21)], "1.21"),
+        ([], "0"),
+    ],
+)
+def test_summary_with_tax_applies_vat_to_the_sums_per_rate(rows, expected) -> None:
+    from apps.warehouse.core.services.document_data import _priced_summaries
+
+    items = [{"total_price": Decimal(p), "tax_rate": r, "amount": 1} for p, r in rows]
+
+    assert _priced_summaries(items)["total_amount_with_tax"] == Decimal(expected)
+
+
 def test_summary_with_tax_of_no_items_is_zero() -> None:
     from apps.warehouse.core.services.document_data import _priced_summaries
 
@@ -1666,3 +1768,58 @@ def test_goods_receipt_prints_prices_with_tax(db) -> None:
     for item in data.items:
         assert item["unit_price_with_tax"] is not None
         assert item["total_price_with_tax"] is not None
+
+
+# --- real PDF layout: nothing may leave the printable area ------------------------
+
+LONG = "W" * 300
+
+
+def _overflow(html: str) -> list[tuple[str, float]]:
+    """(text, right edge) of every text box sticking out of the printable area."""
+    from weasyprint import HTML  # type: ignore
+
+    out: list[tuple[str, float]] = []
+    for page in HTML(string=html).render().pages:
+        box = page._page_box  # noqa: SLF001
+        limit = box.content_box_x() + box.width + 1
+
+        def walk(b) -> None:
+            if hasattr(b, "text") and b.position_x + b.width > limit:
+                out.append((b.text[:20], b.position_x + b.width))
+            for child in getattr(b, "children", None) or []:
+                walk(child)
+
+        walk(box)
+    return out
+
+
+@pytest.mark.parametrize("target", list(DocumentTarget))
+def test_long_unbroken_text_stays_inside_the_pdf_page(target) -> None:
+    customer = CustomerFactory(name=LONG, street=LONG, city=LONG, identification=LONG)
+    invoice = InvoiceFactory.it(customer=customer, currency="CZK", note=LONG)
+    order = OutboundOrderFactory.it(
+        customer=customer, currency="CZK", invoice=invoice, note=LONG
+    )
+    OutboundOrderItemFactory(order=order, total_price=100, unit_price=100)
+    InvoiceItemFactory.it(invoice=invoice)
+    calculation = OutboundCalculationFactory.it(customer=customer, currency="CZK")
+    OutboundCalculationItemFactory(calculation=calculation)
+    codes = {
+        DocumentTarget.GOODS_RECEIPT: InboundWarehouseOrderFactory.it(
+            order=InboundOrderFactory.it()
+        ).code,
+        DocumentTarget.ISSUE_NOTE: WarehouseOrderOutFactory.it(order=order).code,
+        DocumentTarget.OUTBOUND_ORDER: order.code,
+        DocumentTarget.DELIVERY_NOTE: order.code,
+        DocumentTarget.OUTBOUND_INVOICE: invoice.code,
+        DocumentTarget.OFFER: calculation.code,
+    }
+    layout, _ = service.get_layout(target)
+    layout.footer.enabled = True
+    layout.footer.text = LONG
+
+    html = service.render_record_html(target, codes[target], layout)
+
+    assert LONG in html
+    assert _overflow(html) == []

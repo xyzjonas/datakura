@@ -78,6 +78,7 @@ class InvoicesService:
         paid_date: date | None,
         currency: str,
         note: str | None,
+        codes: str | None,
         invoice_file_name: str | None = None,
     ) -> dict[str, dict[str, str | None]]:
         changes: dict[str, dict[str, str | None]] = {}
@@ -116,6 +117,7 @@ class InvoicesService:
             ),
             "currency": (invoice.currency, currency),
             "note": (invoice.note, note),
+            "codes": (invoice.codes, codes),
         }
 
         if invoice_file_name is not None:
@@ -151,6 +153,7 @@ class InvoicesService:
             "paid_date": iso(invoice.paid_date),
             "currency": invoice.currency,
             "note": invoice.note,
+            "codes": invoice.codes,
             "document": invoice.document.name if invoice.document else None,
         }
 
@@ -461,6 +464,9 @@ class InvoicesService:
                 paid_date=params.paid_date,
                 currency=currency,
                 note=params.note,
+                codes=params.codes
+                if params.codes is not None
+                else ", ".join(order.code for order in ordered_orders),
             )
 
             cls.snapshot_items(invoice, ordered_orders)
@@ -523,6 +529,7 @@ class InvoicesService:
             paid_date=params.paid_date,
             currency=params.currency or settings_service.get_base_currency(),
             note=params.note,
+            codes=params.codes,
             invoice_file_name=invoice_file.name if invoice_file is not None else None,
         )
 
@@ -538,6 +545,7 @@ class InvoicesService:
             invoice.paid_date = params.paid_date
             invoice.currency = params.currency or settings_service.get_base_currency()
             invoice.note = params.note
+            invoice.codes = params.codes
 
             if invoice_file is not None:
                 if invoice.document:

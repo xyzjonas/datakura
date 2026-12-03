@@ -3464,6 +3464,10 @@ export type InvoiceSchema = {
    * Note
    */
   note?: string | null
+  /**
+   * Codes
+   */
+  codes?: string | null
   document?: MediaFileSchema | null
   /**
    * Is Manually Edited
@@ -3612,6 +3616,10 @@ export type InvoiceStoreSchema = {
    * Note
    */
   note?: string | null
+  /**
+   * Codes
+   */
+  codes?: string | null
 }
 
 /**
@@ -3716,6 +3724,11 @@ export type ReorderItemSchema = {
    */
   new_index: number
 }
+
+/**
+ * OutboundInvoiceState
+ */
+export type OutboundInvoiceState = 'with_invoice' | 'without_invoice'
 
 /**
  * OutboundOrderItemPricingDetailsSchema
@@ -3990,6 +4003,38 @@ export type OutboundOrderShippingSchema = {
    */
   phone?: string
   /**
+   * Has Separate Contact
+   */
+  has_separate_contact?: boolean
+  /**
+   * Contact Name
+   */
+  contact_name?: string
+  /**
+   * Contact State
+   */
+  contact_state?: string
+  /**
+   * Contact City
+   */
+  contact_city?: string
+  /**
+   * Contact Street
+   */
+  contact_street?: string
+  /**
+   * Contact Postal Code
+   */
+  contact_postal_code?: string
+  /**
+   * Contact Email
+   */
+  contact_email?: string
+  /**
+   * Contact Phone
+   */
+  contact_phone?: string
+  /**
    * Price
    */
   price?: number | null
@@ -4161,6 +4206,38 @@ export type OutboundOrderShippingUpsertSchema = {
    * Phone
    */
   phone?: string
+  /**
+   * Has Separate Contact
+   */
+  has_separate_contact?: boolean
+  /**
+   * Contact Name
+   */
+  contact_name?: string
+  /**
+   * Contact State
+   */
+  contact_state?: string
+  /**
+   * Contact City
+   */
+  contact_city?: string
+  /**
+   * Contact Street
+   */
+  contact_street?: string
+  /**
+   * Contact Postal Code
+   */
+  contact_postal_code?: string
+  /**
+   * Contact Email
+   */
+  contact_email?: string
+  /**
+   * Contact Phone
+   */
+  contact_phone?: string
   /**
    * Price
    */
@@ -5497,6 +5574,10 @@ export type InvoiceDetailSchema = {
    * Note
    */
   note?: string | null
+  /**
+   * Codes
+   */
+  codes?: string | null
   document?: MediaFileSchema | null
   /**
    * Is Manually Edited
@@ -5762,6 +5843,10 @@ export type OutboundInvoiceCreateSchema = {
    * Note
    */
   note?: string | null
+  /**
+   * Codes
+   */
+  codes?: string | null
 }
 
 /**
@@ -10490,6 +10575,10 @@ export type WarehouseApiRoutesInboundOrdersStoreInboundOrderInvoiceData = {
      * Note
      */
     note?: string | null
+    /**
+     * Codes
+     */
+    codes?: string | null
   }
   path: {
     /**
@@ -10813,6 +10902,15 @@ export type WarehouseApiRoutesOutboundOrdersGetOutboundOrdersData = {
      * Include All
      */
     include_all?: boolean
+    invoice_state?: OutboundInvoiceState | null
+    /**
+     * Shipped From
+     */
+    shipped_from?: string | null
+    /**
+     * Shipped To
+     */
+    shipped_to?: string | null
     /**
      * Ordering
      */
@@ -10993,6 +11091,10 @@ export type WarehouseApiRoutesOutboundOrdersStoreOutboundOrderInvoiceData = {
      * Note
      */
     note?: string | null
+    /**
+     * Codes
+     */
+    codes?: string | null
   }
   path: {
     /**
@@ -12363,6 +12465,10 @@ export type WarehouseApiRoutesInvoicesUpdateInvoiceData = {
      * Note
      */
     note?: string | null
+    /**
+     * Codes
+     */
+    codes?: string | null
   }
   path: {
     /**

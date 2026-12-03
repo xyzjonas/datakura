@@ -173,7 +173,56 @@ export function useQueryProducts() {
     },
   })
 
+  /** Outbound orders: invoice state filter (`with_invoice` | `without_invoice`, null = all). */
+  const invoiceState = computed<'with_invoice' | 'without_invoice' | null>({
+    get() {
+      const raw = route.query.invoice_state
+      return raw === 'with_invoice' || raw === 'without_invoice' ? raw : null
+    },
+    set(val) {
+      const query = { ...route.query }
+      delete query.page
+      if (val) {
+        query.invoice_state = val
+      } else {
+        delete query.invoice_state
+      }
+      router.push({ query })
+    },
+  })
+
+  /** Outbound orders: shipped date range (`YYYY-MM-DD`), `null` bounds = open ended / all time. */
+  const shippedRange = computed<{ from: string | null; to: string | null }>({
+    get() {
+      const { shipped_from: from, shipped_to: to } = route.query
+      return { from: from ? `${from}` : null, to: to ? `${to}` : null }
+    },
+    set(val) {
+      const query = { ...route.query }
+      delete query.page
+      for (const [key, value] of [
+        ['shipped_from', val.from],
+        ['shipped_to', val.to],
+      ] as const) {
+        if (value) {
+          query[key] = value
+        } else {
+          delete query[key]
+        }
+      }
+      // an explicit choice (even "all time") replaces the default range
+      query.shipped_set = '1'
+      router.push({ query })
+    },
+  })
+
+  /** True once the user (or the default) has decided on the shipped range. */
+  const shippedRangeTouched = computed<boolean>(() => route.query.shipped_set === '1')
+
   return {
+    invoiceState,
+    shippedRange,
+    shippedRangeTouched,
     search,
     page,
     pageSize,

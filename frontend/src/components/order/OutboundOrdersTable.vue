@@ -38,6 +38,19 @@
           hint=""
           class="min-w-[300px] flex-1"
         />
+        <template v-if="!calculations">
+          <q-select
+            v-model="invoiceState"
+            :options="invoiceStateOptions"
+            label="Faktura"
+            dense
+            outlined
+            emit-value
+            map-options
+            class="min-w-[180px]"
+          />
+          <DateRangeFilter v-model="shippedRange" placeholder="Datum expedice" />
+        </template>
         <q-toggle v-model="includeAll" label="Zobrazit vše" color="primary" />
       </div>
     </template>
@@ -161,6 +174,7 @@ import { type OutboundOrderSchema } from '@/client'
 import OutboundOrderGridCard from '@/components/order/OutboundOrderGridCard.vue'
 import OutboundOrderStateBadge from '@/components/order/OutboundOrderStateBadge.vue'
 import OutboundWarehouseOrderStateBadge from '@/components/putaway/OutboundWarehouseOrderStateBadge.vue'
+import DateRangeFilter from '@/components/common/DateRangeFilter.vue'
 import SearchInput from '@/components/SearchInput.vue'
 import CustomerSearchSelect from '@/components/selects/CustomerSearchSelect.vue'
 import StockProductSearchSelect from '@/components/selects/StockProductSearchSelect.vue'
@@ -169,6 +183,7 @@ import { useCustomerFilter } from '@/composables/use-customer-filter'
 import { useApi } from '@/composables/use-api'
 import { useTableSort } from '@/composables/use-table-sort'
 import { useOutboundDocumentApi } from '@/composables/use-outbound-document-api'
+import { currentMonthRange } from '@/utils/date'
 import { calculateTotalPrice } from '@/utils/total-price'
 import { useQuasar, type QTableColumn, type QTableProps } from 'quasar'
 import { computed, onMounted, ref, watch } from 'vue'
@@ -195,8 +210,23 @@ const props = withDefaults(
 )
 
 const selectedOrders = defineModel<OutboundOrderSchema[]>('selectedOrders', { default: [] })
-const { page, pageSize, search, stockProductCode, includeAll } = useQueryProducts()
+const {
+  page,
+  pageSize,
+  search,
+  stockProductCode,
+  includeAll,
+  invoiceState,
+  shippedRange,
+  shippedRangeTouched,
+} = useQueryProducts()
 const { customerCode, customerFilter } = useCustomerFilter()
+
+const invoiceStateOptions = [
+  { label: 'Všechny', value: null },
+  { label: 'Bez faktury', value: 'without_invoice' },
+  { label: 'S fakturou', value: 'with_invoice' },
+]
 const { onResponse } = useApi()
 const outboundDocumentApi = useOutboundDocumentApi(() =>
   props.calculations ? 'calculation' : 'order',
@@ -236,6 +266,13 @@ const fetchOrders = async () => {
       customer_code: customerCode.value ?? undefined,
       stock_product_code: stockProductCode.value,
       include_all: includeAll.value,
+      ...(props.calculations
+        ? {}
+        : {
+            invoice_state: invoiceState.value,
+            shipped_from: shippedRange.value.from,
+            shipped_to: shippedRange.value.to,
+          }),
       ordering: ordering.value,
     })
     const data = onResponse(response)
@@ -253,7 +290,20 @@ const fetchOrders = async () => {
   }
 }
 
-onMounted(fetchOrders)
+// invoicing starts from the orders shipped this month (the range can be cleared)
+const applyDefaultShippedRange = () => {
+  if (props.invoiceMode && !props.calculations && !shippedRangeTouched.value) {
+    shippedRange.value = currentMonthRange()
+    return true
+  }
+  return false
+}
+
+onMounted(() => {
+  if (!applyDefaultShippedRange()) {
+    fetchOrders()
+  }
+})
 
 const shouldNotFetch = () => {
   return pagination.value.rowsPerPage === pageSize.value && pagination.value.page === page.value
@@ -282,12 +332,16 @@ watch(search, fetchOrders)
 watch(customerCode, fetchOrders)
 watch(stockProductCode, fetchOrders)
 watch(includeAll, fetchOrders)
+watch(invoiceState, fetchOrders)
+watch(() => `${shippedRange.value.from}|${shippedRange.value.to}`, fetchOrders)
 watch(ordering, fetchOrders)
 
 watch(
   () => props.invoiceMode,
   (isEnabled) => {
-    if (!isEnabled) {
+    if (isEnabled) {
+      applyDefaultShippedRange()
+    } else {
       selectedOrders.value = []
       return
     }

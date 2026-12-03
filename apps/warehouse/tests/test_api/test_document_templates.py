@@ -243,6 +243,27 @@ def test_logo_is_selectable_in_every_party_and_header_block(
     assert "logo" in {f["key"] for f in template["catalog"][f"{block}_fields"]}
 
 
+@pytest.mark.parametrize(
+    "target, offered",
+    [
+        ("outbound_invoice", True),
+        ("delivery_note", True),
+        ("outbound_order", True),
+        ("offer", True),
+        ("goods_receipt", True),
+        ("issue_note", False),
+    ],
+)
+def test_tax_rate_is_selectable_item_column(admin_client, target, offered) -> None:
+    template = admin_client.get(f"{URL}/{target}").json()["data"]
+
+    columns = {f["key"]: f["label"] for f in template["catalog"]["item_columns"]}
+    assert ("tax_rate" in columns) is offered
+    if offered:
+        assert columns["tax_rate"] == "Sazba DPH"
+    assert "tax_rate" not in {c["key"] for c in template["layout"]["items"]["columns"]}
+
+
 @pytest.mark.parametrize("block", ["item_columns", "summaries"])
 def test_logo_is_not_offered_in_the_items_table(admin_client, block) -> None:
     template = admin_client.get(f"{URL}/offer").json()["data"]
@@ -333,6 +354,26 @@ def test_pdf_of_the_draft(admin_client, invoice_code) -> None:
     assert response["Content-Type"] == "application/pdf"
     assert response.content.startswith(b"%PDF")
     assert invoice_code in response["Content-Disposition"]
+
+
+def test_invoice_codes_are_a_header_field_and_rendered(admin_client) -> None:
+    invoice = InvoiceFactory.it(currency="CZK", codes="SO001, SO002")
+    template = admin_client.get(f"{URL}/outbound_invoice").json()["data"]
+    assert {"key": "codes", "label": "Kódy"}.items() <= next(
+        f for f in template["catalog"]["header_fields"] if f["key"] == "codes"
+    ).items()
+    layout = _layout("outbound_invoice")
+    layout["header"]["left"].append({"key": "codes", "label": "Kódy"})
+
+    response = _send(
+        admin_client,
+        "post",
+        f"{URL}/outbound_invoice/preview",
+        {"record_code": invoice.code, "layout": layout},
+    )
+
+    assert response.status_code == 200
+    assert "SO001, SO002" in response.json()["data"]
 
 
 def test_invoice_pdf_endpoint_uses_the_saved_layout(admin_client, invoice_code) -> None:

@@ -1,3 +1,4 @@
+import datetime
 from decimal import Decimal
 from datetime import timedelta
 from typing import cast
@@ -766,6 +767,112 @@ def test_get_outbound_orders_hides_finished_orders_unless_include_all(db) -> Non
 
     assert set(_codes(client.get("/"))) == {submitted.code, picking.code}
     assert len(_codes(client.get("/?include_all=true"))) == 5
+
+
+def _shipped(day: str, **kwargs) -> OutboundOrder:
+    """Order fulfilled at local (Europe/Prague) noon of the given day."""
+    fulfilled = timezone.make_aware(datetime.datetime.fromisoformat(f"{day}T12:00:00"))
+    return OutboundOrderFactory.it(
+        state=OutboundOrderState.COMPLETED, fulfilled_date=fulfilled, **kwargs
+    )
+
+
+@pytest.mark.parametrize(
+    ("invoice_state", "expected"),
+    [
+        (None, {"plain", "invoiced"}),
+        ("with_invoice", {"invoiced"}),
+        ("without_invoice", {"plain"}),
+    ],
+)
+def test_get_outbound_orders_filters_by_invoice_state(
+    db, invoice_state, expected
+) -> None:
+    client = TestClient(routes)
+    codes = {
+        "plain": OutboundOrderFactory.it(state=OutboundOrderState.COMPLETED).code,
+        "invoiced": OutboundOrderFactory.it(
+            state=OutboundOrderState.INVOICED, invoice=InvoiceFactory.it()
+        ).code,
+    }
+    query = f"&invoice_state={invoice_state}" if invoice_state else ""
+
+    res = client.get(f"/?include_all=true{query}")
+
+    assert set(_codes(res)) == {codes[name] for name in expected}
+
+
+def test_invoice_state_filter_shows_finished_orders_without_include_all(db) -> None:
+    client = TestClient(routes)
+    done = OutboundOrderFactory.it(state=OutboundOrderState.COMPLETED)
+
+    assert _codes(client.get("/")) == []
+    assert _codes(client.get("/?invoice_state=without_invoice")) == [done.code]
+
+
+def test_invalid_invoice_state_is_rejected(db) -> None:
+    client = TestClient(routes)
+
+    assert client.get("/?invoice_state=bogus").status_code == 422
+
+
+@pytest.mark.parametrize(
+    ("query", "expected"),
+    [
+        ("shipped_from=2026-03-10&shipped_to=2026-03-20", {"first", "mid", "last"}),
+        ("shipped_from=2026-03-11&shipped_to=2026-03-19", {"mid"}),
+        ("shipped_from=2026-03-20", {"last", "after"}),
+        ("shipped_to=2026-03-10", {"before", "first"}),
+        ("shipped_from=2026-03-20&shipped_to=2026-03-10", set()),
+        ("shipped_from=2026-03-15&shipped_to=2026-03-15", {"mid"}),
+    ],
+)
+def test_get_outbound_orders_filters_by_shipped_date_inclusive(
+    db, query, expected
+) -> None:
+    client = TestClient(routes)
+    days = {
+        "before": "2026-03-09",
+        "first": "2026-03-10",
+        "mid": "2026-03-15",
+        "last": "2026-03-20",
+        "after": "2026-03-21",
+    }
+    codes = {name: _shipped(day).code for name, day in days.items()}
+    OutboundOrderFactory.it(state=OutboundOrderState.PICKING)  # not shipped: null date
+
+    assert set(_codes(client.get(f"/?{query}"))) == {codes[n] for n in expected}
+
+
+def test_shipped_date_filter_uses_local_date_not_utc(db) -> None:
+    client = TestClient(routes)
+    # 00:30 Prague on Mar 10 == 23:30 UTC on Mar 9
+    fulfilled = timezone.make_aware(datetime.datetime(2026, 3, 10, 0, 30))
+    order = OutboundOrderFactory.it(
+        state=OutboundOrderState.COMPLETED, fulfilled_date=fulfilled
+    )
+
+    res = client.get("/?shipped_from=2026-03-10&shipped_to=2026-03-10")
+
+    assert _codes(res) == [order.code]
+
+
+def test_shipped_date_filter_combines_with_other_filters_and_count(db) -> None:
+    client = TestClient(routes)
+    customer = CustomerFactory.it()
+    wanted = [_shipped("2026-03-12", customer=customer) for _ in range(3)]
+    _shipped("2026-03-12")  # other customer
+    _shipped("2026-04-12", customer=customer)  # outside range
+    _shipped("2026-03-12", customer=customer, invoice=InvoiceFactory.it())
+
+    res = client.get(
+        f"/?customer_code={customer.code}&shipped_from=2026-03-01&shipped_to=2026-03-31"
+        "&invoice_state=without_invoice&page=1&page_size=2"
+    )
+
+    data = res.json()
+    assert data["count"] == len(wanted)
+    assert len(data["data"]) == 2
 
 
 def test_outbound_orders_never_list_calculations(db) -> None:

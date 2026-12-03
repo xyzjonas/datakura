@@ -37,6 +37,7 @@ class InvoiceSchema(BaseSchema):
     paid_date: date | None = None
     currency: str
     note: str | None = None
+    codes: str | None = None
     document: MediaFileSchema | None = None
     # item rows were corrected by hand, they may differ from the invoiced orders
     is_manually_edited: bool = False
@@ -55,6 +56,7 @@ class InvoiceStoreSchema(Schema):
     # null = the document currency of the invoiced order(s), else the base currency
     currency: str | None = None
     note: str | None = None
+    codes: str | None = None
 
 
 class OutboundInvoiceCreateSchema(Schema):
@@ -66,6 +68,8 @@ class OutboundInvoiceCreateSchema(Schema):
     taxable_supply_date: date
     paid_date: date | None = None
     note: str | None = None
+    # null = default to the comma-separated invoiced order codes
+    codes: str | None = None
 
 
 class InvoiceItemSchema(BaseSchema):

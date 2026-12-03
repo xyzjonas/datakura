@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { ContactPersonSchema, OutboundOrderShippingSchema } from '@/client'
 import {
+  emptyAddress,
   emptyShippingForm,
   addressFromContact,
   shippingFormFromShipping,
@@ -35,7 +36,7 @@ describe('addressFromContact', () => {
   })
 
   it.each([null, undefined])('is empty without a contact (%s)', (value) => {
-    expect(addressFromContact(value)).toEqual({})
+    expect(addressFromContact(value)).toBeNull()
   })
 
   it('falls back to blanks and CZ for a contact without an address', () => {
@@ -66,6 +67,9 @@ describe('shippingFormFromShipping', () => {
       width: 10,
       name: 'X',
       state: '',
+      has_separate_contact: true,
+      contact_name: 'Office',
+      contact_state: '',
     } as OutboundOrderShippingSchema)
     expect(form).toMatchObject({
       shipping_type: type,
@@ -73,8 +77,9 @@ describe('shippingFormFromShipping', () => {
       width: 10,
       height: null,
       price: null,
-      name: 'X',
-      state: 'CZ',
+      address: expect.objectContaining({ name: 'X', state: 'CZ' }),
+      has_separate_contact: true,
+      contact: expect.objectContaining({ name: 'Office', state: 'CZ' }),
     })
   })
 })
@@ -91,6 +96,46 @@ describe('toShippingUpsertBody', () => {
     expect(body).not.toHaveProperty('weight')
   })
 
+  it('legacy shipping (no contact fields) has the toggle off', () => {
+    const form = shippingFormFromShipping({ id: 1 } as OutboundOrderShippingSchema)
+    expect(form.has_separate_contact).toBe(false)
+    expect(form.contact).toEqual(emptyAddress())
+  })
+})
+
+describe('toShippingUpsertBody contact set', () => {
+  const contact = { ...emptyAddress(), name: 'Office', state: 'SK', city: 'Brno' }
+
+  it('flattens both sets when the toggle is on', () => {
+    const body = toShippingUpsertBody({
+      ...emptyShippingForm(),
+      address: { ...emptyAddress(), city: 'Site' },
+      has_separate_contact: true,
+      contact,
+    })
+    expect(body).toMatchObject({
+      city: 'Site',
+      has_separate_contact: true,
+      contact_name: 'Office',
+      contact_state: 'SK',
+      contact_city: 'Brno',
+    })
+    expect(body).not.toHaveProperty('contact')
+    expect(body).not.toHaveProperty('address')
+  })
+
+  it('blanks the contact set when the toggle is off', () => {
+    const body = toShippingUpsertBody({ ...emptyShippingForm(), contact })
+    expect(body).toMatchObject({
+      has_separate_contact: false,
+      contact_name: '',
+      contact_state: 'CZ',
+      contact_city: '',
+    })
+  })
+})
+
+describe('toShippingUpsertBody numbers', () => {
   it.each([
     ['', null],
     [null, null],

@@ -2,7 +2,7 @@
   <MainLayout>
     <RouterView v-slot="{ Component }" :key="$route.path">
       <Suspense>
-        <div class="flex flex-1">
+        <div class="flex flex-1 min-w-0 [&>*]:min-w-0">
           <component :is="Component" />
         </div>
         <template #fallback>

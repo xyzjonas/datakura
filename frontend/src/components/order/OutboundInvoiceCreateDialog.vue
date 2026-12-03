@@ -88,6 +88,14 @@
           />
           <q-input v-model="form.paid_date" outlined label="Datum úhrady (volitelné)" type="date" />
           <q-input
+            v-model="form.codes"
+            outlined
+            autogrow
+            label="Kódy (volitelné)"
+            hint="Výchozí hodnota jsou kódy fakturovaných objednávek."
+            class="md:col-span-2"
+          />
+          <q-input
             v-model="form.note"
             outlined
             autogrow

@@ -35,6 +35,9 @@ vi.mock('@/composables/query/use-products-query', async () => {
       stockProductCode: ref<string | null>(null),
       includeAll: ref(false),
       customerCode: ref<string | null>(null),
+      invoiceState: ref<string | null>(null),
+      shippedRange: ref({ from: null, to: null }),
+      shippedRangeTouched: ref(true),
     }),
   }
 })

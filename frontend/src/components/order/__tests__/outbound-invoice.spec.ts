@@ -100,6 +100,7 @@ describe('outbound invoice helpers', () => {
     expect(form.taxable_supply_date).toBe('2026-04-10')
     expect(form.due_date).toBe('2026-05-01')
     expect(form.payment_method_name).toBe('Bank transfer')
+    expect(form.codes).toBe('SORD-0001, SORD-0002')
 
     vi.useRealTimers()
   })
