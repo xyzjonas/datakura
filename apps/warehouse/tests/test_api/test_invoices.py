@@ -670,7 +670,7 @@ def test_invoice_list_exposes_codes(db) -> None:
 
 
 def test_backfill_codes_migration(db) -> None:
-    migration = import_module("apps.warehouse.migrations.0124_invoice_codes")
+    migration = import_module("apps.warehouse.migrations.0126_invoice_codes")
     customer = CustomerFactory()
     invoice = InvoiceFactory.it(customer=customer, currency="CZK", codes=None)
     empty_invoice = InvoiceFactory.it(customer=customer, currency="CZK", codes=None)

@@ -17,7 +17,7 @@ def backfill_codes(apps, schema_editor):
 
 class Migration(migrations.Migration):
     dependencies = [
-        ("warehouse", "0123_gate_emails"),
+        ("warehouse", "0125_shipping_separate_contact"),
     ]
 
     operations = [
