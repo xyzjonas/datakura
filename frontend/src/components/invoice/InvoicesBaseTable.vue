@@ -52,6 +52,14 @@
         <q-badge v-else color="negative" label="Neuhrazeno" />
       </q-td>
     </template>
+
+    <template #body-cell-note="props">
+      <q-td>
+        <div class="max-w-xs truncate" :title="props.row.note ?? ''">
+          {{ props.row.note ?? '' }}
+        </div>
+      </q-td>
+    </template>
   </q-table>
 </template>
 
@@ -176,6 +184,12 @@ const columns = computed<QTableColumn[]>(() => [
     name: 'currency',
     field: 'currency',
     label: 'Měna',
+    align: 'left',
+  },
+  {
+    name: 'note',
+    field: 'note',
+    label: 'Poznámka',
     align: 'left',
   },
 ])
