@@ -164,6 +164,7 @@ import CustomerSearchSelect from '@/components/selects/CustomerSearchSelect.vue'
 import StockProductSearchSelect from '@/components/selects/StockProductSearchSelect.vue'
 import { useQueryProducts } from '@/composables/query/use-products-query'
 import { useApi } from '@/composables/use-api'
+import { useTableSort } from '@/composables/use-table-sort'
 import { useOutboundDocumentApi } from '@/composables/use-outbound-document-api'
 import { calculateTotalPrice } from '@/utils/total-price'
 import { useQuasar, type QTableColumn, type QTableProps } from 'quasar'
@@ -209,6 +210,20 @@ const pagination = ref<Pagination>({
   rowsNumber: pageSize.value,
 })
 
+// calculations have no server-side sorting
+const { ordering, onRequest, withSortable } = useTableSort(
+  props.calculations
+    ? {}
+    : {
+        code: 'code',
+        state: 'state',
+        calculationCode: 'calculation',
+        created: 'created',
+        customer: 'customer',
+      },
+  pagination,
+)
+
 const orders = ref<OutboundOrderSchema[]>([])
 const loading = ref(false)
 
@@ -222,6 +237,7 @@ const fetchOrders = async () => {
       customer_code: customerFilter.value?.code,
       stock_product_code: stockProductCode.value,
       include_all: includeAll.value,
+      ordering: ordering.value,
     })
     const data = onResponse(response)
     if (data) {
@@ -249,6 +265,10 @@ const onPaginationChange = async (requestProp: { pagination: QTableProps['pagina
     return
   }
 
+  if (onRequest(requestProp.pagination)) {
+    return
+  }
+
   pagination.value = requestProp.pagination
   if (shouldNotFetch()) {
     return
@@ -263,6 +283,7 @@ watch(search, fetchOrders)
 watch(() => customerFilter.value?.code, fetchOrders)
 watch(stockProductCode, fetchOrders)
 watch(includeAll, fetchOrders)
+watch(ordering, fetchOrders)
 
 watch(
   () => props.invoiceMode,
@@ -447,7 +468,7 @@ const columns = computed<QTableColumn[]>(() => {
   ]
 
   if (!props.invoiceMode) {
-    return baseColumns
+    return withSortable(baseColumns)
   }
 
   return [
@@ -457,7 +478,7 @@ const columns = computed<QTableColumn[]>(() => {
       label: '',
       align: 'left',
     },
-    ...baseColumns,
+    ...withSortable(baseColumns),
   ]
 })
 

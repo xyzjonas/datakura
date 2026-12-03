@@ -17,11 +17,13 @@
 import { warehouseApiRoutesInvoicesGetInboundInvoices, type InvoiceSchema } from '@/client'
 import { useApi } from '@/composables/use-api'
 import { useInvoicesQuery } from '@/composables/query/use-invoices-query'
+import { useTableSort } from '@/composables/use-table-sort'
 import type { Ref } from 'vue'
 import InvoicesBaseTable, { type Pagination } from './InvoicesBaseTable.vue'
 
 const { onResponse } = useApi()
 const { page, pageSize } = useInvoicesQuery()
+const { ordering } = useTableSort()
 
 const fetchInvoices = async (pagination: Ref<Pagination>, loading: Ref<boolean>) => {
   loading.value = true
@@ -30,6 +32,7 @@ const fetchInvoices = async (pagination: Ref<Pagination>, loading: Ref<boolean>)
       query: {
         page: page.value,
         page_size: pageSize.value,
+        ordering: ordering.value,
       },
     })
     const data = onResponse(response)
