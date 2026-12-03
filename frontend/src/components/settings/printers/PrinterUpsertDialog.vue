@@ -66,6 +66,7 @@
             outlined
             label="IP adresa"
             hint="IP adresa tiskárny v lokální síti"
+            :rules="[rules.notEmpty]"
           />
 
           <q-input
@@ -74,6 +75,7 @@
             type="number"
             label="Port"
             hint="Přímý tisk: 9100, IPP/CUPS: 631"
+            :rules="[rules.notEmpty, rules.atLeastOne]"
           />
 
           <q-input

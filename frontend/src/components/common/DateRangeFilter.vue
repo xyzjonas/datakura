@@ -1,23 +1,25 @@
 <template>
   <q-input
     :model-value="label"
-    :label="label ? undefined : placeholder"
+    :label="placeholder"
+    stack-label
+    placeholder="Vyberte rozsah v kalendáři"
+    input-class="cursor-pointer caret-transparent"
     readonly
     dense
     outlined
     class="min-w-[240px]"
   >
     <template #prepend>
-      <q-icon name="sym_o_event" class="cursor-pointer">
-        <q-popup-proxy cover transition-show="scale" transition-hide="scale">
-          <q-date v-model="picked" range minimal mask="YYYY-MM-DD" first-day-of-week="1">
-            <div class="flex justify-end">
-              <q-btn v-close-popup flat color="primary" label="Zavřít" />
-            </div>
-          </q-date>
-        </q-popup-proxy>
-      </q-icon>
+      <q-icon name="sym_o_event" class="cursor-pointer" />
     </template>
+    <q-popup-proxy cover transition-show="scale" transition-hide="scale">
+      <q-date v-model="picked" range minimal mask="YYYY-MM-DD" first-day-of-week="1">
+        <div class="flex justify-end">
+          <q-btn v-close-popup flat color="primary" label="Zavřít" />
+        </div>
+      </q-date>
+    </q-popup-proxy>
     <template #append>
       <q-icon
         v-if="model.from || model.to"

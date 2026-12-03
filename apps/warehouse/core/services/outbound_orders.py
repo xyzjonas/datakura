@@ -21,6 +21,7 @@ from apps.warehouse.core.schemas.orders import (
     OutboundOrderItemSchema,
     OutboundOrderSchema,
 )
+from apps.warehouse.core.services.ordering import OrderingMap, lower, ordering_service
 from apps.warehouse.core.services import audit_service
 from apps.warehouse.core.services.code_sequence import (
     generate_next_sequential_code,
@@ -45,6 +46,7 @@ from apps.warehouse.core.services.outbound_common import (
     with_pricing_details,
 )
 from apps.warehouse.core.services.customer_codes import customer_product_codes_service
+from apps.warehouse.core.services.printing.auto_print import auto_print_service
 from apps.warehouse.core.services.shipping import shipping_service
 from apps.warehouse.core.services.warehouse_order_factory import (
     WarehouseOrderKind,
@@ -71,6 +73,17 @@ from apps.warehouse.models.warehouse import (
     OutboundWarehouseOrderState,
     WarehouseItem,
 )
+
+
+ORDERS_ORDERING: OrderingMap = {
+    "code": "code",
+    "created": "created",
+    "state": "state",
+    "customer": lower("customer__name"),
+    "currency": "currency",
+    "calculation": "calculation__code",
+    "requested_delivery_date": "requested_delivery_date",
+}
 
 
 class OutboundInvoiceState(StrEnum):
@@ -242,6 +255,7 @@ class OutboundOrdersService:
         invoice_state: OutboundInvoiceState | None = None,
         shipped_from: datetime.date | None = None,
         shipped_to: datetime.date | None = None,
+        ordering: str | None = None,
     ) -> QuerySet[OutboundOrder]:
         """
         `shipped_*` bounds are inclusive local (Europe/Prague) dates of `fulfilled_date`;
@@ -284,7 +298,7 @@ class OutboundOrdersService:
         if shipped_to:
             qs = qs.filter(fulfilled_date__date__lte=shipped_to)
 
-        return qs
+        return ordering_service.apply(qs, ordering, ORDERS_ORDERING)
 
     @staticmethod
     def _get_customer_or_none(customer_code: str | None) -> Customer | None:
@@ -351,6 +365,9 @@ class OutboundOrdersService:
                 context,
                 primary_order=primary_order,
             )
+
+        # warning only logged here - there is no response to carry it
+        auto_print_service.print_issue_note_on_commit(warehouse_order.code, context)
 
         outbound_orders_service.transition_order(
             order.code, context, target_state=OutboundOrderState.PICKING
@@ -867,6 +884,7 @@ class OutboundOrdersService:
         if new_state == OutboundOrderState.PICKING and old_state != new_state:
             customer_product_codes_service.assert_order_items_have_codes(order)
 
+        print_warning: str | None = None
         with transaction.atomic():
             order.state = new_state
 
@@ -885,6 +903,9 @@ class OutboundOrdersService:
                 )
                 cls._build_outbound_warehouse_order_items(
                     warehouse_order=warehouse_order  # type: ignore[arg-type]
+                )
+                print_warning = auto_print_service.print_issue_note_on_commit(
+                    warehouse_order.code, context
                 )
 
             if new_state in (
@@ -913,7 +934,9 @@ class OutboundOrdersService:
                 changes={"state": {"old": old_state, "new": new_state}},
             )
 
-        return outbound_order_schema_with_pricing(order)
+        result = outbound_order_schema_with_pricing(order)
+        result.print_warning = print_warning
+        return result
 
     @classmethod
     def duplicate_outbound_order(

@@ -233,6 +233,7 @@ const customerContact = ref()
 if (customer.value) {
   customerContact.value = {
     email: customer.value.email,
+    invoice_emails: customer.value.invoice_emails,
     phone: customer.value.phone,
     street: customer.value.street,
     city: customer.value.city,
@@ -301,6 +302,7 @@ const onEditCustomer = () => {
     code: customer.value.code,
     name: customer.value.name,
     email: customer.value.email,
+    invoice_emails: customer.value.invoice_emails,
     phone: customer.value.phone,
     street: customer.value.street,
     city: customer.value.city,

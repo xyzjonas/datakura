@@ -12,6 +12,7 @@
             class="flex-1"
             hide-bottom-space
             :loading="loading"
+            :rules="[rules.notEmpty]"
             data-test="email-host"
           />
           <q-input
@@ -80,6 +81,7 @@
             label="Adresa odesílatele"
             class="flex-1"
             hide-bottom-space
+            :rules="[rules.notEmpty]"
             data-test="email-from-email"
           />
           <q-input

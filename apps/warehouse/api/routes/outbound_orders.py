@@ -47,6 +47,7 @@ def get_outbound_orders(
     invoice_state: OutboundInvoiceState | None = None,
     shipped_from: datetime.date | None = None,
     shipped_to: datetime.date | None = None,
+    ordering: str | None = None,
 ):
     """List sales orders (calculations have their own endpoints)."""
     qs = cast(
@@ -59,6 +60,7 @@ def get_outbound_orders(
             invoice_state=invoice_state,
             shipped_from=shipped_from,
             shipped_to=shipped_to,
+            ordering=ordering,
         ),
     )
     return qs.all()

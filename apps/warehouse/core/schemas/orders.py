@@ -221,6 +221,8 @@ class OutboundOrderSchema(OutboundDocumentSchema):
     warehouse_order_codes: list[str] = []
     cancelled_date: datetime | None = None
     fulfilled_date: datetime | None = None
+    # set on a transition when the výdejka could not be auto-printed
+    print_warning: str | None = None
     warehouse_orders: list[OutboundWarehouseOrderBaseSchema] = Field(
         default_factory=list
     )
