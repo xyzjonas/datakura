@@ -82,6 +82,8 @@ class LayoutFieldSchema(_FieldBase):
 
 class HeaderBlockSchema(Schema):
     title: Label = ""
+    # printed instead of `title` when the document spans 2+ orders (invoice only)
+    title_multi: Label = ""
     # three sections side by side, each a list of attributes (one per line)
     left: list[LayoutFieldSchema] = Field(default_factory=list, max_length=20)
     middle: list[LayoutFieldSchema] = Field(default_factory=list, max_length=20)
@@ -108,10 +110,18 @@ class PartyBlockSchema(Schema):
     fields: list[LayoutFieldSchema] = Field(default_factory=list, max_length=20)
 
 
+class OrderHeaderBlockSchema(Schema):
+    """Row printed before the items of each order (invoice only, ignored elsewhere)."""
+
+    enabled: bool = False
+    fields: list[LayoutFieldSchema] = Field(default_factory=list, max_length=10)
+
+
 class ItemsBlockSchema(Schema):
     enabled: bool = True
     columns: list[LayoutFieldSchema] = Field(default_factory=list, max_length=12)
     summaries: list[LayoutFieldSchema] = Field(default_factory=list, max_length=10)
+    order_header: OrderHeaderBlockSchema = Field(default_factory=OrderHeaderBlockSchema)
 
 
 class PageSchema(Schema):
@@ -182,6 +192,8 @@ class DocumentCatalogSchema(Schema):
     customer_fields: list[CatalogFieldSchema]
     item_columns: list[CatalogFieldSchema]
     summaries: list[CatalogFieldSchema]
+    # per-order header row of the items table (empty = the document has none)
+    order_header_fields: list[CatalogFieldSchema] = Field(default_factory=list)
     fonts: list[CatalogFieldSchema]
 
 

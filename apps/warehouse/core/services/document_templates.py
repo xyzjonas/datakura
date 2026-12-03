@@ -11,6 +11,7 @@ import io
 import json
 import re
 import zipfile
+from collections.abc import Callable
 from datetime import date, datetime
 from decimal import Decimal
 from typing import Any
@@ -40,6 +41,7 @@ from apps.warehouse.core.schemas.document_templates import (
     ItemsBlockSchema,
     LayoutFieldSchema,
     LayoutPartSchema,
+    OrderHeaderBlockSchema,
     PaginationSchema,
     PartyBlockSchema,
 )
@@ -50,6 +52,7 @@ from apps.warehouse.core.services.document_data import (
     DocumentSpec,
     FieldDef,
     Kind,
+    order_summary,
 )
 from apps.warehouse.core.services.pdf import free_space_below, print_html_to_pdf
 from apps.warehouse.models.document_template import DocumentTarget, DocumentTemplate
@@ -98,7 +101,9 @@ def _with_default_labels(
 
 _DEFAULTS: dict[DocumentTarget, dict[str, Any]] = {
     DocumentTarget.OUTBOUND_INVOICE: {
-        "title": "Faktura",
+        "title": "Daňový doklad",
+        "title_multi": "Souhrnný daňový doklad",
+        "order_header": ["order_code"],
         "header": ["issued_date", "due_date", "taxable_supply_date", "payment_method"],
         "items": [
             "product_code",
@@ -173,6 +178,7 @@ def default_layout(target: DocumentTarget) -> DocumentLayoutSchema:
     return DocumentLayoutSchema(
         header=HeaderBlockSchema(
             title=d["title"],
+            title_multi=d.get("title_multi", ""),
             left=[
                 LayoutFieldSchema(
                     key="code", show_label=False, bold=True, font_size=15
@@ -189,6 +195,12 @@ def default_layout(target: DocumentTarget) -> DocumentLayoutSchema:
         items=ItemsBlockSchema(
             columns=_with_default_labels(spec, "items", d["items"]),
             summaries=_with_default_labels(spec, "summaries", d["summaries"]),
+            order_header=OrderHeaderBlockSchema(
+                enabled=bool(d.get("order_header")),
+                fields=_with_default_labels(
+                    spec, "order_header", d.get("order_header", [])
+                ),
+            ),
         ),
         footer=FooterBlockSchema(),
         pagination=PaginationSchema(),
@@ -383,6 +395,57 @@ def _rows(
     return rows
 
 
+def _order_codes(data: DocumentData) -> list[str]:
+    """Distinct non-empty order codes of the items, in order of first appearance."""
+    return list(
+        dict.fromkeys(i["order_code"] for i in data.items if i.get("order_code"))
+    )
+
+
+def _title(header: HeaderBlockSchema, data: DocumentData) -> str:
+    """The title for several orders when the items span 2+ of them (and it is set)."""
+    if header.title_multi and len(_order_codes(data)) > 1:
+        return header.title_multi
+    return header.title
+
+
+def _item_groups(
+    spec: DocumentSpec,
+    layout: DocumentLayoutSchema,
+    data: DocumentData,
+    item_row: Callable[[dict[str, Any]], list[dict[str, Any]]],
+    printed: dict[str, Any],
+) -> list[dict[str, Any]]:
+    """Item rows in groups, each with an optional header row: `header` is a list of
+    captioned values, None for a group without one.
+
+    Without the order header there is one group. With it: first the items without an
+    order (no header), then one group per order, orders by first appearance."""
+    block = layout.items.order_header
+    if not (block.enabled and spec.order_header_fields):
+        return [{"header": None, "rows": [item_row(i) for i in data.items]}]
+    defs = spec.fields_of("order_header")
+    by_order: dict[str, list[dict[str, Any]]] = {
+        code: [] for code in _order_codes(data)
+    }
+    unordered = [i for i in data.items if not i.get("order_code")]
+    for item in data.items:
+        if item.get("order_code"):
+            by_order[item["order_code"]].append(item)
+    groups: list[dict[str, Any]] = [
+        {"header": None, "rows": [item_row(i) for i in unordered]}
+    ]
+    for code, order_items in by_order.items():
+        values = {**order_summary(code, order_items), **printed}
+        groups.append(
+            {
+                "header": _rows(block.fields, defs, values, data.currency),
+                "rows": [item_row(i) for i in order_items],
+            }
+        )
+    return [g for g in groups if g["rows"]]
+
+
 MAX_ARCHIVE_BYTES = 20 * 1024 * 1024  # layouts embed the logo as a data URL
 
 
@@ -441,6 +504,7 @@ class DocumentTemplateService:
                 customer_fields=_catalog(list(spec.fields_of("customer").values())),
                 item_columns=_catalog(list(spec.fields_of("items").values())),
                 summaries=_catalog(list(spec.fields_of("summaries").values())),
+                order_header_fields=_catalog(spec.order_header_fields),
                 fonts=[
                     CatalogFieldSchema(key=f.key, label=f.label)
                     for f in document_fonts.FONTS.values()
@@ -575,6 +639,8 @@ class DocumentTemplateService:
             "items": ("items", layout.items.columns),
             "summaries": ("summaries", layout.items.summaries),
         }
+        if spec.order_header_fields:  # elsewhere the block is ignored
+            blocks["order header"] = ("order_header", layout.items.order_header.fields)
         for name, (block, refs) in blocks.items():
             known = spec.fields_of(block)
             unknown = [
@@ -628,17 +694,17 @@ class DocumentTemplateService:
                 }
                 for c in layout.items.columns
             ]
-            rows = [
-                [
+
+            def item_row(item: dict[str, Any]) -> list[dict[str, Any]]:
+                return [
                     _value(c, item_defs, {**item, **printed}, currency)
                     or {"parts": [], "right": column["right"]}
                     for c, column in zip(layout.items.columns, columns, strict=True)
                 ]
-                for item in data.items
-            ]
+
             items = {
                 "columns": columns,
-                "rows": rows,
+                "groups": _item_groups(spec, layout, data, item_row, printed),
                 "summaries": _rows(
                     layout.items.summaries,
                     summary_defs,
@@ -663,7 +729,7 @@ class DocumentTemplateService:
             "font_family": font.stack,
             "font_faces": document_fonts.font_face_css(font.key),
             "header": {
-                "title": header.title,
+                "title": _title(header, data),
                 "has_middle": bool(header_sections["middle"]),
                 "sections": [
                     {"name": name, "rows": rows}
