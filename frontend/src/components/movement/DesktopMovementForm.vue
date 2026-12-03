@@ -34,29 +34,34 @@
         <q-toggle v-model="doUnpack" label="Rozbalit (přesunout jen část balení)" class="mb-3" />
         <q-input
           v-if="doUnpack"
+          ref="amountInput"
           v-model.number="amount"
           outlined
           type="number"
           label="Množství k rozbalení"
           :rules="[amountRule]"
           class="mb-3"
+          @keydown.enter.prevent="focusLocation"
         />
       </template>
 
       <!-- Quantity for batch / fungible -->
       <template v-else-if="needsAmount">
         <q-input
+          ref="amountInput"
           v-model.number="amount"
           outlined
           type="number"
           label="Množství k přesunu"
           :rules="[amountRule]"
           class="mb-3"
+          @keydown.enter.prevent="focusLocation"
         />
       </template>
 
       <!-- Destination location -->
       <WarehouseLocationSearchSelect
+        ref="locationSelect"
         v-model="locationCode"
         label="Cílové místo"
         class="mb-3"
@@ -97,7 +102,7 @@ import {
 import WarehouseLocationSearchSelect from '@/components/selects/WarehouseLocationSearchSelect.vue'
 import StockProductSearchSelect from '@/components/selects/StockProductSearchSelect.vue'
 import { rules } from '@/utils/rules'
-import { computed, onMounted, ref } from 'vue'
+import { computed, nextTick, onMounted, ref, useTemplateRef, watch } from 'vue'
 
 const props = defineProps<{ itemId?: number }>()
 
@@ -114,6 +119,18 @@ const doUnpack = ref(false)
 const locationCode = ref<string | null | undefined>(null)
 const submitLoading = ref(false)
 const submitError = ref<string | null>(null)
+
+const amountInput = useTemplateRef<{ focus: () => void }>('amountInput')
+const locationSelect = useTemplateRef<{ focus: () => void }>('locationSelect')
+
+const focusLocation = () => locationSelect.value?.focus()
+
+/** Keeps the scan flow hands-free: focus the next input that needs an answer. */
+const focusNextStep = async () => {
+  await nextTick()
+  if (amountInput.value) amountInput.value.focus()
+  else focusLocation()
+}
 
 const selectedItem = computed(
   () => stockItems.value.find((i) => i.id === selectedItemId.value) ?? null,
@@ -175,7 +192,10 @@ const onItemSelected = (id: number | null) => {
   if (item?.tracking_level === 'SERIALIZED_PIECE') {
     amount.value = null
   }
+  if (item) focusNextStep()
 }
+
+watch(doUnpack, (on) => on && focusNextStep())
 
 onMounted(async () => {
   if (!props.itemId) return

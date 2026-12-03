@@ -471,6 +471,8 @@ watch(show, (opened) => {
   if (opened) {
     resetToScan()
     void loadSuggestions()
+    // scanRef only exists once the dialog content is rendered (after the slide-in)
+    setTimeout(() => scanRef.value?.focus(), 350)
   }
 })
 </script>

@@ -167,6 +167,8 @@ watch(show, (opened) => {
   if (!opened) return
   reset()
   void loadExisting()
+  // the location scan is the first step: ready for the beep without touching the screen
+  setTimeout(() => scanRef.value?.focus(), 350)
 })
 
 const backToScan = () => {

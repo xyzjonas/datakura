@@ -50,7 +50,7 @@
 </template>
 
 <script setup lang="ts">
-import { onBeforeUnmount, ref, watch } from 'vue'
+import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
 /**
  * The scanner "keyboard wedge" input: always focused, soft keyboard suppressed (the
@@ -119,7 +119,26 @@ const toggleKeyboard = () => {
   }, 0)
 }
 
-onBeforeUnmount(clearTimer)
+/** the dialog slide-in animation (and Quasar's own dialog focusing) finishes after this */
+const DIALOG_SETTLE_MS = 350
+let settleTimer: ReturnType<typeof setTimeout> | null = null
+
+// the native `autofocus` fires on mount only and Quasar dialogs take the focus back while
+// opening: focus right away and once more when the dialog has settled - unless the user
+// (or a sibling input) took the focus on purpose in the meantime
+const isFocusFree = () => !(document.activeElement instanceof HTMLInputElement)
+
+onMounted(() => {
+  void nextTick(focus)
+  settleTimer = setTimeout(() => {
+    if (isFocusFree()) focus()
+  }, DIALOG_SETTLE_MS)
+})
+
+onBeforeUnmount(() => {
+  clearTimer()
+  if (settleTimer) clearTimeout(settleTimer)
+})
 
 defineExpose({ focus })
 </script>
