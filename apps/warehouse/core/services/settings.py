@@ -136,6 +136,21 @@ class SettingsService:
         return settings
 
     @staticmethod
+    def get_logo_image() -> Image.Image | None:
+        """The logo as a loaded PIL image (for labels), None if not uploaded."""
+        settings = GlobalSettings.load()
+        if not settings.logo:
+            return None
+        try:
+            with settings.logo.open("rb") as handle:
+                raw = handle.read()
+            image = Image.open(BytesIO(raw))
+            image.load()
+        except FileNotFoundError, UnidentifiedImageError, OSError:
+            return None
+        return image
+
+    @staticmethod
     def get_logo_data_uri() -> str | None:
         """The logo inlined as a data URI (for documents), None if not uploaded."""
         settings = GlobalSettings.load()
