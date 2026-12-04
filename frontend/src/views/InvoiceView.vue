@@ -1,50 +1,24 @@
 <template>
   <div v-if="invoice" class="flex w-full flex-col gap-3">
-    <div class="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
+    <div class="flex justify-between">
       <q-breadcrumbs>
         <q-breadcrumbs-el label="Home" :to="{ name: 'home' }" />
         <q-breadcrumbs-el label="Faktury" :to="{ name: 'invoices' }" />
         <q-breadcrumbs-el :label="invoice.code" />
       </q-breadcrumbs>
-
-      <div class="flex flex-wrap items-center justify-end gap-2">
-        <q-btn
-          flat
-          dense
-          color="primary"
-          icon="sym_o_query_stats"
-          data-test="invoice-history-button"
-          @click="auditDialog = true"
-        >
-          <q-tooltip :offset="[0, 10]">Zobrazit historii</q-tooltip>
-        </q-btn>
-        <DocumentHeaderActions>
-          <template #print>
-            <PrintDropdownButton
-              :items="[
-                { label: 'Stáhnout PDF', onClick: openPdf },
-                { label: 'Vytisknout', onClick: printPdf },
-              ]"
-            />
-          </template>
-          <template #edit>
-            <q-btn unelevated color="primary" icon="edit" label="Upravit" @click="openEditDialog" />
-          </template>
-          <template #more>
-            <DocumentActionsMenu v-if="!invoice.inbound_orders?.length">
-              <DocumentMenuItem
-                icon="sym_o_forward_to_inbox"
-                label="Odeslat e-mailem"
-                data-test="invoice-send-email"
-                @click="emailDialog = true"
-              />
-            </DocumentActionsMenu>
-          </template>
-        </DocumentHeaderActions>
-      </div>
+      <q-btn
+        flat
+        dense
+        color="primary"
+        icon="sym_o_query_stats"
+        data-test="invoice-history-button"
+        @click="auditDialog = true"
+      >
+        <q-tooltip :offset="[0, 10]">Zobrazit historii</q-tooltip>
+      </q-btn>
     </div>
 
-    <div class="flex flex-col gap-3 xl:flex-row xl:items-start xl:justify-between">
+    <div class="flex items-center justify-between gap-3">
       <div>
         <span class="flex items-center gap-1 text-muted">FAKTURA</span>
         <h1 class="mb-1 h1">{{ invoice.code }}</h1>
@@ -54,27 +28,29 @@
           <span v-if="invoice.due_date">splatnost {{ invoice.due_date }}</span>
         </div>
       </div>
-
-      <div class="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
-        <ForegroundPanel class="min-w-[10rem]">
-          <div class="text-xs uppercase text-muted">Platební metoda</div>
-          <div class="mt-2 text-lg font-semibold">{{ invoice.payment_method?.name ?? '-' }}</div>
-        </ForegroundPanel>
-        <ForegroundPanel class="min-w-[10rem]">
-          <div class="text-xs uppercase text-muted">Měna</div>
-          <div class="mt-2 text-lg font-semibold">{{ invoice.currency }}</div>
-        </ForegroundPanel>
-        <ForegroundPanel class="min-w-[10rem]">
-          <div class="text-xs uppercase text-muted">Objednávky</div>
-          <div class="mt-2 text-lg font-semibold">{{ invoiceOrders.length }}</div>
-        </ForegroundPanel>
-        <ForegroundPanel class="min-w-[10rem]">
-          <div class="text-xs uppercase text-muted font-bold">Celkem</div>
-          <div class="mt-2 text-lg font-semibold text-primary">
-            {{ invoiceTotal.toFixed(2) }} {{ invoice.currency }}
-          </div>
-        </ForegroundPanel>
-      </div>
+      <DocumentHeaderActions>
+        <template #print>
+          <PrintDropdownButton
+            :items="[
+              { label: 'Stáhnout PDF', onClick: openPdf },
+              { label: 'Vytisknout', onClick: printPdf },
+            ]"
+          />
+        </template>
+        <template #edit>
+          <q-btn unelevated color="primary" icon="edit" label="Upravit" @click="openEditDialog" />
+        </template>
+        <template #more>
+          <DocumentActionsMenu v-if="!invoice.inbound_orders?.length">
+            <DocumentMenuItem
+              icon="sym_o_forward_to_inbox"
+              label="Odeslat e-mailem"
+              data-test="invoice-send-email"
+              @click="emailDialog = true"
+            />
+          </DocumentActionsMenu>
+        </template>
+      </DocumentHeaderActions>
     </div>
 
     <q-banner
@@ -90,37 +66,31 @@
       <div class="text-sm">{{ MANUAL_EDIT_EXPLANATION }}</div>
     </q-banner>
 
-    <div class="grid gap-3 lg:grid-cols-[1fr_1fr_0.9fr]">
-      <CustomerCard v-if="invoice.customer" :customer="invoice.customer" title="ODBĚRATEL" />
-      <ForegroundPanel v-else class="flex items-center justify-center text-gray-5">
+    <div class="flex gap-3">
+      <InvoiceDetailsListCard :invoice="invoice" class="flex-[2]" />
+      <CustomerCard
+        v-if="invoice.customer"
+        :customer="invoice.customer"
+        title="ODBĚRATEL"
+        class="flex-1"
+      />
+      <ForegroundPanel v-else class="flex flex-1 items-center justify-center text-gray-5">
         Odběratel není vyplněn.
       </ForegroundPanel>
-
-      <CustomerCard v-if="invoice.supplier" :customer="invoice.supplier" title="DODAVATEL" />
-      <ForegroundPanel v-else class="flex items-center justify-center text-gray-5">
+      <CustomerCard
+        v-if="invoice.supplier"
+        :customer="invoice.supplier"
+        title="DODAVATEL"
+        class="flex-1"
+      />
+      <ForegroundPanel v-else class="flex flex-1 items-center justify-center text-gray-5">
         Dodavatel není vyplněn.
       </ForegroundPanel>
-
-      <ForegroundPanel class="flex flex-col gap-3">
-        <div>
-          <div class="text-xs uppercase tracking-[0.16em] text-gray-5">DUZP</div>
-          <div class="mt-1 text-lg font-semibold">{{ invoice.taxable_supply_date ?? '-' }}</div>
-        </div>
-        <div v-if="invoice.external_code">
-          <div class="text-xs uppercase tracking-[0.16em] text-gray-5">
-            Číslo objednávky zákazníka
-          </div>
-          <div class="mt-1 text-sm font-semibold">{{ invoice.external_code }}</div>
-        </div>
-        <div v-if="invoice.paid_date">
-          <div class="text-xs uppercase tracking-[0.16em] text-gray-5">Uhrazeno</div>
-          <div class="mt-1 text-sm font-semibold">{{ invoice.paid_date }}</div>
-        </div>
-        <div class="rounded bg-[#f7fafc] p-3 text-sm text-gray-6">
-          {{ invoice.note || 'Faktura byla vygenerována nebo přiložena ke zvoleným objednávkám.' }}
-        </div>
-      </ForegroundPanel>
     </div>
+
+    <CommentCard v-if="invoice.note" title="Poznámka k faktuře" data-test="invoice-note">{{
+      invoice.note
+    }}</CommentCard>
 
     <div class="mt-4 flex items-center justify-between gap-3">
       <div>
@@ -142,7 +112,7 @@
       <ForegroundPanel v-for="order in invoiceOrders" :key="order.code" class="overflow-hidden">
         <div class="flex flex-col gap-4 p-4 md:flex-row md:items-start md:justify-between">
           <div>
-            <div class="text-xs uppercase tracking-[0.16em] text-gray-5">Objednávka</div>
+            <div class="text-xs uppercase tracking-wide text-gray-5">Objednávka</div>
             <div class="mt-2 flex flex-wrap items-center gap-3">
               <button
                 class="text-left text-2xl font-semibold text-primary"
@@ -158,7 +128,7 @@
           </div>
 
           <div class="text-right">
-            <div class="text-xs uppercase tracking-[0.16em] text-gray-5">Mezisoučet</div>
+            <div class="text-xs uppercase tracking-wide text-gray-5">Mezisoučet</div>
             <div class="mt-2 text-2xl font-semibold text-slate-8">
               {{ getOrderTotal(order).toFixed(2) }} {{ invoice.currency }}
             </div>
@@ -252,6 +222,8 @@ import {
 } from '@/client'
 import { formDataBodySerializer } from '@/client/client'
 import { client } from '@/client/client.gen'
+import InvoiceDetailsListCard from '@/components/invoice/InvoiceDetailsListCard.vue'
+import CommentCard from '@/components/CommentCard.vue'
 import InvoiceItemsTable from '@/components/invoice/InvoiceItemsTable.vue'
 import { MANUAL_EDIT_EXPLANATION } from '@/components/invoice/invoice-manual-edit'
 import CustomerCard from '@/components/customer/CustomerCard.vue'
@@ -277,7 +249,6 @@ import {
   getInvoiceDetailDirection,
   getInvoiceDetailOrders,
   getInvoiceDetailOrderTotal,
-  getInvoiceDetailTotal,
   type InvoiceDetailLike,
   type InvoiceDetailOrderLike,
 } from './invoice-detail'
@@ -353,7 +324,6 @@ watch(
 
 const invoiceDirection = computed(() => getInvoiceDetailDirection(invoice.value))
 const invoiceOrders = computed(() => getInvoiceDetailOrders(invoice.value))
-const invoiceTotal = computed(() => getInvoiceDetailTotal(invoice.value))
 const orderStateBadge = computed(() =>
   invoiceDirection.value === 'outbound' ? OutboundOrderStateBadge : InboundOrderStateBadge,
 )

@@ -190,6 +190,12 @@ describe('InvoiceView', () => {
           QTooltip: { template: '<span />' },
           PrintDropdownButton: { template: '<div />' },
           ForegroundPanel: { template: '<div><slot /></div>' },
+          InvoiceDetailsListCard: {
+            name: 'InvoiceDetailsListCard',
+            props: ['invoice'],
+            template: '<div />',
+          },
+          CommentCard: { template: '<div><slot /></div>' },
           CustomerCard: { template: '<div><slot /></div>' },
           AuditLogDialog: {
             name: 'AuditLogDialog',
@@ -217,7 +223,11 @@ describe('InvoiceView', () => {
         path: { invoice_code: 'INV-001' },
       }),
     )
-    expect(wrapper.text()).toContain('2026-04-24')
+    expect(wrapper.getComponent({ name: 'InvoiceDetailsListCard' }).props('invoice')).toMatchObject(
+      {
+        paid_date: '2026-04-24',
+      },
+    )
     expect(mocks.notify).toHaveBeenCalled()
   })
 
@@ -245,6 +255,8 @@ describe('InvoiceView', () => {
           QTooltip: { template: '<span />' },
           PrintDropdownButton: { template: '<div />' },
           ForegroundPanel: { template: '<div><slot /></div>' },
+          InvoiceDetailsListCard: { template: '<div />' },
+          CommentCard: { template: '<div><slot /></div>' },
           CustomerCard: { template: '<div><slot /></div>' },
           AuditLogDialog: {
             name: 'AuditLogDialog',
@@ -291,6 +303,40 @@ describe('InvoiceView', () => {
     expect(mocks.goToInvoice).toHaveBeenCalledWith('INV-002')
     expect(mocks.notify).toHaveBeenCalled()
   })
+  it.each([
+    ['Invoice note', true],
+    ['', false],
+    [null, false],
+  ])('renders note %j via CommentCard: %s', async (note, shown) => {
+    mocks.warehouseApiRoutesInvoicesGetInvoice.mockResolvedValue(ok({ ...baseInvoice, note }))
+
+    const wrapper = mount(InvoiceView, {
+      props: { code: 'INV-001' },
+      global: {
+        stubs: {
+          QBtn: { template: '<button><slot /></button>' },
+          QBreadcrumbs: { template: '<div><slot /></div>' },
+          QBreadcrumbsEl: { template: '<div><slot /></div>' },
+          QMarkupTable: { template: '<table><slot /></table>' },
+          QTooltip: { template: '<span />' },
+          PrintDropdownButton: { template: '<div />' },
+          ForegroundPanel: { template: '<div><slot /></div>' },
+          InvoiceDetailsListCard: { template: '<div data-test="details-card" />' },
+          CommentCard: { template: '<div><slot /></div>' },
+          CustomerCard: { template: '<div><slot /></div>' },
+          InboundOrderStateBadge: { template: '<div />' },
+          OutboundOrderStateBadge: { template: '<div />' },
+          InvoiceUpsertDialog: { template: '<div />' },
+        },
+      },
+    })
+
+    await flushPromises()
+    expect(wrapper.find('[data-test="details-card"]').exists()).toBe(true)
+    expect(wrapper.find('[data-test="invoice-note"]').exists()).toBe(shown)
+    expect(wrapper.text()).not.toContain('Faktura byla vygenerována')
+  })
+
   it('opens the invoice history dialog from the detail page', async () => {
     mocks.warehouseApiRoutesInvoicesGetInvoice.mockResolvedValue(ok(baseInvoice))
 
@@ -309,6 +355,8 @@ describe('InvoiceView', () => {
           QTooltip: { template: '<span />' },
           PrintDropdownButton: { template: '<div />' },
           ForegroundPanel: { template: '<div><slot /></div>' },
+          InvoiceDetailsListCard: { template: '<div />' },
+          CommentCard: { template: '<div><slot /></div>' },
           CustomerCard: { template: '<div><slot /></div>' },
           InboundOrderStateBadge: { template: '<div />' },
           OutboundOrderStateBadge: { template: '<div />' },
