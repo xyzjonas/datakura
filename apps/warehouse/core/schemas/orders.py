@@ -137,6 +137,11 @@ class OutboundOrderItemSchema(BaseSchema):
     # document currency of the order (equals the base prices for base currency orders)
     document_unit_price: float
     document_total_price: float
+    # what the customer keeps: the sold row minus the goods taken back (0 for a returned
+    # row). Equals the row values when nothing was returned.
+    kept_amount: float
+    kept_total_price: float
+    kept_document_total_price: float
     index: int
     desired_package_type_name: str | None = None
     desired_batch_code: str | None = None

@@ -111,3 +111,41 @@ describe('useOrderTotals foreign currency', () => {
     expect(documentTotalPrice.value).toBe(15)
   })
 })
+
+describe('useOrderTotals with kept values (API rows)', () => {
+  const row = (
+    amount: number,
+    keptAmount: number,
+    unit: number,
+    purchase: number,
+    is_returned = false,
+  ) => ({
+    amount,
+    unit_price: unit,
+    total_price: amount * unit,
+    kept_amount: keptAmount,
+    kept_total_price: keptAmount * unit,
+    kept_document_total_price: keptAmount * unit * 2,
+    is_returned,
+    pricing_details: { avg_purchase_price: purchase },
+    product: { unit_weight: 2 },
+  })
+
+  it.each([
+    { name: 'no return', sold: [10, 10], returned: undefined, price: 1000, weight: 20 },
+    { name: 'partial', sold: [10, 6], returned: [4, 0], price: 600, weight: 12 },
+    { name: 'fully returned', sold: [10, 0], returned: [10, 0], price: 0, weight: 0 },
+  ])('counts only kept goods: $name', ({ sold, returned, price, weight }) => {
+    const items = [row(sold[0], sold[1], 100, 60)]
+    if (returned) {
+      // the returned row itself keeps nothing
+      items.push(row(returned[0], 0, 100, 60, true))
+    }
+    const totals = useOrderTotals({ currency: 'CZK', items })
+
+    expect(totals.totalPrice.value).toBe(price)
+    expect(totals.documentTotalPrice.value).toBe(price * 2)
+    expect(totals.totalWeight.value).toBe(weight)
+    expect(totals.orderMargin.value?.purchaseValue ?? 0).toBe(sold[1] * 60)
+  })
+})

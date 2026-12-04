@@ -80,8 +80,7 @@ const props = defineProps<{ direction: CreditNoteDirection }>()
 
 const { goToCreditNote, goToOrderIn, goToOrderOut } = useAppRouter()
 const { onResponse } = useApi()
-const { page, pageSize, search, state, confirmedFrom, confirmedTo } =
-  useCreditNotesQuery()
+const { page, pageSize, search, state, confirmedFrom, confirmedTo } = useCreditNotesQuery()
 const { customerCode } = useQueryProducts()
 
 const pagination = ref<Pagination>({
@@ -137,11 +136,9 @@ const fetch = async () => {
   }
 }
 
-watch(
-  [page, pageSize, search, state, confirmedFrom, confirmedTo, customerCode, ordering],
-  fetch,
-  { immediate: true },
-)
+watch([page, pageSize, search, state, confirmedFrom, confirmedTo, customerCode, ordering], fetch, {
+  immediate: true,
+})
 
 const onPaginationChange = (request: { pagination: QTableProps['pagination'] }) => {
   const requested = request.pagination

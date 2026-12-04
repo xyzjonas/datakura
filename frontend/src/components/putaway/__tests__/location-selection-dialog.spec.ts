@@ -35,7 +35,6 @@ const open = async () => {
   return wrapper
 }
 
-
 describe('LocationSelectionDialog scanner flow', () => {
   beforeEach(() => {
     vi.clearAllMocks()
@@ -46,14 +45,17 @@ describe('LocationSelectionDialog scanner flow', () => {
     expect(document.activeElement).toBe(wrapper.find('input').element)
   })
 
-  it.each([['A1-01'], ['a1-01'], [' A1-01 ']])('Enter on exact code %j confirms it', async (typed) => {
-    const wrapper = await open()
-    const input = wrapper.find('input')
-    await input.setValue(typed)
-    await input.trigger('keydown', { key: 'Enter', keyCode: 13 })
-    await flushPromises()
-    expect(wrapper.emitted('confirm')?.[0]?.[0]).toMatchObject({ code: 'A1-01' })
-  })
+  it.each([['A1-01'], ['a1-01'], [' A1-01 ']])(
+    'Enter on exact code %j confirms it',
+    async (typed) => {
+      const wrapper = await open()
+      const input = wrapper.find('input')
+      await input.setValue(typed)
+      await input.trigger('keydown', { key: 'Enter', keyCode: 13 })
+      await flushPromises()
+      expect(wrapper.emitted('confirm')?.[0]?.[0]).toMatchObject({ code: 'A1-01' })
+    },
+  )
 
   it.each([['A1'], ['unknown'], ['']])('Enter on %j does not confirm', async (typed) => {
     const wrapper = await open()

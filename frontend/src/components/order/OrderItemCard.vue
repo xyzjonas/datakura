@@ -58,7 +58,7 @@
     >
       <div class="flex items-center gap-2 text-xs">
         <q-icon name="sym_o_inventory_2" size="1rem" color="primary" />
-        <span class="font-semibold tabular-nums">{{ item.amount }} {{ item.product.unit }}</span>
+        <span class="font-semibold tabular-nums">{{ shownAmount }} {{ item.product.unit }}</span>
       </div>
     </div>
 
@@ -93,7 +93,7 @@
         <span
           :class="['text-base font-bold tabular-nums leading-none', returned ? 'text-red' : '']"
           data-test="item-total-price"
-          >{{ returned ? '-' : '' }}{{ money(item.document_total_price ?? item.total_price) }}</span
+          >{{ returned ? '-' : '' }}{{ money(shownTotal) }}</span
         >
       </div>
     </div>
@@ -104,6 +104,7 @@
 
 <script setup lang="ts">
 import { useAppSettings } from '@/composables/use-app-settings'
+import { computed } from 'vue'
 import { formatDecimal } from '@/utils/format-number'
 import type { Margin } from '@/utils/margin'
 import CertificationBadge from '../certification/CertificationBadge.vue'
@@ -121,6 +122,9 @@ const props = defineProps<{
     amount: number
     total_price: number
     document_total_price?: number
+    /** Sales rows with goods taken back: what the customer keeps (not for returned rows). */
+    kept_amount?: number
+    kept_document_total_price?: number
     note?: string | null
     product: { code: string; name: string; unit: string; non_physical?: boolean }
   }
@@ -152,4 +156,16 @@ defineEmits<{ (e: 'edit'): void; (e: 'remove'): void }>()
 
 const money = (value: number, currency = props.currency) =>
   `${formatDecimal(Number(value))} ${currency}`
+
+// a sold row shows what the customer keeps, a returned row its own cost
+const shownAmount = computed(() =>
+  props.returned ? props.item.amount : (props.item.kept_amount ?? props.item.amount),
+)
+const shownTotal = computed(() =>
+  props.returned
+    ? (props.item.document_total_price ?? props.item.total_price)
+    : (props.item.kept_document_total_price ??
+      props.item.document_total_price ??
+      props.item.total_price),
+)
 </script>

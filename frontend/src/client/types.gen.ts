@@ -3865,6 +3865,18 @@ export type OutboundOrderItemSchema = {
    */
   document_total_price: number
   /**
+   * Kept Amount
+   */
+  kept_amount: number
+  /**
+   * Kept Total Price
+   */
+  kept_total_price: number
+  /**
+   * Kept Document Total Price
+   */
+  kept_document_total_price: number
+  /**
    * Index
    */
   index: number
