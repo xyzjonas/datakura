@@ -27,6 +27,13 @@
         <InboundOrderStateBadge :state="order.state" />
       </div>
       <DocumentHeaderActions>
+        <template #print>
+          <PrintRecordMenu
+            v-if="receiptDocuments.length"
+            :record-code="order.code"
+            :documents="receiptDocuments"
+          />
+        </template>
         <template #edit>
           <q-btn
             v-if="isInboundOrderEditable(order)"
@@ -222,6 +229,7 @@ import { client } from '@/client/client.gen'
 import type { CertificationDraft } from '@/components/certification/certification-upload'
 import { useItemCertification } from '@/components/certification/use-item-certification'
 import DocumentActionsMenu from '@/components/document/DocumentActionsMenu.vue'
+import PrintRecordMenu from '@/components/PrintRecordMenu.vue'
 import DocumentHeaderActions from '@/components/document/DocumentHeaderActions.vue'
 import DocumentMenuItem from '@/components/document/DocumentMenuItem.vue'
 import WorkflowActionBar from '@/components/document/WorkflowActionBar.vue'
@@ -254,6 +262,14 @@ import { computed, ref, watch } from 'vue'
 
 const props = defineProps<{ code: string }>()
 const order = ref<InboundOrderSchema>()
+
+const receiptDocuments = computed(() =>
+  (order.value?.warehouse_order_codes ?? []).map((code) => ({
+    target: 'goods_receipt' as const,
+    label: `Příjemka ${code}`,
+    recordCode: code,
+  })),
+)
 
 const { onResponse } = useApi()
 const attachCertification = useItemCertification()

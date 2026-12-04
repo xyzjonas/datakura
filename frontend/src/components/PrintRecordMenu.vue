@@ -8,20 +8,34 @@
     :loading="loading"
   >
     <q-list>
-      <q-item
-        v-for="doc in documents"
-        :key="doc.target"
-        v-close-popup
-        clickable
-        @click="print(doc.target)"
-      >
-        <q-item-section>
-          <q-item-label>{{ doc.label }}</q-item-label>
-        </q-item-section>
-        <q-item-section side>
-          <q-icon name="sym_o_print" />
-        </q-item-section>
-      </q-item>
+      <template v-for="doc in documents" :key="`${doc.target}-${doc.recordCode ?? recordCode}`">
+        <q-item
+          v-close-popup
+          clickable
+          data-test="print-pdf"
+          @click="run(() => openRecordPdf(doc.target, codeOf(doc)))"
+        >
+          <q-item-section>
+            <q-item-label>{{ doc.label }} - PDF</q-item-label>
+          </q-item-section>
+          <q-item-section side>
+            <q-icon name="sym_o_picture_as_pdf" />
+          </q-item-section>
+        </q-item>
+        <q-item
+          v-close-popup
+          clickable
+          data-test="print-queue"
+          @click="run(() => printRecord(doc.target, codeOf(doc)))"
+        >
+          <q-item-section>
+            <q-item-label>{{ doc.label }} - tisk</q-item-label>
+          </q-item-section>
+          <q-item-section side>
+            <q-icon name="sym_o_print" />
+          </q-item-section>
+        </q-item>
+      </template>
     </q-list>
   </q-btn-dropdown>
 </template>
@@ -31,18 +45,27 @@ import type { DocumentTarget } from '@/client'
 import { usePrint } from '@/composables/use-print'
 import { ref } from 'vue'
 
+type PrintDocument = {
+  target: DocumentTarget
+  label: string
+  /** overrides `recordCode` (e.g. a linked warehouse order) */
+  recordCode?: string
+}
+
 const props = defineProps<{
-  recordCode: string
-  documents: { target: DocumentTarget; label: string }[]
+  recordCode?: string
+  documents: PrintDocument[]
 }>()
 
-const { printRecord } = usePrint()
+const { printRecord, openRecordPdf } = usePrint()
 const loading = ref(false)
 
-const print = async (target: DocumentTarget) => {
+const codeOf = (doc: PrintDocument) => doc.recordCode ?? props.recordCode ?? ''
+
+const run = async (action: () => Promise<unknown>) => {
   loading.value = true
   try {
-    await printRecord(target, props.recordCode)
+    await action()
   } finally {
     loading.value = false
   }
