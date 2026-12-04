@@ -1,0 +1,91 @@
+# Order flow (in and out)
+
+Concise map of how a regular order moves through the system. Code in `apps/warehouse/core/services/`, states in `apps/warehouse/models/{orders,warehouse}.py`. Older Czech fragments: [Prijem.md](Prijem.md), [Objednavka.md](Objednavka.md).
+
+## Glossary
+
+| Cs term | Code | Model |
+|---|---|---|
+| objednávka vydaná (to supplier) | OV | `InboundOrder` |
+| objednávka přijatá (from customer) | OP | `OutboundOrder` |
+| příjemka | P (ZP manufacturing, PV customer return) | `InboundWarehouseOrder` |
+| výdejka | V (ZV manufacturing) | `OutboundWarehouseOrder` |
+| nabídka | calculation | `OutboundCalculation` |
+| dobropis | credit note | `CreditNoteToSupplier` / `CreditNoteToCustomer` |
+| dodací list | delivery note | document template (`DocumentTarget.DELIVERY_NOTE`) |
+
+## Inbound (goods in)
+
+| # | Actor | Action | State change | Owner |
+|---|---|---|---|---|
+| 1 | Warehouse manager | Create OV with items | OV `DRAFT` | `OrdersService.update_or_create_incoming` |
+| 2 | Manager | Confirm (needs ≥1 item, certification where required) | OV `DRAFT`→`SUBMITTED` | `OrdersService.transition_order` |
+| 3 | Manager | Attach supplier invoice, create P | OV `SUBMITTED`→`RECEIVING`; P `IN_TRANSIT` | `WarehouseService.create_inbound_order`, `OrdersService.store_invoice` |
+| 4 | Worker | Goods arrive, pick receiving location | P `IN_TRANSIT`→`DRAFT` | `WarehouseService.confirm_arrival` |
+| 5 | Worker | Check goods. Damaged/missing go to a supplier credit note | none (credit note `DRAFT`) | `remove_from_order_to_credit_note` |
+| 5b | Worker | Optional: split part into child P for fast partial processing | child P `DRAFT` | `offload_items_to_child_order` |
+| 6 | Worker | Set tracking per row (serial / package / batch / fungible) | none | `setup_tracking_for_inbound_order_item`, `dissolve_inbound_order_item` |
+| 7 | Worker | Confirm: `WarehouseItem`s are materialised, movements written, labels printed | P `DRAFT`→`PENDING`; OV `RECEIVING`→`PUTAWAY`; credit note `CONFIRMED` | `WarehouseService.confirm_draft` |
+| 8 | Worker | Put items away from the receiving location | P `PENDING`→`STARTED` while items remain in a putaway location | `WarehouseService.putaway_item` |
+| 9 | System | Nothing left in a putaway location | P `COMPLETED`; OV `COMPLETED` once all its P are `COMPLETED` | `_complete_inbound_warehouse_order` |
+
+Notes:
+- If everything was offloaded to a child P, the parent completes right after confirm (`complete_inbound_order_if_empty`).
+- Manufacturing receipts (ZP) and customer return receipts (PV) have no OV, so no OV transition happens.
+
+### State enums
+
+- `InboundOrderState`: `DRAFT`, `SUBMITTED`, `RECEIVING`, `PUTAWAY`, `COMPLETED`, `CANCELLED`
+- `InboundWarehouseOrderState`: `IN_TRANSIT`, `DRAFT`, `PENDING`, `STARTED`, `COMPLETED`, `CANCELLED`
+
+### Cancel / rollback
+
+- OV `cancel`: refused when any P (`PENDING`/`STARTED`/`COMPLETED`) has materialised items. Use a credit note instead.
+- OV `rollback`: only `PUTAWAY`→`RECEIVING`.
+
+## Outbound (goods out)
+
+| # | Actor | Action | State change | Owner |
+|---|---|---|---|---|
+| 1 | Sales (optional) | Quote with a calculation, edit freely | calculation `OPEN`⇄`CLOSED` | `OutboundCalculationsService.transition` |
+| 2 | Sales | Create OP (from calculation or directly) | OP `SUBMITTED` | `OutboundCalculationsService.create_order`, `OutboundOrdersService.update_or_create_outgoing` |
+| 3 | Sales | Confirm (needs ≥1 item, origin country and customer product codes where required). V with items is created for physical items, issue note auto-printed | OP `SUBMITTED`→`PICKING`; V created | `OutboundOrdersService.transition_order`, `WarehouseOrderKind.SALES_OUTBOUND` |
+| 4 | Worker | Pick by barcode scan. Partial picks and child V possible | V `PENDING`→`STARTED`→`COMPLETED`, derived from picked rows | `WarehouseService.assign_outbound_item`, `_sync_outbound_warehouse_order_state` |
+| 5 | System | All V completed | OP →`SENT` (or the invoiced state if an invoice is already attached) | `sync_state_after_warehouse_completion` |
+| 6 | Accounting | Invoice one or many OP (needs completed V) | OP `SENT`→`INVOICED`, or `WAITING_FOR_PAYMENT` if the due date has passed | `InvoicesService.create_outbound_invoice`, `sync_state_from_invoice` |
+| 7 | Accounting | Mark invoice paid | OP →`COMPLETED_PAID` | `InvoicesService.mark_invoice_paid` |
+
+Notes:
+- OP with only non-physical items gets no V and counts as ready for invoicing.
+- `WAITING_FOR_PAYMENT` is resolved only when an invoice is created, updated or paid. There is no scheduled job, so it does not flip on its own when the due date passes.
+- `PACKING`, `SHIPPING` and `COMPLETED` still exist in the enum. `next` from `PICKING`/`PACKING`/`SHIPPING` goes to `SENT`. Nothing sets `PACKING`/`SHIPPING` in the normal flow.
+- Delivery note and delivery labels are documents/labels printed from templates, they carry no state.
+
+### State enums
+
+- `OutboundCalculationState`: `OPEN`, `CLOSED`
+- `OutboundOrderState`: `SUBMITTED`, `PICKING`, `PACKING`, `SHIPPING`, `COMPLETED`, `CANCELLED`, `SENT`, `INVOICED`, `WAITING_FOR_PAYMENT`, `COMPLETED_PAID`
+- `OutboundWarehouseOrderState`: `DRAFT`, `PENDING`, `STARTED`, `COMPLETED`, `CANCELLED`
+
+### Cancel
+
+- OP `cancel` is allowed while it is still editable (`_assert_order_editable`). It cancels all V and releases picked items with inverse movements (`cancel_outbound_warehouse_order`).
+
+## Returns (customer sends goods back)
+
+- `OrderReturnsService.create_return` works on OP in `SENT`/`COMPLETED`/`INVOICED`/`WAITING_FOR_PAYMENT`/`COMPLETED_PAID`. Amounts are capped per row (`returnable_amount`).
+- Creates PV (`RETURN_INBOUND`, `DRAFT`) and a customer credit note (`CreditNoteState.DRAFT`).
+- Worker scans returned items (`match_returned_item`, `claim_returned_item`, `receive_returned_item`).
+- PV `confirm_draft` makes the credit note `CONFIRMED`.
+- `CreditNoteState`: `DRAFT`, `CONFIRMED`.
+
+## Codes
+
+- Top-level docs: `{prefix}{YYYY}{MM}{NNNN}` (monthly, e.g. `OP2026110003`) or `{prefix}{YYYY}{NNNNN}` (yearly), set by the global `code_sequence` setting (`code_sequence.py`).
+- Warehouse orders derive from the parent: numeric part of the parent code plus a 3-digit sequence, e.g. `OP2026110003` → `V2026110003001`, `…002` (`generate_linked_code`). Children share the parent's sequence.
+- Prefixes: `P`, `ZP`, `PV`, `V`, `ZV` (`warehouse_order_factory.py`).
+
+## Planned (not implemented)
+
+- ABRA export of invoices.
+- Automatic payment monitoring (payment is marked manually).

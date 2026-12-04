@@ -7,6 +7,10 @@
 - The migration check (`just check-migrations`) is part of plain `just`. On failure renumber the new migration, point its dependency to the latest one on origin/main, rebase and re-run.
 
 
+## Domain context
+
+- Order flow (in and out, states, owning services): [docs/order-flow.md](docs/order-flow.md)
+
 ## Git
 - use git worktree
 - each feature is to be started in a new clean worktree / feature branch
