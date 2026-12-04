@@ -126,6 +126,7 @@
         <ManufacturingOrderStateBadge state="in_progress" />
         a bude vytvořena příjemka pro příjem hotových produktů.
       </span>
+      <PrintReceiptOption v-model="printReceipt" />
     </ConfirmDialog>
     <ConfirmDialog v-model="completeDialog" title="Dokončit výrobní příkaz?" @confirm="complete">
       <span>
@@ -168,7 +169,9 @@ import {
   type ManufacturingOrderSchema,
 } from '@/client'
 import CommentCard from '@/components/CommentCard.vue'
+import { useQuasar } from 'quasar'
 import ConfirmDialog from '@/components/ConfirmDialog.vue'
+import PrintReceiptOption from '@/components/warehouse/PrintReceiptOption.vue'
 import CopyToClipBoardButton from '@/components/CopyToClipBoardButton.vue'
 import ForegroundPanel from '@/components/ForegroundPanel.vue'
 import ManufacturingOrderDetailsListCard from '@/components/manufacturing/ManufacturingOrderDetailsListCard.vue'
@@ -188,6 +191,7 @@ const props = defineProps<{ code: string }>()
 const order = ref<ManufacturingOrderSchema>()
 
 const { onResponse } = useApi()
+const $q = useQuasar()
 
 const response = await warehouseApiRoutesManufacturingOrdersGetManufacturingOrder({
   path: { order_code: props.code },
@@ -263,15 +267,18 @@ const updateOrder = async (body: ManufacturingOrderCreateOrUpdateSchema) => {
   }
 }
 
-const transition = async (action: 'next' | 'cancel') => {
+const transition = async (action: 'next' | 'cancel', print?: boolean | null) => {
   if (!order.value) return
   const res = await warehouseApiRoutesManufacturingOrdersTransitionManufacturingOrder({
     path: { order_code: order.value.code },
-    body: { action },
+    body: { action, print },
   })
   const updated = onResponse(res)
   if (updated) {
     order.value = updated.data
+    if (updated.data.print_warning) {
+      $q.notify({ type: 'warning', message: updated.data.print_warning })
+    }
   }
 }
 
@@ -282,8 +289,9 @@ const confirm = async () => {
 }
 
 const startDialog = ref(false)
+const printReceipt = ref<boolean | null>(null)
 const startProduction = async () => {
-  await transition('next')
+  await transition('next', printReceipt.value)
   startDialog.value = false
 }
 

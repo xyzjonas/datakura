@@ -168,6 +168,7 @@
     </ConfirmDialog>
     <InboundOrderPutawayDialog
       v-model:show="createWarehouseOrderDialog"
+      v-model:print="printReceipt"
       @confirm="createWarehouseOrder"
     />
     <InvoiceUpsertDialog
@@ -418,6 +419,7 @@ const duplicateOrder = async () => {
   }
 }
 const createWarehouseOrderDialog = ref(false)
+const printReceipt = ref<boolean | null>(null)
 const createWarehouseOrder = async () => {
   if (!order.value) {
     return
@@ -435,11 +437,12 @@ const createWarehouseOrder = async () => {
   order.value = stateData.data
 
   const response = await warehouseApiRoutesWarehouseCreateInboundWarehouseOrder({
-    body: { purchase_order_code: order.value.code },
+    body: { purchase_order_code: order.value.code, print: printReceipt.value },
   })
   const data = onResponse(response)
   if (data) {
     createWarehouseOrderDialog.value = false
+    if (data.data.print_warning) $q.notify({ type: 'warning', message: data.data.print_warning })
     $q.notify({
       type: 'positive',
       message: `Příjemka úspěšně vytvořena: ${data.data.code}`,
