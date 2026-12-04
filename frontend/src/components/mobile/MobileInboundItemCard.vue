@@ -70,7 +70,7 @@
 </template>
 
 <script setup lang="ts">
-import type { InboundWarehouseOrderItemSchema, WarehouseItemSchema } from '@/client'
+import type { InboundWarehouseOrderItemSchema, LabelGate, WarehouseItemSchema } from '@/client'
 import { usePrint } from '@/composables/use-print'
 import { computed, ref } from 'vue'
 import CertificationBadge from '../certification/CertificationBadge.vue'
@@ -82,6 +82,8 @@ import TrackingLevelBadge from '../warehouse/TrackingLevelBadge.vue'
 const props = defineProps<{
   item: InboundWarehouseOrderItemSchema
   warehouseOrderCode: string
+  /** where in the order flow the label is printed (selects the configured label) */
+  gate: LabelGate
   /** the materialised warehouse items of the order (labels / current locations) */
   warehouseItems: WarehouseItemSchema[]
   /** whether the order state allows putaway (pending / started) */
@@ -107,7 +109,7 @@ const print = async () => {
   printing.value = true
   try {
     await printBarcode(barcode.value, props.item.product.name, undefined, {
-      gate: 'goods_receipt',
+      gate: props.gate,
       recordCode: props.warehouseOrderCode,
       itemId: props.item.id,
     })

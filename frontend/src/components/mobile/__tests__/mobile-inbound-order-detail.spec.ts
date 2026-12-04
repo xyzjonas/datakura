@@ -164,6 +164,21 @@ describe('MobileInboundOrderDetail', () => {
     ])
   })
 
+  it.each([
+    { type: 'Inbound', gate: 'goods_receipt' },
+    { type: 'Manufacturing', gate: 'production_receipt' },
+  ])('prints labels of a $type order at the $gate gate', async ({ type, gate }) => {
+    const order = makeOrder()
+    order.order.type = type as InboundWarehouseOrderSchema['order']['type']
+    const wrapper = mountDetail(order)
+
+    await wrapper.get('[data-test="group-print-all"]').trigger('click')
+    await flushPromises()
+
+    const [labels] = mocks.printBarcodes.mock.calls[0]
+    expect(labels.map((l: { context: { gate: string } }) => l.context.gate)).toEqual([gate, gate])
+  })
+
   it('hides the pending groups with the filter', async () => {
     const wrapper = mountDetail()
     await wrapper.get('[data-test="filter-pending"]').trigger('click')

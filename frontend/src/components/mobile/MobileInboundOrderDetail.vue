@@ -118,6 +118,7 @@
           :key="item.id"
           :item="item"
           :warehouse-order-code="order.code"
+          :gate="receiptGate"
           :warehouse-items="order.items"
           :allow-putaway="allowPutaway"
           @putaway="putawayItem = item"
@@ -129,6 +130,7 @@
       v-if="putawayItem"
       v-model:show="putawayShown"
       :warehouse-order-code="order.code"
+      :gate="receiptGate"
       :item="putawayItem"
       @moved="onMoved"
     />
@@ -136,7 +138,11 @@
 </template>
 
 <script setup lang="ts">
-import type { InboundWarehouseOrderItemSchema, InboundWarehouseOrderSchema } from '@/client'
+import type {
+  InboundWarehouseOrderItemSchema,
+  InboundWarehouseOrderSchema,
+  LabelGate,
+} from '@/client'
 import { useBarcodeLookup } from '@/composables/use-barcode-lookup'
 import { usePrint } from '@/composables/use-print'
 import { activeBucket, emptyItemsLabel } from '@/utils/empty-items-label'
@@ -227,6 +233,11 @@ watch(putawayShown, (shown) => {
   }
 })
 
+// receipts of production requests are labelled apart from the regular ones
+const receiptGate = computed<LabelGate>(() =>
+  order.value.order.type === 'Manufacturing' ? 'production_receipt' : 'goods_receipt',
+)
+
 const printGroup = async (group: Group) => {
   printingGroup.value = group.code
   try {
@@ -234,7 +245,7 @@ const printGroup = async (group: Group) => {
       group.labels.map(({ barcode, itemId }) => ({
         barcode,
         text: group.name,
-        context: { gate: 'goods_receipt', recordCode: order.value.code, itemId },
+        context: { gate: receiptGate.value, recordCode: order.value.code, itemId },
       })),
     )
   } finally {
