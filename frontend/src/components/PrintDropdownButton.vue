@@ -3,8 +3,8 @@
     unelevated
     outline
     color="primary"
-    label="PDF"
-    icon="sym_o_picture_as_pdf"
+    label="Tisk"
+    icon="sym_o_print"
     :loading="loading"
   >
     <q-list>

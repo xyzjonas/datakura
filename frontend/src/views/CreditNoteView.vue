@@ -1,5 +1,5 @@
 <template>
-  <div v-if="note" class="flex w-full flex-col gap-3">
+  <div v-if="note" class="flex w-full flex-col gap-3" :class="{ 'pb-20': isWaiting }">
     <div class="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
       <q-breadcrumbs>
         <q-breadcrumbs-el label="Home" :to="{ name: 'home' }" />
@@ -21,31 +21,29 @@
         >
           <q-tooltip :offset="[0, 10]">Zobrazit historii</q-tooltip>
         </q-btn>
-        <template v-if="note.state === 'waiting_for_confirmation'">
-          <q-btn
-            unelevated
-            color="positive"
-            icon="sym_o_check"
-            label="Potvrdit"
-            data-test="confirm-button"
-            @click="openTransition('confirmed')"
-          />
-          <q-btn
-            unelevated
-            outline
-            color="negative"
-            icon="sym_o_block"
-            label="Zamítnout"
-            data-test="reject-button"
-            @click="openTransition('rejected')"
-          />
-        </template>
-        <PrintDropdownButton
-          :items="[
-            { label: 'Stáhnout PDF', onClick: openPdf },
-            { label: 'Vytisknout', onClick: printPdf },
-          ]"
-        />
+        <DocumentHeaderActions>
+          <template #print>
+            <PrintDropdownButton
+              :items="[
+                { label: 'Stáhnout PDF', onClick: openPdf },
+                { label: 'Vytisknout', onClick: printPdf },
+              ]"
+            />
+          </template>
+          <template #more>
+            <DocumentActionsMenu v-if="isWaiting">
+              <template #danger>
+                <DocumentMenuItem
+                  danger
+                  icon="sym_o_block"
+                  label="Zamítnout"
+                  data-test="reject-button"
+                  @click="openTransition('rejected')"
+                />
+              </template>
+            </DocumentActionsMenu>
+          </template>
+        </DocumentHeaderActions>
       </div>
     </div>
 
@@ -92,6 +90,17 @@
     <span class="text-lg text-gray-5">DOBROPIS NENALEZEN</span>
   </ForegroundPanel>
 
+  <WorkflowActionBar v-if="isWaiting" label="Čeká na potvrzení">
+    <q-btn
+      unelevated
+      color="positive"
+      icon="sym_o_check"
+      label="Potvrdit"
+      data-test="confirm-button"
+      @click="openTransition('confirmed')"
+    />
+  </WorkflowActionBar>
+
   <CreditNoteTransitionDialog
     v-model:show="transitionDialog"
     :action="transitionAction"
@@ -119,6 +128,10 @@ import {
   type CreditNoteSchema,
   type CreditNoteUpdateSchema,
 } from '@/client'
+import DocumentActionsMenu from '@/components/document/DocumentActionsMenu.vue'
+import DocumentHeaderActions from '@/components/document/DocumentHeaderActions.vue'
+import DocumentMenuItem from '@/components/document/DocumentMenuItem.vue'
+import WorkflowActionBar from '@/components/document/WorkflowActionBar.vue'
 import CreditNoteHeaderCard from '@/components/credit/CreditNoteHeaderCard.vue'
 import CreditNoteItemsTable from '@/components/credit/CreditNoteItemsTable.vue'
 import { CREDIT_NOTE_DIRECTION_LABELS } from '@/components/credit/credit-note-states'
@@ -149,6 +162,8 @@ const transitionLoading = ref(false)
 const { onResponse } = useApi()
 const { printRecord } = usePrint()
 const $q = useQuasar()
+
+const isWaiting = computed(() => note.value?.state === 'waiting_for_confirmation')
 
 const path = computed(() => ({ direction: props.direction, code: props.code }))
 const counterparty = computed(() =>

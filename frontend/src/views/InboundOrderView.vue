@@ -1,5 +1,5 @@
 <template>
-  <div v-if="order" class="w-full flex flex-col gap-5">
+  <div v-if="order" class="w-full flex flex-col gap-5" :class="{ 'pb-20': workflowStep }">
     <div class="flex justify-between">
       <q-breadcrumbs class="mb-5">
         <q-breadcrumbs-el label="Home" :to="{ name: 'home' }" />
@@ -26,66 +26,38 @@
         </div>
         <InboundOrderStateBadge :state="order.state" />
       </div>
-      <div class="flex gap-2 items-center">
-        <q-btn
-          v-if="isInboundOrderEditable(order)"
-          unelevated
-          color="primary"
-          icon="edit"
-          label="upravit"
-          @click="editOrderDialog = true"
-        ></q-btn>
-        <q-btn
-          v-if="order.state !== 'cancelled'"
-          unelevated
-          color="negative"
-          label="Zrušit"
-          icon="sym_o_close"
-          @click="cancelDialog = true"
-        />
-        <!-- <PrintDropdownButton
-          :items="[
-            {
-              label: 'PDF bez cen',
-              onClick: openPdf,
-            },
-          ]"
-        /> -->
-        <q-btn
-          unelevated
-          color="secondary"
-          icon="sym_o_content_copy"
-          label="duplikovat"
-          :loading="duplicating"
-          @click="duplicateOrder"
-        />
-        <q-btn
-          v-if="getInboundOrderStep(order) === 1"
-          unelevated
-          color="positive"
-          icon="sym_o_mail"
-          label="poptat"
-          @click="confirmDialog = true"
-          class="ml-auto"
-          :disable="order.items?.length === 0"
-        ></q-btn>
-        <q-btn
-          v-if="getInboundOrderStep(order) === 2 && !order.invoice"
-          unelevated
-          color="primary"
-          label="Připojit fakturu"
-          icon="sym_o_receipt_long"
-          @click="attachInvoiceDialog = true"
-        />
-        <q-btn
-          v-if="getInboundOrderStep(order) === 2 && !!order.invoice"
-          unelevated
-          color="positive"
-          label="Potvrdit"
-          icon="sym_o_check"
-          @click="createWarehouseOrderDialog = true"
-        />
-      </div>
+      <DocumentHeaderActions>
+        <template #edit>
+          <q-btn
+            v-if="isInboundOrderEditable(order)"
+            unelevated
+            color="primary"
+            icon="edit"
+            label="upravit"
+            @click="editOrderDialog = true"
+          />
+        </template>
+        <template #more>
+          <DocumentActionsMenu>
+            <DocumentMenuItem
+              icon="sym_o_content_copy"
+              label="Duplikovat"
+              :disable="duplicating"
+              data-test="duplicate"
+              @click="duplicateOrder"
+            />
+            <template v-if="order.state !== 'cancelled'" #danger>
+              <DocumentMenuItem
+                danger
+                icon="sym_o_close"
+                label="Zrušit"
+                data-test="cancel-order"
+                @click="cancelDialog = true"
+              />
+            </template>
+          </DocumentActionsMenu>
+        </template>
+      </DocumentHeaderActions>
     </div>
     <div class="flex gap-5 flex-col md:flex-row">
       <InboundOrderDetailsListCard :order="order" class="flex-1" />
@@ -188,6 +160,37 @@
       :code="order.code"
       title="Historie změn objednávky"
     />
+
+    <WorkflowActionBar v-if="workflowStep" :label="workflowStep.label">
+      <q-btn
+        v-if="workflowStep.key === 'inquire'"
+        unelevated
+        color="positive"
+        icon="sym_o_mail"
+        label="poptat"
+        data-test="cta-inquire"
+        :disable="order.items?.length === 0"
+        @click="confirmDialog = true"
+      />
+      <q-btn
+        v-else-if="workflowStep.key === 'attach-invoice'"
+        unelevated
+        color="primary"
+        label="Připojit fakturu"
+        icon="sym_o_receipt_long"
+        data-test="cta-attach-invoice"
+        @click="attachInvoiceDialog = true"
+      />
+      <q-btn
+        v-else
+        unelevated
+        color="positive"
+        label="Potvrdit"
+        icon="sym_o_check"
+        data-test="cta-confirm"
+        @click="createWarehouseOrderDialog = true"
+      />
+    </WorkflowActionBar>
   </div>
   <ForegroundPanel v-else class="grid justify-center w-full content-center text-center">
     <span class="text-5xl text-gray-5">404</span>
@@ -218,6 +221,10 @@ import { formDataBodySerializer } from '@/client/client'
 import { client } from '@/client/client.gen'
 import type { CertificationDraft } from '@/components/certification/certification-upload'
 import { useItemCertification } from '@/components/certification/use-item-certification'
+import DocumentActionsMenu from '@/components/document/DocumentActionsMenu.vue'
+import DocumentHeaderActions from '@/components/document/DocumentHeaderActions.vue'
+import DocumentMenuItem from '@/components/document/DocumentMenuItem.vue'
+import WorkflowActionBar from '@/components/document/WorkflowActionBar.vue'
 import CommentCard from '@/components/CommentCard.vue'
 import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import EmailGateDialog from '@/components/email/EmailGateDialog.vue'
@@ -243,7 +250,7 @@ import { useApi } from '@/composables/use-api'
 import { useAppRouter } from '@/composables/use-app-router'
 import { getInboundOrderStep, isInboundOrderEditable } from '@/constants/inbound-order'
 import { useQuasar } from 'quasar'
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 
 const props = defineProps<{ code: string }>()
 const order = ref<InboundOrderSchema>()
@@ -258,6 +265,17 @@ const data = onResponse(response)
 if (data) {
   order.value = data.data
 }
+
+const workflowStep = computed(() => {
+  if (!order.value) return undefined
+  const step = getInboundOrderStep(order.value)
+  if (step === 1) return { key: 'inquire', label: 'Objednávka čeká na odeslání dodavateli' }
+  if (step === 2 && !order.value.invoice) {
+    return { key: 'attach-invoice', label: 'Čeká se na fakturu od dodavatele' }
+  }
+  if (step === 2) return { key: 'confirm', label: 'Připraveno k potvrzení a příjmu' }
+  return undefined
+})
 
 const selfCustomer = ref<CustomerSchema>()
 
