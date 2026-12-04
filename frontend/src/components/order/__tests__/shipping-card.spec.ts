@@ -117,6 +117,13 @@ describe('ShippingCard', () => {
     expect(wrapper.emitted('edit')).toHaveLength(1)
   })
 
+  it('renders the edit button in the header, not in the body', () => {
+    const wrapper = mountCard()
+
+    expect(wrapper.find('[data-testid="shipping-header"] [data-testid="shipping-edit"]').exists()).toBe(true)
+    expect(wrapper.findAll('[data-testid="shipping-edit"]')).toHaveLength(1)
+  })
+
   it('has no remove action at all', () => {
     expect(mountCard().find('[data-testid="shipping-remove"]').exists()).toBe(false)
   })
