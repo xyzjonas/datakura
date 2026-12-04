@@ -134,7 +134,17 @@ class EmailService:
         sender_payload = asdict(sender) if sender else None
 
         if execution == "in_process":
-            self._deliver(recipients, subject, body, list(attachments), sender)
+            try:
+                self._deliver(recipients, subject, body, list(attachments), sender)
+            except EmailSendError as exc:
+                self._log_failed(
+                    audit,
+                    recipients,
+                    subject,
+                    [a.filename for a in attachments],
+                    str(exc),
+                )
+                raise
             self._log_sent(
                 audit, recipients, subject, [a.filename for a in attachments]
             )
@@ -188,6 +198,7 @@ class EmailService:
     def run_queued(self, payload: dict) -> dict:
         """Body of the Celery task. Never raises for delivery problems - reports them"""
         staged = payload.get("attachments", [])
+        filenames = [item.get("filename", "") for item in staged]
         try:
             attachments = [
                 EmailAttachment(
@@ -214,9 +225,23 @@ class EmailService:
             return {"status": STATUS_SENT, "error": None}
         except ApiBaseException as exc:
             logger.warning("Email job failed: {}", exc)
+            self._log_failed(
+                payload.get("audit"),
+                payload.get("to", []),
+                payload.get("subject", ""),
+                filenames,
+                str(exc),
+            )
             return {"status": STATUS_FAILED, "error": str(exc)}
         except Exception as exc:  # staged file gone, ... - still a result, not a crash
             logger.exception("Email job crashed")
+            self._log_failed(
+                payload.get("audit"),
+                payload.get("to", []),
+                payload.get("subject", ""),
+                filenames,
+                f"{type(exc).__name__}: {exc}",
+            )
             return {"status": STATUS_FAILED, "error": f"{type(exc).__name__}: {exc}"}
         finally:
             self._discard([item["path"] for item in staged])
@@ -303,6 +328,33 @@ class EmailService:
             changes={"document": document, "to": list(to), "subject": subject},
             reason=AuditMessages.EMAIL_SENT.CS.format(
                 document=document, recipients=recipients
+            ),
+        )
+
+    @staticmethod
+    def _log_failed(
+        audit: dict | None,
+        to: Sequence[str],
+        subject: str,
+        filenames: list[str],
+        error: str,
+    ) -> None:
+        """A failed delivery leaves an error entry on the record's trail"""
+        if not audit:
+            return
+        document = ", ".join(filenames) or subject
+        recipients = ", ".join(to)
+        audit_service.add_entry_for_ref(
+            audit,
+            AuditAction.ERROR,
+            changes={
+                "document": document,
+                "to": list(to),
+                "subject": subject,
+                "error": error,
+            },
+            reason=AuditMessages.EMAIL_FAILED.CS.format(
+                document=document, recipients=recipients, error=error
             ),
         )
 

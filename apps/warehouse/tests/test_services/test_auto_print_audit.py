@@ -7,7 +7,7 @@ import pytest
 from apps.warehouse.core.schemas.context import RequestContext
 from apps.warehouse.core.services.printing.auto_print import auto_print_service
 from apps.warehouse.core.services.printing.service import printing_service
-from apps.warehouse.models.audit import AuditLog
+from apps.warehouse.models.audit import AuditAction, AuditLog
 from apps.warehouse.models.document_template import DocumentTarget
 from apps.warehouse.models.printer import UserAppSettings
 from apps.warehouse.tests.factories.printer import DocumentPrinterFactory
@@ -52,6 +52,7 @@ def test_manual_print_reaches_order_trail(target, factory, user, printer):
     assert entry.user == user
     assert entry.changes["document"] == order.code
     assert entry.changes["printer"] == printer.code
+    assert entry.action == AuditAction.OTHER
     assert "odeslán" in (entry.reason or "")
 
 
@@ -66,6 +67,7 @@ def test_manual_print_failure_reaches_order_trail(target, factory, user, printer
             printing_service.print_record(user, target, order.code, run_async=False)
 
     (entry,) = trail(order)
+    assert entry.action == AuditAction.ERROR
     assert "selhal" in (entry.reason or "")
 
 
@@ -78,6 +80,7 @@ def test_auto_print_without_user_is_audited(target, factory, db):
 
     assert warning
     (entry,) = trail(order)
+    assert entry.action == AuditAction.ERROR
     assert "neznámý uživatel" in (entry.reason or "")
     assert entry.user is None
 
@@ -92,6 +95,7 @@ def test_auto_print_without_default_printer_is_audited(target, factory, user):
     assert warning
     (entry,) = trail(order)
     assert entry.user == user
+    assert entry.action == AuditAction.ERROR
     assert "default" in entry.changes["error"]
     assert "nespustil" in (entry.reason or "")
 
@@ -103,6 +107,7 @@ def test_auto_print_exception_is_audited(target, factory, user, printer):
         auto_print_service._print(user, target, "Doklad", order.code, printer.code)
 
     (entry,) = trail(order)
+    assert entry.action == AuditAction.ERROR
     assert "render boom" in entry.changes["error"]
 
 
