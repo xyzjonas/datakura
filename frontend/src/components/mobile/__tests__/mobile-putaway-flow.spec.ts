@@ -1,11 +1,13 @@
 import { installQuasarPlugin } from '@quasar/quasar-app-extension-testing-unit-vitest'
-import { flushPromises, mount } from '@vue/test-utils'
+import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { ref } from 'vue'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { InboundWarehouseOrderItemSchema } from '@/client'
 import MobilePutawayFlow from '../MobilePutawayFlow.vue'
 
 installQuasarPlugin()
+// unmount so ScanInput timers never outlive the jsdom environment
+enableAutoUnmount(afterEach)
 
 const mocks = vi.hoisted(() => ({
   putaway: vi.fn(),
