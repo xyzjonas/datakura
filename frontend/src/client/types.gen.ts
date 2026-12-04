@@ -967,6 +967,7 @@ export type CodeEntityType =
   | 'outbound_calculation'
   | 'invoice'
   | 'credit_note_supplier'
+  | 'credit_note_customer'
   | 'manufacturing_order'
   | 'warehouse_inbound_order'
   | 'warehouse_outbound_order'
@@ -1050,9 +1051,14 @@ export type BaseOrder = {
 }
 
 /**
- * CreditNoteSupplierItemSchema
+ * CreditNoteDirection
  */
-export type CreditNoteSupplierItemSchema = {
+export type CreditNoteDirection = 'issued' | 'received'
+
+/**
+ * CreditNoteItemSchema
+ */
+export type CreditNoteItemSchema = {
   /**
    * Created
    */
@@ -1061,6 +1067,10 @@ export type CreditNoteSupplierItemSchema = {
    * Changed
    */
   changed: string
+  /**
+   * Id
+   */
+  id: number
   product: ProductSchema
   /**
    * Amount
@@ -1070,12 +1080,20 @@ export type CreditNoteSupplierItemSchema = {
    * Unit Price
    */
   unit_price: number
+  /**
+   * Tax Rate
+   */
+  tax_rate: number
+  /**
+   * Total Price
+   */
+  total_price: number
 }
 
 /**
- * CreditNoteSupplierSchema
+ * CreditNoteSchema
  */
-export type CreditNoteSupplierSchema = {
+export type CreditNoteSchema = {
   /**
    * Created
    */
@@ -1088,6 +1106,7 @@ export type CreditNoteSupplierSchema = {
    * Code
    */
   code: string
+  direction: CreditNoteDirection
   /**
    * Reason
    */
@@ -1101,10 +1120,26 @@ export type CreditNoteSupplierSchema = {
    */
   state: string
   /**
+   * Confirmed Date
+   */
+  confirmed_date?: string | null
+  /**
    * Items
    */
-  items: Array<CreditNoteSupplierItemSchema>
+  items: Array<CreditNoteItemSchema>
+  /**
+   * Total Price
+   */
+  total_price: number
+  /**
+   * Total Price With Tax
+   */
+  total_price_with_tax: number
   order: BaseOrder
+  /**
+   * Warehouse Order Code
+   */
+  warehouse_order_code?: string | null
 }
 
 /**
@@ -1399,7 +1434,7 @@ export type InboundWarehouseOrderSchema = {
    */
   currency: string
   order: BaseOrder
-  credit_note?: CreditNoteSupplierSchema | null
+  credit_note?: CreditNoteSchema | null
 }
 
 /**
@@ -3266,6 +3301,7 @@ export type CreditNoteBaseSchema = {
    * Code
    */
   code: string
+  direction: CreditNoteDirection
   /**
    * Reason
    */
@@ -3279,9 +3315,21 @@ export type CreditNoteBaseSchema = {
    */
   state: string
   /**
+   * Confirmed Date
+   */
+  confirmed_date?: string | null
+  /**
    * Items
    */
-  items: Array<CreditNoteSupplierItemSchema>
+  items: Array<CreditNoteItemSchema>
+  /**
+   * Total Price
+   */
+  total_price: number
+  /**
+   * Total Price With Tax
+   */
+  total_price_with_tax: number
 }
 
 /**
@@ -3391,7 +3439,10 @@ export type InboundOrderSchema = {
    * Warehouse Orders
    */
   warehouse_orders?: Array<InboundWarehouseOrderBaseSchema>
-  credit_note?: CreditNoteBaseSchema | null
+  /**
+   * Credit Notes
+   */
+  credit_notes?: Array<CreditNoteBaseSchema>
   invoice?: InvoiceSchema | null
 }
 
@@ -4840,9 +4891,47 @@ export type DeletePackageTypeResponse = {
 }
 
 /**
- * PagedCreditNoteSupplierSchema
+ * CreditNoteFilterSchema
  */
-export type PagedCreditNoteSupplierSchema = {
+export type CreditNoteFilterSchema = {
+  /**
+   * Search Term
+   */
+  search_term?: string | null
+  /**
+   * Ordering
+   */
+  ordering?: string | null
+  /**
+   * Counterparty Code
+   */
+  counterparty_code?: string | null
+  /**
+   * Confirmed From
+   */
+  confirmed_from?: string | null
+  /**
+   * Confirmed To
+   */
+  confirmed_to?: string | null
+  /**
+   * Year
+   */
+  year?: number | null
+  /**
+   * Year Of
+   */
+  year_of?: 'confirmed' | 'created'
+  /**
+   * State
+   */
+  state?: 'waiting_for_confirmation' | 'confirmed' | 'rejected' | null
+}
+
+/**
+ * PagedCreditNoteSchema
+ */
+export type PagedCreditNoteSchema = {
   /**
    * Success
    */
@@ -4851,7 +4940,7 @@ export type PagedCreditNoteSupplierSchema = {
   /**
    * Data
    */
-  data: Array<CreditNoteSupplierSchema>
+  data: Array<CreditNoteSchema>
   /**
    * Count
    */
@@ -4867,15 +4956,79 @@ export type PagedCreditNoteSupplierSchema = {
 }
 
 /**
- * GetCreditNoteToSupplierResponse
+ * GetCreditNoteResponse
  */
-export type GetCreditNoteToSupplierResponse = {
+export type GetCreditNoteResponse = {
   /**
    * Success
    */
   success?: boolean
   error?: ErrorInformation | null
-  data: CreditNoteSupplierSchema
+  data: CreditNoteSchema
+}
+
+/**
+ * CreditNoteUpdateSchema
+ */
+export type CreditNoteUpdateSchema = {
+  /**
+   * Reason
+   */
+  reason?: string | null
+  /**
+   * Note
+   */
+  note?: string | null
+  /**
+   * Confirmed Date
+   */
+  confirmed_date?: string | null
+}
+
+/**
+ * CreditNoteItemUpdateSchema
+ */
+export type CreditNoteItemUpdateSchema = {
+  /**
+   * Id
+   */
+  id: number
+  /**
+   * Amount
+   */
+  amount: number
+  /**
+   * Unit Price
+   */
+  unit_price: number
+  /**
+   * Tax Rate
+   */
+  tax_rate: number
+}
+
+/**
+ * CreditNoteItemsUpdateSchema
+ */
+export type CreditNoteItemsUpdateSchema = {
+  /**
+   * Items
+   */
+  items: Array<CreditNoteItemUpdateSchema>
+}
+
+/**
+ * CreditNoteTransitionSchema
+ */
+export type CreditNoteTransitionSchema = {
+  /**
+   * State
+   */
+  state: 'confirmed' | 'rejected'
+  /**
+   * Confirmed Date
+   */
+  confirmed_date?: string | null
 }
 
 /**
@@ -6451,6 +6604,8 @@ export type DocumentTarget =
   | 'delivery_note'
   | 'outbound_invoice'
   | 'offer'
+  | 'credit_note_issued'
+  | 'credit_note_received'
 
 /**
  * PrintRecordRequestSchema
@@ -12006,14 +12161,47 @@ export type WarehouseApiRoutesPackagingUpdatePackageTypeResponses = {
 export type WarehouseApiRoutesPackagingUpdatePackageTypeResponse =
   WarehouseApiRoutesPackagingUpdatePackageTypeResponses[keyof WarehouseApiRoutesPackagingUpdatePackageTypeResponses]
 
-export type WarehouseApiRoutesCreditNotesGetCreditNotesToSupplierData = {
+export type WarehouseApiRoutesCreditNotesGetCreditNotesData = {
   body?: never
-  path?: never
+  path: {
+    /**
+     * CreditNoteDirection
+     */
+    direction: 'issued' | 'received'
+  }
   query?: {
     /**
      * Search Term
      */
     search_term?: string | null
+    /**
+     * Ordering
+     */
+    ordering?: string | null
+    /**
+     * Counterparty Code
+     */
+    counterparty_code?: string | null
+    /**
+     * Confirmed From
+     */
+    confirmed_from?: string | null
+    /**
+     * Confirmed To
+     */
+    confirmed_to?: string | null
+    /**
+     * Year
+     */
+    year?: number | null
+    /**
+     * Year Of
+     */
+    year_of?: 'confirmed' | 'created'
+    /**
+     * State
+     */
+    state?: 'waiting_for_confirmation' | 'confirmed' | 'rejected' | null
     /**
      * Page
      */
@@ -12023,40 +12211,194 @@ export type WarehouseApiRoutesCreditNotesGetCreditNotesToSupplierData = {
      */
     page_size?: number
   }
-  url: '/api/v1/credit-notes'
+  url: '/api/v1/credit-notes/{direction}'
 }
 
-export type WarehouseApiRoutesCreditNotesGetCreditNotesToSupplierResponses = {
+export type WarehouseApiRoutesCreditNotesGetCreditNotesResponses = {
   /**
    * OK
    */
-  200: PagedCreditNoteSupplierSchema
+  200: PagedCreditNoteSchema
 }
 
-export type WarehouseApiRoutesCreditNotesGetCreditNotesToSupplierResponse =
-  WarehouseApiRoutesCreditNotesGetCreditNotesToSupplierResponses[keyof WarehouseApiRoutesCreditNotesGetCreditNotesToSupplierResponses]
+export type WarehouseApiRoutesCreditNotesGetCreditNotesResponse =
+  WarehouseApiRoutesCreditNotesGetCreditNotesResponses[keyof WarehouseApiRoutesCreditNotesGetCreditNotesResponses]
 
-export type WarehouseApiRoutesCreditNotesGetCreditNoteToSupplierData = {
+export type WarehouseApiRoutesCreditNotesGetCreditNoteData = {
   body?: never
   path: {
     /**
-     * Note Code
+     * CreditNoteDirection
      */
-    note_code: string
+    direction: 'issued' | 'received'
+    /**
+     * Code
+     */
+    code: string
   }
   query?: never
-  url: '/api/v1/credit-notes/{note_code}'
+  url: '/api/v1/credit-notes/{direction}/{code}'
 }
 
-export type WarehouseApiRoutesCreditNotesGetCreditNoteToSupplierResponses = {
+export type WarehouseApiRoutesCreditNotesGetCreditNoteResponses = {
   /**
    * OK
    */
-  200: GetCreditNoteToSupplierResponse
+  200: GetCreditNoteResponse
 }
 
-export type WarehouseApiRoutesCreditNotesGetCreditNoteToSupplierResponse =
-  WarehouseApiRoutesCreditNotesGetCreditNoteToSupplierResponses[keyof WarehouseApiRoutesCreditNotesGetCreditNoteToSupplierResponses]
+export type WarehouseApiRoutesCreditNotesGetCreditNoteResponse =
+  WarehouseApiRoutesCreditNotesGetCreditNoteResponses[keyof WarehouseApiRoutesCreditNotesGetCreditNoteResponses]
+
+export type WarehouseApiRoutesCreditNotesUpdateCreditNoteData = {
+  body: CreditNoteUpdateSchema
+  path: {
+    /**
+     * CreditNoteDirection
+     */
+    direction: 'issued' | 'received'
+    /**
+     * Code
+     */
+    code: string
+  }
+  query?: never
+  url: '/api/v1/credit-notes/{direction}/{code}'
+}
+
+export type WarehouseApiRoutesCreditNotesUpdateCreditNoteResponses = {
+  /**
+   * OK
+   */
+  200: GetCreditNoteResponse
+}
+
+export type WarehouseApiRoutesCreditNotesUpdateCreditNoteResponse =
+  WarehouseApiRoutesCreditNotesUpdateCreditNoteResponses[keyof WarehouseApiRoutesCreditNotesUpdateCreditNoteResponses]
+
+export type WarehouseApiRoutesCreditNotesGetCreditNoteAuditsData = {
+  body?: never
+  path: {
+    /**
+     * CreditNoteDirection
+     */
+    direction: 'issued' | 'received'
+    /**
+     * Code
+     */
+    code: string
+  }
+  query?: never
+  url: '/api/v1/credit-notes/{direction}/{code}/audits'
+}
+
+export type WarehouseApiRoutesCreditNotesGetCreditNoteAuditsResponses = {
+  /**
+   * OK
+   */
+  200: GetAuditTimelineResponse
+}
+
+export type WarehouseApiRoutesCreditNotesGetCreditNoteAuditsResponse =
+  WarehouseApiRoutesCreditNotesGetCreditNoteAuditsResponses[keyof WarehouseApiRoutesCreditNotesGetCreditNoteAuditsResponses]
+
+export type WarehouseApiRoutesCreditNotesUpdateCreditNoteItemsData = {
+  body: CreditNoteItemsUpdateSchema
+  path: {
+    /**
+     * CreditNoteDirection
+     */
+    direction: 'issued' | 'received'
+    /**
+     * Code
+     */
+    code: string
+  }
+  query?: never
+  url: '/api/v1/credit-notes/{direction}/{code}/items'
+}
+
+export type WarehouseApiRoutesCreditNotesUpdateCreditNoteItemsResponses = {
+  /**
+   * OK
+   */
+  200: GetCreditNoteResponse
+}
+
+export type WarehouseApiRoutesCreditNotesUpdateCreditNoteItemsResponse =
+  WarehouseApiRoutesCreditNotesUpdateCreditNoteItemsResponses[keyof WarehouseApiRoutesCreditNotesUpdateCreditNoteItemsResponses]
+
+export type WarehouseApiRoutesCreditNotesTransitionCreditNoteData = {
+  body: CreditNoteTransitionSchema
+  path: {
+    /**
+     * CreditNoteDirection
+     */
+    direction: 'issued' | 'received'
+    /**
+     * Code
+     */
+    code: string
+  }
+  query?: never
+  url: '/api/v1/credit-notes/{direction}/{code}/transition'
+}
+
+export type WarehouseApiRoutesCreditNotesTransitionCreditNoteResponses = {
+  /**
+   * OK
+   */
+  200: GetCreditNoteResponse
+}
+
+export type WarehouseApiRoutesCreditNotesTransitionCreditNoteResponse =
+  WarehouseApiRoutesCreditNotesTransitionCreditNoteResponses[keyof WarehouseApiRoutesCreditNotesTransitionCreditNoteResponses]
+
+export type WarehouseApiRoutesCreditNotesGetCreditNotePdfData = {
+  body?: never
+  path: {
+    /**
+     * CreditNoteDirection
+     */
+    direction: 'issued' | 'received'
+    /**
+     * Code
+     */
+    code: string
+  }
+  query?: never
+  url: '/api/v1/credit-notes/{direction}/{code}/pdf'
+}
+
+export type WarehouseApiRoutesCreditNotesGetCreditNotePdfResponses = {
+  /**
+   * OK
+   */
+  200: unknown
+}
+
+export type WarehouseApiRoutesCreditNotesGetCreditNoteHtmlData = {
+  body?: never
+  path: {
+    /**
+     * CreditNoteDirection
+     */
+    direction: 'issued' | 'received'
+    /**
+     * Code
+     */
+    code: string
+  }
+  query?: never
+  url: '/api/v1/credit-notes/{direction}/{code}/html'
+}
+
+export type WarehouseApiRoutesCreditNotesGetCreditNoteHtmlResponses = {
+  /**
+   * OK
+   */
+  200: unknown
+}
 
 export type WarehouseApiRoutesAnalyticsGetInventoryValueData = {
   body?: never
@@ -14340,6 +14682,8 @@ export type WarehouseApiRoutesDocumentTemplatesResetDocumentTemplateData = {
       | 'delivery_note'
       | 'outbound_invoice'
       | 'offer'
+      | 'credit_note_issued'
+      | 'credit_note_received'
   }
   query?: never
   url: '/api/v1/document-templates/{target}'
@@ -14369,6 +14713,8 @@ export type WarehouseApiRoutesDocumentTemplatesGetDocumentTemplateData = {
       | 'delivery_note'
       | 'outbound_invoice'
       | 'offer'
+      | 'credit_note_issued'
+      | 'credit_note_received'
   }
   query?: never
   url: '/api/v1/document-templates/{target}'
@@ -14398,6 +14744,8 @@ export type WarehouseApiRoutesDocumentTemplatesUpdateDocumentTemplateData = {
       | 'delivery_note'
       | 'outbound_invoice'
       | 'offer'
+      | 'credit_note_issued'
+      | 'credit_note_received'
   }
   query?: never
   url: '/api/v1/document-templates/{target}'
@@ -14427,6 +14775,8 @@ export type WarehouseApiRoutesDocumentTemplatesGetDocumentRecordsData = {
       | 'delivery_note'
       | 'outbound_invoice'
       | 'offer'
+      | 'credit_note_issued'
+      | 'credit_note_received'
   }
   query?: {
     /**
@@ -14461,6 +14811,8 @@ export type WarehouseApiRoutesDocumentTemplatesPreviewDocumentData = {
       | 'delivery_note'
       | 'outbound_invoice'
       | 'offer'
+      | 'credit_note_issued'
+      | 'credit_note_received'
   }
   query?: never
   url: '/api/v1/document-templates/{target}/preview'
@@ -14490,6 +14842,8 @@ export type WarehouseApiRoutesDocumentTemplatesExportDocumentPdfData = {
       | 'delivery_note'
       | 'outbound_invoice'
       | 'offer'
+      | 'credit_note_issued'
+      | 'credit_note_received'
   }
   query?: never
   url: '/api/v1/document-templates/{target}/pdf'

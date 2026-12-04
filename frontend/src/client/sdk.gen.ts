@@ -63,10 +63,22 @@ import type {
   WarehouseApiRoutesCertificationsGetCertificationsResponses,
   WarehouseApiRoutesCertificationsUpdateCertificationData,
   WarehouseApiRoutesCertificationsUpdateCertificationResponses,
-  WarehouseApiRoutesCreditNotesGetCreditNotesToSupplierData,
-  WarehouseApiRoutesCreditNotesGetCreditNotesToSupplierResponses,
-  WarehouseApiRoutesCreditNotesGetCreditNoteToSupplierData,
-  WarehouseApiRoutesCreditNotesGetCreditNoteToSupplierResponses,
+  WarehouseApiRoutesCreditNotesGetCreditNoteAuditsData,
+  WarehouseApiRoutesCreditNotesGetCreditNoteAuditsResponses,
+  WarehouseApiRoutesCreditNotesGetCreditNoteData,
+  WarehouseApiRoutesCreditNotesGetCreditNoteHtmlData,
+  WarehouseApiRoutesCreditNotesGetCreditNoteHtmlResponses,
+  WarehouseApiRoutesCreditNotesGetCreditNotePdfData,
+  WarehouseApiRoutesCreditNotesGetCreditNotePdfResponses,
+  WarehouseApiRoutesCreditNotesGetCreditNoteResponses,
+  WarehouseApiRoutesCreditNotesGetCreditNotesData,
+  WarehouseApiRoutesCreditNotesGetCreditNotesResponses,
+  WarehouseApiRoutesCreditNotesTransitionCreditNoteData,
+  WarehouseApiRoutesCreditNotesTransitionCreditNoteResponses,
+  WarehouseApiRoutesCreditNotesUpdateCreditNoteData,
+  WarehouseApiRoutesCreditNotesUpdateCreditNoteItemsData,
+  WarehouseApiRoutesCreditNotesUpdateCreditNoteItemsResponses,
+  WarehouseApiRoutesCreditNotesUpdateCreditNoteResponses,
   WarehouseApiRoutesCustomerAssignCustomerDiscountGroupData,
   WarehouseApiRoutesCustomerAssignCustomerDiscountGroupResponses,
   WarehouseApiRoutesCustomerCreateCustomerContactData,
@@ -4401,16 +4413,14 @@ export const warehouseApiRoutesPackagingUpdatePackageType = <ThrowOnError extend
 }
 
 /**
- * Get Credit Notes To Supplier
- * List credit notes for incoming goods (towards supplier)
+ * Get Credit Notes
+ * Credit notes issued to customers (`issued`) or received from suppliers (`received`).
  */
-export const warehouseApiRoutesCreditNotesGetCreditNotesToSupplier = <
-  ThrowOnError extends boolean = false,
->(
-  options?: Options<WarehouseApiRoutesCreditNotesGetCreditNotesToSupplierData, ThrowOnError>,
+export const warehouseApiRoutesCreditNotesGetCreditNotes = <ThrowOnError extends boolean = false>(
+  options: Options<WarehouseApiRoutesCreditNotesGetCreditNotesData, ThrowOnError>,
 ) => {
-  return (options?.client ?? client).get<
-    WarehouseApiRoutesCreditNotesGetCreditNotesToSupplierResponses,
+  return (options.client ?? client).get<
+    WarehouseApiRoutesCreditNotesGetCreditNotesResponses,
     unknown,
     ThrowOnError
   >({
@@ -4421,22 +4431,19 @@ export const warehouseApiRoutesCreditNotesGetCreditNotesToSupplier = <
         type: 'apiKey',
       },
     ],
-    url: '/api/v1/credit-notes',
+    url: '/api/v1/credit-notes/{direction}',
     ...options,
   })
 }
 
 /**
- * Get Credit Note To Supplier
- * Retrieve a single credit note (towards a supplier or a customer).
+ * Get Credit Note
  */
-export const warehouseApiRoutesCreditNotesGetCreditNoteToSupplier = <
-  ThrowOnError extends boolean = false,
->(
-  options: Options<WarehouseApiRoutesCreditNotesGetCreditNoteToSupplierData, ThrowOnError>,
+export const warehouseApiRoutesCreditNotesGetCreditNote = <ThrowOnError extends boolean = false>(
+  options: Options<WarehouseApiRoutesCreditNotesGetCreditNoteData, ThrowOnError>,
 ) => {
   return (options.client ?? client).get<
-    WarehouseApiRoutesCreditNotesGetCreditNoteToSupplierResponses,
+    WarehouseApiRoutesCreditNotesGetCreditNoteResponses,
     unknown,
     ThrowOnError
   >({
@@ -4447,7 +4454,165 @@ export const warehouseApiRoutesCreditNotesGetCreditNoteToSupplier = <
         type: 'apiKey',
       },
     ],
-    url: '/api/v1/credit-notes/{note_code}',
+    url: '/api/v1/credit-notes/{direction}/{code}',
+    ...options,
+  })
+}
+
+/**
+ * Update Credit Note
+ */
+export const warehouseApiRoutesCreditNotesUpdateCreditNote = <ThrowOnError extends boolean = false>(
+  options: Options<WarehouseApiRoutesCreditNotesUpdateCreditNoteData, ThrowOnError>,
+) => {
+  return (options.client ?? client).put<
+    WarehouseApiRoutesCreditNotesUpdateCreditNoteResponses,
+    unknown,
+    ThrowOnError
+  >({
+    security: [
+      {
+        in: 'cookie',
+        name: 'sessionid',
+        type: 'apiKey',
+      },
+    ],
+    url: '/api/v1/credit-notes/{direction}/{code}',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  })
+}
+
+/**
+ * Get Credit Note Audits
+ */
+export const warehouseApiRoutesCreditNotesGetCreditNoteAudits = <
+  ThrowOnError extends boolean = false,
+>(
+  options: Options<WarehouseApiRoutesCreditNotesGetCreditNoteAuditsData, ThrowOnError>,
+) => {
+  return (options.client ?? client).get<
+    WarehouseApiRoutesCreditNotesGetCreditNoteAuditsResponses,
+    unknown,
+    ThrowOnError
+  >({
+    security: [
+      {
+        in: 'cookie',
+        name: 'sessionid',
+        type: 'apiKey',
+      },
+    ],
+    url: '/api/v1/credit-notes/{direction}/{code}/audits',
+    ...options,
+  })
+}
+
+/**
+ * Update Credit Note Items
+ */
+export const warehouseApiRoutesCreditNotesUpdateCreditNoteItems = <
+  ThrowOnError extends boolean = false,
+>(
+  options: Options<WarehouseApiRoutesCreditNotesUpdateCreditNoteItemsData, ThrowOnError>,
+) => {
+  return (options.client ?? client).put<
+    WarehouseApiRoutesCreditNotesUpdateCreditNoteItemsResponses,
+    unknown,
+    ThrowOnError
+  >({
+    security: [
+      {
+        in: 'cookie',
+        name: 'sessionid',
+        type: 'apiKey',
+      },
+    ],
+    url: '/api/v1/credit-notes/{direction}/{code}/items',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  })
+}
+
+/**
+ * Transition Credit Note
+ */
+export const warehouseApiRoutesCreditNotesTransitionCreditNote = <
+  ThrowOnError extends boolean = false,
+>(
+  options: Options<WarehouseApiRoutesCreditNotesTransitionCreditNoteData, ThrowOnError>,
+) => {
+  return (options.client ?? client).post<
+    WarehouseApiRoutesCreditNotesTransitionCreditNoteResponses,
+    unknown,
+    ThrowOnError
+  >({
+    security: [
+      {
+        in: 'cookie',
+        name: 'sessionid',
+        type: 'apiKey',
+      },
+    ],
+    url: '/api/v1/credit-notes/{direction}/{code}/transition',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  })
+}
+
+/**
+ * Get Credit Note Pdf
+ */
+export const warehouseApiRoutesCreditNotesGetCreditNotePdf = <ThrowOnError extends boolean = false>(
+  options: Options<WarehouseApiRoutesCreditNotesGetCreditNotePdfData, ThrowOnError>,
+) => {
+  return (options.client ?? client).get<
+    WarehouseApiRoutesCreditNotesGetCreditNotePdfResponses,
+    unknown,
+    ThrowOnError
+  >({
+    security: [
+      {
+        in: 'cookie',
+        name: 'sessionid',
+        type: 'apiKey',
+      },
+    ],
+    url: '/api/v1/credit-notes/{direction}/{code}/pdf',
+    ...options,
+  })
+}
+
+/**
+ * Get Credit Note Html
+ */
+export const warehouseApiRoutesCreditNotesGetCreditNoteHtml = <
+  ThrowOnError extends boolean = false,
+>(
+  options: Options<WarehouseApiRoutesCreditNotesGetCreditNoteHtmlData, ThrowOnError>,
+) => {
+  return (options.client ?? client).get<
+    WarehouseApiRoutesCreditNotesGetCreditNoteHtmlResponses,
+    unknown,
+    ThrowOnError
+  >({
+    security: [
+      {
+        in: 'cookie',
+        name: 'sessionid',
+        type: 'apiKey',
+      },
+    ],
+    url: '/api/v1/credit-notes/{direction}/{code}/html',
     ...options,
   })
 }
