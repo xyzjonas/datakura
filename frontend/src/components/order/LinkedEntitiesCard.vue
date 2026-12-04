@@ -273,7 +273,7 @@
       >
         <span class="flex items-center gap-1">
           <q-icon name="sym_o_receipt_long" size="16px" color="primary" />
-          <a class="link" @click="goToCreditNote(note.code)">{{ note.code }}</a>
+          <a class="link" @click="goToCreditNote(note.direction, note.code)">{{ note.code }}</a>
         </span>
         <GenericStateBadge :state="note.state" />
       </div>

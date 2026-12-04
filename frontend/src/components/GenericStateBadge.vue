@@ -58,6 +58,16 @@ const mapping: Record<string, StateConfig> = {
     icon: 'sym_o_check',
     color: 'positive',
   },
+  waiting_for_confirmation: {
+    label: 'Čeká na potvrzení',
+    icon: 'sym_o_hourglass_top',
+    color: 'orange-8',
+  },
+  rejected: {
+    label: 'Zamítnuto',
+    icon: 'sym_o_block',
+    color: 'negative',
+  },
 }
 
 const config = computed(() => mapping[props.state] ?? unknown.value)

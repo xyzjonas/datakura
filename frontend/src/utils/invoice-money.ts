@@ -24,3 +24,19 @@ type PricedRow = { total_price: number; is_returned?: boolean }
 /** Sum of the rounded rows, returned rows subtracted - in cents. */
 export const sumCents = (rows: PricedRow[]): number =>
   rows.reduce((sum, row) => sum + (row.is_returned ? -1 : 1) * toCents(row.total_price), 0)
+
+/**
+ * Total with VAT in cents, Czech rule (as on the printed document and on the server):
+ * VAT is applied to the net sum of the rows of each rate, not row by row.
+ */
+export const totalWithTaxCents = (rows: { cents: number; tax_rate: number }[]): number => {
+  const netByRate = new Map<number, number>()
+  for (const { cents, tax_rate } of rows) {
+    netByRate.set(tax_rate, (netByRate.get(tax_rate) ?? 0) + cents)
+  }
+  let total = 0
+  for (const [rate, net] of netByRate) {
+    total += toCents((net * (1 + rate / 100)) / 100)
+  }
+  return total
+}

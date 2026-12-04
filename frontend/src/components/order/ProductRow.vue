@@ -95,7 +95,7 @@ import {
   warehouseApiRoutesProductUpsertProductCustomerPriceOverride,
   type CreateInboundOrderItemResponse,
   type CreateOutboundOrderItemResponse,
-  type CreditNoteSupplierItemSchema,
+  type CreditNoteItemSchema,
   type InboundOrderItemSchema,
   type OutboundOrderItemSchema,
 } from '@/client'
@@ -124,7 +124,7 @@ const props = defineProps<{
 defineEmits<{ (e: 'dissolveItem'): void }>()
 
 const item = defineModel<
-  InboundOrderItemSchema | OutboundOrderItemSchema | CreditNoteSupplierItemSchema
+  InboundOrderItemSchema | OutboundOrderItemSchema | CreditNoteItemSchema
 >('item', {
   required: true,
 })

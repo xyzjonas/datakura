@@ -1,3 +1,4 @@
+import type { CreditNoteDirection } from '@/client'
 import { useRouter } from 'vue-router'
 
 export const useAppRouter = () => {
@@ -38,8 +39,11 @@ export const useAppRouter = () => {
     router.push({ name: 'productDetail', params: { productCode: code } })
   }
 
-  const goToCreditNote = (code: string) => {
-    router.push({ name: 'creditNoteToSupplier', params: { code } })
+  const goToCreditNote = (direction: CreditNoteDirection, code: string) => {
+    router.push({
+      name: direction === 'issued' ? 'creditNoteIssuedDetail' : 'creditNoteReceivedDetail',
+      params: { code },
+    })
   }
 
   const goToInvoice = (code: string) => {

@@ -94,7 +94,7 @@
         show-inbound-warehouse-orders
         :inbound-warehouse-orders="order.warehouse_orders"
         show-credit-note
-        :credit-note="order.credit_note"
+        :credit-notes="order.credit_notes"
         show-invoice
         :invoice="order.invoice"
         class="flex-1"

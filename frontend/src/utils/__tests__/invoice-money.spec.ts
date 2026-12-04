@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { formatCents, rowTotalCents, sumCents, toAmount, toCents } from '../invoice-money'
+import {
+  formatCents,
+  rowTotalCents,
+  sumCents,
+  toAmount,
+  toCents,
+  totalWithTaxCents,
+} from '../invoice-money'
 
 describe('toCents', () => {
   it.each([
@@ -54,5 +61,30 @@ describe('toAmount', () => {
   it('keeps 4 decimal places', () => {
     expect(toAmount(1.23456)).toBe(1.2346)
     expect(toAmount(3)).toBe(3)
+  })
+})
+
+describe('totalWithTaxCents', () => {
+  it.each([
+    [[], 0],
+    [[{ cents: 10000, tax_rate: 21 }], 12100],
+    [[{ cents: 10000, tax_rate: 0 }], 10000],
+    // VAT on the net sum of a rate, not row by row: (0.10 + 0.10) * 1.21 = 0.24, not 0.12 + 0.12
+    [
+      [
+        { cents: 10, tax_rate: 21 },
+        { cents: 10, tax_rate: 21 },
+      ],
+      24,
+    ],
+    [
+      [
+        { cents: 3150, tax_rate: 12 },
+        { cents: 10000, tax_rate: 21 },
+      ],
+      3528 + 12100,
+    ],
+  ])('%j -> %s cents', (rows, cents) => {
+    expect(totalWithTaxCents(rows)).toBe(cents)
   })
 })

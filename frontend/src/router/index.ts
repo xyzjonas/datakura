@@ -6,7 +6,7 @@ import BatchView from '@/views/BatchView.vue'
 import BatchesView from '@/views/BatchesView.vue'
 import CertificationView from '@/views/CertificationView.vue'
 import CreditNotesView from '@/views/CreditNotesView.vue'
-import CreditNoteToSupplierView from '@/views/CreditNoteToSupplierView.vue'
+import CreditNoteView from '@/views/CreditNoteView.vue'
 import CustomersView from '@/views/CustomersView.vue'
 import CustomerView from '@/views/CustomerView.vue'
 import GroupsView from '@/views/GroupsView.vue'
@@ -147,10 +147,16 @@ const router = createRouter({
       component: CreditNotesView,
     },
     {
-      path: '/credit-notes/supplier/:code',
-      name: 'creditNoteToSupplier',
-      component: CreditNoteToSupplierView,
-      props: true,
+      path: '/credit-notes/issued/:code',
+      name: 'creditNoteIssuedDetail',
+      component: CreditNoteView,
+      props: (route) => ({ code: route.params.code, direction: 'issued' }),
+    },
+    {
+      path: '/credit-notes/received/:code',
+      name: 'creditNoteReceivedDetail',
+      component: CreditNoteView,
+      props: (route) => ({ code: route.params.code, direction: 'received' }),
     },
     {
       path: '/inbound-orders/:code',
