@@ -47,6 +47,7 @@ from apps.warehouse.core.services.manufacturing import manufacturing_orders_serv
 from apps.warehouse.core.services.order_returns import order_returns_service
 from apps.warehouse.core.services.orders import inbound_orders_service
 from apps.warehouse.core.services.outbound_orders import outbound_orders_service
+from apps.warehouse.core.services.printing.auto_print import auto_print_service
 from apps.warehouse.core.services.warehouse_order_factory import (
     WarehouseOrderKind,
     create_warehouse_order,
@@ -1429,10 +1430,15 @@ class WarehouseService:
                 context=context,
                 target_state=InboundOrderState.RECEIVING,
             )
+            print_warning = auto_print_service.print_goods_receipt_on_commit(
+                warehouse_order.code, context, params.print
+            )
 
-        return warehouse_inbound_order_orm_to_schema(
+        result = warehouse_inbound_order_orm_to_schema(
             inbound_warehouse_orders_for_schema().get(pk=warehouse_order.pk)
         )
+        result.print_warning = print_warning
+        return result
 
     @staticmethod
     def _picked_batch_barcode(

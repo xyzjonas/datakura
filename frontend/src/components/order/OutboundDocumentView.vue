@@ -142,6 +142,7 @@
       <OutboundReturnBar
         :value="returnValue"
         :currency="order.document_currency"
+        v-model:print="printReturnReceipt"
         :loading="applyingReturn"
         @apply="applyReturn"
       />
@@ -367,6 +368,7 @@ const returnValue = computed(() =>
   }, 0),
 )
 const applyingReturn = ref(false)
+const printReturnReceipt = ref<boolean | null>(null)
 const applyReturn = async () => {
   if (!orderDocument.value || !returnSelection.count.value) {
     return
@@ -376,7 +378,7 @@ const applyReturn = async () => {
     const data = onResponse(
       await warehouseApiRoutesOutboundOrdersReturnGoodsOfOutboundOrder({
         path: { order_code: orderDocument.value.code },
-        body: { items: returnSelection.lines.value },
+        body: { items: returnSelection.lines.value, print: printReturnReceipt.value },
       }),
     )
     if (data) {
@@ -386,6 +388,7 @@ const applyReturn = async () => {
         type: 'positive',
         message: 'Vratka přijata - vytvořena příjemka a dobropis',
       })
+      if (data.data.print_warning) $q.notify({ type: 'warning', message: data.data.print_warning })
     }
   } finally {
     applyingReturn.value = false

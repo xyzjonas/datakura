@@ -19,6 +19,7 @@
     <span v-if="selection.count.value" class="ml-auto tabular-nums" data-test="return-value">
       Hodnota vratky: <strong>{{ formatDecimal(value) }}</strong> {{ currency }}
     </span>
+    <PrintReceiptOption v-model="print" :class="selection.count.value ? '' : 'ml-auto'" />
     <div :class="['flex gap-2', selection.count.value ? '' : 'ml-auto']">
       <q-btn
         flat
@@ -41,8 +42,11 @@
 </template>
 
 <script setup lang="ts">
+import PrintReceiptOption from '@/components/warehouse/PrintReceiptOption.vue'
 import { useReturnSelection } from '@/composables/use-return-selection'
 import { formatDecimal } from '@/utils/format-number'
+
+const print = defineModel<boolean | null>('print', { default: null })
 
 const emit = defineEmits<{ (e: 'apply'): void }>()
 

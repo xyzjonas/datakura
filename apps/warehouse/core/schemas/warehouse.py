@@ -152,6 +152,8 @@ class InboundWarehouseOrderSchema(InboundWarehouseOrderBaseSchema):
     currency: str
     order: BaseOrder
     credit_note: CreditNoteSchema | None = None
+    # set on creation when the příjemka could not be auto-printed
+    print_warning: str | None = None
 
 
 class OutboundWarehouseOrderSchema(OutboundWarehouseOrderBaseSchema):
@@ -200,6 +202,8 @@ class OutboundWarehouseOrderSetStateSchema(Schema):
 
 class WarehouseOrderCreateSchema(Schema):
     purchase_order_code: str
+    # print the příjemka right away: None = follow the global setting
+    print: bool | None = None
 
 
 class WarehouseItemGetOrCreateSchema(Schema):

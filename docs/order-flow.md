@@ -31,6 +31,7 @@ Concise map of how a regular order moves through the system. Code in `apps/wareh
 
 Notes:
 - If everything was offloaded to a child P, the parent completes right after confirm (`complete_inbound_order_if_empty`).
+- Creating a P (also ZP, PV; not child P) auto-prints it on the user's default document printer after commit if `GlobalSettings.auto_print_goods_receipt` is on or the request says `print: true`. Never blocks: failures return `print_warning` (`AutoPrintService.print_goods_receipt_on_commit`).
 - Manufacturing receipts (ZP) and customer return receipts (PV) have no OV, so no OV transition happens.
 
 ### State enums

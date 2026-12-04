@@ -157,3 +157,40 @@ def test_update_global_settings_without_coefficient_keeps_it(db) -> None:
 
     assert response.status_code == 200
     assert response.json()["data"]["selling_price_coefficient"] == 1.25
+
+
+def test_get_global_settings_auto_print_goods_receipt_defaults_to_off(db) -> None:
+    client = TestClient(routes)
+
+    response = client.get("")
+
+    assert response.json()["data"]["auto_print_goods_receipt"] is False
+
+
+@pytest.mark.parametrize("value", [True, False])
+def test_update_global_settings_auto_print_goods_receipt(db, value) -> None:
+    GlobalSettingsFactory(auto_print_goods_receipt=not value)
+    client = TestClient(routes)
+
+    response = client.put("", json={"auto_print_goods_receipt": value})
+
+    assert response.status_code == 200
+    assert response.json()["data"]["auto_print_goods_receipt"] is value
+    assert GlobalSettings.load().auto_print_goods_receipt is value
+
+
+def test_update_global_settings_without_auto_print_keeps_it(db) -> None:
+    GlobalSettingsFactory(auto_print_goods_receipt=True)
+    client = TestClient(routes)
+
+    response = client.put("", json={"minimum_item_value": 3})
+
+    assert response.json()["data"]["auto_print_goods_receipt"] is True
+
+
+def test_update_global_settings_rejects_invalid_auto_print(db) -> None:
+    client = TestClient(routes)
+
+    response = client.put("", json={"auto_print_goods_receipt": "maybe"})
+
+    assert response.status_code == 422

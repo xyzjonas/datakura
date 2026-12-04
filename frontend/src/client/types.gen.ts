@@ -1435,6 +1435,10 @@ export type InboundWarehouseOrderSchema = {
   currency: string
   order: BaseOrder
   credit_note?: CreditNoteSchema | null
+  /**
+   * Print Warning
+   */
+  print_warning?: string | null
 }
 
 /**
@@ -1510,6 +1514,10 @@ export type WarehouseOrderCreateSchema = {
    * Purchase Order Code
    */
   purchase_order_code: string
+  /**
+   * Print
+   */
+  print?: boolean | null
 }
 
 /**
@@ -4398,6 +4406,10 @@ export type OutboundOrderReturnSchema = {
    * Items
    */
   items: Array<OutboundOrderReturnItemSchema>
+  /**
+   * Print
+   */
+  print?: boolean | null
 }
 
 /**
@@ -6246,6 +6258,10 @@ export type ManufacturingOrderSchema = {
    * Inbound Warehouse Orders
    */
   inbound_warehouse_orders?: Array<InboundWarehouseOrderBaseSchema>
+  /**
+   * Print Warning
+   */
+  print_warning?: string | null
 }
 
 /**
@@ -6328,6 +6344,10 @@ export type ManufacturingOrderTransitionSchema = {
    * Action
    */
   action?: 'next' | 'cancel'
+  /**
+   * Print
+   */
+  print?: boolean | null
 }
 
 /**
@@ -7176,6 +7196,10 @@ export type GlobalSettingsSchema = {
    * Logo Url
    */
   logo_url?: string | null
+  /**
+   * Auto Print Goods Receipt
+   */
+  auto_print_goods_receipt?: boolean
 }
 
 /**
@@ -7217,6 +7241,10 @@ export type GlobalSettingsUpdateSchema = {
    * Exchange Rates
    */
   exchange_rates?: Array<ExchangeRateUpdateSchema> | null
+  /**
+   * Auto Print Goods Receipt
+   */
+  auto_print_goods_receipt?: boolean | null
 }
 
 /**

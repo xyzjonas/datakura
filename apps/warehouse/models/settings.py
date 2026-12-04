@@ -53,6 +53,10 @@ class GlobalSettings(BaseModel):
         max_length=3, default=DEFAULT_BASE_CURRENCY, choices=CURRENCY_CHOICES
     )
 
+    # Print the příjemka on the creating user's default document printer as soon as it
+    # is created (the user can override it per creation).
+    auto_print_goods_receipt = models.BooleanField(default=False)
+
     # The company logo, printed on the documents. Single source of truth: uploading a
     # new one replaces (and deletes) the previous file.
     logo = models.ImageField(upload_to="logo/", null=True, blank=True)
