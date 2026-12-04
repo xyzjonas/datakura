@@ -115,6 +115,7 @@ const mountTab = async () => {
         QInput: true,
         PrinterSelect: true,
         QSpace: true,
+        QSeparator: true,
         QBadge: true,
         QTooltip: true,
         QItem: true,
