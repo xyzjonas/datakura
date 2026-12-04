@@ -1,17 +1,21 @@
 <template>
   <ForegroundPanel class="flex flex-col gap-3">
-    <div class="flex items-center justify-between">
-      <h3 class="text-xs uppercase text-gray-5">Údaje dobropisu</h3>
-      <q-btn
-        v-if="!editing"
-        flat
-        dense
-        color="primary"
-        icon="edit"
-        data-test="edit-header"
-        @click="startEditing"
-      />
-    </div>
+    <template #header>
+      <div class="flex w-full flex-nowrap items-center">
+        <span class="text-xs text-muted">ÚDAJE DOBROPISU</span>
+        <q-btn
+          v-if="!editing"
+          class="ml-auto"
+          flat
+          dense
+          size="sm"
+          color="primary"
+          icon="edit"
+          data-test="edit-header"
+          @click="startEditing"
+        />
+      </div>
+    </template>
 
     <template v-if="editing">
       <q-input v-model="form.reason" label="Důvod" outlined dense data-test="reason" />
