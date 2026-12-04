@@ -191,6 +191,8 @@ class OutboundOrderReturnSchema(Schema):
     """Goods taken back from the customer: any amount of any (sold) row."""
 
     items: Annotated[list[OutboundOrderReturnItemSchema], Field(min_length=1)]
+    # print the příjemka right away: None = follow the global setting
+    print: bool | None = None
 
 
 class OutboundCalculationTransitionSchema(Schema):

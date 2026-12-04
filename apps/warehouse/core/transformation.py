@@ -509,6 +509,7 @@ def global_settings_orm_to_schema(settings: GlobalSettings) -> GlobalSettingsSch
             for rate in CurrencyRate.objects.all()
         ],
         logo_url=settings.logo.url if settings.logo else None,
+        auto_print_goods_receipt=settings.auto_print_goods_receipt,
     )
 
 

@@ -21,6 +21,7 @@ from apps.warehouse.core.schemas.manufacturing import (
     ManufacturingOrderSchema,
 )
 from apps.warehouse.core.services import audit_service
+from apps.warehouse.core.services.printing.auto_print import auto_print_service
 from apps.warehouse.core.services.outbound_common import (
     get_desired_batch_or_none,
     get_desired_package_or_none,
@@ -247,6 +248,7 @@ class ManufacturingOrdersService:
         code: str,
         context: RequestContext,
         action: str = "next",
+        print_receipt: bool | None = None,
     ) -> ManufacturingOrderSchema:
         order = ManufacturingOrder.objects.get(code=code)
         old_state = ManufacturingOrderState(order.state)
@@ -278,6 +280,7 @@ class ManufacturingOrdersService:
         else:
             raise WarehouseItemBadRequestError(f"Unsupported action '{action}'.")
 
+        print_warning: str | None = None
         with transaction.atomic():
             order.state = new_state
 
@@ -307,10 +310,15 @@ class ManufacturingOrdersService:
 
             # On in_progress: create inbound warehouse order for OUT products return
             if new_state == ManufacturingOrderState.IN_PROGRESS:
-                cls._create_inbound_warehouse_order(order, context)
+                receipt = cls._create_inbound_warehouse_order(order, context)
+                print_warning = auto_print_service.print_goods_receipt_on_commit(
+                    receipt.code, context, print_receipt
+                )
 
         order.refresh_from_db()
-        return manufacturing_order_orm_to_schema(order)
+        result = manufacturing_order_orm_to_schema(order)
+        result.print_warning = print_warning
+        return result
 
     @classmethod
     def _create_outbound_warehouse_order(

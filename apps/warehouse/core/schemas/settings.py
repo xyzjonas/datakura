@@ -36,6 +36,8 @@ class GlobalSettingsSchema(BaseSchema):
     exchange_rates: list[ExchangeRateSchema]
     # URL of the uploaded company logo, None = no logo
     logo_url: str | None = None
+    # příjemka is printed automatically when created
+    auto_print_goods_receipt: bool = False
 
 
 class GlobalSettingsUpdateSchema(Schema):
@@ -47,6 +49,7 @@ class GlobalSettingsUpdateSchema(Schema):
     base_currency: str | None = None  # changing it drops the exchange rates
     # upserts the given rates (other ones are kept)
     exchange_rates: list[ExchangeRateUpdateSchema] | None = None
+    auto_print_goods_receipt: bool | None = None
 
 
 class GetGlobalSettingsResponse(BaseResponse):

@@ -53,6 +53,8 @@ class ManufacturingOrderCreateOrUpdateSchema(Schema):
 
 class ManufacturingOrderTransitionSchema(Schema):
     action: Literal["next", "cancel"] = "next"
+    # print the příjemka created on the start of production: None = global setting
+    print: bool | None = None
 
 
 class ManufacturingOrderWarehouseOrderBaseSchema(BaseSchema):
@@ -74,6 +76,8 @@ class ManufacturingOrderSchema(BaseOrder):
     inbound_warehouse_orders: list[InboundWarehouseOrderBaseSchema] = Field(
         default_factory=list
     )
+    # set on a transition when the příjemka could not be auto-printed
+    print_warning: str | None = None
 
 
 class GetManufacturingOrderResponse(BaseResponse):

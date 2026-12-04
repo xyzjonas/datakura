@@ -80,6 +80,7 @@ def transition_manufacturing_order(
         order_code,
         context=RequestContext.from_django_request(request),
         action=body.action,
+        print_receipt=body.print,
     )
     return GetManufacturingOrderResponse(data=order)
 

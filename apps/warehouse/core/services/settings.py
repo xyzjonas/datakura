@@ -70,6 +70,8 @@ class SettingsService:
             )
         if params.code_sequence is not None:
             settings.code_sequence = params.code_sequence
+        if params.auto_print_goods_receipt is not None:
+            settings.auto_print_goods_receipt = params.auto_print_goods_receipt
         if (
             params.base_currency is not None
             and params.base_currency != settings.base_currency

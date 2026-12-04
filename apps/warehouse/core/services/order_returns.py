@@ -47,6 +47,7 @@ from apps.warehouse.core.schemas.orders import (
 )
 from apps.warehouse.core.services.audit import audit_service
 from apps.warehouse.core.services.credit_notes import credit_notes_service
+from apps.warehouse.core.services.printing.auto_print import auto_print_service
 from apps.warehouse.core.schemas.base_orders import CreditNoteDirection
 from apps.warehouse.core.services.outbound_common import (
     outbound_order_schema_with_pricing,
@@ -164,6 +165,9 @@ class OrderReturnsService:
                 reason="Vratka zboží",
                 warehouse_order=receipt,
             )
+            print_warning = auto_print_service.print_goods_receipt_on_commit(
+                receipt.code, context, params.print
+            )
 
             last = (
                 order.items.order_by("-index").values_list("index", flat=True).first()
@@ -223,7 +227,9 @@ class OrderReturnsService:
                 },
             )
 
-        return outbound_order_schema_with_pricing(order)
+        result = outbound_order_schema_with_pricing(order)
+        result.print_warning = print_warning
+        return result
 
     # ── receiving the very items we shipped ────────────────────────────────
 
