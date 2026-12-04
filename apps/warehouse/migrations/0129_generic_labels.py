@@ -15,7 +15,7 @@ def name_existing(apps, schema_editor):
 
 class Migration(migrations.Migration):
     dependencies = [
-        ("warehouse", "0127_credit_notes_overhaul"),
+        ("warehouse", "0128_auto_print_goods_receipt"),
     ]
 
     operations = [
@@ -32,9 +32,8 @@ class Migration(migrations.Migration):
                 blank=True,
                 choices=[
                     ("goods_receipt", "Příjemka - interní štítek"),
-                    ("production_receipt", "Příjemka z výrobního požadavku - interní štítek"),
                     (
-                        "goods_receipt_production",
+                        "production_receipt",
                         "Příjemka z výrobního požadavku - interní štítek",
                     ),
                     ("issue_note", "Výdejka - expediční štítek"),

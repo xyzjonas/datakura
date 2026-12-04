@@ -694,7 +694,7 @@ def _label_with_top(text: str, gate: str | None) -> None:
 @pytest.mark.parametrize(
     "gate, expected, other",
     [
-        ("goods_receipt_production", "Z vyroby", "Z nakupu"),
+        ("production_receipt", "Z vyroby", "Z nakupu"),
         ("goods_receipt", "Z nakupu", "Z vyroby"),
     ],
 )
@@ -710,7 +710,7 @@ def test_production_receipts_print_the_label_of_their_own_gate(
 
     _, delay = _gate_print(client, **production_receipt)
 
-    assert (expected in _queued_zpl(delay)) == (gate == "goods_receipt_production")
+    assert (expected in _queued_zpl(delay)) == (gate == "production_receipt")
     assert other not in _queued_zpl(delay)
 
 
@@ -720,7 +720,7 @@ def test_production_receipt_uses_the_printer_of_the_production_gate(
     create_label(gate="goods_receipt", printer=create_printer(code="PURCHASE"))
     create_label(
         name="Production",
-        gate="goods_receipt_production",
+        gate="production_receipt",
         printer=create_printer(code="PRODUCTION"),
     )
 
@@ -732,7 +732,7 @@ def test_production_receipt_uses_the_printer_of_the_production_gate(
 def test_purchase_receipt_ignores_the_production_gate(
     db, client, user, receipt
 ) -> None:
-    _label_with_top("Z vyroby", "goods_receipt_production")
+    _label_with_top("Z vyroby", "production_receipt")
     UserAppSettings.objects.create(
         user=user, default_barcode_printer=create_printer(code="USER-DEFAULT")
     )

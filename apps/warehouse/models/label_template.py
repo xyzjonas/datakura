@@ -14,7 +14,10 @@ class LabelGate(models.TextChoices):
     """Steps of the order flow where a label is printed (see `LabelTemplateService`)"""
 
     GOODS_RECEIPT = "goods_receipt", "Příjemka - interní štítek"
-    PRODUCTION_RECEIPT = "production_receipt", "Příjemka z výrobního požadavku - interní štítek"
+    PRODUCTION_RECEIPT = (
+        "production_receipt",
+        "Příjemka z výrobního požadavku - interní štítek",
+    )
     ISSUE_NOTE = "issue_note", "Výdejka - expediční štítek"
 
     @property

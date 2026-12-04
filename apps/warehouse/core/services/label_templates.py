@@ -492,7 +492,7 @@ class LabelTemplateService:
                 code=record_code, manufacturing_order__isnull=False
             ).exists()
         ):
-            return LabelGate.GOODS_RECEIPT_PRODUCTION
+            return LabelGate.PRODUCTION_RECEIPT
         return gate
 
     @classmethod

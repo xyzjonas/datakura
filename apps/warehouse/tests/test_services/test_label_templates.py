@@ -168,7 +168,7 @@ def test_static_text_needs_no_catalog_entry() -> None:
 def test_nothing_saved_means_the_default(db, target) -> None:
     assert service.get_layout(target) == (default_layout(target), True)
     assert service.list_templates() == []
-    assert [g.label_id for g in service.list_gates()] == [None, None]
+    assert [g.label_id for g in service.list_gates()] == [None, None, None]
 
 
 def test_create_update_and_delete(db) -> None:
@@ -194,7 +194,11 @@ def test_create_update_and_delete(db) -> None:
     assert (updated.name, updated.printer_code) == ("Expediční", printer.code)
     assert service.get_layout(LabelTarget.ISSUE_NOTE) == (layout, False)
     gates = {g.gate: g.label_name for g in service.list_gates()}
-    assert gates == {LabelGate.GOODS_RECEIPT: None, LabelGate.ISSUE_NOTE: "Expediční"}
+    assert gates == {
+        LabelGate.GOODS_RECEIPT: None,
+        LabelGate.PRODUCTION_RECEIPT: None,
+        LabelGate.ISSUE_NOTE: "Expediční",
+    }
 
     service.delete_template(created.id)
 

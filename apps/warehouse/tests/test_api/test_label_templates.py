@@ -148,7 +148,7 @@ def test_create_returns_default_layout_and_catalog(admin_client, target) -> None
         ({"target": "offer"}, 422),
         ({"gate": "nowhere"}, 422),
         ({"target": "issue_note", "gate": "goods_receipt"}, 422),  # not its document
-        ({"target": "issue_note", "gate": "goods_receipt_production"}, 422),
+        ({"target": "issue_note", "gate": "production_receipt"}, 422),
         ({"printer_code": "NOPE"}, 404),
     ],
 )
