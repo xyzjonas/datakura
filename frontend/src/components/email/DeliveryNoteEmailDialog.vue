@@ -29,8 +29,10 @@ const check = async (): Promise<boolean> => {
     }),
     { hideNotification: true },
   )
-  available.value = !!response?.data?.applies && !!response.data.smtp_configured
-  return available.value
+  // not read back from the model: a controlled parent only updates it on the next tick
+  const offered = !!response?.data?.applies && !!response.data.smtp_configured
+  available.value = offered
+  return offered
 }
 
 // already completed on arrival: only offer the button, no popup
