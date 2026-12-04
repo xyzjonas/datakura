@@ -2,7 +2,7 @@ import type { OutboundOrderItemSchema } from '@/client'
 import { provideReturnSelection, type ReturnSelection } from '@/composables/use-return-selection'
 import { installQuasarPlugin } from '@quasar/quasar-app-extension-testing-unit-vitest'
 import { mount } from '@vue/test-utils'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { defineComponent, h, type PropType } from 'vue'
 import CloseIconButton from '../../common/buttons/CloseIconButton.vue'
 import EditIconButton from '../../common/buttons/EditIconButton.vue'
@@ -13,6 +13,15 @@ import OutboundReturnToggleButton from '../OutboundReturnToggleButton.vue'
 import ReturnItemDialog from '../ReturnItemDialog.vue'
 
 installQuasarPlugin()
+
+// PrintReceiptOption (inside ReturnItemDialog) loads global settings on mount
+vi.mock('@/client', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/client')>()),
+  warehouseApiRoutesSettingsGetGlobalSettings: vi.fn().mockResolvedValue({
+    data: { auto_print_goods_receipt: false },
+    response: { ok: true, statusText: 'OK' },
+  }),
+}))
 
 const makeItem = (overrides: Partial<OutboundOrderItemSchema> = {}) =>
   ({
