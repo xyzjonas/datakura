@@ -219,7 +219,7 @@
       :title="isCalculation ? 'Historie změn nabídky' : 'Historie změn objednávky'"
     />
 
-    <WorkflowActionBar v-if="workflowLabel" :label="workflowLabel">
+    <WorkflowActionBar v-if="workflowLabel" :label="workflowLabel" class="mt-auto">
       <OutboundCalculationCta v-if="calculation" :calculation="calculation" />
       <OutboundOrderCta v-else-if="orderDocument" v-model:order="orderDocument" />
     </WorkflowActionBar>

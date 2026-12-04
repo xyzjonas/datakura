@@ -1,5 +1,5 @@
 <template>
-  <div v-if="invoice" class="flex w-full flex-col gap-3" :class="{ 'pb-20': !invoice.paid_date }">
+  <div v-if="invoice" class="flex w-full flex-col gap-3">
     <div class="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
       <q-breadcrumbs>
         <q-breadcrumbs-el label="Home" :to="{ name: 'home' }" />
@@ -193,24 +193,24 @@
         </q-markup-table>
       </ForegroundPanel>
     </div>
+
+    <WorkflowActionBar v-if="!invoice.paid_date" label="Čeká na úhradu" class="mt-auto">
+      <q-btn
+        unelevated
+        color="positive"
+        icon="sym_o_paid"
+        label="Označit jako uhrazeno"
+        :loading="markPaidLoading"
+        data-test="cta-mark-paid"
+        @click="markAsPaid"
+      />
+    </WorkflowActionBar>
   </div>
 
   <ForegroundPanel v-else class="grid w-full content-center justify-center text-center">
     <span class="text-5xl text-gray-5">404</span>
     <span class="text-lg text-gray-5">FAKTURA NENALEZENA</span>
   </ForegroundPanel>
-
-  <WorkflowActionBar v-if="invoice && !invoice.paid_date" label="Čeká na úhradu">
-    <q-btn
-      unelevated
-      color="positive"
-      icon="sym_o_paid"
-      label="Označit jako uhrazeno"
-      :loading="markPaidLoading"
-      data-test="cta-mark-paid"
-      @click="markAsPaid"
-    />
-  </WorkflowActionBar>
 
   <AuditLogDialog
     v-if="invoice"
