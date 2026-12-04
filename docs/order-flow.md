@@ -75,7 +75,7 @@ Notes:
 ## Returns (customer sends goods back)
 
 - `OrderReturnsService.create_return` works on OP in `SENT`/`COMPLETED`/`INVOICED`/`WAITING_FOR_PAYMENT`/`COMPLETED_PAID`. Amounts are capped per row (`returnable_amount`).
-- Creates PV (`RETURN_INBOUND`, `DRAFT`) and a customer credit note (DV, `CreditNoteState.WAITING`).
+- Creates PV (`RETURN_INBOUND`, `DRAFT`). A customer credit note (DV, `CreditNoteState.WAITING`) is created **only if the OP has an invoice** (`invoice_id` set, any state). Return before invoicing = rows + PV only; the returned rows net the OP total, so a later invoice is already correct.
 - Worker scans returned items (`match_returned_item`, `claim_returned_item`, `receive_returned_item`).
 - Credit notes are tax documents detached from the warehouse: PV `confirm_draft` does not confirm them, nor does confirming/rejecting a note change any warehouse document.
 - `CreditNoteState`: `WAITING` (`waiting_for_confirmation`) → `CONFIRMED` (sets `confirmed_date`) / `REJECTED`. Both note models are N:1 to their order; codes `DV` (issued) / `DP` (received). Notes are editable in every state (audited).

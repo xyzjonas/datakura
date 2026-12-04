@@ -412,7 +412,9 @@ const applyReturn = async () => {
       returnSelection.reset()
       $q.notify({
         type: 'positive',
-        message: 'Vratka přijata - vytvořena příjemka a dobropis',
+        message: orderDocument.value?.invoice
+          ? 'Vratka přijata - vytvořena příjemka a dobropis'
+          : 'Vratka přijata - vytvořena příjemka',
       })
       if (data.data.print_warning) $q.notify({ type: 'warning', message: data.data.print_warning })
     }
