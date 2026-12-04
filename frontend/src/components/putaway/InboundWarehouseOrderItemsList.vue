@@ -9,6 +9,7 @@
         :readonly="readonly"
         :allow-move="allowMove"
         :warehouse-order-code="warehouseOrderCode"
+        :warehouse-items="warehouseItems"
         @dissolve-item="() => $emit('dissolveItem', item.id)"
         @packaged="
           (newItems, batch, trackingType) =>
@@ -61,6 +62,7 @@ withDefaults(
     readonly?: boolean
     allowMove?: boolean
     warehouseOrderCode?: string
+    warehouseItems?: WarehouseItemSchema[]
     emptyLabel?: string
   }>(),
   { emptyLabel: 'Žádné položky' },

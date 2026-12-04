@@ -41,6 +41,7 @@ const mountIt = (o: OutboundWarehouseOrderSchema = order) =>
         OutboundWarehouseOrderStateBadge: true,
         OrderProgress: true,
         AuditLogDialog: true,
+        MobileLabelPrintMode: { template: '<div data-test="print-mode" />' },
         'router-link': { template: '<a><slot /></a>' },
       },
     },
@@ -78,5 +79,19 @@ describe('MobileOutboundOrderDetail', () => {
   it('keeps the generic label for an order without items', () => {
     const w = mountIt({ ...order, order_items: [] } as unknown as OutboundWarehouseOrderSchema)
     expect(w.get('[data-test="empty-label"]').text()).toBe('Žádné položky')
+  })
+
+  it('opens print mode only when a picked item has a barcode', async () => {
+    const without = mountIt()
+    expect(without.find('[data-test="open-print-mode"]').exists()).toBe(false)
+
+    const printable = {
+      ...order,
+      order_items: [{ ...item(2, false), warehouse_item: { primary_barcode: 'BC-1' } }],
+    } as unknown as OutboundWarehouseOrderSchema
+    const w = mountIt(printable)
+    await w.get('[data-test="open-print-mode"]').trigger('click')
+    expect(w.find('[data-test="print-mode"]').exists()).toBe(true)
+    expect(w.find('[data-test="open-print-mode"]').exists()).toBe(false)
   })
 })

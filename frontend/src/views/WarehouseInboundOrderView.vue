@@ -144,6 +144,7 @@
     <InboundWarehouseOrderItemsList
       v-if="showPending"
       :items="todoItems"
+      :warehouse-items="order.items"
       :empty-label="emptyItemsLabel('inbound', 'pending', hasItems)"
       :readonly="order.state !== 'draft'"
       :allow-move="order.state === 'pending' || order.state === 'started'"
@@ -159,6 +160,7 @@
     <InboundWarehouseOrderItemsList
       v-if="showDone && hasItems"
       :items="doneItems"
+      :warehouse-items="order.items"
       :empty-label="emptyItemsLabel('inbound', 'done', hasItems)"
       readonly
       :allow-move="false"

@@ -59,6 +59,12 @@
     </div>
 
     <div class="flex gap-2 items-center self-end lg:self-auto">
+      <PrintBarcodeButton
+        v-if="!item.pending && item.warehouse_item?.primary_barcode"
+        :barcode="item.warehouse_item.primary_barcode"
+        :text="item.product.name"
+        data-test="print-label"
+      />
       <q-btn
         v-if="item.pending"
         flat
@@ -101,6 +107,7 @@ import {
 } from '@/client'
 import { useApi } from '@/composables/use-api'
 import { computed, ref } from 'vue'
+import PrintBarcodeButton from '../PrintBarcodeButton.vue'
 import PackageTypeBadge from '../PackageTypeBadge.vue'
 import BatchCertificationBadges from '../warehouse/BatchCertificationBadges.vue'
 import CountryBadge from '../CountryBadge.vue'

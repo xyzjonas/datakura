@@ -68,6 +68,14 @@
       </div>
     </div>
 
+    <PrintBarcodeButton
+      v-if="barcode"
+      :barcode="barcode"
+      :text="item.product.name"
+      class="self-end lg:self-auto"
+      data-test="print-label"
+    />
+
     <div
       :class="[
         'grid gap-3 grid-cols-4 grid self-end sm:self-auto mt-5 lg:mt-0',
@@ -201,6 +209,7 @@ import InboundWarehouseOrderTrackDialog, {
 import LocationSelectionDialog from './LocationSelectionDialog.vue'
 import OffloadItemToChildOrderDialog from './OffloadItemToChildOrderDialog.vue'
 import WarehouseItemLink from '../links/WarehouseItemLink.vue'
+import PrintBarcodeButton from '../PrintBarcodeButton.vue'
 import IndexRectangle from '../IndexRectangle.vue'
 import ProductCustomsWeightDialog from '../product/ProductCustomsWeightDialog.vue'
 
@@ -210,7 +219,15 @@ const props = defineProps<{
   allowMove?: boolean
   readonly?: boolean
   warehouseOrderCode?: string
+  /** materialised warehouse items of the order, source of the printable barcode */
+  warehouseItems?: WarehouseItemSchema[]
 }>()
+
+const barcode = computed(
+  () =>
+    props.warehouseItems?.find((i) => i.id === props.item.warehouse_item_id)?.primary_barcode ??
+    null,
+)
 
 const emit = defineEmits<{
   (e: 'dissolveItem'): void

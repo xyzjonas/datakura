@@ -53,6 +53,23 @@
       />
     </div>
 
+    <MobileLabelPrintMode
+      v-if="printMode"
+      v-model:show="printMode"
+      :items="order.order_items"
+    />
+    <q-btn
+      v-else-if="hasPrintableItems"
+      outline
+      color="primary"
+      icon="sym_o_print"
+      label="Tisk štítků"
+      no-caps
+      class="touch-btn"
+      data-test="open-print-mode"
+      @click="printMode = true"
+    />
+
     <div class="grid grid-cols-2 gap-2">
       <q-btn
         :outline="!showPending"
@@ -105,6 +122,7 @@ import { computed, ref } from 'vue'
 import OrderProgress from '../OrderProgress.vue'
 import OutboundWarehouseOrderStateBadge from '../putaway/OutboundWarehouseOrderStateBadge.vue'
 import AuditLogDialog from '../warehouse/AuditLogDialog.vue'
+import MobileLabelPrintMode from './MobileLabelPrintMode.vue'
 import MobileOutboundItemCard from './MobileOutboundItemCard.vue'
 
 const order = defineModel<OutboundWarehouseOrderSchema>('order', { required: true })
@@ -112,12 +130,16 @@ const order = defineModel<OutboundWarehouseOrderSchema>('order', { required: tru
 const showPending = ref(true)
 const showDone = ref(true)
 const auditDialog = ref(false)
+const printMode = ref(false)
 
 const todoItems = computed(() => order.value.order_items.filter((i) => i.pending))
 const doneItems = computed(() =>
   order.value.order_items
     .filter((i) => !i.pending)
     .sort((a, b) => new Date(a.changed).getTime() - new Date(b.changed).getTime()),
+)
+const hasPrintableItems = computed(() =>
+  order.value.order_items.some((i) => !i.pending && i.warehouse_item?.primary_barcode),
 )
 const emptyLabel = computed(() =>
   emptyItemsLabel(
