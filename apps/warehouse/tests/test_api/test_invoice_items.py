@@ -162,21 +162,48 @@ def test_many_half_cent_rows_sum_exactly_to_the_rows(db) -> None:
     assert D(str(data["total_price"])) == D("100.10")
 
 
-def test_returned_rows_are_subtracted_from_the_total(db) -> None:
-    data = _create_invoice_for(
-        [
-            {"amount": 5, "unit_price": D("10"), "total_price": D("50")},
-            {
-                "amount": 1,
-                "unit_price": D("10.005"),
-                "total_price": D("10.005"),
-                "is_returned": True,
-            },
-        ]
+def test_returned_rows_are_not_copied_original_rows_are_reduced(db) -> None:
+    client = TestClient(routes)
+    CustomerFactory(is_self=True)
+    order = OutboundOrderFactory.it(
+        customer=CustomerFactory(),
+        currency="CZK",
+        invoice=None,
+        state=OutboundOrderState.SUBMITTED,
+    )
+    WarehouseOrderOutFactory.it(
+        order=order, state=OutboundWarehouseOrderState.COMPLETED
+    )
+    sold = OutboundOrderItemFactory(
+        order=order, index=0, amount=5, unit_price=D("10"), total_price=D("50")
+    )
+    OutboundOrderItemFactory(
+        order=order,
+        index=1,
+        amount=1,
+        unit_price=D("10"),
+        total_price=D("10"),
+        is_returned=True,
+        returned_from=sold,
     )
 
-    assert [r["is_returned"] for r in data["items"]] == [False, True]
-    assert D(str(data["total_price"])) == D("39.99") == _row_sum(data)
+    response = client.post(
+        "/outbound",
+        json={
+            "order_codes": [order.code],
+            "issued_date": timezone.localdate().isoformat(),
+            "payment_method_name": "Bank transfer",
+            "taxable_supply_date": timezone.localdate().isoformat(),
+        },
+    )
+
+    data = response.json()["data"]
+    assert [r["is_returned"] for r in data["items"]] == [False]
+    assert (D(str(data["items"][0]["amount"])), D(str(data["items"][0]["total_price"]))) == (
+        D("4"),
+        D("40"),
+    )
+    assert D(str(data["total_price"])) == D("40.00") == _row_sum(data)
 
 
 def test_invoice_is_detached_from_later_order_changes(db) -> None:

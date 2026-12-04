@@ -87,6 +87,42 @@ class OrderReturnsService:
         """Amount of a sold row that was already taken back."""
         return item.returned_items.aggregate(total=Sum("amount"))["total"] or Decimal(0)
 
+    @staticmethod
+    def kept_values(
+        order: OutboundOrder,
+    ) -> dict[int, tuple[Decimal, Decimal, Decimal]]:
+        """
+        What the customer keeps of each sold row (by row pk) that has anything taken
+        back: (amount, total price, document total price). Rows without a return are
+        missing - they are kept as they are. Stored rows are never changed.
+        """
+        returned: dict[int, list[Decimal]] = {}
+        for row in order.items.filter(is_returned=True, returned_from__isnull=False):
+            acc = returned.setdefault(
+                cast(int, row.returned_from_id), [Decimal(0)] * 3
+            )
+            acc[0] += row.amount
+            acc[1] += row.total_price
+            acc[2] += (
+                row.total_price
+                if row.document_total_price is None
+                else row.document_total_price
+            )
+        kept = {}
+        for item in order.items.filter(pk__in=returned):
+            amount, total, document_total = returned[item.pk]
+            kept[item.pk] = (
+                item.amount - amount,
+                item.total_price - total,
+                (
+                    item.total_price
+                    if item.document_total_price is None
+                    else item.document_total_price
+                )
+                - document_total,
+            )
+        return kept
+
     @classmethod
     def returnable_amount(cls, item: OutboundOrderItem) -> Decimal:
         return item.amount - cls.returned_amount(item)

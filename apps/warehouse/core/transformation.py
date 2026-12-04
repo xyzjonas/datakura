@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections import defaultdict
 from decimal import Decimal, ROUND_HALF_UP
 from pathlib import Path
 from typing import cast
@@ -835,12 +836,30 @@ def outbound_order_item_orm_to_schema(
     customer_codes: dict[int, str] | None = None,
     returned_from_index: int | None = None,
     returned_amount: Decimal = Decimal(0),
+    returned_total_price: Decimal = Decimal(0),
+    returned_document_total_price: Decimal = Decimal(0),
 ) -> OutboundOrderItemSchema:
     desired_batch_barcode = None
     if item.desired_batch:
         primary_barcode = item.desired_batch.get_primary_barcode()
         if primary_barcode:
             desired_batch_barcode = primary_barcode.code
+
+    document_total_price = (
+        item.total_price
+        if item.document_total_price is None
+        else item.document_total_price
+    )
+    is_returned = isinstance(item, OutboundOrderItem) and item.is_returned
+    # what stays with the customer: goods taken back are not part of it (a returned row
+    # itself is shown as a confirmation only)
+    kept_amount = Decimal(0) if is_returned else item.amount - returned_amount
+    kept_total_price = (
+        Decimal(0) if is_returned else item.total_price - returned_total_price
+    )
+    kept_document_total_price = (
+        Decimal(0) if is_returned else document_total_price - returned_document_total_price
+    )
 
     return OutboundOrderItemSchema(
         product=product_orm_to_schema(item.stock_product),
@@ -852,11 +871,10 @@ def outbound_order_item_orm_to_schema(
             if item.document_unit_price is None
             else item.document_unit_price
         ),
-        document_total_price=float(
-            item.total_price
-            if item.document_total_price is None
-            else item.document_total_price
-        ),
+        document_total_price=float(document_total_price),
+        kept_amount=float(kept_amount),
+        kept_total_price=float(kept_total_price),
+        kept_document_total_price=float(kept_document_total_price),
         index=item.index,
         desired_package_type_name=item.desired_package_type.name
         if item.desired_package_type
@@ -867,7 +885,7 @@ def outbound_order_item_orm_to_schema(
         required_origin_country=item.required_origin_country,
         customer_product_code=(customer_codes or {}).get(item.stock_product_id),
         pricing_details=pricing_details,
-        is_returned=isinstance(item, OutboundOrderItem) and item.is_returned,
+        is_returned=is_returned,
         returned_from_index=returned_from_index,
         returned_amount=float(returned_amount),
         changed=item.changed,
@@ -1058,11 +1076,17 @@ def outbound_order_orm_to_schema(order: OutboundOrder) -> OutboundOrderSchema:
     order_items = list(order.items.all())
     customer_codes = customer_codes_of_items(order.customer, order_items)
     index_by_pk = {item.pk: item.index for item in order_items}
-    returned_amounts: dict[int, Decimal] = {}
+    returned_amounts: dict[int, Decimal] = defaultdict(Decimal)
+    returned_totals: dict[int, Decimal] = defaultdict(Decimal)
+    returned_document_totals: dict[int, Decimal] = defaultdict(Decimal)
     for item in order_items:
         if item.is_returned and item.returned_from_id is not None:
-            returned_amounts[item.returned_from_id] = (
-                returned_amounts.get(item.returned_from_id, Decimal(0)) + item.amount
+            returned_amounts[item.returned_from_id] += item.amount
+            returned_totals[item.returned_from_id] += item.total_price
+            returned_document_totals[item.returned_from_id] += (
+                item.total_price
+                if item.document_total_price is None
+                else item.document_total_price
             )
     return_warehouse_orders = [
         InboundWarehouseOrderBaseSchema(
@@ -1101,7 +1125,9 @@ def outbound_order_orm_to_schema(order: OutboundOrder) -> OutboundOrderSchema:
                 returned_from_index=index_by_pk.get(item.returned_from_id)
                 if item.returned_from_id is not None
                 else None,
-                returned_amount=returned_amounts.get(item.pk, Decimal(0)),
+                returned_amount=returned_amounts[item.pk],
+                returned_total_price=returned_totals[item.pk],
+                returned_document_total_price=returned_document_totals[item.pk],
             )
             for item in order_items
         ],
