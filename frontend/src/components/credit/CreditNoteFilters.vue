@@ -30,57 +30,13 @@
       class="min-w-[200px]"
       data-test="filter-state"
     />
-    <q-select
-      v-model="year"
-      :options="yearOptions"
-      label="Rok"
-      dense
-      outlined
-      clearable
-      clear-icon="sym_o_close_small"
-      class="w-28"
-      data-test="filter-year"
-    />
-    <q-btn-toggle
-      v-model="yearOf"
-      :options="[
-        { label: 'Potvrzení', value: 'confirmed' },
-        { label: 'Vytvoření', value: 'created' },
-      ]"
-      :disable="!year"
-      dense
-      unelevated
-      toggle-color="primary"
-      no-caps
-      data-test="filter-year-of"
-    />
-    <q-input
-      v-model="confirmedFrom"
-      type="date"
-      label="Potvrzeno od"
-      dense
-      outlined
-      clearable
-      clear-icon="sym_o_close_small"
-      class="w-40"
-      data-test="filter-confirmed-from"
-    />
-    <q-input
-      v-model="confirmedTo"
-      type="date"
-      label="Potvrzeno do"
-      dense
-      outlined
-      clearable
-      clear-icon="sym_o_close_small"
-      class="w-40"
-      data-test="filter-confirmed-to"
-    />
+    <DateRangeFilter v-model="confirmedRange" placeholder="Potvrzeno" data-test="filter-confirmed" />
   </div>
 </template>
 
 <script setup lang="ts">
 import type { CreditNoteDirection } from '@/client'
+import DateRangeFilter from '@/components/common/DateRangeFilter.vue'
 import CustomerSearchSelect from '@/components/selects/CustomerSearchSelect.vue'
 import SearchInput from '@/components/SearchInput.vue'
 import { useCreditNotesQuery } from '@/composables/query/use-credit-notes-query'
@@ -89,10 +45,8 @@ import { CREDIT_NOTE_STATE_OPTIONS } from './credit-note-states'
 
 defineProps<{ direction: CreditNoteDirection }>()
 
-const { search, state, year, yearOf, confirmedFrom, confirmedTo } = useCreditNotesQuery()
+const { search, state, confirmedRange } = useCreditNotesQuery()
 const { customerFilter } = useCustomerFilter()
 
 const stateOptions = CREDIT_NOTE_STATE_OPTIONS
-const thisYear = new Date().getFullYear()
-const yearOptions = Array.from({ length: 8 }, (_, i) => thisYear - i)
 </script>

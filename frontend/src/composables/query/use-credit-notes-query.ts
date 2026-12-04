@@ -2,7 +2,6 @@ import { computed, type WritableComputedRef } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 export type CreditNoteStateFilter = 'waiting_for_confirmation' | 'confirmed' | 'rejected'
-export type CreditNoteYearOf = 'confirmed' | 'created'
 
 const STATES: CreditNoteStateFilter[] = ['waiting_for_confirmation', 'confirmed', 'rejected']
 
@@ -44,14 +43,22 @@ export function useCreditNotesQuery() {
     (raw) => STATES.find((s) => s === raw),
     null,
   )
-  const year = param<number | null>('year', (raw) => +raw || undefined, null)
-  const yearOf = param<CreditNoteYearOf>(
-    'year_of',
-    (raw) => (raw === 'created' ? 'created' : 'confirmed'),
-    'confirmed',
-  )
   const confirmedFrom = param<string | null>('confirmed_from', (raw) => raw, null)
   const confirmedTo = param<string | null>('confirmed_to', (raw) => raw, null)
 
-  return { page, pageSize, search, state, year, yearOf, confirmedFrom, confirmedTo }
+  /** Both bounds of the 'confirmed' date range, written to the URL in one navigation. */
+  const confirmedRange = computed<{ from: string | null; to: string | null }>({
+    get: () => ({ from: confirmedFrom.value, to: confirmedTo.value }),
+    set: ({ from, to }) => {
+      const query = { ...route.query }
+      delete query.page
+      delete query.confirmed_from
+      delete query.confirmed_to
+      if (from) query.confirmed_from = from
+      if (to) query.confirmed_to = to
+      router.push({ query })
+    },
+  })
+
+  return { page, pageSize, search, state, confirmedFrom, confirmedTo, confirmedRange }
 }

@@ -80,7 +80,7 @@ const props = defineProps<{ direction: CreditNoteDirection }>()
 
 const { goToCreditNote, goToOrderIn, goToOrderOut } = useAppRouter()
 const { onResponse } = useApi()
-const { page, pageSize, search, state, year, yearOf, confirmedFrom, confirmedTo } =
+const { page, pageSize, search, state, confirmedFrom, confirmedTo } =
   useCreditNotesQuery()
 const { customerCode } = useQueryProducts()
 
@@ -118,8 +118,6 @@ const fetch = async () => {
         ordering: ordering.value,
         counterparty_code: customerCode.value || undefined,
         state: state.value ?? undefined,
-        year: year.value ?? undefined,
-        year_of: yearOf.value,
         confirmed_from: confirmedFrom.value ?? undefined,
         confirmed_to: confirmedTo.value ?? undefined,
       },
@@ -140,7 +138,7 @@ const fetch = async () => {
 }
 
 watch(
-  [page, pageSize, search, state, year, yearOf, confirmedFrom, confirmedTo, customerCode, ordering],
+  [page, pageSize, search, state, confirmedFrom, confirmedTo, customerCode, ordering],
   fetch,
   { immediate: true },
 )
