@@ -56,6 +56,9 @@ type-check:
 test:
     uv run pytest
 
+check-migrations:
+    uv run manage.py check_migrations
+
 seed:
     uv run manage.py seed
 
@@ -98,7 +101,7 @@ generate-assets:
 ci-js: eslint ts-check test-js
 
 [parallel]
-ci-python: lint format-check type-check test
+ci-python: lint format-check type-check check-migrations test
 
 # bump version (dev|patch|minor|major), update changelog
 release BUMP="patch":
