@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   isBelowMinimumProfit,
+  itemIsBelowMinimumProfit,
   itemsBelowMinimumProfit,
   marginToMarkup,
   markupToMargin,
@@ -72,5 +73,23 @@ describe('returned rows', () => {
 
     expect(itemsBelowMinimumProfit([returned], 20)).toEqual([])
     expect(itemsBelowMinimumProfit([{ ...returned, is_returned: false }], 20)).toHaveLength(1)
+  })
+})
+
+describe('itemIsBelowMinimumProfit with kept values', () => {
+  it('looks at the kept part of the sold row only', () => {
+    const item = {
+      amount: 10,
+      unit_price: 100,
+      total_price: 1000,
+      kept_amount: 0,
+      kept_total_price: 0,
+      pricing_details: { avg_purchase_price: 60 },
+    }
+    // nothing kept: no purchase value left, nothing to guard
+    expect(itemIsBelowMinimumProfit(item, 20)).toBe(false)
+    expect(itemIsBelowMinimumProfit({ ...item, kept_amount: 5, kept_total_price: 300 }, 20)).toBe(
+      true,
+    )
   })
 })

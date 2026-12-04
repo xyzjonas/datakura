@@ -38,10 +38,7 @@
       </div>
     </div>
 
-    <OutboundOrdersTable
-      v-model:selected-orders="selectedOrders"
-      :invoice-mode="invoiceMode"
-    />
+    <OutboundOrdersTable v-model:selected-orders="selectedOrders" :invoice-mode="invoiceMode" />
 
     <OutboundInvoiceCreateDialog
       v-model:show="invoiceDialog"

@@ -13,11 +13,7 @@
       >Zákazník si zboží vyzvedává osobně - pošlete mu dodací list</q-tooltip
     >
   </q-btn>
-  <EmailGateDialog
-    v-model:show="dialog"
-    gate="delivery_note"
-    :record-code="orderCode"
-  />
+  <EmailGateDialog v-model:show="dialog" gate="delivery_note" :record-code="orderCode" />
 </template>
 
 <script setup lang="ts">

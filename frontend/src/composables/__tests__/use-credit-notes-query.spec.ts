@@ -55,9 +55,7 @@ describe('useCreditNotesQuery', () => {
     setQuery({ [name]: raw })
     const q = useCreditNotesQuery()
 
-    expect(name === 'state' ? q.state.value : q.page.value).toBe(
-      name === 'page' ? 1 : null,
-    )
+    expect(name === 'state' ? q.state.value : q.page.value).toBe(name === 'page' ? 1 : null)
   })
 
   it('a changed filter goes to the URL and starts from the first page', () => {

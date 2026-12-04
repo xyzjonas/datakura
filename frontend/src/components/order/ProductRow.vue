@@ -123,11 +123,12 @@ const props = defineProps<{
 }>()
 defineEmits<{ (e: 'dissolveItem'): void }>()
 
-const item = defineModel<
-  InboundOrderItemSchema | OutboundOrderItemSchema | CreditNoteItemSchema
->('item', {
-  required: true,
-})
+const item = defineModel<InboundOrderItemSchema | OutboundOrderItemSchema | CreditNoteItemSchema>(
+  'item',
+  {
+    required: true,
+  },
+)
 
 const totalPrice = ref(round(item.value.unit_price * item.value.amount))
 const unitPrice = ref(round(item.value.unit_price))

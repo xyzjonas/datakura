@@ -30,7 +30,11 @@
       class="min-w-[200px]"
       data-test="filter-state"
     />
-    <DateRangeFilter v-model="confirmedRange" placeholder="Potvrzeno" data-test="filter-confirmed" />
+    <DateRangeFilter
+      v-model="confirmedRange"
+      placeholder="Potvrzeno"
+      data-test="filter-confirmed"
+    />
   </div>
 </template>
 

@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { activeBucket, emptyItemsLabel, type ItemBucket, type OrderKind } from '../empty-items-label'
+import {
+  activeBucket,
+  emptyItemsLabel,
+  type ItemBucket,
+  type OrderKind,
+} from '../empty-items-label'
 
 describe('emptyItemsLabel', () => {
   it.each<[OrderKind, ItemBucket | undefined, boolean, string]>([
