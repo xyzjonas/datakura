@@ -4,7 +4,7 @@
     data-test="workflow-bar"
   >
     <div class="flex items-center gap-3">
-      <span class="h-2.5 w-2.5 rounded-full bg-positive" />
+      <span class="h-3.5 w-3.5 rounded-full bg-positive mr-1" />
       <div class="flex flex-col leading-tight">
         <span class="text-xs font-semibold uppercase tracking-wide text-muted">Aktuální krok</span>
         <span class="font-medium">{{ label }}</span>

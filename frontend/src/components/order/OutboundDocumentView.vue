@@ -1,5 +1,5 @@
 <template>
-  <div v-if="order" class="w-full flex flex-col gap-5" :class="{ 'pb-20': workflowLabel }">
+  <div v-if="order" class="w-full flex flex-col gap-5">
     <div class="flex justify-between">
       <q-breadcrumbs class="mb-5">
         <q-breadcrumbs-el label="Home" :to="{ name: 'home' }" />
