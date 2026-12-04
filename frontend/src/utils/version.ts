@@ -7,10 +7,19 @@ export type ChangelogEntry = {
   rows: string[]
 }
 
-export const APP_VERSION = '0.0.3'
+export const APP_VERSION = '0.0.4'
 export const STORAGE_KEY = 'app-last-acknowledged-version'
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
+  {
+    version: '0.0.4',
+    releaseDate: '2026-12-04',
+    rows: [
+      'Oprava: volný přesun ze zaskladnění dokončí příchozí skladovou objednávku (#83)',
+      'Generické štítky přiřazené branám objednávkového toku (TZ-39) (#85)',
+      'Sjednocení stránky faktury s rozložením dokumentu (TZ-62) (#105)',
+    ],
+  },
   {
     version: '0.0.3',
     releaseDate: '2026-12-04',
