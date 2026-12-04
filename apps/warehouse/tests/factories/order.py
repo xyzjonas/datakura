@@ -13,7 +13,11 @@ from apps.warehouse.models.orders import (
     OutboundOrder,
     OutboundOrderState,
     OutboundOrderItem,
+    CreditNoteState,
+    CreditNoteToCustomer,
+    CreditNoteToCustomerItem,
     CreditNoteToSupplier,
+    CreditNoteToSupplierItem,
     Invoice,
     InvoiceItem,
     InvoicePaymentMethod,
@@ -156,17 +160,69 @@ class OutboundCalculationFactory(DjangoModelFactory):
 
 
 class CreditNoteSupplierFactory(DjangoModelFactory):
-    """Factory for CreditNoteSupplier model"""
+    """Credit note received from a supplier, waiting for confirmation"""
 
     class Meta:
         model = CreditNoteToSupplier
         django_get_or_create = ("code",)
 
-    code = factory.Sequence(lambda n: f"ORD-{n:04d}")
+    @classmethod
+    def it(cls, **kwargs) -> CreditNoteToSupplier:
+        return cls(**kwargs)  # type: ignore
+
+    code = factory.Sequence(lambda n: f"DP-{n:04d}")
     reason = factory.Faker("text", max_nb_chars=50)
     note = factory.Faker("text", max_nb_chars=200)
-
+    state = CreditNoteState.WAITING
     order = factory.SubFactory(InboundOrderFactory)
+
+
+class CreditNoteSupplierItemFactory(DjangoModelFactory):
+    class Meta:
+        model = CreditNoteToSupplierItem
+
+    @classmethod
+    def it(cls, **kwargs) -> CreditNoteToSupplierItem:
+        return cls(**kwargs)  # type: ignore
+
+    credit_note = factory.SubFactory(CreditNoteSupplierFactory)
+    stock_product = factory.SubFactory(StockProductFactory)
+    amount = Decimal("2")
+    unit_price = Decimal("100")
+    tax_rate = Decimal("21")
+
+
+class CreditNoteCustomerFactory(DjangoModelFactory):
+    """Credit note issued to a customer, waiting for confirmation"""
+
+    class Meta:
+        model = CreditNoteToCustomer
+        django_get_or_create = ("code",)
+
+    @classmethod
+    def it(cls, **kwargs) -> CreditNoteToCustomer:
+        return cls(**kwargs)  # type: ignore
+
+    code = factory.Sequence(lambda n: f"DV-{n:04d}")
+    reason = factory.Faker("text", max_nb_chars=50)
+    note = factory.Faker("text", max_nb_chars=200)
+    state = CreditNoteState.WAITING
+    order = factory.SubFactory(OutboundOrderFactory)
+
+
+class CreditNoteCustomerItemFactory(DjangoModelFactory):
+    class Meta:
+        model = CreditNoteToCustomerItem
+
+    @classmethod
+    def it(cls, **kwargs) -> CreditNoteToCustomerItem:
+        return cls(**kwargs)  # type: ignore
+
+    credit_note = factory.SubFactory(CreditNoteCustomerFactory)
+    stock_product = factory.SubFactory(StockProductFactory)
+    amount = Decimal("2")
+    unit_price = Decimal("100")
+    tax_rate = Decimal("21")
 
 
 class InvoicePaymentMethodFactory(DjangoModelFactory):

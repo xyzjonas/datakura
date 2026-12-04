@@ -15,7 +15,7 @@ from .base_orders import (
     OutboundWarehouseOrderBaseSchema,
     BaseOrder,
 )
-from .credit_notes import CreditNoteSupplierSchema
+from .credit_notes import CreditNoteSchema
 from .product import ProductSchema
 from ...models.warehouse import (
     InboundWarehouseOrderState,
@@ -151,7 +151,7 @@ class InboundWarehouseOrderSchema(InboundWarehouseOrderBaseSchema):
     total_price_at_receipt: Decimal
     currency: str
     order: BaseOrder
-    credit_note: CreditNoteSupplierSchema | None = None
+    credit_note: CreditNoteSchema | None = None
 
 
 class OutboundWarehouseOrderSchema(OutboundWarehouseOrderBaseSchema):

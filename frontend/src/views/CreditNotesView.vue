@@ -1,55 +1,47 @@
 <template>
   <div class="flex-1">
-    <div class="flex gap-2 mb-8">
-      <ForegroundPanel
-        class="flex-1"
-        @click="activeTabKey = 'inbound'"
-        :active="activeTabKey === 'inbound'"
-        clickable
-      >
-        <q-icon name="sym_o_call_received" size="24px"></q-icon>
-        <div>
-          <h5 class="font-bold uppercase">Vydané Dobropisy</h5>
-        </div>
-      </ForegroundPanel>
-      <ForegroundPanel
-        class="flex-1"
-        @click="activeTabKey = 'outbound'"
-        :active="activeTabKey === 'outbound'"
-        clickable
-      >
-        <q-icon name="sym_o_call_made" size="24px"></q-icon>
-        <div>
-          <h5 class="font-bold uppercase">Dobropisy</h5>
-        </div>
-      </ForegroundPanel>
+    <LargeTabs
+      v-model:tab="activeTabKey"
+      :items="[
+        { key: 'issued', icon: 'sym_o_call_made', title: 'Vydané dobropisy' },
+        { key: 'received', icon: 'sym_o_call_received', title: 'Přijaté dobropisy' },
+      ]"
+      class="mb-5"
+    />
+    <div class="mb-2">
+      <h1>{{ CREDIT_NOTE_DIRECTION_LABELS[direction].title }}</h1>
+      <h5 class="mt-2 text-gray-5">
+        {{
+          direction === 'issued'
+            ? 'Daňové doklady vystavené odběratelům'
+            : 'Daňové doklady přijaté od dodavatelů'
+        }}
+      </h5>
     </div>
-    <component :is="activeTab" />
+    <CreditNotesTable :key="direction" :direction="direction" />
   </div>
 </template>
 
 <script setup lang="ts">
-import CreditNotesToSupplierView from '@/components/credit/CreditNotesToSupplierView.vue'
-import ForegroundPanel from '@/components/ForegroundPanel.vue'
-import InboundOrdersView from '@/components/order/InboundOrdersView.vue'
-import OutboundOrdersView from '@/components/order/OutboundOrdersView.vue'
-import { useLocalStorage } from '@vueuse/core'
-import { type Component, shallowRef, watch } from 'vue'
+import type { CreditNoteDirection } from '@/client'
+import { CREDIT_NOTE_DIRECTION_LABELS } from '@/components/credit/credit-note-states'
+import CreditNotesTable from '@/components/credit/CreditNotesTable.vue'
+import LargeTabs from '@/components/LargeTabs.vue'
+import { computed } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 
-const activeTabKey = useLocalStorage('selected-credit-notes-tab', 'inbound')
-const activeTab = shallowRef<Component>(InboundOrdersView)
+const route = useRoute()
+const router = useRouter()
 
-watch(
-  activeTabKey,
-  (value) => {
-    if (value === 'inbound') {
-      activeTab.value = CreditNotesToSupplierView
-    } else {
-      activeTab.value = OutboundOrdersView
-    }
-  },
-  { immediate: true },
+/** The tab lives in the URL; switching it drops the filters of the other list. */
+const direction = computed<CreditNoteDirection>(() =>
+  route.query.tab === 'received' ? 'received' : 'issued',
 )
-</script>
 
-<style lang="scss" scoped></style>
+const activeTabKey = computed<string>({
+  get: () => direction.value,
+  set: (value) => {
+    router.push({ query: { tab: value } })
+  },
+})
+</script>

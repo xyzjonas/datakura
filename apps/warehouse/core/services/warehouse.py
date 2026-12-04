@@ -41,6 +41,7 @@ from apps.warehouse.core.schemas.warehouse import (
 )
 from apps.warehouse.core.services.ordering import OrderingMap, ordering_service
 from apps.warehouse.core.services.audit import audit_service
+from apps.warehouse.core.schemas.base_orders import CreditNoteDirection
 from apps.warehouse.core.services.credit_notes import credit_notes_service
 from apps.warehouse.core.services.manufacturing import manufacturing_orders_service
 from apps.warehouse.core.services.order_returns import order_returns_service
@@ -72,7 +73,6 @@ from apps.warehouse.models.orders import (
     OutboundOrderState,
     CreditNoteState,
     CreditNoteToSupplier,
-    CreditNoteToSupplierItem,
 )
 from apps.warehouse.models.packaging import PackageType
 from apps.warehouse.models.product import StockProduct
@@ -595,7 +595,7 @@ class WarehouseService:
                 "warehouse_movements__location_to",
                 "warehouse_movements__stock_product",
             )
-            .select_related("order", "order__credit_note", "pickup_location")
+            .select_related("order", "pickup_location")
             .get(code=code)
         )
         return order
@@ -2081,28 +2081,29 @@ class WarehouseService:
                     f"Requested amount ({amount}) exceeds item amount: {order_item.amount} ({stock_product.name})"
                 )
 
-            note, created = inbound_orders_service.get_or_create_credit_note(
-                order.code, context
+            # one waiting note per receipt, a confirmed / rejected one is never reopened
+            note_model = (
+                CreditNoteToSupplier.objects.filter(
+                    warehouse_order=warehouse_order, state=CreditNoteState.WAITING
+                )
+                .order_by("-pk")
+                .first()
             )
-            note_model = CreditNoteToSupplier.objects.get(order=order)
-            if note_model.state != CreditNoteState.DRAFT:
-                raise WarehouseGenericError(
-                    f"Credit Note '{note_model.code}' is already confirmed and read-only"
+            created = note_model is None
+            if note_model is None:
+                note_model = credit_notes_service.create_credit_note(
+                    CreditNoteDirection.RECEIVED,
+                    order,
+                    context,
+                    warehouse_order=warehouse_order,
                 )
-
-            existing_item = CreditNoteToSupplierItem.objects.filter(
-                credit_note__code=note.code, stock_product=stock_product
-            ).first()
-            if existing_item:
-                existing_item.amount += amount
-                existing_item.save()
-            else:
-                CreditNoteToSupplierItem.objects.create(
-                    stock_product=stock_product,
-                    amount=amount,
-                    credit_note=note_model,
-                    unit_price=order_item.unit_price_at_receipt,
-                )
+            credit_notes_service.add_item(
+                CreditNoteDirection.RECEIVED,
+                note_model,
+                stock_product,
+                amount,
+                order_item.unit_price_at_receipt,
+            )
 
             if amount == order_item.amount:
                 order_item.delete()
@@ -2116,7 +2117,7 @@ class WarehouseService:
                     user=context.user_id,
                     action=AuditAction.CREATE,
                     reason=AuditMessages.CREDIT_NOTE_CREATED.CS,
-                    changes={"credit_note": {"new": note.code}},
+                    changes={"credit_note": {"new": note_model.code}},
                 )
             audit_service.add_entry(
                 warehouse_order,
@@ -2124,7 +2125,7 @@ class WarehouseService:
                 action=AuditAction.OTHER,
                 reason=AuditMessages.ITEM_DISCARDED_TO_CREDIT_NOTE.CS,
                 changes={
-                    "credit_note": note.code,
+                    "credit_note": note_model.code,
                     "stock_product": stock_product.name,
                     "amount": str(amount),
                 },
@@ -2312,11 +2313,6 @@ class WarehouseService:
         if w_order.manufacturing_order_id:
             return
         if w_order.return_order_id:
-            # goods are back: the credit note of the return is final
-            if customer_note := getattr(w_order, "customer_credit_note", None):
-                credit_notes_service.transition_customer_credit_note(
-                    customer_note.code, CreditNoteState.CONFIRMED, context=context
-                )
             return
         inbound_order = InboundOrder.objects.get(warehouse_orders__code=code)
         inbound_orders_service.transition_order(
@@ -2324,12 +2320,6 @@ class WarehouseService:
             context=context,
             target_state=InboundOrderState.PUTAWAY,
         )
-        if credit_note := getattr(inbound_order, "credit_note", None):
-            inbound_orders_service.transition_credit_note(
-                credit_note.code,
-                CreditNoteState.CONFIRMED,
-                context=context,
-            )
         # Everything was offloaded to a child order: nothing left to put away.
         cls.complete_inbound_order_if_empty(code, context)
 

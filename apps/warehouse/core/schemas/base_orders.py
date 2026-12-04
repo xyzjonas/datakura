@@ -1,3 +1,4 @@
+from datetime import date
 from enum import StrEnum
 
 from apps.warehouse.core.schemas.base import BaseSchema
@@ -5,10 +6,14 @@ from apps.warehouse.core.schemas.customer import CustomerBaseSchema
 from apps.warehouse.core.schemas.product import ProductSchema
 
 
-class CreditNoteSupplierItemSchema(BaseSchema):
+class CreditNoteItemSchema(BaseSchema):
+    id: int
     product: ProductSchema
     amount: float
     unit_price: float
+    tax_rate: float
+    # rounded to the cent, the note total is the plain sum of these
+    total_price: float
 
 
 # class InboundOrderBaseSchema(BaseSchema):
@@ -69,12 +74,22 @@ class OutboundWarehouseOrderBaseSchema(BaseSchema):
     child_orders: list["OutboundWarehouseOrderBaseSchema"] = []
 
 
+class CreditNoteDirection(StrEnum):
+    ISSUED = "issued"  # to a customer (DV)
+    RECEIVED = "received"  # from a supplier (DP)
+
+
 class CreditNoteBaseSchema(BaseSchema):
     code: str
+    direction: CreditNoteDirection
     reason: str | None = None
     note: str | None = None
     state: str
-    items: list[CreditNoteSupplierItemSchema]
+    # set while confirmed only
+    confirmed_date: date | None = None
+    items: list[CreditNoteItemSchema]
+    total_price: float
+    total_price_with_tax: float
 
 
 # class ManufacturingOrderBaseSchema(BaseSchema):

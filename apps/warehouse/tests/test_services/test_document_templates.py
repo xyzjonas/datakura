@@ -31,6 +31,10 @@ from apps.warehouse.tests.factories.customer import (
     CustomerFactory,
 )
 from apps.warehouse.tests.factories.order import (
+    CreditNoteCustomerFactory,
+    CreditNoteCustomerItemFactory,
+    CreditNoteSupplierFactory,
+    CreditNoteSupplierItemFactory,
     InboundOrderFactory,
     InvoiceFactory,
     InvoiceItemFactory,
@@ -80,6 +84,10 @@ def records(db) -> dict[DocumentTarget, str]:
     InvoiceItemFactory.it(invoice=invoice)
     calculation = OutboundCalculationFactory.it(customer=customer, currency="CZK")
     OutboundCalculationItemFactory(calculation=calculation)
+    issued_note = CreditNoteCustomerFactory.it(order=order)
+    CreditNoteCustomerItemFactory.it(credit_note=issued_note)
+    received_note = CreditNoteSupplierFactory.it(order=InboundOrderFactory.it())
+    CreditNoteSupplierItemFactory.it(credit_note=received_note)
     return {
         DocumentTarget.GOODS_RECEIPT: InboundWarehouseOrderFactory.it(
             order=InboundOrderFactory.it()
@@ -89,6 +97,8 @@ def records(db) -> dict[DocumentTarget, str]:
         DocumentTarget.DELIVERY_NOTE: order.code,
         DocumentTarget.OUTBOUND_INVOICE: invoice.code,
         DocumentTarget.OFFER: calculation.code,
+        DocumentTarget.CREDIT_NOTE_ISSUED: issued_note.code,
+        DocumentTarget.CREDIT_NOTE_RECEIVED: received_note.code,
     }
 
 
@@ -331,7 +341,17 @@ def test_items_columns_and_summaries_follow_the_layout(records) -> None:
 
 @pytest.mark.parametrize(
     "target",
-    [t for t in DocumentTarget if t is not DocumentTarget.ISSUE_NOTE],
+    [
+        t
+        for t in DocumentTarget
+        # credit notes are tax documents: they print the rate by default
+        if t
+        not in (
+            DocumentTarget.ISSUE_NOTE,
+            DocumentTarget.CREDIT_NOTE_ISSUED,
+            DocumentTarget.CREDIT_NOTE_RECEIVED,
+        )
+    ],
 )
 def test_tax_rate_column_is_offered_but_not_in_default_layout(target) -> None:
     columns = {f.key: f for f in SPECS[target].item_columns}
@@ -1805,6 +1825,10 @@ def test_long_unbroken_text_stays_inside_the_pdf_page(target) -> None:
     InvoiceItemFactory.it(invoice=invoice)
     calculation = OutboundCalculationFactory.it(customer=customer, currency="CZK")
     OutboundCalculationItemFactory(calculation=calculation)
+    issued_note = CreditNoteCustomerFactory.it(order=order)
+    CreditNoteCustomerItemFactory.it(credit_note=issued_note)
+    received_note = CreditNoteSupplierFactory.it(order=InboundOrderFactory.it())
+    CreditNoteSupplierItemFactory.it(credit_note=received_note)
     codes = {
         DocumentTarget.GOODS_RECEIPT: InboundWarehouseOrderFactory.it(
             order=InboundOrderFactory.it()
@@ -1814,6 +1838,8 @@ def test_long_unbroken_text_stays_inside_the_pdf_page(target) -> None:
         DocumentTarget.DELIVERY_NOTE: order.code,
         DocumentTarget.OUTBOUND_INVOICE: invoice.code,
         DocumentTarget.OFFER: calculation.code,
+        DocumentTarget.CREDIT_NOTE_ISSUED: issued_note.code,
+        DocumentTarget.CREDIT_NOTE_RECEIVED: received_note.code,
     }
     layout, _ = service.get_layout(target)
     layout.footer.enabled = True

@@ -5,7 +5,7 @@ from django.http.request import HttpRequest
 from ninja import Schema
 from ninja.pagination import PaginationBase
 
-from apps.warehouse.core.schemas.credit_notes import GetCreditNotesToSupplierResponse
+from apps.warehouse.core.schemas.credit_notes import GetCreditNotesResponse
 from apps.warehouse.core.schemas.customer import (
     GetCustomersResponse,
     GetCustomerGroupsResponse,
@@ -57,7 +57,7 @@ from apps.warehouse.core.transformation import (
     outbound_order_orm_to_schema,
     warehouse_inbound_order_orm_to_schema,
     warehouse_outbound_order_orm_to_schema,
-    credit_note_supplier_orm_to_schema,
+    credit_note_orm_to_schema,
     location_orm_to_schema,
     invoice_payment_method_orm_to_schema,
     shipping_type_orm_to_schema,
@@ -72,6 +72,7 @@ from apps.warehouse.models.orders import (
     InboundOrder,
     OutboundCalculation,
     OutboundOrder,
+    CreditNoteToCustomer,
     CreditNoteToSupplier,
     Invoice,
     InvoicePaymentMethod,
@@ -424,18 +425,18 @@ class OutgoingWarehouseOrdersPagination(PaginationBase):
         }
 
 
-class CreditNoteToSupplierPagination(PaginationBase):
+class CreditNotesPagination(PaginationBase):
     items_attribute: str = "data"
 
     class Input(Schema):
         page: int = 1
         page_size: int = 20
 
-    class Output(GetCreditNotesToSupplierResponse): ...
+    class Output(GetCreditNotesResponse): ...
 
     def paginate_queryset(
         self,
-        queryset: QuerySet[CreditNoteToSupplier],
+        queryset: QuerySet[CreditNoteToSupplier | CreditNoteToCustomer],
         pagination: Input,
         request: HttpRequest,
         **params,
@@ -445,9 +446,7 @@ class CreditNoteToSupplierPagination(PaginationBase):
         count = queryset.count()
 
         return {
-            "data": [
-                credit_note_supplier_orm_to_schema(credit_note) for credit_note in items
-            ],
+            "data": [credit_note_orm_to_schema(credit_note) for credit_note in items],
             "count": count,
             "next": pagination.page + 1
             if offset + pagination.page_size < count

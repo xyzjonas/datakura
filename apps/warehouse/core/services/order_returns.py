@@ -8,8 +8,8 @@ row can be received back. One return (one `create_return` call) produces:
   picked, subtracted from the order totals / margin,
 - a receipt (příjemka) linked to the sales order (`InboundWarehouseOrder.return_order`),
   that goes through the usual receiving flow (arrival, put-away),
-- a credit note (dobropis) to the customer with the returned rows, confirmed
-  together with the receipt and meant to be invoiced later.
+- a credit note (dobropis) to the customer with the returned rows, waiting for
+  confirmation (a tax document, detached from the receipt).
 """
 
 from decimal import ROUND_HALF_UP, Decimal
@@ -46,15 +46,13 @@ from apps.warehouse.core.schemas.orders import (
     OutboundOrderSchema,
 )
 from apps.warehouse.core.services.audit import audit_service
-from apps.warehouse.core.services.code_sequence import generate_next_sequential_code
+from apps.warehouse.core.services.credit_notes import credit_notes_service
+from apps.warehouse.core.schemas.base_orders import CreditNoteDirection
 from apps.warehouse.core.services.outbound_common import (
     outbound_order_schema_with_pricing,
 )
 from apps.warehouse.models.audit import AuditAction
 from apps.warehouse.models.orders import (
-    CreditNoteState,
-    CreditNoteToCustomer,
-    CreditNoteToCustomerItem,
     OutboundOrder,
     OutboundOrderItem,
     OutboundOrderState,
@@ -70,7 +68,6 @@ from apps.warehouse.models.warehouse import (
     OutboundWarehouseOrderItem,
 )
 
-CREDIT_NOTE_TO_CUSTOMER_PREFIX = "DO"
 _MONEY = Decimal("0.0001")
 
 
@@ -160,15 +157,12 @@ class OrderReturnsService:
                     WarehouseOrderKind.RETURN_INBOUND, context, sales_order=order
                 ),
             )
-            credit_note = CreditNoteToCustomer.objects.create(
-                code=generate_next_sequential_code(
-                    queryset=CreditNoteToCustomer.objects.all(),
-                    prefix=CREDIT_NOTE_TO_CUSTOMER_PREFIX,
-                ),
-                order=order,
-                warehouse_order=receipt,
+            credit_note = credit_notes_service.create_credit_note(
+                CreditNoteDirection.ISSUED,
+                order,
+                context,
                 reason="Vratka zboží",
-                state=CreditNoteState.DRAFT,
+                warehouse_order=receipt,
             )
 
             last = (
@@ -204,21 +198,14 @@ class OrderReturnsService:
                     return_receipt=receipt,
                 )
                 next_index += 1
-                CreditNoteToCustomerItem.objects.create(
-                    credit_note=credit_note,
-                    stock_product=source.stock_product,
-                    amount=amount,
-                    unit_price=source.unit_price,
+                credit_notes_service.add_item(
+                    CreditNoteDirection.ISSUED,
+                    credit_note,
+                    source.stock_product,
+                    amount,
+                    source.unit_price,
                 )
 
-            audit_service.add_entry(
-                credit_note,
-                action=AuditAction.CREATE,
-                user=context.user_id,
-                reason=AuditMessages.CREDIT_NOTE_CREATED_FOR_OUTBOUND_ORDER.CS.format(
-                    credit_note_code=credit_note.code
-                ),
-            )
             audit_service.add_entry(
                 order,
                 action=AuditAction.OTHER,

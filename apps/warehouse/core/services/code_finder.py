@@ -11,6 +11,7 @@ from apps.warehouse.models.barcode import Barcode
 from apps.warehouse.models.customer import Customer
 from apps.warehouse.models.manufacturing import ManufacturingOrder
 from apps.warehouse.models.orders import (
+    CreditNoteToCustomer,
     CreditNoteToSupplier,
     InboundOrder,
     Invoice,
@@ -110,6 +111,7 @@ _CODE_FINDERS: list[Callable[[str], list[CodeMatchSchema]]] = [
     ),
     _by_code(Invoice, CodeEntityType.INVOICE),
     _by_code(CreditNoteToSupplier, CodeEntityType.CREDIT_NOTE_SUPPLIER),
+    _by_code(CreditNoteToCustomer, CodeEntityType.CREDIT_NOTE_CUSTOMER),
     _by_code(ManufacturingOrder, CodeEntityType.MANUFACTURING_ORDER),
     _by_code(InboundWarehouseOrder, CodeEntityType.WAREHOUSE_INBOUND_ORDER),
     _by_code(OutboundWarehouseOrder, CodeEntityType.WAREHOUSE_OUTBOUND_ORDER),

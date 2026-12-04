@@ -11,7 +11,7 @@ from .base import BaseModel
 from .currency import CURRENCY_CHOICES
 from .customer import ContactPerson, Customer
 from .packaging import PackageType
-from .product import StockProduct
+from .product import DEFAULT_TAX_RATE, StockProduct
 
 if TYPE_CHECKING:
     from .warehouse import InboundWarehouseOrder  # noqa: F401
@@ -98,16 +98,19 @@ class OutboundCalculationState(models.IntegerChoices):
 
 
 class CreditNoteState(models.IntegerChoices):
-    DRAFT = 1, "Draft"
+    # value 1 used to be "draft" - every old draft is now waiting for confirmation
+    WAITING = 1, "Waiting for confirmation"
     CONFIRMED = 2, "Confirmed"
+    REJECTED = 3, "Rejected"
 
     @classmethod
     def get_label(cls, value):
         """Return the API string for a given state value."""
         member = value if isinstance(value, cls) else cls(value)
         api_values = {
-            cls.DRAFT: "draft",
+            cls.WAITING: "waiting_for_confirmation",
             cls.CONFIRMED: "confirmed",
+            cls.REJECTED: "rejected",
         }
         if member in api_values:
             return api_values[member]
@@ -263,7 +266,7 @@ class InboundOrder(BaseModel):
     )
 
     warehouse_orders: "QuerySet[InboundWarehouseOrder]"
-    credit_note: "CreditNoteToSupplier"
+    credit_notes: "QuerySet[CreditNoteToSupplier]"
 
     requested_delivery_date = models.DateTimeField(null=True, blank=True)
     cancelled_date = models.DateTimeField(null=True, blank=True)
@@ -643,30 +646,63 @@ class OutboundCalculationItem(BaseModel):
         return f"{self.amount} × {self.stock_product.name}"
 
 
-class CreditNoteToSupplier(BaseModel):
-    """Credit note"""
+class BaseCreditNote(BaseModel):
+    """Tax document (dobropis), detached from the warehouse documents it refers to."""
 
     code = models.CharField(max_length=50, null=False, unique=True)
-    order = models.OneToOneField(
-        InboundOrder, on_delete=models.CASCADE, related_name="credit_note"
-    )
     reason = models.TextField(null=True, blank=True)
     note = models.TextField(null=True, blank=True)
     state = models.PositiveIntegerField(
         choices=CreditNoteState.choices,
-        default=CreditNoteState.DRAFT,
+        default=CreditNoteState.WAITING,
+    )
+    # null while waiting / rejected, set when the note gets confirmed
+    confirmed_date = models.DateField(null=True, blank=True)
+
+    class Meta:
+        abstract = True
+
+
+class BaseCreditNoteItem(BaseModel):
+    stock_product = models.ForeignKey(
+        StockProduct, null=False, on_delete=models.PROTECT
+    )
+    amount = models.DecimalField(max_digits=10, decimal_places=4, null=False)
+    unit_price = models.DecimalField(
+        max_digits=10, decimal_places=4, default=Decimal("0")
+    )
+    tax_rate = models.DecimalField(
+        max_digits=5, decimal_places=2, default=DEFAULT_TAX_RATE
+    )
+
+    class Meta:
+        abstract = True
+
+    def __str__(self):
+        return f"{self.amount} × {self.stock_product.name}"
+
+
+class CreditNoteToSupplier(BaseCreditNote):
+    """Credit note received from a supplier (DP), N:1 to the purchase order."""
+
+    order = models.ForeignKey(
+        InboundOrder, on_delete=models.CASCADE, related_name="credit_notes"
+    )
+    warehouse_order = models.ForeignKey(
+        "warehouse.InboundWarehouseOrder",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="supplier_credit_notes",
+        help_text="Receipt (příjemka) the goods were discarded from",
     )
 
     items: QuerySet["CreditNoteToSupplierItem"]
 
 
-class CreditNoteToSupplierItem(BaseModel):
+class CreditNoteToSupplierItem(BaseCreditNoteItem):
     """Credit note item (returning back to suppliers)"""
 
-    stock_product = models.ForeignKey(
-        StockProduct, null=False, on_delete=models.PROTECT
-    )
-    amount = models.DecimalField(max_digits=10, decimal_places=4, null=False)
     credit_note = ForeignKey(
         CreditNoteToSupplier,
         null=True,
@@ -674,18 +710,11 @@ class CreditNoteToSupplierItem(BaseModel):
         on_delete=models.CASCADE,
         related_name="items",
     )
-    unit_price = models.DecimalField(
-        max_digits=10, decimal_places=4, default=Decimal("0")
-    )
-
-    def __str__(self):
-        return f"{self.amount} × {self.stock_product.name}"
 
 
-class CreditNoteToCustomer(BaseModel):
-    """Credit note for goods the customer returned ("vratka"), one per return."""
+class CreditNoteToCustomer(BaseCreditNote):
+    """Credit note issued to a customer (DV), N:1 to the sales order."""
 
-    code = models.CharField(max_length=50, null=False, unique=True)
     order = models.ForeignKey(
         OutboundOrder, on_delete=models.CASCADE, related_name="credit_notes"
     )
@@ -697,23 +726,13 @@ class CreditNoteToCustomer(BaseModel):
         related_name="customer_credit_note",
         help_text="Receipt (příjemka) the returned goods came back with",
     )
-    reason = models.TextField(null=True, blank=True)
-    note = models.TextField(null=True, blank=True)
-    state = models.PositiveIntegerField(
-        choices=CreditNoteState.choices,
-        default=CreditNoteState.DRAFT,
-    )
 
     items: QuerySet["CreditNoteToCustomerItem"]
 
 
-class CreditNoteToCustomerItem(BaseModel):
+class CreditNoteToCustomerItem(BaseCreditNoteItem):
     """Credit note item (crediting customer)"""
 
-    stock_product = models.ForeignKey(
-        StockProduct, null=False, on_delete=models.PROTECT
-    )
-    amount = models.DecimalField(max_digits=10, decimal_places=4, null=False)
     credit_note = ForeignKey(
         CreditNoteToCustomer,
         null=True,
@@ -721,9 +740,3 @@ class CreditNoteToCustomerItem(BaseModel):
         on_delete=models.CASCADE,
         related_name="items",
     )
-    unit_price = models.DecimalField(
-        max_digits=10, decimal_places=4, default=Decimal("0")
-    )
-
-    def __str__(self):
-        return f"{self.amount} × {self.stock_product.name}"

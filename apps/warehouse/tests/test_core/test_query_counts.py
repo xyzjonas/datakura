@@ -22,6 +22,10 @@ from apps.warehouse.models.barcode import BarcodeType
 from apps.warehouse.models.orders import OutboundOrder
 from apps.warehouse.tests.factories.customer import CustomerFactory
 from apps.warehouse.tests.factories.order import (
+    CreditNoteCustomerFactory,
+    CreditNoteCustomerItemFactory,
+    CreditNoteSupplierFactory,
+    CreditNoteSupplierItemFactory,
     InboundOrderFactory,
     InboundOrderItemFactory,
     OutboundCalculationFactory,
@@ -408,6 +412,33 @@ def test_return_receipt_list_query_count_is_constant() -> None:
             _order_with_returns(2)
         return lambda: client.get(
             "orders-incoming", query_params={"page_size": 50}
+        ).json()
+
+    _assert_constant_queries(build)
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("direction", "make_note", "make_item"),
+    [
+        ("issued", CreditNoteCustomerFactory, CreditNoteCustomerItemFactory),
+        ("received", CreditNoteSupplierFactory, CreditNoteSupplierItemFactory),
+    ],
+)
+def test_credit_note_list_query_count_is_constant(
+    direction, make_note, make_item
+) -> None:
+    from apps.warehouse.api.routes.credit_notes import routes as credit_note_routes
+
+    client = TestClient(credit_note_routes)
+
+    def build(n: int):
+        for _ in range(n):
+            note = make_note.it()
+            make_item.it(credit_note=note)
+            make_item.it(credit_note=note)
+        return lambda: client.get(
+            f"/{direction}", query_params={"page_size": 50}
         ).json()
 
     _assert_constant_queries(build)

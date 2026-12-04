@@ -16,6 +16,7 @@
 
 <script setup lang="ts">
 import {
+  warehouseApiRoutesCreditNotesGetCreditNoteAudits,
   warehouseApiRoutesInboundOrdersGetInboundOrderAudits,
   warehouseApiRoutesInvoicesGetInvoiceAudits,
   warehouseApiRoutesOutboundCalculationsGetOutboundCalculationAudits,
@@ -40,6 +41,8 @@ type AuditSource =
   | 'product'
   | 'manufacturing-order'
   | 'invoice'
+  | 'credit-note-issued'
+  | 'credit-note-received'
 
 type Props = {
   source: AuditSource
@@ -107,6 +110,18 @@ const fetchAudits = async () => {
     if (props.source === 'outbound-calculation') {
       const response = await warehouseApiRoutesOutboundCalculationsGetOutboundCalculationAudits({
         path: { calculation_code: props.code },
+      })
+      const payload = onResponse(response)
+      entries.value = payload?.data ?? []
+      return
+    }
+
+    if (props.source === 'credit-note-issued' || props.source === 'credit-note-received') {
+      const response = await warehouseApiRoutesCreditNotesGetCreditNoteAudits({
+        path: {
+          direction: props.source === 'credit-note-issued' ? 'issued' : 'received',
+          code: props.code,
+        },
       })
       const payload = onResponse(response)
       entries.value = payload?.data ?? []

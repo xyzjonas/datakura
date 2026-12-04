@@ -9,6 +9,7 @@ otherwise serializing an order costs a few queries *per item* (N+1).
 from django.db.models import Prefetch, QuerySet
 
 from apps.warehouse.models.orders import (
+    CreditNoteToSupplier,
     InboundOrder,
     OutboundCalculation,
     OutboundOrder,
@@ -204,7 +205,6 @@ def inbound_orders_for_schema(
     return qs.select_related(
         *customer_related("customer"),
         *customer_related("supplier"),
-        "credit_note",
         *invoice_related(),
     ).prefetch_related(
         product_prefetch("items__stock_product"),
@@ -223,7 +223,7 @@ def inbound_orders_for_schema(
             "warehouse_orders__derived_orders",
             queryset=InboundWarehouseOrder.objects.select_related(*parent_paths),
         ),
-        *_credit_note_prefetch("credit_note"),
+        *_credit_note_prefetch("credit_notes"),
         *invoice_prefetch(),
     )
 
@@ -241,8 +241,9 @@ def inbound_warehouse_orders_for_schema(
         *customer_related("manufacturing_order__supplier"),
         *customer_related("return_order__customer"),
         *customer_related("return_order__supplier"),
-        "order__credit_note",
         "customer_credit_note",
+        *customer_related("customer_credit_note__order__customer"),
+        *customer_related("customer_credit_note__order__supplier"),
         "primary_order",
         *(f"primary_order__{p}" for p in parent_paths),
     ).prefetch_related(
@@ -267,7 +268,15 @@ def inbound_warehouse_orders_for_schema(
             "derived_orders",
             queryset=InboundWarehouseOrder.objects.select_related(*parent_paths),
         ),
-        *_credit_note_prefetch("order__credit_note"),
+        Prefetch(
+            "supplier_credit_notes",
+            queryset=CreditNoteToSupplier.objects.select_related(
+                *customer_related("order__customer"),
+                *customer_related("order__supplier"),
+                "warehouse_order",
+            ),
+        ),
+        *_credit_note_prefetch("supplier_credit_notes"),
         *_credit_note_prefetch("customer_credit_note"),
         *_movements_prefetch(),
     )

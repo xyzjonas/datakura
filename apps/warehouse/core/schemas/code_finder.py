@@ -18,6 +18,7 @@ class CodeEntityType(StrEnum):
     OUTBOUND_CALCULATION = "outbound_calculation"
     INVOICE = "invoice"
     CREDIT_NOTE_SUPPLIER = "credit_note_supplier"
+    CREDIT_NOTE_CUSTOMER = "credit_note_customer"
     MANUFACTURING_ORDER = "manufacturing_order"
     WAREHOUSE_INBOUND_ORDER = "warehouse_inbound_order"
     WAREHOUSE_OUTBOUND_ORDER = "warehouse_outbound_order"

@@ -52,9 +52,14 @@ export const CODE_ENTITIES: Record<CodeEntityType, CodeEntityConfig> = {
     detail: { routeName: 'invoiceDetail', param: 'code' },
   },
   credit_note_supplier: {
-    label: 'Dobropis dodavatele',
+    label: 'Přijatý dobropis',
     icon: 'sym_o_undo',
-    detail: { routeName: 'creditNoteToSupplier', param: 'code' },
+    detail: { routeName: 'creditNoteReceivedDetail', param: 'code' },
+  },
+  credit_note_customer: {
+    label: 'Vydaný dobropis',
+    icon: 'sym_o_undo',
+    detail: { routeName: 'creditNoteIssuedDetail', param: 'code' },
   },
   manufacturing_order: {
     label: 'Výrobní požadavek',

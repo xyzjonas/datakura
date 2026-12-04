@@ -1,3 +1,3 @@
-import type { CreditNoteSupplierItemSchema, WarehouseItemSchema } from '@/client'
+import type { CreditNoteItemSchema, WarehouseItemSchema } from '@/client'
 
-export type GenericItem = WarehouseItemSchema | CreditNoteSupplierItemSchema
+export type GenericItem = WarehouseItemSchema | CreditNoteItemSchema

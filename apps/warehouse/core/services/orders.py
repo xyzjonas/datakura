@@ -16,7 +16,6 @@ from apps.warehouse.core.exceptions import (
 from apps.warehouse.core.query_optimization import inbound_orders_for_schema
 from apps.warehouse.core.schemas.certification import CertificationAttachSchema
 from apps.warehouse.core.schemas.context import RequestContext
-from apps.warehouse.core.schemas.credit_notes import CreditNoteSupplierSchema
 from apps.warehouse.core.schemas.invoice import InvoiceStoreSchema
 from apps.warehouse.core.schemas.orders import (
     InboundOrderItemCreateSchema,
@@ -41,7 +40,6 @@ from apps.warehouse.core.services.pdf import print_html_to_pdf
 from apps.warehouse.core.transformation import (
     inbound_order_item_orm_to_schema,
     inbound_order_orm_to_schema,
-    credit_note_supplier_orm_to_schema,
 )
 from apps.warehouse.models.audit import AuditAction
 from apps.warehouse.models.customer import Customer
@@ -49,8 +47,6 @@ from apps.warehouse.models.orders import (
     InboundOrder,
     InboundOrderItem,
     InboundOrderState,
-    CreditNoteToSupplier,
-    CreditNoteState,
     Invoice,
     InvoicePaymentMethod,
 )
@@ -161,15 +157,6 @@ class OrdersService:
         return generate_next_sequential_code(
             queryset=InboundOrder.objects.all(), prefix="OV"
         )
-
-    @staticmethod
-    def generate_next_credit_note_code() -> str:
-        now = timezone.now()
-        dt_range = _get_month_range(now)
-        notes_this_month = CreditNoteToSupplier.objects.filter(
-            created__range=dt_range
-        ).count()
-        return f"DV{now.year}{now.month:02d}{notes_this_month + 1:04d}"
 
     @staticmethod
     def update_or_create_incoming(
@@ -433,31 +420,6 @@ class OrdersService:
 
         return inbound_order_orm_to_schema(order)
 
-    @staticmethod
-    def transition_credit_note(
-        code: str, new_state: CreditNoteState, context: RequestContext
-    ) -> None:
-        note = CreditNoteToSupplier.objects.get(code=code)
-        with transaction.atomic():
-            old_state = note.state
-            note.state = new_state
-
-            note.save()
-            logger.info(
-                f"Credit note '{note.code}' transitioned: {old_state} -> {new_state}"
-            )
-            audit_service.add_entry(
-                note,
-                user=context.user_id,
-                action=AuditAction.TRANSITION,
-                reason=AuditMessages.CREDIT_NOTE_STATE_CHANGED.CS.format(
-                    old_state=old_state, new_state=new_state
-                ),
-                changes={"state": {"old": old_state, "new": new_state}},
-            )
-
-        return None
-
     @classmethod
     def accept_inbound_order(cls, order_code: str, context: RequestContext):
         # order = InboundOrder.objects.get(code=order_code)
@@ -487,35 +449,6 @@ class OrdersService:
     @classmethod
     def get_pdf(cls, code: str) -> bytes:
         return print_html_to_pdf(content_html=cls.get_html(code))
-
-    @classmethod
-    def get_or_create_credit_note(
-        cls, order_code: str, context: RequestContext
-    ) -> tuple[CreditNoteSupplierSchema, bool]:
-        if not CreditNoteToSupplier.objects.filter(order__code=order_code).exists():
-            order = InboundOrder.objects.get(code=order_code)
-            created = True
-            code = cls.generate_next_credit_note_code()
-            note = CreditNoteToSupplier.objects.create(
-                code=code, order=order, reason="", note="", state=CreditNoteState.DRAFT
-            )
-
-            result = credit_note_supplier_orm_to_schema(note)
-            audit_service.add_entry(
-                order,
-                user=context.user_id,
-                action=AuditAction.CREATE,
-                reason=AuditMessages.CREDIT_NOTE_CREATED_FOR_INBOUND_ORDER.CS.format(
-                    credit_note_code=note.code
-                ),
-                changes={"credit_note": {"created": note.code}},
-            )
-        else:
-            order = InboundOrder.objects.get(code=order_code)
-            created = False
-            result = credit_note_supplier_orm_to_schema(order.credit_note)
-
-        return result, created
 
     @classmethod
     def duplicate_inbound_order(

@@ -109,8 +109,8 @@ def test_return_creates_rows_receipt_and_credit_note(db, client) -> None:
 
     note = CreditNoteToCustomer.objects.get(order=order)
     assert note.warehouse_order == receipt
-    assert note.state == CreditNoteState.DRAFT
-    assert note.code.startswith("DO")
+    assert note.state == CreditNoteState.WAITING
+    assert note.code.startswith("DV")
     assert sorted((i.amount, i.unit_price) for i in note.items.all()) == [
         (Decimal("3"), Decimal("20")),
         (Decimal("4"), Decimal("50")),
@@ -316,23 +316,24 @@ def test_receiving_returned_goods_end_to_end(db, client) -> None:
     assert line["product"]["code"] == first.stock_product.code
     assert Decimal(str(line["amount"])) == 4
     assert Decimal(str(line["unit_price_at_receipt"])) == 12
-    assert data["credit_note"]["state"] == "draft"
+    assert data["credit_note"]["state"] == "waiting_for_confirmation"
 
-    # confirmation: goods are in stock, the credit note is final
+    # confirmation: goods are in stock
     res = warehouse.post(f"/orders-incoming/{receipt.code}/transition", json={})
     assert res.status_code == 200, res.content
     data = res.json()["data"]
     assert data["state"] == "pending"
-    assert data["credit_note"]["state"] == "confirmed"
+    # a tax document: confirming the receipt does not confirm the credit note
+    assert data["credit_note"]["state"] == "waiting_for_confirmation"
     assert sum(Decimal(str(i["amount"])) for i in data["items"]) == 4
     assert (
-        CreditNoteToCustomer.objects.get(order=order).state == CreditNoteState.CONFIRMED
+        CreditNoteToCustomer.objects.get(order=order).state == CreditNoteState.WAITING
     )
 
-    # the sales order itself carries the receipt and the confirmed note
+    # the sales order itself carries the receipt and the note
     detail = client.get(f"/{order.code}").json()["data"]
     assert detail["return_warehouse_orders"][0]["state"] == "pending"
-    assert detail["credit_notes"][0]["state"] == "confirmed"
+    assert detail["credit_notes"][0]["state"] == "waiting_for_confirmation"
 
 
 def test_receipt_of_return_is_listed_and_searchable(db, client) -> None:
@@ -352,7 +353,7 @@ def test_customer_credit_note_detail(db, client) -> None:
     _return(client, order, (first.index, 1))
     note = CreditNoteToCustomer.objects.get(order=order)
 
-    res = TestClient(credit_note_routes).get(f"/{note.code}")
+    res = TestClient(credit_note_routes).get(f"/issued/{note.code}")
 
     assert res.status_code == 200
     data = res.json()["data"]

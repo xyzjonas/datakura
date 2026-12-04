@@ -140,10 +140,10 @@ def test_timeline_includes_related_movements_and_is_ordered(db):
         ),
         (
             CreditNoteSupplierFactory,
-            CreditNoteState.DRAFT,
+            CreditNoteState.WAITING,
             CreditNoteState.CONFIRMED,
             AuditMessages.CREDIT_NOTE_STATE_CHANGED.CS,
-            "Draft",
+            "Waiting for confirmation",
             "Confirmed",
         ),
     ],

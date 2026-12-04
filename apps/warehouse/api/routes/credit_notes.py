@@ -1,48 +1,109 @@
-from typing import cast
-
-from django.db.models import Q
-from django.db.models.query import QuerySet
-from django.http.request import HttpRequest
+from django.http import HttpRequest, HttpResponse
+from ninja import Query
 from ninja.pagination import paginate
 from ninja.router import Router
 
-from apps.warehouse.api.pagination import CreditNoteToSupplierPagination
+from apps.warehouse.api.pagination import CreditNotesPagination
+from apps.warehouse.core.schemas.audit import GetAuditTimelineResponse
+from apps.warehouse.core.schemas.context import RequestContext
+from apps.warehouse.core.schemas.base_orders import CreditNoteDirection
 from apps.warehouse.core.schemas.credit_notes import (
-    GetCreditNoteToSupplierResponse,
-    CreditNoteSupplierSchema,
+    CreditNoteFilterSchema,
+    CreditNoteItemsUpdateSchema,
+    CreditNoteSchema,
+    CreditNoteTransitionSchema,
+    CreditNoteUpdateSchema,
+    GetCreditNoteResponse,
 )
 from apps.warehouse.core.services.credit_notes import credit_notes_service
-from apps.warehouse.models.orders import CreditNoteToSupplier
 
-routes = Router(tags=["inbound_order"])
+routes = Router(tags=["credit_note"])
 
 
-@routes.get("", response={200: list[CreditNoteSupplierSchema]})
-@paginate(CreditNoteToSupplierPagination)
-def get_credit_notes_to_supplier(request: HttpRequest, search_term: str | None = None):
-    """
-    List credit notes for incoming goods (towards supplier)
-    """
-    qs = cast(
-        QuerySet[CreditNoteToSupplier],
-        CreditNoteToSupplier.objects.select_related("order", "order__supplier"),
+@routes.get("/{direction}", response={200: list[CreditNoteSchema]})
+@paginate(CreditNotesPagination)
+def get_credit_notes(
+    request: HttpRequest,
+    direction: CreditNoteDirection,
+    filters: Query[CreditNoteFilterSchema],
+):
+    """Credit notes issued to customers (`issued`) or received from suppliers (`received`)."""
+    return credit_notes_service.get_credit_notes(direction, filters)
+
+
+@routes.get("/{direction}/{code}", response={200: GetCreditNoteResponse})
+def get_credit_note(request: HttpRequest, direction: CreditNoteDirection, code: str):
+    return GetCreditNoteResponse(
+        data=credit_notes_service.get_credit_note(direction, code)
     )
-    if search_term:
-        search_term = search_term.lower()
-        qs = qs.filter(
-            Q(code__iexact=search_term)
-            | Q(code__icontains=search_term)
-            | Q(order__supplier__name__icontains=search_term)
+
+
+@routes.get("/{direction}/{code}/audits", response={200: GetAuditTimelineResponse})
+def get_credit_note_audits(
+    request: HttpRequest, direction: CreditNoteDirection, code: str
+):
+    return GetAuditTimelineResponse(
+        data=credit_notes_service.get_audits(direction, code)
+    )
+
+
+@routes.put("/{direction}/{code}", response={200: GetCreditNoteResponse})
+def update_credit_note(
+    request: HttpRequest,
+    direction: CreditNoteDirection,
+    code: str,
+    body: CreditNoteUpdateSchema,
+):
+    return GetCreditNoteResponse(
+        data=credit_notes_service.update_credit_note(
+            direction, code, body, RequestContext.from_django_request(request)
         )
+    )
 
-    return qs.all()
+
+@routes.put("/{direction}/{code}/items", response={200: GetCreditNoteResponse})
+def update_credit_note_items(
+    request: HttpRequest,
+    direction: CreditNoteDirection,
+    code: str,
+    body: CreditNoteItemsUpdateSchema,
+):
+    return GetCreditNoteResponse(
+        data=credit_notes_service.update_items(
+            direction, code, body, RequestContext.from_django_request(request)
+        )
+    )
 
 
-@routes.get("/{note_code}", response={200: GetCreditNoteToSupplierResponse})
-def get_credit_note_to_supplier(request: HttpRequest, note_code: str):
-    """
-    Retrieve a single credit note (towards a supplier or a customer).
-    """
-    return GetCreditNoteToSupplierResponse(
-        data=credit_notes_service.get_credit_note(note_code)
+@routes.post("/{direction}/{code}/transition", response={200: GetCreditNoteResponse})
+def transition_credit_note(
+    request: HttpRequest,
+    direction: CreditNoteDirection,
+    code: str,
+    body: CreditNoteTransitionSchema,
+):
+    return GetCreditNoteResponse(
+        data=credit_notes_service.transition(
+            direction, code, body, RequestContext.from_django_request(request)
+        )
+    )
+
+
+@routes.get("/{direction}/{code}/pdf")
+def get_credit_note_pdf(
+    request: HttpRequest, direction: CreditNoteDirection, code: str
+):
+    response = HttpResponse(
+        credit_notes_service.get_pdf(direction, code), content_type="application/pdf"
+    )
+    response["Content-Disposition"] = f'attachment; filename="{code}.pdf"'
+    return response
+
+
+@routes.get("/{direction}/{code}/html")
+def get_credit_note_html(
+    request: HttpRequest, direction: CreditNoteDirection, code: str
+):
+    return HttpResponse(
+        credit_notes_service.get_html(direction, code), content_type="text/html"
     )

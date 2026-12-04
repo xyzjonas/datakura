@@ -80,7 +80,7 @@ class InboundOrderSchema(BaseOrder):
     warehouse_orders: list[InboundWarehouseOrderBaseSchema] = Field(
         default_factory=list
     )
-    credit_note: CreditNoteBaseSchema | None = None
+    credit_notes: list[CreditNoteBaseSchema] = Field(default_factory=list)
     invoice: InvoiceSchema | None = None
 
 

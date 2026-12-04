@@ -41,3 +41,36 @@ def invoice_total(rows: Iterable[_PricedRow]) -> Decimal:
         (signed_total(row.total_price, row.is_returned) for row in rows),
         Decimal("0.00"),
     )
+
+
+class _CreditNoteRow(Protocol):
+    amount: Any
+    unit_price: Any
+    tax_rate: Any
+
+
+class _HasItems(Protocol):
+    @property
+    def items(self) -> Any: ...
+
+
+def credit_note_total(note: _HasItems) -> Decimal:
+    """Sum of the rows, each rounded to the cent first."""
+    rows: Iterable[_CreditNoteRow] = note.items.all()
+    return sum((row_total(r.amount, r.unit_price) for r in rows), Decimal("0.00"))
+
+
+def credit_note_total_with_tax(note: _HasItems) -> Decimal:
+    """Czech rule, same as on the printed document: VAT is applied to the net sum of
+    the rows of each rate (not row by row)."""
+    net_by_rate: dict[Decimal, Decimal] = {}
+    rows: Iterable[_CreditNoteRow] = note.items.all()
+    for r in rows:
+        rate = Decimal(r.tax_rate)
+        net_by_rate[rate] = net_by_rate.get(rate, Decimal("0")) + row_total(
+            r.amount, r.unit_price
+        )
+    return sum(
+        (to_cents(net * (1 + rate / 100)) for rate, net in net_by_rate.items()),
+        Decimal("0.00"),
+    )
