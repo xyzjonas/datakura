@@ -16,6 +16,9 @@ const makeItem = (unit: number, purchase: number, amount = 2) =>
     total_price: unit * amount,
     document_unit_price: unit,
     document_total_price: unit * amount,
+    kept_amount: amount,
+    kept_total_price: unit * amount,
+    kept_document_total_price: unit * amount,
     product: { code: 'P1', name: 'Prod', unit: 'KS', base_price: unit, purchase_price: purchase },
     pricing_details: {
       base_price: unit,
@@ -118,6 +121,7 @@ describe('OutboundOrderItemRowCompact foreign currency', () => {
       ...makeItem(50, 30),
       document_unit_price: 2,
       document_total_price: 4,
+      kept_document_total_price: 4,
     }) as OutboundOrderItemSchema
 
   const mountForeign = () =>
@@ -162,5 +166,61 @@ describe('OutboundOrderItemRowCompact foreign currency', () => {
 
     expect(wrapper.find('[data-test="item-unit-price-base"]').exists()).toBe(false)
     expect(wrapper.find('[data-test="item-total-price-base"]').exists()).toBe(false)
+  })
+})
+
+describe('OutboundOrderItemRowCompact with returned goods', () => {
+  // sold 10 x 100, 4 came back
+  const partlyReturned = () =>
+    ({
+      ...makeItem(100, 60, 10),
+      returned_amount: 4,
+      kept_amount: 6,
+      kept_total_price: 600,
+      kept_document_total_price: 600,
+    }) as OutboundOrderItemSchema
+
+  it('shows the kept amount and total of a sold row, with the sold amount hinted', () => {
+    const wrapper = mountRow(partlyReturned())
+
+    expect(wrapper.get('[data-test="item-amount"]').text()).toBe('6')
+    expect(wrapper.get('[data-test="item-sold-amount"]').text()).toContain('10')
+    expect(wrapper.text()).toContain('600.00')
+    expect(wrapper.text()).not.toContain('1000.00')
+    // margin is computed from the kept part: 600 - 6 * 60
+    expect(wrapper.get('[data-test="item-margin"]').text()).toContain('+240.00')
+  })
+
+  it('has no sold amount hint without a return', () => {
+    const wrapper = mountRow(makeItem(100, 60, 10))
+
+    expect(wrapper.find('[data-test="item-sold-amount"]').exists()).toBe(false)
+    expect(wrapper.get('[data-test="item-amount"]').text()).toBe('10')
+  })
+
+  it('shows a returned row with its own amount and cost', () => {
+    const wrapper = mountRow({
+      ...makeItem(100, 60, 4),
+      is_returned: true,
+      kept_amount: 0,
+      kept_total_price: 0,
+      kept_document_total_price: 0,
+    } as OutboundOrderItemSchema)
+
+    expect(wrapper.get('[data-test="item-amount"]').text()).toBe('4')
+    expect(wrapper.text()).toContain('-400.00')
+  })
+
+  it('shows a fully returned sold row as zero kept', () => {
+    const wrapper = mountRow({
+      ...makeItem(100, 60, 10),
+      returned_amount: 10,
+      kept_amount: 0,
+      kept_total_price: 0,
+      kept_document_total_price: 0,
+    } as OutboundOrderItemSchema)
+
+    expect(wrapper.get('[data-test="item-amount"]').text()).toBe('0')
+    expect(wrapper.text()).toContain('0.00')
   })
 })

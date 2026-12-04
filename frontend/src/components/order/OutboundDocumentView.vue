@@ -57,10 +57,7 @@
           <PrintRecordMenu
             v-if="!isCalculation"
             :record-code="order.code"
-            :documents="[
-              { target: 'delivery_note', label: 'Dodací list' },
-              { target: 'outbound_order', label: 'Objednávka' },
-            ]"
+            :documents="printDocuments"
           />
         </template>
         <template #edit>
@@ -219,7 +216,7 @@
       :title="isCalculation ? 'Historie změn nabídky' : 'Historie změn objednávky'"
     />
 
-    <WorkflowActionBar v-if="workflowLabel" :label="workflowLabel">
+    <WorkflowActionBar v-if="workflowLabel" :label="workflowLabel" class="mt-auto">
       <OutboundCalculationCta v-if="calculation" :calculation="calculation" />
       <OutboundOrderCta v-else-if="orderDocument" v-model:order="orderDocument" />
     </WorkflowActionBar>
@@ -309,6 +306,7 @@ const api = useOutboundDocumentApi(() => props.kind)
 provideOutboundDocumentKind(props.kind)
 provideRequiresOriginCountry(() => order.value?.customer.requires_origin_country ?? false)
 const isCalculation = computed(() => props.kind === 'calculation')
+
 const returnSelection = provideReturnSelection()
 
 // kind specific views of the very same ref
@@ -321,6 +319,16 @@ const orderDocument = computed<OutboundOrderSchema | undefined>({
   set: (value) => (order.value = value),
 })
 const linkedCalculationCode = computed(() => orderDocument.value?.calculation_code)
+
+const printDocuments = computed(() => [
+  { target: 'delivery_note' as const, label: 'Dodací list' },
+  { target: 'outbound_order' as const, label: 'Objednávka' },
+  ...(orderDocument.value?.warehouse_order_codes ?? []).map((code) => ({
+    target: 'issue_note' as const,
+    label: `Výdejka ${code}`,
+    recordCode: code,
+  })),
+])
 const linkedOrderCode = computed(() => calculation.value?.order_code)
 
 const response = await api.get(props.code)

@@ -14,13 +14,10 @@ import ReturnItemDialog from '../ReturnItemDialog.vue'
 
 installQuasarPlugin()
 
-// PrintReceiptOption (inside ReturnItemDialog) loads global settings on mount
+// OutboundReturnBar embeds PrintReceiptOption, which loads the global settings on mount
 vi.mock('@/client', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/client')>()),
-  warehouseApiRoutesSettingsGetGlobalSettings: vi.fn().mockResolvedValue({
-    data: { auto_print_goods_receipt: false },
-    response: { ok: true, statusText: 'OK' },
-  }),
+  warehouseApiRoutesSettingsGetGlobalSettings: vi.fn().mockResolvedValue({ data: { data: {} }, response: { ok: true } }),
 }))
 
 const makeItem = (overrides: Partial<OutboundOrderItemSchema> = {}) =>
@@ -194,7 +191,10 @@ describe('return bar and toggle', () => {
         return () => h(component as never, props)
       },
     })
-    return { wrapper: mount(Host), selection: state.selection! }
+    return {
+      wrapper: mount(Host, { global: { stubs: { PrintReceiptOption: true } } }),
+      selection: state.selection!,
+    }
   }
 
   it('toggle switches the mode on and off, dropping the batch', async () => {

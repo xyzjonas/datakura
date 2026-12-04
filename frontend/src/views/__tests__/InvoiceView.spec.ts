@@ -332,4 +332,59 @@ describe('InvoiceView', () => {
     expect(dialog.props('source')).toBe('invoice')
     expect(dialog.props('code')).toBe('INV-001')
   })
+
+  it.each([
+    { paid_date: null, expected: true },
+    { paid_date: '2026-04-24', expected: false },
+  ])('renders workflow bar inside page root (paid_date=$paid_date)', async ({ paid_date, expected }) => {
+    mocks.warehouseApiRoutesInvoicesGetInvoice.mockResolvedValue(ok({ ...baseInvoice, paid_date }))
+
+    const wrapper = mount(InvoiceView, {
+      props: { code: 'INV-001' },
+      global: {
+        stubs: {
+          QBtn: { template: '<button><slot /></button>' },
+          QBreadcrumbs: { template: '<div><slot /></div>' },
+          QBreadcrumbsEl: { template: '<div><slot /></div>' },
+          QMarkupTable: { template: '<table><slot /></table>' },
+          QTooltip: { template: '<span />' },
+          PrintDropdownButton: { template: '<div />' },
+          ForegroundPanel: { template: '<div><slot /></div>' },
+          CustomerCard: { template: '<div><slot /></div>' },
+          InboundOrderStateBadge: { template: '<div />' },
+          OutboundOrderStateBadge: { template: '<div />' },
+          InvoiceUpsertDialog: { template: '<div />' },
+          AuditLogDialog: { template: '<div />' },
+        },
+      },
+    })
+
+    await flushPromises()
+    const bar = wrapper.find('[data-test="workflow-bar"]')
+    expect(bar.exists()).toBe(expected)
+    if (expected) {
+      // must be a child of the page root (flex-col), not a sibling next to it
+      expect(bar.element.parentElement?.classList.contains('flex-col')).toBe(true)
+      expect(bar.element.parentElement?.classList.contains('pb-20')).toBe(true)
+    } else {
+      expect(wrapper.find('.pb-20').exists()).toBe(false)
+    }
+  })
+
+  it('shows no workflow bar when the invoice is not found', async () => {
+    mocks.warehouseApiRoutesInvoicesGetInvoice.mockResolvedValue(ok(undefined))
+
+    const wrapper = mount(InvoiceView, {
+      props: { code: 'MISSING' },
+      global: {
+        stubs: {
+          ForegroundPanel: { template: '<div><slot /></div>' },
+          InvoiceUpsertDialog: { template: '<div />' },
+        },
+      },
+    })
+
+    await flushPromises()
+    expect(wrapper.find('[data-test="workflow-bar"]').exists()).toBe(false)
+  })
 })

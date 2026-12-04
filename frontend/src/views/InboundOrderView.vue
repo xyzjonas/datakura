@@ -1,5 +1,5 @@
 <template>
-  <div v-if="order" class="w-full flex flex-col gap-5" :class="{ 'pb-20': workflowStep }">
+  <div v-if="order" class="w-full flex flex-col gap-5">
     <div class="flex justify-between">
       <q-breadcrumbs class="mb-5">
         <q-breadcrumbs-el label="Home" :to="{ name: 'home' }" />
@@ -27,6 +27,13 @@
         <InboundOrderStateBadge :state="order.state" />
       </div>
       <DocumentHeaderActions>
+        <template #print>
+          <PrintRecordMenu
+            v-if="receiptDocuments.length"
+            :record-code="order.code"
+            :documents="receiptDocuments"
+          />
+        </template>
         <template #edit>
           <q-btn
             v-if="isInboundOrderEditable(order)"
@@ -161,7 +168,7 @@
       title="Historie změn objednávky"
     />
 
-    <WorkflowActionBar v-if="workflowStep" :label="workflowStep.label">
+    <WorkflowActionBar v-if="workflowStep" :label="workflowStep.label" class="mt-auto">
       <q-btn
         v-if="workflowStep.key === 'inquire'"
         unelevated
@@ -175,7 +182,7 @@
       <q-btn
         v-else-if="workflowStep.key === 'attach-invoice'"
         unelevated
-        color="primary"
+        color="positive"
         label="Připojit fakturu"
         icon="sym_o_receipt_long"
         data-test="cta-attach-invoice"
@@ -185,7 +192,7 @@
         v-else
         unelevated
         color="positive"
-        label="Potvrdit"
+        label="vytvořit příjemku"
         icon="sym_o_check"
         data-test="cta-confirm"
         @click="createWarehouseOrderDialog = true"
@@ -222,6 +229,7 @@ import { client } from '@/client/client.gen'
 import type { CertificationDraft } from '@/components/certification/certification-upload'
 import { useItemCertification } from '@/components/certification/use-item-certification'
 import DocumentActionsMenu from '@/components/document/DocumentActionsMenu.vue'
+import PrintRecordMenu from '@/components/PrintRecordMenu.vue'
 import DocumentHeaderActions from '@/components/document/DocumentHeaderActions.vue'
 import DocumentMenuItem from '@/components/document/DocumentMenuItem.vue'
 import WorkflowActionBar from '@/components/document/WorkflowActionBar.vue'
@@ -254,6 +262,14 @@ import { computed, ref, watch } from 'vue'
 
 const props = defineProps<{ code: string }>()
 const order = ref<InboundOrderSchema>()
+
+const receiptDocuments = computed(() =>
+  (order.value?.warehouse_order_codes ?? []).map((code) => ({
+    target: 'goods_receipt' as const,
+    label: `Příjemka ${code}`,
+    recordCode: code,
+  })),
+)
 
 const { onResponse } = useApi()
 const attachCertification = useItemCertification()

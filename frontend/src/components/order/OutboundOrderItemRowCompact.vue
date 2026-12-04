@@ -73,9 +73,14 @@
       <div class="grid items-center grid-cols-6 flex-1 text-right">
         <!-- Amount -->
         <div class="flex flex-col">
-          <span class="text-lg font-bold tabular-nums">{{ item.amount }}</span>
+          <span class="text-lg font-bold tabular-nums" data-test="item-amount">{{
+            shownAmount
+          }}</span>
           <div class="text-xs text-gray-5">
-            {{ item.amount }} x <q-badge color="gray">{{ item.product.unit }}</q-badge>
+            {{ shownAmount }} x <q-badge color="gray">{{ item.product.unit }}</q-badge>
+          </div>
+          <div v-if="item.returned_amount" class="text-xs text-muted" data-test="item-sold-amount">
+            z {{ item.amount }}
           </div>
         </div>
 
@@ -129,7 +134,7 @@
           >
           <span>{{ currency }}</span>
           <span v-if="foreign" class="text-xs text-muted" data-test="item-total-price-base">
-            ≈ {{ Number(item.total_price).toFixed(2) }} {{ baseCurrency }}
+            ≈ {{ shownBaseTotal.toFixed(2) }} {{ baseCurrency }}
           </span>
         </div>
 
@@ -227,7 +232,18 @@ const removeDialog = ref(false)
 
 const foreign = computed(() => props.currency !== props.baseCurrency)
 const unitPrice = computed(() => Number(item.value.document_unit_price).toFixed(2))
-const totalPrice = computed(() => Number(item.value.document_total_price).toFixed(2))
+// sold rows show what the customer keeps, returned rows their own (flagged) cost
+const shownAmount = computed(() =>
+  item.value.is_returned ? item.value.amount : item.value.kept_amount,
+)
+const shownBaseTotal = computed(() =>
+  Number(item.value.is_returned ? item.value.total_price : item.value.kept_total_price),
+)
+const totalPrice = computed(() =>
+  Number(
+    item.value.is_returned ? item.value.document_total_price : item.value.kept_document_total_price,
+  ).toFixed(2),
+)
 
 const pricing = computed(() => {
   const details = item.value.pricing_details
@@ -243,9 +259,6 @@ const pricing = computed(() => {
 })
 
 const margin = computed(() =>
-  calculateMargin(
-    Number(item.value.total_price),
-    item.value.amount * pricing.value.avgPurchasePrice,
-  ),
+  calculateMargin(shownBaseTotal.value, Number(shownAmount.value) * pricing.value.avgPurchasePrice),
 )
 </script>

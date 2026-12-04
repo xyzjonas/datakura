@@ -112,9 +112,7 @@ describe('outbound invoice helpers', () => {
     [['', '  ', 'EXT-4'], 'EXT-4'],
     [['  EXT-5 ', 'EXT-6'], 'EXT-5'],
   ])('prefills external code from the first non-blank order code %j', (codes, expected) => {
-    const orders = codes.map((external_code, i) =>
-      buildOrder({ code: `SORD-${i}`, external_code }),
-    )
+    const orders = codes.map((external_code, i) => buildOrder({ code: `SORD-${i}`, external_code }))
 
     expect(createDefaultOutboundInvoiceForm(orders).external_code).toBe(expected)
   })
@@ -161,7 +159,10 @@ describe('outbound invoice helpers', () => {
 
 describe('getSelectableOutboundOrders', () => {
   const notReady = (code: string) =>
-    buildOrder({ code, warehouse_orders: [{ ...buildOrder().warehouse_orders![0], state: 'open' }] })
+    buildOrder({
+      code,
+      warehouse_orders: [{ ...buildOrder().warehouse_orders![0], state: 'open' }],
+    })
   const otherCustomer = (code: string) =>
     buildOrder({ code, customer: { ...buildOrder().customer, code: 'CUS-002' } })
 
@@ -169,11 +170,27 @@ describe('getSelectableOutboundOrders', () => {
     ['empty list', [], []],
     ['all ready', [buildOrder({ code: 'a' }), buildOrder({ code: 'b' })], ['a', 'b']],
     ['skips not ready', [notReady('a'), buildOrder({ code: 'b' })], ['b']],
-    ['skips invoiced', [buildOrder({ code: 'a', invoice: { code: 'I' } as never }), buildOrder({ code: 'b' })], ['b']],
-    ['skips cancelled', [buildOrder({ code: 'a', state: 'cancelled' }), buildOrder({ code: 'b' })], ['b']],
-    ['skips no warehouse orders', [buildOrder({ code: 'a', warehouse_orders: [] }), buildOrder({ code: 'b' })], ['b']],
+    [
+      'skips invoiced',
+      [buildOrder({ code: 'a', invoice: { code: 'I' } as never }), buildOrder({ code: 'b' })],
+      ['b'],
+    ],
+    [
+      'skips cancelled',
+      [buildOrder({ code: 'a', state: 'cancelled' }), buildOrder({ code: 'b' })],
+      ['b'],
+    ],
+    [
+      'skips no warehouse orders',
+      [buildOrder({ code: 'a', warehouse_orders: [] }), buildOrder({ code: 'b' })],
+      ['b'],
+    ],
     ['first ready defines customer', [buildOrder({ code: 'a' }), otherCustomer('b')], ['a']],
-    ['first ready defines currency', [buildOrder({ code: 'a', document_currency: 'EUR' }), buildOrder({ code: 'b' })], ['a']],
+    [
+      'first ready defines currency',
+      [buildOrder({ code: 'a', document_currency: 'EUR' }), buildOrder({ code: 'b' })],
+      ['a'],
+    ],
     ['none ready', [notReady('a'), buildOrder({ code: 'b', state: 'cancelled' })], []],
   ])('%s', (_name, orders, expected) => {
     expect(getSelectableOutboundOrders(orders).selectable.map((o) => o.code)).toEqual(expected)
