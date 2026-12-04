@@ -421,6 +421,12 @@ class AuditMessages:
             AuditLanguage.CS: "Tisk '{document}' na tiskárně '{printer}' selhal: {error}",
         }
     )
+    AUTO_PRINT_FAILED = LocalizedAuditMessage(
+        {
+            AuditLanguage.EN: "Automatic print of '{document}' did not start: {error}",
+            AuditLanguage.CS: "Automatický tisk '{document}' se nespustil: {error}",
+        }
+    )
     PRINT_RETRIED = LocalizedAuditMessage(
         {
             AuditLanguage.EN: "Print of '{document}' on printer '{printer}' retried (attempt {attempt}): {error}",
