@@ -185,7 +185,10 @@ describe('return bar and toggle', () => {
         return () => h(component as never, props)
       },
     })
-    return { wrapper: mount(Host), selection: state.selection! }
+    return {
+      wrapper: mount(Host, { global: { stubs: { PrintReceiptOption: true } } }),
+      selection: state.selection!,
+    }
   }
 
   it('toggle switches the mode on and off, dropping the batch', async () => {
