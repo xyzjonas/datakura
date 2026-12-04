@@ -6614,7 +6614,7 @@ export type PrintJobResultSchema = {
  * LabelGate
  * Steps of the order flow where a label is printed (see `LabelTemplateService`)
  */
-export type LabelGate = 'goods_receipt' | 'issue_note'
+export type LabelGate = 'goods_receipt' | 'production_receipt' | 'issue_note'
 
 /**
  * PrintBarcodeRequestSchema
