@@ -54,6 +54,24 @@ class AuditMessages:
             AuditLanguage.CS: "Stav dobropisu se změnil z '{old_state}' na '{new_state}'",
         }
     )
+    CREDIT_NOTE_UPDATED = LocalizedAuditMessage(
+        {
+            AuditLanguage.EN: "Credit note updated",
+            AuditLanguage.CS: "Dobropis byl upraven",
+        }
+    )
+    CREDIT_NOTE_ITEMS_EDITED = LocalizedAuditMessage(
+        {
+            AuditLanguage.EN: "Credit note items edited",
+            AuditLanguage.CS: "Položky dobropisu byly upraveny",
+        }
+    )
+    CREDIT_NOTE_ITEM_ADDED = LocalizedAuditMessage(
+        {
+            AuditLanguage.EN: "Item added to the credit note",
+            AuditLanguage.CS: "Položka byla přidána do dobropisu",
+        }
+    )
     ITEM_RETURNED_BY_CUSTOMER = LocalizedAuditMessage(
         {
             AuditLanguage.EN: "Item received back from the customer with receipt '{receipt_code}'",

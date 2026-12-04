@@ -17,14 +17,11 @@ from apps.warehouse.models.orders import (
     InboundOrder,
     InboundOrderItem,
     InboundOrderState,
-    CreditNoteToSupplierItem,
-    CreditNoteToSupplier,
 )
 from apps.warehouse.tests.factories.customer import CustomerFactoryMinimal
 from apps.warehouse.tests.factories.order import (
     InboundOrderFactory,
     InboundOrderItemFactory,
-    CreditNoteSupplierFactory,
     InvoiceFactory,
 )
 from apps.warehouse.tests.factories.product import StockProductFactory
@@ -362,46 +359,6 @@ def test_transition_order(db, context):
     assert order_db.state == InboundOrderState.COMPLETED
 
     assert result == inbound_order_orm_to_schema(order_db)
-
-
-def test_create_credit_note(db, context):
-    order = InboundOrderFactory(state=InboundOrderState.DRAFT)
-
-    result, created = inbound_orders_service.get_or_create_credit_note(
-        order_code=order.code, context=context
-    )
-    assert created
-    assert len(result.items) == 0
-
-
-def test_create_credit_note_no_order(db, context):
-    with pytest.raises(InboundOrder.DoesNotExist):
-        inbound_orders_service.get_or_create_credit_note("foobar", context=context)
-
-
-def test_create_credit_note_exist(db, context):
-    note = CreditNoteSupplierFactory()
-
-    result, created = inbound_orders_service.get_or_create_credit_note(
-        note.order.code, context=context
-    )
-    assert not created
-    assert CreditNoteToSupplier.objects.count() == 1
-    assert len(result.items) == 0
-
-    CreditNoteToSupplierItem.objects.create(
-        stock_product=StockProductFactory(),
-        amount=1.0,
-        credit_note=note,
-        unit_price=1.0,
-    )
-
-    result, created = inbound_orders_service.get_or_create_credit_note(
-        note.order.code, context=context
-    )
-    assert not created
-    assert CreditNoteToSupplier.objects.count() == 1
-    assert len(result.items) == 1
 
 
 def test_store_invoice_creates_and_attaches_to_inbound_order(

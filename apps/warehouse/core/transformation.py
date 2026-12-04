@@ -6,7 +6,12 @@ from typing import cast
 
 from django.contrib.contenttypes.models import ContentType
 
-from apps.warehouse.core.invoice_money import invoice_total
+from apps.warehouse.core.invoice_money import (
+    credit_note_total,
+    credit_note_total_with_tax,
+    invoice_total,
+    row_total,
+)
 from apps.warehouse.core.schemas.barcode import BarcodeSchema
 from apps.warehouse.core.schemas.base import MediaFileSchema
 from apps.warehouse.core.schemas.certification import CertificationSchema
@@ -15,11 +20,14 @@ from apps.warehouse.core.schemas.base_orders import (
     InboundWarehouseOrderBaseSchema,
     OutboundWarehouseOrderBaseSchema,
     BaseOrder,
-    CreditNoteSupplierItemSchema,
+    CreditNoteItemSchema,
     CreditNoteBaseSchema,
     OrderType,
 )
-from apps.warehouse.core.schemas.credit_notes import CreditNoteSupplierSchema
+from apps.warehouse.core.schemas.credit_notes import (
+    CreditNoteDirection,
+    CreditNoteSchema,
+)
 from apps.warehouse.core.schemas.customer import (
     ContactPersonSchema,
     CustomerDefaultPaymentMethodSchema,
@@ -868,9 +876,22 @@ def outbound_order_item_orm_to_schema(
     )
 
 
-def credit_note_supplier_orm_to_base_schema(
+def credit_note_orm_to_base_schema(
     credit_note: CreditNoteToSupplier | CreditNoteToCustomer,
 ) -> CreditNoteBaseSchema:
+    items = [
+        CreditNoteItemSchema(
+            id=item.pk,
+            product=product_orm_to_schema(item.stock_product),
+            amount=float(item.amount),
+            unit_price=float(item.unit_price),
+            tax_rate=float(item.tax_rate),
+            total_price=float(row_total(item.amount, item.unit_price)),
+            changed=item.changed,
+            created=item.created,
+        )
+        for item in sorted(credit_note.items.all(), key=lambda i: i.pk)
+    ]
     return CreditNoteBaseSchema(
         code=credit_note.code,
         created=credit_note.created,
@@ -878,16 +899,10 @@ def credit_note_supplier_orm_to_base_schema(
         reason=credit_note.reason,
         note=credit_note.note,
         state=CreditNoteState.get_label(credit_note.state),
-        items=[
-            CreditNoteSupplierItemSchema(
-                product=product_orm_to_schema(item.stock_product),
-                amount=float(item.amount),
-                unit_price=float(item.unit_price),
-                changed=item.changed,
-                created=item.created,
-            )
-            for item in credit_note.items.all()
-        ],
+        confirmed_date=credit_note.confirmed_date,
+        items=items,
+        total_price=float(credit_note_total(credit_note)),
+        total_price_with_tax=float(credit_note_total_with_tax(credit_note)),
     )
 
 
@@ -980,9 +995,10 @@ def inbound_order_orm_to_schema(order: InboundOrder) -> InboundOrderSchema:
         warehouse_orders=warehouse_orders,
         state=InboundOrderState.get_label(order.state),
         items=[inbound_order_item_orm_to_schema(item) for item in order.items.all()],
-        credit_note=credit_note_supplier_orm_to_base_schema(order.credit_note)
-        if getattr(order, "credit_note", None)
-        else None,
+        credit_notes=[
+            credit_note_orm_to_base_schema(note)
+            for note in _newest_first(order.credit_notes.all())
+        ],
         invoice=invoice_orm_to_schema(order.invoice) if order.invoice else None,
         requested_delivery_date=order.requested_delivery_date,
         cancelled_date=order.cancelled_date,
@@ -1087,7 +1103,7 @@ def outbound_order_orm_to_schema(order: OutboundOrder) -> OutboundOrderSchema:
         ],
         return_warehouse_orders=return_warehouse_orders,
         credit_notes=[
-            credit_note_supplier_orm_to_base_schema(note)
+            credit_note_orm_to_base_schema(note)
             for note in _newest_first(order.credit_notes.all())
         ],
         invoice=invoice_orm_to_schema(order.invoice) if order.invoice else None,
@@ -1141,12 +1157,19 @@ def outbound_calculation_orm_to_schema(
     )
 
 
-def credit_note_supplier_orm_to_schema(
+def credit_note_orm_to_schema(
     credit_note: CreditNoteToSupplier | CreditNoteToCustomer,
-) -> CreditNoteSupplierSchema:
-    return CreditNoteSupplierSchema(
-        **credit_note_supplier_orm_to_base_schema(credit_note).model_dump(),
+) -> CreditNoteSchema:
+    warehouse_order = credit_note.warehouse_order
+    return CreditNoteSchema(
+        **credit_note_orm_to_base_schema(credit_note).model_dump(),
+        direction=(
+            CreditNoteDirection.RECEIVED
+            if isinstance(credit_note, CreditNoteToSupplier)
+            else CreditNoteDirection.ISSUED
+        ),
         order=base_order_orm_to_schema(credit_note.order),
+        warehouse_order_code=warehouse_order.code if warehouse_order else None,
     )
 
 
@@ -1294,10 +1317,9 @@ def warehouse_inbound_order_orm_to_schema(
     # Build the linked inbound/manufacturing order reference (only set for regular inbound orders)
     if w_order.order:
         linked_order = base_order_orm_to_schema(w_order.order)
+        supplier_notes = _newest_first(w_order.supplier_credit_notes.all())
         credit_note = (
-            credit_note_supplier_orm_to_schema(w_order.order.credit_note)
-            if getattr(w_order.order, "credit_note", None)
-            else None
+            credit_note_orm_to_schema(supplier_notes[0]) if supplier_notes else None
         )
     elif w_order.manufacturing_order:
         linked_order = base_order_orm_to_schema(w_order.manufacturing_order)
@@ -1306,12 +1328,7 @@ def warehouse_inbound_order_orm_to_schema(
         linked_order = base_order_orm_to_schema(w_order.return_order)
         customer_note = getattr(w_order, "customer_credit_note", None)
         credit_note = (
-            CreditNoteSupplierSchema(
-                **credit_note_supplier_orm_to_base_schema(customer_note).model_dump(),
-                order=linked_order,
-            )
-            if customer_note
-            else None
+            credit_note_orm_to_schema(customer_note) if customer_note else None
         )
     else:
         raise ValueError(

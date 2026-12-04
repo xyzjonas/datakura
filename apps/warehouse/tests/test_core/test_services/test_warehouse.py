@@ -559,7 +559,7 @@ def test_remove_from_order_to_credit_note(db, context):
     )
     credit_note = result.credit_note
     assert credit_note
-    assert credit_note.state == CreditNoteState.get_label(CreditNoteState.DRAFT)
+    assert credit_note.state == CreditNoteState.get_label(CreditNoteState.WAITING)
     assert credit_note.order.code == result.order.code
     assert len(credit_note.items) == 1
 

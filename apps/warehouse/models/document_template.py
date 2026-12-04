@@ -12,6 +12,8 @@ class DocumentTarget(models.TextChoices):
     DELIVERY_NOTE = "delivery_note", "Dodací list"
     OUTBOUND_INVOICE = "outbound_invoice", "Faktura vydaná"
     OFFER = "offer", "Nabídka"
+    CREDIT_NOTE_ISSUED = "credit_note_issued", "Dobropis vydaný"
+    CREDIT_NOTE_RECEIVED = "credit_note_received", "Dobropis přijatý"
 
 
 class DocumentTemplate(BaseModel):

@@ -21,6 +21,11 @@ from django.forms.models import model_to_dict
 
 from apps.warehouse.core.exceptions import NotFoundException
 from apps.warehouse.core.schemas.document_templates import DocumentRecordSchema
+from apps.warehouse.core.schemas.credit_notes import (
+    CreditNoteDirection,
+    CreditNoteFilterSchema,
+)
+from apps.warehouse.core.services.credit_notes import credit_notes_service
 from apps.warehouse.core.services.invoices import invoice_service
 from apps.warehouse.core.services.outbound_calculations import (
     outbound_calculations_service,
@@ -32,7 +37,13 @@ from apps.warehouse.models.barcode import prefetch_barcodes
 from apps.warehouse.models.document_template import DocumentTarget
 from apps.warehouse.models.packaging import UnitOfMeasure
 from apps.warehouse.models.warehouse import TrackingLevel, WarehouseItem
-from apps.warehouse.models.orders import Invoice, OutboundCalculation, OutboundOrder
+from apps.warehouse.models.orders import (
+    CreditNoteToCustomer,
+    CreditNoteToSupplier,
+    Invoice,
+    OutboundCalculation,
+    OutboundOrder,
+)
 from apps.warehouse.models.product import DEFAULT_TAX_RATE, StockProduct
 from apps.warehouse.models.warehouse import (
     InboundWarehouseOrder,
@@ -425,6 +436,80 @@ def _build_invoice(code: str) -> DocumentData:
     )
 
 
+# --- credit notes (dobropis) -------------------------------------------------------
+
+
+def _list_credit_notes(direction: CreditNoteDirection):
+    def list_records(q: str | None) -> list[DocumentRecordSchema]:
+        qs = credit_notes_service.get_credit_notes(
+            direction, CreditNoteFilterSchema(search_term=q)
+        )
+        return [
+            _record(
+                n.code,
+                n.order.customer.name
+                if direction == CreditNoteDirection.ISSUED
+                else n.order.supplier.name,
+            )
+            for n in qs[:MAX_RECORDS]
+        ]
+
+    return list_records
+
+
+def _build_credit_note(direction: CreditNoteDirection):
+    def build(code: str) -> DocumentData:
+        note = credit_notes_service.get_credit_note(direction, code)
+        items = [
+            _price_item(
+                {
+                    "index": position,
+                    "product": {
+                        "code": item.product.code,
+                        "name": item.product.name,
+                        "unit": item.product.unit,
+                        "norm": None,
+                        "tax_rate": Decimal(str(item.tax_rate)),
+                    },
+                    "amount": item.amount,
+                },
+                unit_price=item.unit_price,
+                total_price=item.total_price,
+            )
+            for position, item in enumerate(note.items)
+        ]
+        return DocumentData(
+            code=note.code,
+            currency=note.order.currency,
+            header={
+                "confirmed_date": note.confirmed_date,
+                "created": note.created,
+                "order_code": note.order.code,
+                "warehouse_order_code": note.warehouse_order_code,
+                "reason": note.reason,
+                "note": note.note,
+                "currency": note.order.currency,
+            },
+            customer=_party(note.order.customer.code),
+            supplier=_party(note.order.supplier.code),
+            items=items,
+            summaries=_priced_summaries(items),
+        )
+
+    return build
+
+
+_CREDIT_NOTE_HEADER = [
+    F("confirmed_date", "Potvrzeno", Kind.DATE),
+    F("created", "Vytvořeno", Kind.DATETIME),
+    F("order_code", "Objednávka"),
+    F("warehouse_order_code", "Příjemka"),
+    F("reason", "Důvod"),
+    F("note", "Poznámka"),
+    F("currency", "Měna"),
+]
+
+
 # --- outbound order (delivery note) / calculation (offer) --------------------------
 
 
@@ -754,6 +839,24 @@ SPECS: dict[DocumentTarget, DocumentSpec] = {
         list_records=_list_invoices,
         build=_build_invoice,
         get_record=_record_getter(Invoice),
+    ),
+    DocumentTarget.CREDIT_NOTE_ISSUED: DocumentSpec(
+        target=DocumentTarget.CREDIT_NOTE_ISSUED,
+        header_fields=_CREDIT_NOTE_HEADER,
+        item_columns=_PRICED_ITEMS,
+        summaries=_PRICED_SUMMARIES,
+        list_records=_list_credit_notes(CreditNoteDirection.ISSUED),
+        build=_build_credit_note(CreditNoteDirection.ISSUED),
+        get_record=_record_getter(CreditNoteToCustomer),
+    ),
+    DocumentTarget.CREDIT_NOTE_RECEIVED: DocumentSpec(
+        target=DocumentTarget.CREDIT_NOTE_RECEIVED,
+        header_fields=_CREDIT_NOTE_HEADER,
+        item_columns=_PRICED_ITEMS,
+        summaries=_PRICED_SUMMARIES,
+        list_records=_list_credit_notes(CreditNoteDirection.RECEIVED),
+        build=_build_credit_note(CreditNoteDirection.RECEIVED),
+        get_record=_record_getter(CreditNoteToSupplier),
     ),
     DocumentTarget.DELIVERY_NOTE: DocumentSpec(
         target=DocumentTarget.DELIVERY_NOTE,

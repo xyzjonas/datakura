@@ -148,7 +148,7 @@ def test_inbound_order_end_2_end(db, order_client, warehouse_client):
     w_order_res = res.json()["data"]
     assert w_order_res["credit_note"] is not None
     assert w_order_res["credit_note"]["state"] == CreditNoteState.get_label(
-        CreditNoteState.DRAFT
+        CreditNoteState.WAITING
     )
     updated_item = next(
         item
@@ -169,8 +169,9 @@ def test_inbound_order_end_2_end(db, order_client, warehouse_client):
     assert w_order_res["order"]["state"] == InboundOrderState.get_label(
         InboundOrderState.PUTAWAY
     )
+    # the credit note is a tax document, confirming the receipt leaves it alone
     assert w_order_res["credit_note"]["state"] == CreditNoteState.get_label(
-        CreditNoteState.CONFIRMED
+        CreditNoteState.WAITING
     )
 
     # 8. Putaway Items
