@@ -77,7 +77,7 @@ describe('useCreditNotesQuery', () => {
     expect(pushedQuery()).toEqual({ search: 'x' })
 
     q.search.value = ''
-    expect(pushedQuery()).toEqual({})
+    expect(pushedQuery()).toEqual({ state: 'confirmed' })
   })
 
   it('changing the page keeps the page and the other filters', () => {
