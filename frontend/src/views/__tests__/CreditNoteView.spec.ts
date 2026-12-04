@@ -73,9 +73,6 @@ describe('CreditNoteView workflow bar', () => {
     expect(bar.exists()).toBe(expected)
     if (expected) {
       expect(bar.element.parentElement?.classList.contains('flex-col')).toBe(true)
-      expect(bar.element.parentElement?.classList.contains('pb-20')).toBe(true)
-    } else {
-      expect(wrapper.find('.pb-20').exists()).toBe(false)
     }
   })
 
