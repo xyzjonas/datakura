@@ -84,6 +84,12 @@ class AuditMessages:
             AuditLanguage.CS: "Zboží bylo vráceno zákazníkem, vytvořena příjemka '{receipt_code}' a dobropis '{credit_note_code}'",
         }
     )
+    GOODS_RETURNED_BY_CUSTOMER_NO_CREDIT_NOTE = LocalizedAuditMessage(
+        {
+            AuditLanguage.EN: "Goods returned by the customer, receipt '{receipt_code}' created (order not invoiced, no credit note)",
+            AuditLanguage.CS: "Zboží bylo vráceno zákazníkem, vytvořena příjemka '{receipt_code}' (objednávka nebyla fakturována, bez dobropisu)",
+        }
+    )
     CREDIT_NOTE_CREATED_FOR_OUTBOUND_ORDER = LocalizedAuditMessage(
         {
             AuditLanguage.EN: "Credit note '{credit_note_code}' created for returned goods",
