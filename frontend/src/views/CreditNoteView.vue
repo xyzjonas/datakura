@@ -1,6 +1,6 @@
 <template>
   <div v-if="note" class="flex w-full flex-col gap-3">
-    <div class="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
+    <div class="flex justify-between">
       <q-breadcrumbs>
         <q-breadcrumbs-el label="Home" :to="{ name: 'home' }" />
         <q-breadcrumbs-el
@@ -9,50 +9,49 @@
         />
         <q-breadcrumbs-el :label="note.code" />
       </q-breadcrumbs>
-
-      <div class="flex flex-wrap items-center justify-end gap-2">
-        <q-btn
-          flat
-          dense
-          color="primary"
-          icon="sym_o_query_stats"
-          data-test="credit-note-history-button"
-          @click="auditDialog = true"
-        >
-          <q-tooltip :offset="[0, 10]">Zobrazit historii</q-tooltip>
-        </q-btn>
-        <DocumentHeaderActions>
-          <template #print>
-            <PrintDropdownButton
-              :items="[
-                { label: 'Stáhnout PDF', onClick: openPdf },
-                { label: 'Vytisknout', onClick: printPdf },
-              ]"
-            />
-          </template>
-          <template #more>
-            <DocumentActionsMenu v-if="isWaiting">
-              <template #danger>
-                <DocumentMenuItem
-                  danger
-                  icon="sym_o_block"
-                  label="Zamítnout"
-                  data-test="reject-button"
-                  @click="openTransition('rejected')"
-                />
-              </template>
-            </DocumentActionsMenu>
-          </template>
-        </DocumentHeaderActions>
-      </div>
+      <q-btn
+        flat
+        dense
+        color="primary"
+        icon="sym_o_query_stats"
+        data-test="credit-note-history-button"
+        @click="auditDialog = true"
+      >
+        <q-tooltip :offset="[0, 10]">Zobrazit historii</q-tooltip>
+      </q-btn>
     </div>
 
-    <div class="flex items-center gap-3">
-      <div>
-        <span class="text-muted">{{ CREDIT_NOTE_DIRECTION_LABELS[direction].document }}</span>
-        <h1 class="mb-1 h1">{{ note.code }}</h1>
+    <div class="flex items-center justify-between" data-test="credit-note-title-row">
+      <div class="flex items-center gap-3">
+        <div>
+          <span class="text-muted">{{ CREDIT_NOTE_DIRECTION_LABELS[direction].document }}</span>
+          <h1 class="mb-1 h1">{{ note.code }}</h1>
+        </div>
+        <GenericStateBadge :state="note.state" />
       </div>
-      <GenericStateBadge :state="note.state" />
+      <DocumentHeaderActions>
+        <template #print>
+          <PrintDropdownButton
+            :items="[
+              { label: 'Stáhnout PDF', onClick: openPdf },
+              { label: 'Vytisknout', onClick: printPdf },
+            ]"
+          />
+        </template>
+        <template #more>
+          <DocumentActionsMenu v-if="isWaiting">
+            <template #danger>
+              <DocumentMenuItem
+                danger
+                icon="sym_o_block"
+                label="Zamítnout"
+                data-test="reject-button"
+                @click="openTransition('rejected')"
+              />
+            </template>
+          </DocumentActionsMenu>
+        </template>
+      </DocumentHeaderActions>
     </div>
 
     <div class="grid gap-3 lg:grid-cols-[1fr_1fr_0.9fr]">

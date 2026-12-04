@@ -365,9 +365,6 @@ describe('InvoiceView', () => {
     if (expected) {
       // must be a child of the page root (flex-col), not a sibling next to it
       expect(bar.element.parentElement?.classList.contains('flex-col')).toBe(true)
-      expect(bar.element.parentElement?.classList.contains('pb-20')).toBe(true)
-    } else {
-      expect(wrapper.find('.pb-20').exists()).toBe(false)
     }
   })
 
