@@ -22,10 +22,10 @@ Concise map of how a regular order moves through the system. Code in `apps/wareh
 | 2 | Manager | Confirm (needs ≥1 item, certification where required) | OV `DRAFT`→`SUBMITTED` | `OrdersService.transition_order` |
 | 3 | Manager | Attach supplier invoice, create P | OV `SUBMITTED`→`RECEIVING`; P `IN_TRANSIT` | `WarehouseService.create_inbound_order`, `OrdersService.store_invoice` |
 | 4 | Worker | Goods arrive, pick receiving location | P `IN_TRANSIT`→`DRAFT` | `WarehouseService.confirm_arrival` |
-| 5 | Worker | Check goods. Damaged/missing go to a supplier credit note | none (credit note `DRAFT`) | `remove_from_order_to_credit_note` |
+| 5 | Worker | Check goods. Damaged/missing go to a supplier credit note | none (credit note `WAITING`, DP) | `remove_from_order_to_credit_note` |
 | 5b | Worker | Optional: split part into child P for fast partial processing | child P `DRAFT` | `offload_items_to_child_order` |
 | 6 | Worker | Set tracking per row (serial / package / batch / fungible) | none | `setup_tracking_for_inbound_order_item`, `dissolve_inbound_order_item` |
-| 7 | Worker | Confirm: `WarehouseItem`s are materialised, movements written, labels printed | P `DRAFT`→`PENDING`; OV `RECEIVING`→`PUTAWAY`; credit note `CONFIRMED` | `WarehouseService.confirm_draft` |
+| 7 | Worker | Confirm: `WarehouseItem`s are materialised, movements written, labels printed | P `DRAFT`→`PENDING`; OV `RECEIVING`→`PUTAWAY` (credit notes are not touched) | `WarehouseService.confirm_draft` |
 | 8 | Worker | Put items away from the receiving location | P `PENDING`→`STARTED` while items remain in a putaway location | `WarehouseService.putaway_item` |
 | 9 | System | Nothing left in a putaway location | P `COMPLETED`; OV `COMPLETED` once all its P are `COMPLETED` | `_complete_inbound_warehouse_order` |
 
@@ -74,10 +74,10 @@ Notes:
 ## Returns (customer sends goods back)
 
 - `OrderReturnsService.create_return` works on OP in `SENT`/`COMPLETED`/`INVOICED`/`WAITING_FOR_PAYMENT`/`COMPLETED_PAID`. Amounts are capped per row (`returnable_amount`).
-- Creates PV (`RETURN_INBOUND`, `DRAFT`) and a customer credit note (`CreditNoteState.DRAFT`).
+- Creates PV (`RETURN_INBOUND`, `DRAFT`) and a customer credit note (DV, `CreditNoteState.WAITING`).
 - Worker scans returned items (`match_returned_item`, `claim_returned_item`, `receive_returned_item`).
-- PV `confirm_draft` makes the credit note `CONFIRMED`.
-- `CreditNoteState`: `DRAFT`, `CONFIRMED`.
+- Credit notes are tax documents detached from the warehouse: PV `confirm_draft` does not confirm them, nor does confirming/rejecting a note change any warehouse document.
+- `CreditNoteState`: `WAITING` (`waiting_for_confirmation`) → `CONFIRMED` (sets `confirmed_date`) / `REJECTED`. Both note models are N:1 to their order; codes `DV` (issued) / `DP` (received). Notes are editable in every state (audited).
 
 ## Codes
 
