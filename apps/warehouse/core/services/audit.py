@@ -162,6 +162,7 @@ def _fallback_recent_activity_message(log: AuditLog) -> str:
         AuditAction.TRANSITION: "Stav záznamu změněn",
         AuditAction.ACCESS: "Záznam zobrazen",
         AuditAction.OTHER: "Provedena akce nad záznamem",
+        AuditAction.ERROR: "Chyba",
     }
     action_text = action_labels.get(
         AuditAction(log.action), "Provedena akce nad záznamem"
