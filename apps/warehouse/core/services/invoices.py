@@ -285,6 +285,19 @@ class InvoicesService:
             ) from exc
 
     @staticmethod
+    def _resolve_external_code(
+        ordered_orders: list[OutboundOrder], explicit: str | None
+    ) -> str | None:
+        normalized = (explicit or "").strip()
+        if normalized:
+            return normalized
+        for order in ordered_orders:
+            order_code = (order.external_code or "").strip()
+            if order_code:
+                return order_code
+        return None
+
+    @staticmethod
     def _resolve_payment_method(
         customer: Customer,
         payment_method_name: str | None,
@@ -448,6 +461,7 @@ class InvoicesService:
             customer, params.payment_method_name
         )
         due_date = cls._resolve_due_date(customer, params.issued_date, params.due_date)
+        external_code = cls._resolve_external_code(ordered_orders, params.external_code)
         invoice_code = cls.generate_next_outbound_invoice_code()
         currency = ordered_orders[0].document_currency
 
@@ -459,7 +473,7 @@ class InvoicesService:
                 issued_date=params.issued_date,
                 due_date=due_date,
                 payment_method=payment_method,
-                external_code=params.external_code,
+                external_code=external_code,
                 taxable_supply_date=params.taxable_supply_date,
                 paid_date=params.paid_date,
                 currency=currency,

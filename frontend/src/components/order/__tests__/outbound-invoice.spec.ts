@@ -105,6 +105,20 @@ describe('outbound invoice helpers', () => {
     vi.useRealTimers()
   })
 
+  it.each([
+    [[null], undefined],
+    [['EXT-1'], 'EXT-1'],
+    [[null, 'EXT-2', 'EXT-3'], 'EXT-2'],
+    [['', '  ', 'EXT-4'], 'EXT-4'],
+    [['  EXT-5 ', 'EXT-6'], 'EXT-5'],
+  ])('prefills external code from the first non-blank order code %j', (codes, expected) => {
+    const orders = codes.map((external_code, i) =>
+      buildOrder({ code: `SORD-${i}`, external_code }),
+    )
+
+    expect(createDefaultOutboundInvoiceForm(orders).external_code).toBe(expected)
+  })
+
   it('blocks selection for incompatible outbound orders', () => {
     const anchorOrder = buildOrder()
 

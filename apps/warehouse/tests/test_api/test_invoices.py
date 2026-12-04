@@ -683,3 +683,44 @@ def test_backfill_codes_migration(db) -> None:
     empty_invoice.refresh_from_db()
     assert invoice.codes == f"{first.code}, {second.code}"
     assert empty_invoice.codes is None
+
+
+@pytest.mark.parametrize(
+    ("order_codes", "explicit", "expected"),
+    [
+        (["EXT-A"], None, "EXT-A"),
+        ([None, "EXT-B"], None, "EXT-B"),  # blank order skipped
+        (["EXT-A", "EXT-B"], None, "EXT-A"),  # first wins
+        ([None, None], None, None),
+        ([""], None, None),
+        (["EXT-A"], "CLIENT-1", "CLIENT-1"),  # explicit wins
+        (["EXT-A"], "", "EXT-A"),  # blank falls back
+        (["EXT-A"], "   ", "EXT-A"),  # whitespace falls back
+        ([None], "  CLIENT-2 ", "CLIENT-2"),  # explicit is stripped
+    ],
+)
+def test_create_outbound_invoice_external_code(
+    db, order_codes, explicit, expected
+) -> None:
+    CustomerFactory(is_self=True)
+    customer = CustomerFactory()
+    orders = []
+    for external_code in order_codes:
+        order = _invoiceable_order(customer)
+        order.external_code = external_code
+        order.save()
+        orders.append(order)
+    payload = {
+        "order_codes": [order.code for order in orders],
+        "issued_date": "2026-04-01",
+        "payment_method_name": "Bank transfer",
+        "taxable_supply_date": "2026-04-01",
+    }
+    if explicit is not None:
+        payload["external_code"] = explicit
+
+    response = TestClient(routes).post("/outbound", json=payload)
+
+    assert response.status_code == 200
+    assert response.json()["data"]["external_code"] == expected
+    assert Invoice.objects.get().external_code == expected
