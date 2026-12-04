@@ -7,10 +7,63 @@ export type ChangelogEntry = {
   rows: string[]
 }
 
-export const APP_VERSION = '0.0.2'
+export const APP_VERSION = '0.0.3'
 export const STORAGE_KEY = 'app-last-acknowledged-version'
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
+  {
+    version: '0.0.3',
+    releaseDate: '2026-12-04',
+    rows: [
+      // Dobropisy (opravné daňové doklady)
+      'Dobropisy: kompletní předělání – nové daňové doklady (DV/DP), seznam, detail a šablony',
+      'Dobropis lze vytvořit pouze k již vyfakturovaným objednávkám',
+      'Sjednocený vzhled stránky dobropisu',
+      'Opraveno chaotické chování lišty akcí na stránkách faktury a dobropisu',
+
+      // Faktury a doklady
+      'Faktury: nové pole „Faktura kód“',
+      'Faktury: externí kód se předvyplní z první objednávky, která ho má',
+      'Faktury: v seznamech faktur je nově vidět sloupec s poznámkou',
+      'Faktury: správný název faktury při fakturaci více objednávek najednou a hlavičky objednávek v dokladu',
+      'Faktury: vrácené zboží se již nezapočítává do nových faktur ani do dokladu OP',
+      'Doklady: DPH se nyní počítá ze souhrnů podle sazeb, ne po jednotlivých řádcích',
+      'Doklady: v editoru šablon přibyl sloupec se sazbou DPH',
+      'Doklady: dlouhé texty bez mezer se nově správně zalamují a text stran je zarovnán vlevo',
+      'Výdejka a příjemka nově tisknou produkty, ne jednotlivé položky',
+
+      // Objednávky
+      'Objednávky: seznam lze filtrovat podle stavu fakturace a data odeslání',
+      'Objednávky: filtr zákazníka se zachová v adrese stránky (po obnovení nebo sdílení odkazu)',
+      'Objednávky: „Vybrat vše“ nyní správně označí všechny fakturovatelné objednávky',
+      'Doprava: u objednávky lze zadat dva kontakty',
+      'Tlačítko pro úpravu dopravy přesunuto do záhlaví panelu DOPRAVA',
+      'Skladové objednávky: prázdné skupiny položek jsou nově popsány',
+      'Opraveny příjemky, které zůstaly bez položek',
+
+      // Tisk a štítky
+      'Tisk: automatický tisk výdejky při předání objednávky do skladu',
+      'Tisk: automatický tisk příjemky',
+      'Tisk: neúspěšné automatické tisky výdejky a příjemky se nyní zaznamenávají do auditu',
+      'Audit: nový typ záznamu pro chyby při tisku a odesílání e-mailů',
+      'Tisk do PDF a nová nabídka pro výdejku a příjemku',
+      'Štítky: na štítek lze vytisknout logo firmy',
+      'Štítky: opraveno ořezávání malých štítků, v editoru přibyl zkušební tisk',
+
+      // Zákazníci a e-maily
+      'Zákazníci: fakturační e-maily pro zasílání faktur',
+      'E-maily: vylepšené odesílání e-mailů a potvrzení objednávek',
+
+      // Ovládání a vzhled aplikace
+      'Nový režim inkognito / zákazník (skrytí interních údajů)',
+      'Přepracovaná tlačítka akcí v celé aplikaci',
+      'Seznamy: řazení probíhá na serveru, takže funguje správně i u velkých seznamů',
+      'Formuláře: povinná pole se kontrolují před odesláním',
+      'Široké tabulky se již nevysouvají mimo obrazovku',
+      'Skenování: kurzor se automaticky nastaví do polí pro polohu skladu',
+      'Skenování: opraveno chybné chování při opuštění obrazovky',
+    ],
+  },
   {
     version: '0.0.2',
     releaseDate: '2026-12-01',
