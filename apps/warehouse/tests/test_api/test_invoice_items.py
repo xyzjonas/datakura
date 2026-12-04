@@ -199,7 +199,10 @@ def test_returned_rows_are_not_copied_original_rows_are_reduced(db) -> None:
 
     data = response.json()["data"]
     assert [r["is_returned"] for r in data["items"]] == [False]
-    assert (D(str(data["items"][0]["amount"])), D(str(data["items"][0]["total_price"]))) == (
+    assert (
+        D(str(data["items"][0]["amount"])),
+        D(str(data["items"][0]["total_price"])),
+    ) == (
         D("4"),
         D("40"),
     )

@@ -858,7 +858,9 @@ def outbound_order_item_orm_to_schema(
         Decimal(0) if is_returned else item.total_price - returned_total_price
     )
     kept_document_total_price = (
-        Decimal(0) if is_returned else document_total_price - returned_document_total_price
+        Decimal(0)
+        if is_returned
+        else document_total_price - returned_document_total_price
     )
 
     return OutboundOrderItemSchema(

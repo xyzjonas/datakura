@@ -99,7 +99,9 @@ def test_order_document_lists_kept_rows_only(amount, total, returns, kept) -> No
         assert data.summaries["total_amount"] == 0
     else:
         assert [r["amount"] for r in data.items] == [kept[0]]
-        assert data.summaries["total_amount"] == pytest.approx(D(kept[1]), abs=D("0.001"))
+        assert data.summaries["total_amount"] == pytest.approx(
+            D(kept[1]), abs=D("0.001")
+        )
 
 
 def test_foreign_currency_uses_the_kept_document_total() -> None:

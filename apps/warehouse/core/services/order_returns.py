@@ -98,9 +98,7 @@ class OrderReturnsService:
         """
         returned: dict[int, list[Decimal]] = {}
         for row in order.items.filter(is_returned=True, returned_from__isnull=False):
-            acc = returned.setdefault(
-                cast(int, row.returned_from_id), [Decimal(0)] * 3
-            )
+            acc = returned.setdefault(cast(int, row.returned_from_id), [Decimal(0)] * 3)
             acc[0] += row.amount
             acc[1] += row.total_price
             acc[2] += (
