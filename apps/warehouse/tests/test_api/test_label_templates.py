@@ -603,16 +603,19 @@ def _with_logo_line(section: str = "top", **options) -> dict:
 
 @pytest.mark.parametrize("target", TARGETS)
 def test_label_catalog_offers_the_logo(admin_client, target) -> None:
-    fields = admin_client.get(f"{URL}/{target}").json()["data"]["catalog"]["fields"]
+    created = _create(admin_client, target=target).json()["data"]
+    fields = admin_client.get(f"{URL}/{created['id']}").json()["data"]["catalog"][
+        "fields"
+    ]
 
     assert {"key": "logo", "label": "Logo"} in fields
 
 
 @pytest.mark.parametrize("section", ["top", "middle", "bottom"])
-def test_save_accepts_the_logo_in_any_section(admin_client, section) -> None:
+def test_save_accepts_the_logo_in_any_section(admin_client, label_id, section) -> None:
     layout = _with_logo_line(section)
 
-    response = _send(admin_client, "put", f"{URL}/goods_receipt", {"layout": layout})
+    response = _save(admin_client, label_id, layout)
 
     assert response.status_code == 200
     assert response.json()["data"]["layout"][section][0]["key"] == "logo"
@@ -638,15 +641,16 @@ def test_save_accepts_the_logo_in_any_section(admin_client, section) -> None:
     ids=["composite", "middle-barcode", "top-barcode"],
 )
 def test_save_rejects_a_logo_as_part_of_composite_or_barcode(
-    admin_client, mutate
+    admin_client, label_id, mutate
 ) -> None:
     layout = _layout()
     mutate(layout)
+    before = LabelTemplate.objects.get(pk=label_id).layout
 
-    response = _send(admin_client, "put", f"{URL}/goods_receipt", {"layout": layout})
+    response = _save(admin_client, label_id, layout)
 
     assert response.status_code == 422
-    assert not LabelTemplate.objects.exists()
+    assert LabelTemplate.objects.get(pk=label_id).layout == before
 
 
 def test_preview_prints_the_logo_bitmap(admin_client, receipt_code, logo) -> None:
