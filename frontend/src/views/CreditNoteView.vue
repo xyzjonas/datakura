@@ -1,5 +1,5 @@
 <template>
-  <div v-if="note" class="flex w-full flex-col gap-3" :class="{ 'pb-20': isWaiting }">
+  <div v-if="note" class="flex w-full flex-col gap-3">
     <div class="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
       <q-breadcrumbs>
         <q-breadcrumbs-el label="Home" :to="{ name: 'home' }" />
@@ -83,23 +83,23 @@
       :saving="itemsSaving"
       @save="saveItems"
     />
+
+    <WorkflowActionBar v-if="isWaiting" label="Čeká na potvrzení" class="mt-auto">
+      <q-btn
+        unelevated
+        color="positive"
+        icon="sym_o_check"
+        label="Potvrdit"
+        data-test="confirm-button"
+        @click="openTransition('confirmed')"
+      />
+    </WorkflowActionBar>
   </div>
 
   <ForegroundPanel v-else class="grid w-full content-center justify-center text-center">
     <span class="text-5xl text-gray-5">404</span>
     <span class="text-lg text-gray-5">DOBROPIS NENALEZEN</span>
   </ForegroundPanel>
-
-  <WorkflowActionBar v-if="isWaiting" label="Čeká na potvrzení">
-    <q-btn
-      unelevated
-      color="positive"
-      icon="sym_o_check"
-      label="Potvrdit"
-      data-test="confirm-button"
-      @click="openTransition('confirmed')"
-    />
-  </WorkflowActionBar>
 
   <CreditNoteTransitionDialog
     v-model:show="transitionDialog"

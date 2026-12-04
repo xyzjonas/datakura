@@ -1,6 +1,6 @@
 <template>
   <MobileInboundOrderDetail v-if="order && scannerMode" v-model:order="order" />
-  <div v-else-if="order" class="flex flex-col gap-5 flex-1" :class="{ 'pb-20': workflowLabel }">
+  <div v-else-if="order" class="flex flex-col gap-5 flex-1">
     <div class="flex justify-between flex-wrap">
       <q-breadcrumbs class="mb-5 flex-[3]">
         <q-breadcrumbs-el label="Domů" :to="{ name: 'home' }" />
@@ -168,12 +168,12 @@
       title="Historie stavu příjemky"
     />
 
-    <WorkflowActionBar v-if="workflowLabel" :label="workflowLabel">
+    <WorkflowActionBar v-if="workflowLabel" :label="workflowLabel" class="mt-auto">
       <q-btn
         v-if="order.state === 'in transit'"
         unelevated
-        color="primary"
-        icon="sym_o_local_shipping"
+        color="positive"
+        icon="sym_o_delivery_truck_speed"
         label="potvrdit příjezd"
         data-test="cta-arrival"
         @click="confirmDialog = true"
