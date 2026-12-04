@@ -101,10 +101,20 @@ watch(text, (value) => {
 
 const focus = () => inputRef.value?.focus()
 
+// every fire-and-forget timeout is tracked so none outlives the component
+const timeouts = new Set<ReturnType<typeof setTimeout>>()
+const later = (fn: () => void, ms: number) => {
+  const handle = setTimeout(() => {
+    timeouts.delete(handle)
+    fn()
+  }, ms)
+  timeouts.add(handle)
+}
+
 // keep the scanner input focused - unless the user moved to another field on purpose
 const onBlur = () => {
   if (keyboard.value) return
-  setTimeout(() => {
+  later(() => {
     const active = document.activeElement
     if (!active || active === document.body) focus()
   }, 150)
@@ -113,7 +123,7 @@ const onBlur = () => {
 const toggleKeyboard = () => {
   keyboard.value = !keyboard.value
   // the soft keyboard follows the focus - re-focus to apply the new inputmode
-  setTimeout(() => {
+  later(() => {
     ;(document.activeElement as HTMLElement | null)?.blur()
     focus()
   }, 0)
@@ -121,7 +131,6 @@ const toggleKeyboard = () => {
 
 /** the dialog slide-in animation (and Quasar's own dialog focusing) finishes after this */
 const DIALOG_SETTLE_MS = 350
-let settleTimer: ReturnType<typeof setTimeout> | null = null
 
 // the native `autofocus` fires on mount only and Quasar dialogs take the focus back while
 // opening: focus right away and once more when the dialog has settled - unless the user
@@ -130,14 +139,15 @@ const isFocusFree = () => !(document.activeElement instanceof HTMLInputElement)
 
 onMounted(() => {
   void nextTick(focus)
-  settleTimer = setTimeout(() => {
+  later(() => {
     if (isFocusFree()) focus()
   }, DIALOG_SETTLE_MS)
 })
 
 onBeforeUnmount(() => {
   clearTimer()
-  if (settleTimer) clearTimeout(settleTimer)
+  timeouts.forEach(clearTimeout)
+  timeouts.clear()
 })
 
 defineExpose({ focus })

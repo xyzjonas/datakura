@@ -98,4 +98,27 @@ describe('ScanInput', () => {
       wrapper.unmount()
     })
   })
+
+  describe('unmount', () => {
+    it.each([
+      ['mount', async () => {}],
+      ['blur', async (w: ReturnType<typeof mount>) => void (await input(w).trigger('blur'))],
+      [
+        'keyboard toggle',
+        async (w: ReturnType<typeof mount>) =>
+          void (await w.find('[data-test="scan-keyboard-toggle"]').trigger('click')),
+      ],
+    ])('does not refocus after unmount (%s)', async (_name, trigger) => {
+      const wrapper = mount(ScanInput, { attachTo: document.body })
+      await vi.advanceTimersByTimeAsync(0)
+      await trigger(wrapper)
+      // every ScanInput timeout callback reads the active element - none may run any more
+      const active = vi.spyOn(Document.prototype, 'activeElement', 'get')
+      wrapper.unmount()
+      expect(() => vi.advanceTimersByTime(500)).not.toThrow()
+      expect(active).not.toHaveBeenCalled()
+      active.mockRestore()
+      document.body.innerHTML = ''
+    })
+  })
 })

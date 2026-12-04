@@ -1,10 +1,12 @@
 import { installQuasarPlugin } from '@quasar/quasar-app-extension-testing-unit-vitest'
-import { flushPromises, mount } from '@vue/test-utils'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
 import type { OutboundWarehouseOrderItemSchema } from '@/client'
 
 installQuasarPlugin()
+// unmount so ScanInput timers never outlive the jsdom environment
+enableAutoUnmount(afterEach)
 
 const lookupMock = vi.fn()
 const assignMock = vi.fn()

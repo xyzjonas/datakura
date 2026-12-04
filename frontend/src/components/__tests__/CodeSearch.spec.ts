@@ -1,12 +1,14 @@
 import { installQuasarPlugin } from '@quasar/quasar-app-extension-testing-unit-vitest'
-import { flushPromises, mount } from '@vue/test-utils'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
 import { useAppSettings } from '@/composables/use-app-settings'
 import CodeSearch from '../CodeSearch.vue'
 import CodeSearchResultDialog from '../CodeSearchResultDialog.vue'
 
 installQuasarPlugin()
+// unmount so ScanInput timers never outlive the jsdom environment
+enableAutoUnmount(afterEach)
 
 const { find, matches, notify } = vi.hoisted(() => ({
   find: vi.fn(),
