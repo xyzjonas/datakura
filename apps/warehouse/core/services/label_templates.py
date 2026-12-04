@@ -57,6 +57,7 @@ from apps.warehouse.core.services.printing.service import printing_service
 from apps.warehouse.models.document_template import DocumentTarget
 from apps.warehouse.models.label_template import LabelGate, LabelTarget, LabelTemplate
 from apps.warehouse.models.printer import Printer, PrinterType
+from apps.warehouse.models.warehouse import InboundWarehouseOrder
 
 DEFAULT_PT = {"top": 12, "middle": 10, "bottom": 10}
 
@@ -167,10 +168,13 @@ class LabelTemplateService:
         )
 
     @classmethod
-    def get_layout(cls, target: LabelTarget) -> tuple[LabelLayoutSchema, bool]:
-        """(layout of the label used at the gate of the target, is the built-in default)"""
+    def get_layout(
+        cls, target: LabelTarget, gate: LabelGate | None = None
+    ) -> tuple[LabelLayoutSchema, bool]:
+        """(layout of the label used at the gate - by default the gate of the target -,
+        is the built-in default)"""
         _spec(target)
-        saved = cls._at_gate(LabelGate(target.value))
+        saved = cls._at_gate(gate or LabelGate(target.value))
         if saved is None:
             return default_layout(target), True
         return LabelLayoutSchema.model_validate(saved.layout), False
@@ -371,11 +375,13 @@ class LabelTemplateService:
         record_code: str,
         item_index: int,
         layout: LabelLayoutSchema | None = None,
+        gate: LabelGate | None = None,
     ) -> Label:
-        """The label of one item of a record; `layout` None => the saved (or default) one."""
+        """The label of one item of a record; `layout` None => the saved (or default) one
+        - of the `gate`, by default the one of the target."""
         spec = _spec(target)
         if layout is None:
-            layout, _ = cls.get_layout(target)
+            layout, _ = cls.get_layout(target, gate)
         else:
             cls.validate(target, layout)
         data = spec.build_for_labels(record_code)
@@ -477,6 +483,18 @@ class LabelTemplateService:
         )
         return label_renderer.to_zpl(label_renderer.layout(_page(layout.page), lines))
 
+    @staticmethod
+    def _resolve_gate(gate: LabelGate, record_code: str) -> LabelGate:
+        """Receipts of a production request print at their own gate."""
+        if (
+            gate is LabelGate.GOODS_RECEIPT
+            and InboundWarehouseOrder.objects.filter(
+                code=record_code, manufacturing_order__isnull=False
+            ).exists()
+        ):
+            return LabelGate.GOODS_RECEIPT_PRODUCTION
+        return gate
+
     @classmethod
     def print_at_gate(
         cls,
@@ -503,13 +521,16 @@ class LabelTemplateService:
             gate_enum = LabelGate(gate)
         except ValueError:
             raise NotFoundException(f"Unknown label gate '{gate}'") from None
+        gate_enum = cls._resolve_gate(gate_enum, record_code)
         label = cls._at_gate(gate_enum)
         data = _spec(gate_enum.target).build_for_labels(record_code)
         item = next((i for i in data.items if i.get("item_id") == item_id), None)
         if item is None:
             raise NotFoundException(f"Item {item_id} not found in '{record_code}'")
         zpl = label_renderer.to_zpl(
-            cls.render_label(gate_enum.target, record_code, item["index"])
+            cls.render_label(
+                gate_enum.target, record_code, item["index"], gate=gate_enum
+            )
         )
         printer = printing_service.resolve_printer(
             user,

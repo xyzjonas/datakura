@@ -14,12 +14,15 @@ class LabelGate(models.TextChoices):
     """Steps of the order flow where a label is printed (see `LabelTemplateService`)"""
 
     GOODS_RECEIPT = "goods_receipt", "Příjemka - interní štítek"
+    PRODUCTION_RECEIPT = "production_receipt", "Příjemka z výrobního požadavku - interní štítek"
     ISSUE_NOTE = "issue_note", "Výdejka - expediční štítek"
 
     @property
     def target(self) -> LabelTarget:
         """The document printed at the gate - a label of the gate must be of this kind"""
-        return LabelTarget(self.value)
+        if self is LabelGate.ISSUE_NOTE:
+            return LabelTarget.ISSUE_NOTE
+        return LabelTarget.GOODS_RECEIPT
 
 
 class LabelTemplate(BaseModel):

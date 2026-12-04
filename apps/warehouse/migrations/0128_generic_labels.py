@@ -32,6 +32,11 @@ class Migration(migrations.Migration):
                 blank=True,
                 choices=[
                     ("goods_receipt", "Příjemka - interní štítek"),
+                    ("production_receipt", "Příjemka z výrobního požadavku - interní štítek"),
+                    (
+                        "goods_receipt_production",
+                        "Příjemka z výrobního požadavku - interní štítek",
+                    ),
                     ("issue_note", "Výdejka - expediční štítek"),
                 ],
                 max_length=32,

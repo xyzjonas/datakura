@@ -105,6 +105,7 @@ def test_list_targets_and_gates(admin_client) -> None:
     assert [t["label"] for t in targets] == ["Příjemka", "Výdejka"]
     assert [(g["gate"], g["target"], g["label_id"]) for g in gates] == [
         ("goods_receipt", "goods_receipt", None),
+        ("production_receipt", "goods_receipt", None),
         ("issue_note", "issue_note", None),
     ]
 
@@ -147,6 +148,7 @@ def test_create_returns_default_layout_and_catalog(admin_client, target) -> None
         ({"target": "offer"}, 422),
         ({"gate": "nowhere"}, 422),
         ({"target": "issue_note", "gate": "goods_receipt"}, 422),  # not its document
+        ({"target": "issue_note", "gate": "goods_receipt_production"}, 422),
         ({"printer_code": "NOPE"}, 404),
     ],
 )
@@ -240,6 +242,15 @@ def test_choosing_a_gate_takes_it_from_the_other_label(admin_client, label_id) -
 
     assert LabelTemplate.objects.get(pk=other).gate == "goods_receipt"
     assert LabelTemplate.objects.get(pk=label_id).gate is None
+
+
+def test_a_goods_receipt_label_can_be_used_at_the_production_receipt_gate(
+    admin_client, label_id
+) -> None:
+    saved = _save(admin_client, label_id, _layout(), gate="production_receipt")
+
+    assert saved.status_code == 200
+    assert LabelTemplate.objects.get(pk=label_id).gate == "production_receipt"
 
 
 def test_save_to_a_gate_of_another_document_is_rejected(admin_client, label_id) -> None:

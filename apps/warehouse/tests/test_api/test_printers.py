@@ -18,11 +18,13 @@ from apps.warehouse.models.printer import Printer, UserAppSettings
 from apps.warehouse.tests.factories.order import InvoiceFactory, OutboundOrderFactory
 from apps.warehouse.core.schemas.document_templates import LayoutFieldSchema
 from apps.warehouse.core.services.label_templates import default_layout
-from apps.warehouse.models.label_template import LabelTarget
+from apps.warehouse.models.label_template import LabelGate, LabelTarget
 from apps.warehouse.tests.factories.label_template import (
     create_label,
     create_printer,
 )
+from apps.warehouse.models.warehouse import InboundWarehouseOrder
+from apps.warehouse.tests.factories.manufacturing import ManufacturingOrderFactory
 from apps.warehouse.tests.factories.product import StockProductFactory
 from apps.warehouse.tests.factories.warehouse import (
     InboundWarehouseOrderFactory,
@@ -632,6 +634,112 @@ def test_label_of_another_gate_is_not_used(db, client, user, receipt) -> None:
     _, delay = _gate_print(client, **receipt)
 
     assert "Expedice" not in _queued_zpl(delay)
+
+
+def test_production_receipt_gate_uses_its_own_label(db, client, user, receipt) -> None:
+    UserAppSettings.objects.create(
+        user=user, default_barcode_printer=create_printer(code="USER-DEFAULT")
+    )
+    layout = default_layout(LabelTarget.GOODS_RECEIPT)
+    layout.top = [LayoutFieldSchema(text="Výroba")]
+    create_label(
+        name="Production",
+        layout=layout.model_dump(mode="json"),
+        gate=LabelGate.PRODUCTION_RECEIPT,
+    )
+    layout.top = [LayoutFieldSchema(text="Sklad")]
+    create_label(layout=layout.model_dump(mode="json"))
+
+    _, production = _gate_print(client, gate="production_receipt", **receipt)
+    _, plain = _gate_print(client, gate="goods_receipt", **receipt)
+
+    assert "Výroba" in _queued_zpl(production)
+    assert "Sklad" not in _queued_zpl(production)
+    assert "Sklad" in _queued_zpl(plain)
+    assert "Výroba" not in _queued_zpl(plain)
+
+
+def test_production_receipt_gate_without_a_label_uses_the_default_layout(
+    db, client, user, receipt
+) -> None:
+    UserAppSettings.objects.create(
+        user=user, default_barcode_printer=create_printer(code="USER-DEFAULT")
+    )
+    layout = default_layout(LabelTarget.GOODS_RECEIPT)
+    layout.top = [LayoutFieldSchema(text="Sklad")]
+    create_label(layout=layout.model_dump(mode="json"))  # goods receipt gate only
+
+    res, delay = _gate_print(client, gate="production_receipt", **receipt)
+
+    assert res.status_code == 200, res.json()
+    assert "Sklad" not in _queued_zpl(delay)
+    assert ">:SCR-100" in _queued_zpl(delay)
+
+
+@pytest.fixture
+def production_receipt(receipt) -> dict:
+    """The receipt of a production request instead of a purchase order"""
+    InboundWarehouseOrder.objects.filter(code=receipt["record_code"]).update(
+        order=None, manufacturing_order=ManufacturingOrderFactory()
+    )
+    return receipt
+
+
+def _label_with_top(text: str, gate: str | None) -> None:
+    layout = default_layout(LabelTarget.GOODS_RECEIPT)
+    layout.top = [LayoutFieldSchema(text=text)]
+    create_label(layout=layout.model_dump(mode="json"), gate=gate)
+
+
+@pytest.mark.parametrize(
+    "gate, expected, other",
+    [
+        ("goods_receipt_production", "Z vyroby", "Z nakupu"),
+        ("goods_receipt", "Z nakupu", "Z vyroby"),
+    ],
+)
+def test_production_receipts_print_the_label_of_their_own_gate(
+    db, client, user, production_receipt, gate, expected, other
+) -> None:
+    """A production receipt uses the production gate label, if there is one; a label
+    of the purchase gate is never used for it (and vice versa: see next test)."""
+    UserAppSettings.objects.create(
+        user=user, default_barcode_printer=create_printer(code="USER-DEFAULT")
+    )
+    _label_with_top(expected, gate)
+
+    _, delay = _gate_print(client, **production_receipt)
+
+    assert (expected in _queued_zpl(delay)) == (gate == "goods_receipt_production")
+    assert other not in _queued_zpl(delay)
+
+
+def test_production_receipt_uses_the_printer_of_the_production_gate(
+    db, client, user, production_receipt
+) -> None:
+    create_label(gate="goods_receipt", printer=create_printer(code="PURCHASE"))
+    create_label(
+        name="Production",
+        gate="goods_receipt_production",
+        printer=create_printer(code="PRODUCTION"),
+    )
+
+    res, _ = _gate_print(client, **production_receipt)
+
+    assert res.json()["data"]["printer_code"] == "PRODUCTION"
+
+
+def test_purchase_receipt_ignores_the_production_gate(
+    db, client, user, receipt
+) -> None:
+    _label_with_top("Z vyroby", "goods_receipt_production")
+    UserAppSettings.objects.create(
+        user=user, default_barcode_printer=create_printer(code="USER-DEFAULT")
+    )
+
+    _, delay = _gate_print(client, **receipt)
+
+    assert "Z vyroby" not in _queued_zpl(delay)
 
 
 @pytest.mark.parametrize(

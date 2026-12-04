@@ -277,6 +277,7 @@ def test_renaming_to_its_own_name_is_fine(db) -> None:
     [
         (LabelTarget.GOODS_RECEIPT, LabelGate.ISSUE_NOTE),
         (LabelTarget.ISSUE_NOTE, LabelGate.GOODS_RECEIPT),
+        (LabelTarget.ISSUE_NOTE, LabelGate.PRODUCTION_RECEIPT),
     ],
 )
 def test_label_must_fit_the_document_of_its_gate(db, target, gate) -> None:
