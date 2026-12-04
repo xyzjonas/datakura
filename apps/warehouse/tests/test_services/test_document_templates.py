@@ -391,12 +391,19 @@ def test_tax_rate_column_is_rendered(records, target) -> None:
 
 
 @pytest.mark.django_db
-def test_returned_goods_are_subtracted_in_the_total() -> None:
+def test_returned_goods_are_not_listed_and_reduce_the_total() -> None:
     customer = CustomerFactory()
     order = OutboundOrderFactory.it(customer=customer, currency="CZK")
-    OutboundOrderItemFactory(order=order, total_price=100, unit_price=100)
+    sold = OutboundOrderItemFactory(
+        order=order, amount=10, total_price=100, unit_price=10
+    )
     OutboundOrderItemFactory(
-        order=order, total_price=30, unit_price=30, is_returned=True
+        order=order,
+        amount=3,
+        total_price=30,
+        unit_price=10,
+        is_returned=True,
+        returned_from=sold,
     )
     layout = default_layout(DocumentTarget.DELIVERY_NOTE)
     layout.items.columns = fields("product_name", "total_price")
@@ -404,8 +411,8 @@ def test_returned_goods_are_subtracted_in_the_total() -> None:
 
     html = service.render_record_html(DocumentTarget.DELIVERY_NOTE, order.code, layout)
 
-    assert "(vratka)" in html
-    assert "-30.00 CZK" in html
+    assert "(vratka)" not in html
+    assert "-30.00 CZK" not in html
     assert "70.00 CZK" in html
 
 

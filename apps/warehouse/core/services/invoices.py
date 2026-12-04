@@ -25,6 +25,7 @@ from apps.warehouse.core.schemas.invoice import (
 from apps.warehouse.core.services.ordering import OrderingMap, lower, ordering_service
 from apps.warehouse.core.services import audit_service
 from apps.warehouse.core.services.settings import settings_service
+from apps.warehouse.core.services.order_returns import order_returns_service
 from apps.warehouse.core.transformation import invoice_orm_to_detail_schema
 from apps.warehouse.models.audit import AuditAction
 from apps.warehouse.models.customer import Customer
@@ -193,7 +194,11 @@ class InvoicesService:
         """Copy the order rows into the invoice - from now on it is detached from them."""
         rows: list[InvoiceItem] = []
         for order in orders:
-            for item in order.items.order_by("index", "created"):
+            kept = order_returns_service.kept_values(order)
+            for item in order.items.filter(is_returned=False).order_by(
+                "index", "created"
+            ):
+                amount = item.amount
                 # invoiced in the document currency of the order
                 unit_price = (
                     item.unit_price
@@ -205,6 +210,11 @@ class InvoicesService:
                     if item.document_total_price is None
                     else item.document_total_price
                 )
+                if item.pk in kept:
+                    # goods taken back are not invoiced: only the kept part
+                    amount, _, total_price = kept[item.pk]
+                    if not amount:
+                        continue
                 unit = item.stock_product.unit_of_measure
                 rows.append(
                     InvoiceItem(
@@ -215,10 +225,9 @@ class InvoicesService:
                         product_code=item.stock_product.code,
                         product_name=item.stock_product.name,
                         unit=unit.name if unit else None,
-                        amount=item.amount,
+                        amount=amount,
                         unit_price=to_cents(unit_price),
                         total_price=to_cents(total_price),
-                        is_returned=item.is_returned,
                     )
                 )
         InvoiceItem.objects.bulk_create(rows)

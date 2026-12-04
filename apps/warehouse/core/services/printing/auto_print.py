@@ -2,9 +2,12 @@ from django.contrib.auth.models import User
 from django.db import transaction
 from loguru import logger
 
+from apps.warehouse.core.audit_messages import AuditMessages
 from apps.warehouse.core.exceptions import ApiBaseException
 from apps.warehouse.core.schemas.context import RequestContext
+from apps.warehouse.core.services.audit import audit_service
 from apps.warehouse.core.services.printing.service import printing_service
+from apps.warehouse.models.audit import AuditAction
 from apps.warehouse.models.document_template import DocumentTarget
 from apps.warehouse.models.printer import PrinterType
 from apps.warehouse.models.settings import GlobalSettings
@@ -72,6 +75,7 @@ class AutoPrintService:
         )
         if user is None:
             logger.warning("{} '{}' not printed: no user", name, warehouse_order_code)
+            self._audit_failure(target, warehouse_order_code, None, "neznámý uživatel")
             return f"{name} nebyla vytištěna: neznámý uživatel (tiskárna)."
         try:
             printer = printing_service.resolve_printer(user, PrinterType.DOCUMENT, None)
@@ -79,6 +83,7 @@ class AutoPrintService:
             logger.warning(
                 "{} '{}' not printed: {}", name, warehouse_order_code, str(exc)
             )
+            self._audit_failure(target, warehouse_order_code, user, str(exc))
             return f"{name} {warehouse_order_code} nebyla vytištěna: {str(exc)}"
 
         transaction.on_commit(
@@ -102,9 +107,35 @@ class AutoPrintService:
                 printer_code=printer_code,
                 run_async=True,
             )
-        except Exception:
+        except Exception as exc:
             logger.exception(
                 "Auto-print of {} '{}' failed", name.lower(), warehouse_order_code
+            )
+            AutoPrintService._audit_failure(
+                target, warehouse_order_code, user, f"{type(exc).__name__}: {exc}"
+            )
+
+    @staticmethod
+    def _audit_failure(
+        target: DocumentTarget, warehouse_order_code: str, user: User | None, error: str
+    ) -> None:
+        """Best effort: a print that could not start still leaves a trail on the order"""
+        from apps.warehouse.core.services.document_templates import (
+            document_template_service,
+        )
+
+        try:
+            order = document_template_service.get_record(target, warehouse_order_code)
+            params = {"document": warehouse_order_code, "error": error}
+            audit_service.add_entry_for_ref(
+                audit_service.encode_ref(order, user),
+                AuditAction.ERROR,
+                changes=params,
+                reason=AuditMessages.AUTO_PRINT_FAILED.CS.format(**params),
+            )
+        except Exception:
+            logger.exception(
+                "Audit of failed auto-print '{}' failed", warehouse_order_code
             )
 
 

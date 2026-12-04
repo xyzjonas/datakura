@@ -7,6 +7,10 @@ export function normalizeAuditAction(action?: string | null): string {
   return (action ?? '').toString().trim().toLowerCase()
 }
 
+export function isAuditError(action?: string | null): boolean {
+  return normalizeAuditAction(action) === 'error'
+}
+
 export function getAuditEntryColor(entry: AuditPresentationEntry): string {
   const action = normalizeAuditAction(entry.action)
 
@@ -16,7 +20,7 @@ export function getAuditEntryColor(entry: AuditPresentationEntry): string {
   if (action === 'create') {
     return 'positive'
   }
-  if (action === 'delete') {
+  if (action === 'delete' || action === 'error') {
     return 'negative'
   }
   if (action === 'transition') {
@@ -42,6 +46,9 @@ export function getAuditEntryIcon(entry: AuditPresentationEntry): string {
   }
   if (action === 'update') {
     return 'edit'
+  }
+  if (action === 'error') {
+    return 'error_outline'
   }
   return 'history'
 }

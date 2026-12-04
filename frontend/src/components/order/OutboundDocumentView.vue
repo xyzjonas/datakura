@@ -52,42 +52,41 @@
         </div>
         <OutboundOrderStateBadge :state="order.state" />
       </div>
-      <div class="flex gap-2 items-center">
-        <PrintRecordMenu
-          v-if="!isCalculation"
-          :record-code="order.code"
-          :documents="[
-            { target: 'delivery_note', label: 'Dodací list' },
-            { target: 'outbound_order', label: 'Objednávka' },
-          ]"
-        />
-        <q-btn
-          v-if="isEditable"
-          unelevated
-          color="primary"
-          icon="edit"
-          label="upravit"
-          @click="editOrderDialog = true"
-        ></q-btn>
-        <OutboundCalculationActions
-          v-if="calculation"
-          v-model:calculation="calculation"
-          :editable="isEditable"
-        />
-        <OutboundOrderActions
-          v-else-if="orderDocument"
-          v-model:order="orderDocument"
-          :editable="isEditable"
-        />
-        <q-btn
-          unelevated
-          color="secondary"
-          icon="sym_o_content_copy"
-          label="duplikovat"
-          :loading="duplicating"
-          @click="duplicateOrder"
-        />
-      </div>
+      <DocumentHeaderActions>
+        <template #print>
+          <PrintRecordMenu
+            v-if="!isCalculation"
+            :record-code="order.code"
+            :documents="printDocuments"
+          />
+        </template>
+        <template #edit>
+          <q-btn
+            v-if="isEditable"
+            unelevated
+            color="primary"
+            icon="edit"
+            label="upravit"
+            @click="editOrderDialog = true"
+          />
+        </template>
+        <template #more>
+          <OutboundCalculationMenu
+            v-if="calculation"
+            v-model:calculation="calculation"
+            :editable="isEditable"
+            :duplicating="duplicating"
+            @duplicate="duplicateOrder"
+          />
+          <OutboundOrderMenu
+            v-else-if="orderDocument"
+            v-model:order="orderDocument"
+            :editable="isEditable"
+            :duplicating="duplicating"
+            @duplicate="duplicateOrder"
+          />
+        </template>
+      </DocumentHeaderActions>
     </div>
 
     <div class="flex gap-5">
@@ -216,6 +215,11 @@
       :code="order.code"
       :title="isCalculation ? 'Historie změn nabídky' : 'Historie změn objednávky'"
     />
+
+    <WorkflowActionBar v-if="workflowLabel" :label="workflowLabel" class="mt-auto">
+      <OutboundCalculationCta v-if="calculation" :calculation="calculation" />
+      <OutboundOrderCta v-else-if="orderDocument" v-model:order="orderDocument" />
+    </WorkflowActionBar>
   </div>
   <ForegroundPanel v-else class="grid justify-center w-full content-center text-center">
     <span class="text-5xl text-gray-5">404</span>
@@ -226,6 +230,8 @@
 </template>
 
 <script setup lang="ts">
+import DocumentHeaderActions from '@/components/document/DocumentHeaderActions.vue'
+import WorkflowActionBar from '@/components/document/WorkflowActionBar.vue'
 import PrintRecordMenu from '@/components/PrintRecordMenu.vue'
 import {
   warehouseApiRoutesOutboundOrdersReturnGoodsOfOutboundOrder,
@@ -252,8 +258,10 @@ import OrderItemsHeader from '@/components/order/OrderItemsHeader.vue'
 import OrderTotalsHeader from '@/components/order/OrderTotalsHeader.vue'
 import OutboundReturnBar from '@/components/order/OutboundReturnBar.vue'
 import OutboundReturnToggleButton from '@/components/order/OutboundReturnToggleButton.vue'
-import OutboundCalculationActions from '@/components/order/OutboundCalculationActions.vue'
-import OutboundOrderActions from '@/components/order/OutboundOrderActions.vue'
+import OutboundCalculationCta from '@/components/order/OutboundCalculationCta.vue'
+import OutboundCalculationMenu from '@/components/order/OutboundCalculationMenu.vue'
+import OutboundOrderCta from '@/components/order/OutboundOrderCta.vue'
+import OutboundOrderMenu from '@/components/order/OutboundOrderMenu.vue'
 import OutboundOrderDetailsListCard from '@/components/order/OutboundOrderDetailsListCard.vue'
 import OutboundOrderProductsList from '@/components/order/OutboundOrderProductsList.vue'
 import OutboundOrderStateBadge from '@/components/order/OutboundOrderStateBadge.vue'
@@ -298,6 +306,7 @@ const api = useOutboundDocumentApi(() => props.kind)
 provideOutboundDocumentKind(props.kind)
 provideRequiresOriginCountry(() => order.value?.customer.requires_origin_country ?? false)
 const isCalculation = computed(() => props.kind === 'calculation')
+
 const returnSelection = provideReturnSelection()
 
 // kind specific views of the very same ref
@@ -310,6 +319,16 @@ const orderDocument = computed<OutboundOrderSchema | undefined>({
   set: (value) => (order.value = value),
 })
 const linkedCalculationCode = computed(() => orderDocument.value?.calculation_code)
+
+const printDocuments = computed(() => [
+  { target: 'delivery_note' as const, label: 'Dodací list' },
+  { target: 'outbound_order' as const, label: 'Objednávka' },
+  ...(orderDocument.value?.warehouse_order_codes ?? []).map((code) => ({
+    target: 'issue_note' as const,
+    label: `Výdejka ${code}`,
+    recordCode: code,
+  })),
+])
 const linkedOrderCode = computed(() => calculation.value?.order_code)
 
 const response = await api.get(props.code)
@@ -335,6 +354,13 @@ const isEditable = computed(() => {
 })
 
 // customer ordering by own codes: all items need them (orders and calculations alike)
+// the pending workflow step - quote: create the order, order: confirm it
+const workflowLabel = computed(() => {
+  if (calculation.value?.state === 'open') return 'Připraveno k vytvoření objednávky'
+  if (orderDocument.value?.state === 'submitted') return 'Připraveno k potvrzení a posunu'
+  return undefined
+})
+
 const requiresOwnCodes = computed(() => !!order.value?.customer.requires_own_codes)
 const missingOwnCodeCount = computed(() =>
   order.value && requiresOwnCodes.value ? itemsMissingOwnCode(order.value).length : 0,
@@ -386,7 +412,9 @@ const applyReturn = async () => {
       returnSelection.reset()
       $q.notify({
         type: 'positive',
-        message: 'Vratka přijata - vytvořena příjemka a dobropis',
+        message: orderDocument.value?.invoice
+          ? 'Vratka přijata - vytvořena příjemka a dobropis'
+          : 'Vratka přijata - vytvořena příjemka',
       })
       if (data.data.print_warning) $q.notify({ type: 'warning', message: data.data.print_warning })
     }

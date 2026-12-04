@@ -1,3 +1,5 @@
+import { keptValues } from '@/utils/margin'
+
 /**
  * The minimum allowed profit is stored as přirážka (markup on top of the purchase price, in %).
  * Marže (share of the selling price) is just another way of expressing the very same number:
@@ -37,6 +39,9 @@ type GuardedItem = {
   product?: { purchase_price?: number | null }
   /** Goods taken back were not sold - there is no profit to guard. */
   is_returned?: boolean
+  /** What the customer keeps of a sold row (the guard looks at that part only). */
+  kept_amount?: number
+  kept_total_price?: number
 }
 
 export const itemIsBelowMinimumProfit = (
@@ -48,11 +53,8 @@ export const itemIsBelowMinimumProfit = (
   }
   const purchasePrice =
     item.pricing_details?.avg_purchase_price ?? item.product?.purchase_price ?? 0
-  return isBelowMinimumProfit(
-    Number(item.total_price ?? item.amount * item.unit_price),
-    item.amount * purchasePrice,
-    minimumMarkupPercent,
-  )
+  const { amount, total } = keptValues(item)
+  return isBelowMinimumProfit(Number(total), amount * purchasePrice, minimumMarkupPercent)
 }
 
 export const itemsBelowMinimumProfit = <T extends GuardedItem>(

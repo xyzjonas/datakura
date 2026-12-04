@@ -15,7 +15,7 @@ def name_existing(apps, schema_editor):
 
 class Migration(migrations.Migration):
     dependencies = [
-        ("warehouse", "0128_auto_print_goods_receipt"),
+        ("warehouse", "0129_audit_action_error"),
     ]
 
     operations = [

@@ -6,6 +6,7 @@ const mocks = vi.hoisted(() => ({
   printBarcode: vi.fn(),
   printDocument: vi.fn(),
   printRecord: vi.fn(),
+  exportPdf: vi.fn(),
   testLabel: vi.fn(),
   notify: vi.fn(),
   dialog: vi.fn(),
@@ -16,6 +17,7 @@ vi.mock('@/client', () => ({
   warehouseApiRoutesPrintersPrintBarcode: mocks.printBarcode,
   warehouseApiRoutesPrintersPrintDocument: mocks.printDocument,
   warehouseApiRoutesPrintersPrintRecord: mocks.printRecord,
+  warehouseApiRoutesDocumentTemplatesExportDocumentPdf: mocks.exportPdf,
   warehouseApiRoutesLabelTemplatesTestPrintLabel: mocks.testLabel,
 }))
 
@@ -213,6 +215,31 @@ describe('usePrint', () => {
       query: { printer_code: undefined },
       body: { target: 'delivery_note', record_code: 'OP-1', options: undefined },
     })
+  })
+
+  it('opens the rendered PDF of a record in a new tab', async () => {
+    const open = vi.spyOn(window, 'open').mockReturnValue(null)
+    URL.createObjectURL = vi.fn(() => 'blob:pdf')
+    URL.revokeObjectURL = vi.fn()
+    mocks.exportPdf.mockResolvedValue({ data: new Blob(['%PDF']) })
+
+    await expect(usePrint().openRecordPdf('issue_note', 'V-1')).resolves.toBe(true)
+
+    expect(mocks.exportPdf).toHaveBeenCalledWith(
+      expect.objectContaining({ path: { target: 'issue_note' }, body: { record_code: 'V-1' } }),
+    )
+    expect(open).toHaveBeenCalledWith('blob:pdf', '_blank')
+    open.mockRestore()
+  })
+
+  it('opens no tab when the PDF request fails', async () => {
+    const open = vi.spyOn(window, 'open').mockReturnValue(null)
+    mocks.exportPdf.mockResolvedValue({ error: 'boom' })
+
+    await expect(usePrint().openRecordPdf('goods_receipt', 'P-1')).resolves.toBe(false)
+
+    expect(open).not.toHaveBeenCalled()
+    open.mockRestore()
   })
 
   it('opens the printer picker for a record when no document default exists', async () => {

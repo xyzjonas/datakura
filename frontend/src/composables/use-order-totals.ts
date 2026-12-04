@@ -1,6 +1,6 @@
 import { formatNumber } from '@/utils/format-number'
 import { useMinimumProfit } from '@/composables/use-minimum-profit'
-import { calculateOrderMargin, itemSign } from '@/utils/margin'
+import { calculateOrderMargin, keptValues } from '@/utils/margin'
 import { isBelowMinimumProfit } from '@/utils/minimum-profit'
 import { round } from '@/utils/round'
 import { computed, toValue, type MaybeRefOrGetter } from 'vue'
@@ -19,6 +19,10 @@ export type OrderTotalsSource = {
     product?: { unit_weight?: number | null }
     /** Goods taken back from the customer: subtracted from the totals. */
     is_returned?: boolean
+    /** What the customer keeps (sold minus taken back; 0 on a returned row). */
+    kept_amount?: number
+    kept_total_price?: number
+    kept_document_total_price?: number
   }[]
 }
 
@@ -27,19 +31,10 @@ export const useOrderTotals = (order: MaybeRefOrGetter<OrderTotalsSource | null 
   const documentCurrency = computed(() => toValue(order)?.document_currency ?? currency.value)
   const isForeign = computed(() => documentCurrency.value !== currency.value)
   const documentTotalPrice = computed(() =>
-    (toValue(order)?.items ?? []).reduce(
-      (sum, item) =>
-        sum +
-        itemSign(item) *
-          (item.document_total_price ?? item.total_price ?? item.amount * item.unit_price),
-      0,
-    ),
+    (toValue(order)?.items ?? []).reduce((sum, item) => sum + keptValues(item).documentTotal, 0),
   )
   const totalPrice = computed(() =>
-    (toValue(order)?.items ?? []).reduce(
-      (sum, item) => sum + itemSign(item) * (item.total_price ?? item.amount * item.unit_price),
-      0,
-    ),
+    (toValue(order)?.items ?? []).reduce((sum, item) => sum + keptValues(item).total, 0),
   )
   const isMarginPositive = computed(() =>
     orderMargin.value ? orderMargin.value.amount > 0 : false,
@@ -80,7 +75,7 @@ export const useOrderTotals = (order: MaybeRefOrGetter<OrderTotalsSource | null 
 
   const totalWeight = computed(() => {
     return (toValue(order)?.items ?? []).reduce(
-      (sum, item) => sum + itemSign(item) * item.amount * (item.product?.unit_weight ?? 0),
+      (sum, item) => sum + keptValues(item).amount * (item.product?.unit_weight ?? 0),
       0,
     )
   })

@@ -1,4 +1,5 @@
 import {
+  warehouseApiRoutesDocumentTemplatesExportDocumentPdf,
   warehouseApiRoutesLabelTemplatesTestPrintLabel,
   warehouseApiRoutesPrintersPrintBarcode,
   warehouseApiRoutesPrintersPrintDocument,
@@ -146,6 +147,22 @@ export const usePrint = () => {
     return !!response?.data
   }
 
+  /** Renders the record with its saved template and opens the PDF in a new tab */
+  const openRecordPdf = async (target: DocumentTarget, recordCode: string) => {
+    const pdf = onResponse(
+      await warehouseApiRoutesDocumentTemplatesExportDocumentPdf({
+        path: { target },
+        body: { record_code: recordCode },
+        parseAs: 'blob',
+      }),
+    )
+    if (!pdf) return false
+    const blobUrl = URL.createObjectURL(pdf as unknown as Blob)
+    window.open(blobUrl, '_blank')
+    setTimeout(() => URL.revokeObjectURL(blobUrl), 100)
+    return true
+  }
+
   /** One test label of a (draft) layout over an item of a real record, printed right away */
   const printTestLabel = async (
     target: LabelTarget,
@@ -166,5 +183,5 @@ export const usePrint = () => {
     return !!response?.data
   }
 
-  return { printBarcode, printBarcodes, printDocument, printRecord, printTestLabel }
+  return { printBarcode, printBarcodes, openRecordPdf, printDocument, printRecord, printTestLabel }
 }

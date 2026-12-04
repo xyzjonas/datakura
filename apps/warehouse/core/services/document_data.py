@@ -523,14 +523,33 @@ def _list_offers(q: str | None) -> list[DocumentRecordSchema]:
     return [_record(o.code, _customer_name(o)) for o in qs[:MAX_RECORDS]]
 
 
+def _kept_rows(doc: Any) -> list[dict[str, Any]]:
+    """
+    Rows the customer keeps: goods taken back are not on the document - sold rows are
+    reduced to the kept amount / total and fully returned rows vanish.
+    """
+    rows = []
+    for item in sorted(doc.items, key=lambda i: i.index):
+        if item.is_returned or (item.returned_amount and not item.kept_amount):
+            continue
+        rows.append(
+            item.model_dump()
+            | {
+                "amount": item.kept_amount,
+                "document_total_price": item.kept_document_total_price,
+            }
+        )
+    return rows
+
+
 def _build_outbound_document(doc: Any, extra_header: dict[str, Any]) -> DocumentData:
     items = [
         _price_item(
-            item.model_dump(),
-            unit_price=item.document_unit_price,
-            total_price=item.document_total_price,
+            row,
+            unit_price=row["document_unit_price"],
+            total_price=row["document_total_price"],
         )
-        for item in sorted(doc.items, key=lambda i: i.index)
+        for row in _kept_rows(doc)
     ]
     return DocumentData(
         code=doc.code,

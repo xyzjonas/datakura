@@ -84,6 +84,12 @@ class AuditMessages:
             AuditLanguage.CS: "Zboží bylo vráceno zákazníkem, vytvořena příjemka '{receipt_code}' a dobropis '{credit_note_code}'",
         }
     )
+    GOODS_RETURNED_BY_CUSTOMER_NO_CREDIT_NOTE = LocalizedAuditMessage(
+        {
+            AuditLanguage.EN: "Goods returned by the customer, receipt '{receipt_code}' created (order not invoiced, no credit note)",
+            AuditLanguage.CS: "Zboží bylo vráceno zákazníkem, vytvořena příjemka '{receipt_code}' (objednávka nebyla fakturována, bez dobropisu)",
+        }
+    )
     CREDIT_NOTE_CREATED_FOR_OUTBOUND_ORDER = LocalizedAuditMessage(
         {
             AuditLanguage.EN: "Credit note '{credit_note_code}' created for returned goods",
@@ -421,10 +427,22 @@ class AuditMessages:
             AuditLanguage.CS: "Tisk '{document}' na tiskárně '{printer}' selhal: {error}",
         }
     )
+    AUTO_PRINT_FAILED = LocalizedAuditMessage(
+        {
+            AuditLanguage.EN: "Automatic print of '{document}' did not start: {error}",
+            AuditLanguage.CS: "Automatický tisk '{document}' se nespustil: {error}",
+        }
+    )
     PRINT_RETRIED = LocalizedAuditMessage(
         {
             AuditLanguage.EN: "Print of '{document}' on printer '{printer}' retried (attempt {attempt}): {error}",
             AuditLanguage.CS: "Tisk '{document}' na tiskárně '{printer}' byl opakován (pokus {attempt}): {error}",
+        }
+    )
+    EMAIL_FAILED = LocalizedAuditMessage(
+        {
+            AuditLanguage.EN: "Sending of '{document}' by e-mail to {recipients} failed: {error}",
+            AuditLanguage.CS: "Odeslání '{document}' e-mailem na {recipients} selhalo: {error}",
         }
     )
     EMAIL_SENT = LocalizedAuditMessage(

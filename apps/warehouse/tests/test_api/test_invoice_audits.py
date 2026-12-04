@@ -108,6 +108,20 @@ def test_storing_an_invoice_for_an_inbound_order_is_logged(db) -> None:
     assert logs[1].changes == {"due_date": {"old": "2026-04-15", "new": "2026-05-01"}}
 
 
+def test_audits_endpoint_returns_error_entries_as_error_action(db) -> None:
+    from apps.warehouse.core.services.audit import audit_service
+
+    invoice = InvoiceFactory.it()
+    audit_service.add_entry(invoice, action=AuditAction.ERROR, reason="Tisk selhal")
+
+    response = TestClient(routes).get(f"/{invoice.code}/audits")
+
+    assert response.status_code == 200
+    (entry,) = response.json()["data"]
+    assert entry["action"] == "error"
+    assert entry["reason"] == "Tisk selhal"
+
+
 def test_audits_endpoint_returns_the_history_newest_first(db) -> None:
     invoice = InvoiceFactory.it()
     older = AuditLog.objects.create(

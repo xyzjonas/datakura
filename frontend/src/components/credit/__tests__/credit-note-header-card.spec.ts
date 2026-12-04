@@ -17,7 +17,13 @@ const note = (overrides: Record<string, unknown> = {}) => ({
 const mountCard = (overrides: Record<string, unknown> = {}) =>
   mount(CreditNoteHeaderCard, {
     props: { note: note(overrides) as never },
-    global: { stubs: { ForegroundPanel: { template: '<div><slot /></div>' } } },
+    global: {
+      stubs: {
+        ForegroundPanel: {
+          template: '<div><div data-test="panel-header"><slot name="header" /></div><slot /></div>',
+        },
+      },
+    },
   })
 
 describe('CreditNoteHeaderCard', () => {
@@ -49,5 +55,25 @@ describe('CreditNoteHeaderCard', () => {
     await wrapper.get('[data-test="confirmed-date"]').setValue('')
 
     expect(wrapper.get('[data-test="save-header"]').attributes('disabled')).toBeDefined()
+  })
+
+  it.each(['waiting_for_confirmation', 'confirmed', 'rejected'])(
+    'renders the title and edit button in the panel header (%s)',
+    (state) => {
+      const wrapper = mountCard({ state })
+      const header = wrapper.get('[data-test="panel-header"]')
+
+      expect(header.text()).toContain('ÚDAJE DOBROPISU')
+      expect(header.find('[data-test="edit-header"]').exists()).toBe(true)
+    },
+  )
+
+  it('hides the header edit button while editing but keeps the title', async () => {
+    const wrapper = mountCard()
+    await wrapper.get('[data-test="edit-header"]').trigger('click')
+
+    const header = wrapper.get('[data-test="panel-header"]')
+    expect(header.text()).toContain('ÚDAJE DOBROPISU')
+    expect(wrapper.find('[data-test="edit-header"]').exists()).toBe(false)
   })
 })

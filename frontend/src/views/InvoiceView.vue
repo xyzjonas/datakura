@@ -18,38 +18,29 @@
         >
           <q-tooltip :offset="[0, 10]">Zobrazit historii</q-tooltip>
         </q-btn>
-        <q-btn unelevated color="primary" icon="edit" label="Upravit" @click="openEditDialog" />
-        <q-btn
-          v-if="!invoice.inbound_orders?.length"
-          unelevated
-          outline
-          color="primary"
-          icon="sym_o_forward_to_inbox"
-          label="Odeslat e-mailem"
-          data-test="invoice-send-email"
-          @click="emailDialog = true"
-        />
-        <q-btn
-          v-if="!invoice.paid_date"
-          unelevated
-          color="positive"
-          icon="sym_o_paid"
-          label="Označit jako uhrazeno"
-          :loading="markPaidLoading"
-          @click="markAsPaid"
-        />
-        <PrintDropdownButton
-          :items="[
-            {
-              label: 'Stáhnout PDF',
-              onClick: openPdf,
-            },
-            {
-              label: 'Vytisknout',
-              onClick: printPdf,
-            },
-          ]"
-        />
+        <DocumentHeaderActions>
+          <template #print>
+            <PrintDropdownButton
+              :items="[
+                { label: 'Stáhnout PDF', onClick: openPdf },
+                { label: 'Vytisknout', onClick: printPdf },
+              ]"
+            />
+          </template>
+          <template #edit>
+            <q-btn unelevated color="primary" icon="edit" label="Upravit" @click="openEditDialog" />
+          </template>
+          <template #more>
+            <DocumentActionsMenu v-if="!invoice.inbound_orders?.length">
+              <DocumentMenuItem
+                icon="sym_o_forward_to_inbox"
+                label="Odeslat e-mailem"
+                data-test="invoice-send-email"
+                @click="emailDialog = true"
+              />
+            </DocumentActionsMenu>
+          </template>
+        </DocumentHeaderActions>
       </div>
     </div>
 
@@ -202,6 +193,18 @@
         </q-markup-table>
       </ForegroundPanel>
     </div>
+
+    <WorkflowActionBar v-if="!invoice.paid_date" label="Čeká na úhradu" class="mt-auto">
+      <q-btn
+        unelevated
+        color="positive"
+        icon="sym_o_paid"
+        label="Označit jako uhrazeno"
+        :loading="markPaidLoading"
+        data-test="cta-mark-paid"
+        @click="markAsPaid"
+      />
+    </WorkflowActionBar>
   </div>
 
   <ForegroundPanel v-else class="grid w-full content-center justify-center text-center">
@@ -252,6 +255,10 @@ import { client } from '@/client/client.gen'
 import InvoiceItemsTable from '@/components/invoice/InvoiceItemsTable.vue'
 import { MANUAL_EDIT_EXPLANATION } from '@/components/invoice/invoice-manual-edit'
 import CustomerCard from '@/components/customer/CustomerCard.vue'
+import DocumentActionsMenu from '@/components/document/DocumentActionsMenu.vue'
+import DocumentHeaderActions from '@/components/document/DocumentHeaderActions.vue'
+import DocumentMenuItem from '@/components/document/DocumentMenuItem.vue'
+import WorkflowActionBar from '@/components/document/WorkflowActionBar.vue'
 import EmailGateDialog from '@/components/email/EmailGateDialog.vue'
 import ForegroundPanel from '@/components/ForegroundPanel.vue'
 import InboundOrderStateBadge from '@/components/order/InboundOrderStateBadge.vue'

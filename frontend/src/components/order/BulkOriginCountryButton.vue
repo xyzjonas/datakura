@@ -1,8 +1,5 @@
 <template>
-  <q-btn
-    flat
-    no-caps
-    color="primary"
+  <DocumentMenuItem
     icon="sym_o_public"
     :label="label"
     :disable="disabled"
@@ -45,6 +42,7 @@
 
 <script setup lang="ts">
 import { ref, watch } from 'vue'
+import DocumentMenuItem from '@/components/document/DocumentMenuItem.vue'
 import CountrySelect from '../selects/CountrySelect.vue'
 
 withDefaults(
@@ -54,7 +52,7 @@ withDefaults(
     description?: string
   }>(),
   {
-    label: 'země původu pro vše',
+    label: 'Země původu pro vše',
     description: 'Nastaví zemi původu na všech položkách objednávky najednou.',
   },
 )

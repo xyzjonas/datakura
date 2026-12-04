@@ -16,6 +16,7 @@ class AuditAction(models.TextChoices):
     TRANSITION = "transition", "State Transition"
     ACCESS = "access", "Access"
     OTHER = "other", "Other"
+    ERROR = "error", "Error"
 
 
 class AuditLogQuerySet(models.QuerySet["AuditLog"]):

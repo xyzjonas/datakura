@@ -1,7 +1,7 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import DeliveryNoteEmailButton from '@/components/email/DeliveryNoteEmailButton.vue'
+import DeliveryNoteEmailDialog from '@/components/email/DeliveryNoteEmailDialog.vue'
 
 const mocks = vi.hoisted(() => ({ draft: vi.fn() }))
 
@@ -15,31 +15,35 @@ const EmailGateDialog = {
   template: '<div data-test="dialog" :data-open="show" />',
 }
 
-const mountButton = (completed: boolean) =>
-  mount(DeliveryNoteEmailButton, {
-    props: { orderCode: 'OP1', completed },
-    global: {
-      stubs: {
-        EmailGateDialog,
-        'q-btn': { template: '<button><slot /></button>' },
-        'q-tooltip': true,
-      },
+// v-model:available / v-model:open are wired back like a parent would do it
+const mountButton = (completed: boolean) => {
+  const wrapper = mount(DeliveryNoteEmailDialog, {
+    props: {
+      orderCode: 'OP1',
+      completed,
+      available: false,
+      open: false,
+      'onUpdate:available': (value: boolean) => wrapper.setProps({ available: value }),
+      'onUpdate:open': (value: boolean) => wrapper.setProps({ open: value }),
     },
+    global: { stubs: { EmailGateDialog } },
   })
+  return wrapper
+}
 
 const draft = (applies: boolean, smtp = true) => ({
   data: { data: { applies, smtp_configured: smtp } },
 })
 
-describe('DeliveryNoteEmailButton', () => {
+describe('DeliveryNoteEmailDialog', () => {
   beforeEach(() => mocks.draft.mockReset())
 
-  it('offers the button (without a popup) for an already completed pickup', async () => {
+  it('offers the entry point (without a popup) for an already completed pickup', async () => {
     mocks.draft.mockResolvedValue(draft(true))
     const wrapper = mountButton(true)
     await flushPromises()
 
-    expect(wrapper.find('[data-test="delivery-note-send-email"]').exists()).toBe(true)
+    expect(wrapper.props('available')).toBe(true)
     expect(wrapper.find('[data-test="dialog"]').attributes('data-open')).toBe('false')
   })
 
@@ -66,7 +70,7 @@ describe('DeliveryNoteEmailButton', () => {
     await wrapper.setProps({ completed: true })
     await flushPromises()
 
-    expect(wrapper.find('[data-test="delivery-note-send-email"]').exists()).toBe(false)
+    expect(wrapper.props('available')).toBe(false)
     expect(wrapper.find('[data-test="dialog"]').attributes('data-open')).toBe('false')
   })
 })

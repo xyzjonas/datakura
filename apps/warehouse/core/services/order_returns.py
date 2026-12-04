@@ -9,7 +9,10 @@ row can be received back. One return (one `create_return` call) produces:
 - a receipt (příjemka) linked to the sales order (`InboundWarehouseOrder.return_order`),
   that goes through the usual receiving flow (arrival, put-away),
 - a credit note (dobropis) to the customer with the returned rows, waiting for
-  confirmation (a tax document, detached from the receipt).
+  confirmation (a tax document, detached from the receipt) - only if the order
+  is already invoiced (`OutboundOrder.invoice_id`). Without an invoice there is
+  no tax document to correct: the returned rows (which net the order total, so
+  an invoice created later is already correct) and the receipt are enough.
 """
 
 from decimal import ROUND_HALF_UP, Decimal
@@ -87,6 +90,40 @@ class OrderReturnsService:
         """Amount of a sold row that was already taken back."""
         return item.returned_items.aggregate(total=Sum("amount"))["total"] or Decimal(0)
 
+    @staticmethod
+    def kept_values(
+        order: OutboundOrder,
+    ) -> dict[int, tuple[Decimal, Decimal, Decimal]]:
+        """
+        What the customer keeps of each sold row (by row pk) that has anything taken
+        back: (amount, total price, document total price). Rows without a return are
+        missing - they are kept as they are. Stored rows are never changed.
+        """
+        returned: dict[int, list[Decimal]] = {}
+        for row in order.items.filter(is_returned=True, returned_from__isnull=False):
+            acc = returned.setdefault(cast(int, row.returned_from_id), [Decimal(0)] * 3)
+            acc[0] += row.amount
+            acc[1] += row.total_price
+            acc[2] += (
+                row.total_price
+                if row.document_total_price is None
+                else row.document_total_price
+            )
+        kept = {}
+        for item in order.items.filter(pk__in=returned):
+            amount, total, document_total = returned[item.pk]
+            kept[item.pk] = (
+                item.amount - amount,
+                item.total_price - total,
+                (
+                    item.total_price
+                    if item.document_total_price is None
+                    else item.document_total_price
+                )
+                - document_total,
+            )
+        return kept
+
     @classmethod
     def returnable_amount(cls, item: OutboundOrderItem) -> Decimal:
         return item.amount - cls.returned_amount(item)
@@ -158,12 +195,16 @@ class OrderReturnsService:
                     WarehouseOrderKind.RETURN_INBOUND, context, sales_order=order
                 ),
             )
-            credit_note = credit_notes_service.create_credit_note(
-                CreditNoteDirection.ISSUED,
-                order,
-                context,
-                reason="Vratka zboží",
-                warehouse_order=receipt,
+            credit_note = (
+                credit_notes_service.create_credit_note(
+                    CreditNoteDirection.ISSUED,
+                    order,
+                    context,
+                    reason="Vratka zboží",
+                    warehouse_order=receipt,
+                )
+                if order.invoice_id is not None
+                else None
             )
             print_warning = auto_print_service.print_goods_receipt_on_commit(
                 receipt.code, context, params.print
@@ -202,20 +243,27 @@ class OrderReturnsService:
                     return_receipt=receipt,
                 )
                 next_index += 1
-                credit_notes_service.add_item(
-                    CreditNoteDirection.ISSUED,
-                    credit_note,
-                    source.stock_product,
-                    amount,
-                    source.unit_price,
-                )
+                if credit_note is not None:
+                    credit_notes_service.add_item(
+                        CreditNoteDirection.ISSUED,
+                        credit_note,
+                        source.stock_product,
+                        amount,
+                        source.unit_price,
+                    )
 
             audit_service.add_entry(
                 order,
                 action=AuditAction.OTHER,
                 user=context.user_id,
-                reason=AuditMessages.GOODS_RETURNED_BY_CUSTOMER.CS.format(
-                    receipt_code=receipt.code, credit_note_code=credit_note.code
+                reason=(
+                    AuditMessages.GOODS_RETURNED_BY_CUSTOMER.CS.format(
+                        receipt_code=receipt.code, credit_note_code=credit_note.code
+                    )
+                    if credit_note is not None
+                    else AuditMessages.GOODS_RETURNED_BY_CUSTOMER_NO_CREDIT_NOTE.CS.format(
+                        receipt_code=receipt.code
+                    )
                 ),
                 changes={
                     "returned": {
@@ -223,7 +271,11 @@ class OrderReturnsService:
                         for index, amount in requested.items()
                     },
                     "receipt": receipt.code,
-                    "credit_note": credit_note.code,
+                    **(
+                        {"credit_note": credit_note.code}
+                        if credit_note is not None
+                        else {}
+                    ),
                 },
             )
 

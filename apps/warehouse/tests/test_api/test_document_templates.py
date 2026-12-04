@@ -14,6 +14,7 @@ from apps.warehouse.models.document_template import DocumentTarget, DocumentTemp
 from apps.warehouse.tests.factories.customer import CustomerFactory
 from apps.warehouse.tests.factories.order import (
     InvoiceFactory,
+    InboundOrderFactory,
     InvoiceItemFactory,
     OutboundCalculationFactory,
     OutboundCalculationItemFactory,
@@ -21,6 +22,10 @@ from apps.warehouse.tests.factories.order import (
     OutboundOrderItemFactory,
 )
 from apps.warehouse.tests.factories.user import UserFactory
+from apps.warehouse.tests.factories.warehouse import (
+    InboundWarehouseOrderFactory,
+    WarehouseOrderOutFactory,
+)
 
 URL = "/api/v1/document-templates"
 PIXEL = (
@@ -356,6 +361,39 @@ def test_pdf_of_the_draft(admin_client, invoice_code) -> None:
     assert response["Content-Type"] == "application/pdf"
     assert response.content.startswith(b"%PDF")
     assert invoice_code in response["Content-Disposition"]
+
+
+def _record_code(target: str) -> str:
+    if target == "issue_note":
+        return WarehouseOrderOutFactory.it(order=OutboundOrderFactory.it()).code
+    if target == "goods_receipt":
+        return InboundWarehouseOrderFactory.it(order=InboundOrderFactory.it()).code
+    return OutboundOrderFactory.it(currency="CZK").code
+
+
+@pytest.mark.parametrize(
+    "target", ["issue_note", "goods_receipt", "delivery_note", "outbound_order"]
+)
+def test_pdf_of_a_record_with_the_saved_layout(admin_client, target) -> None:
+    code = _record_code(target)
+
+    response = _send(admin_client, "post", f"{URL}/{target}/pdf", {"record_code": code})
+
+    assert response.status_code == 200
+    assert response["Content-Type"] == "application/pdf"
+    assert response.content.startswith(b"%PDF")
+    assert code in response["Content-Disposition"]
+
+
+@pytest.mark.parametrize(
+    "target", ["issue_note", "goods_receipt", "delivery_note", "outbound_order"]
+)
+def test_pdf_of_an_unknown_record_is_404(admin_client, target) -> None:
+    response = _send(
+        admin_client, "post", f"{URL}/{target}/pdf", {"record_code": "NOPE-1"}
+    )
+
+    assert response.status_code == 404
 
 
 def test_invoice_codes_are_a_header_field_and_rendered(admin_client) -> None:

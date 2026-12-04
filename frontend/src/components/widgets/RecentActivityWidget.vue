@@ -51,7 +51,12 @@
       >
         <q-item-section avatar top>
           <div
-            class="mt-1 flex h-8 w-8 items-center justify-center rounded-full light:bg-gray-1 dark:bg-dark-2"
+            class="mt-1 flex h-8 w-8 items-center justify-center rounded-full"
+            :class="
+              isAuditError(activity.action)
+                ? 'light:bg-red-1 dark:bg-red-10'
+                : 'light:bg-gray-1 dark:bg-dark-2'
+            "
             data-testid="activity-icon"
             :data-icon-name="activityIcon(activity.action)"
           >
@@ -64,7 +69,12 @@
         </q-item-section>
 
         <q-item-section>
-          <div class="text-sm" data-testid="activity-message">
+          <div
+            class="text-sm"
+            :class="{ 'text-red-6 font-medium': isAuditError(activity.action) }"
+            data-testid="activity-message"
+            :data-error="isAuditError(activity.action) || undefined"
+          >
             {{ activity.message }}
             <br />
 
@@ -94,6 +104,7 @@ import ForegroundPanel from '@/components/ForegroundPanel.vue'
 import {
   getAuditEntryColor,
   getAuditEntryIcon,
+  isAuditError,
 } from '@/components/warehouse/audit-entry-presentation'
 import { onMounted, ref } from 'vue'
 

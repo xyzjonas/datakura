@@ -25,6 +25,7 @@ from apps.warehouse.models.warehouse import (
     OutboundWarehouseOrderItem,
 )
 from apps.warehouse.tests.factories.order import (
+    InvoiceFactory,
     OutboundOrderFactory,
     OutboundOrderItemFactory,
 )
@@ -61,9 +62,12 @@ def client() -> TestClient:
 
 def _sent_order(
     state: OutboundOrderState = OutboundOrderState.SENT,
+    invoiced: bool = True,
 ) -> tuple[OutboundOrder, OutboundOrderItem, OutboundOrderItem]:
-    """Order of two rows: 10 x 20 = 200 and 4 x 50 = 200."""
+    """Order of two rows: 10 x 20 = 200 and 4 x 50 = 200 (invoiced by default)."""
     order = OutboundOrderFactory.it(state=state)
+    if invoiced:
+        _invoice(order)
     first = OutboundOrderItemFactory.it(
         order=order, amount=Decimal("10"), unit_price=Decimal("20"), total_price=200
     )
@@ -71,6 +75,11 @@ def _sent_order(
         order=order, amount=Decimal("4"), unit_price=Decimal("50"), total_price=200
     )
     return order, first, second
+
+
+def _invoice(order: OutboundOrder) -> None:
+    order.invoice = InvoiceFactory.it()
+    order.save(update_fields=["invoice"])
 
 
 def _return(client: TestClient, order: OutboundOrder, *lines: tuple[int, float]):
@@ -119,6 +128,40 @@ def test_return_creates_rows_receipt_and_credit_note(db, client) -> None:
     assert len(data["credit_notes"][0]["items"]) == 2
 
     assert AuditLog.objects.filter(object_id=order.pk, changes__receipt=receipt.code)  # type: ignore[misc]
+
+
+@pytest.mark.parametrize("state", RETURNABLE_STATES)
+@pytest.mark.parametrize("invoiced", [False, True])
+def test_credit_note_only_for_invoiced_order(db, client, state, invoiced) -> None:
+    order, first, second = _sent_order(state, invoiced=invoiced)
+
+    res = _return(client, order, (first.index, 3), (second.index, 4))
+
+    assert res.status_code == 200
+    data = res.json()["data"]
+    # rows and receipt are created either way
+    assert [r["is_returned"] for r in data["items"]] == [False, False, True, True]
+    assert InboundWarehouseOrder.objects.filter(return_order=order).count() == 1
+    notes = CreditNoteToCustomer.objects.filter(order=order)
+    assert notes.count() == (1 if invoiced else 0)
+    assert len(data["credit_notes"]) == (1 if invoiced else 0)
+    entry = AuditLog.objects.get(object_id=order.pk, changes__has_key="returned")  # type: ignore[misc]
+    assert ("credit_note" in entry.changes) is invoiced
+    assert (notes.exists() and notes.get().code in entry.reason) is invoiced
+
+
+def test_note_only_for_returns_after_invoicing(db, client) -> None:
+    order, first, second = _sent_order(invoiced=False)
+
+    _return(client, order, (first.index, 1))
+    _invoice(order)
+    res = _return(client, order, (second.index, 1))
+
+    data = res.json()["data"]
+    assert len(data["return_warehouse_orders"]) == 2
+    [note] = data["credit_notes"]
+    assert len(note["items"]) == 1
+    assert note["items"][0]["amount"] == 1
 
 
 @pytest.mark.parametrize("state", RETURNABLE_STATES)

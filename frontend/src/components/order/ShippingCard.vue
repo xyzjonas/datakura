@@ -1,13 +1,27 @@
 <template>
   <ForegroundPanel class="flex flex-col">
     <template #header>
-      <span class="text-xs text-muted">DOPRAVA</span>
+      <div class="flex w-full flex-nowrap items-center" data-testid="shipping-header">
+        <span class="text-xs text-muted">DOPRAVA</span>
+        <q-btn
+          v-if="editable"
+          class="ml-auto"
+          flat
+          dense
+          size="sm"
+          color="primary"
+          icon="edit"
+          data-testid="shipping-edit"
+          label="upravit dopravu"
+          @click="emit('edit')"
+        >
+          <span class="ml-1 hidden sm:inline">Upravit</span>
+          <q-tooltip>Upravit dopravu</q-tooltip>
+        </q-btn>
+      </div>
     </template>
 
-    <div
-      class="grid grid-cols-1 gap-5"
-      :class="shipping.has_separate_contact ? 'md:grid-cols-[1fr_2fr_auto]' : 'md:grid-cols-3'"
-    >
+    <div class="grid grid-cols-1 gap-5 md:grid-cols-[1fr_2fr]">
       <div class="flex flex-col gap-1">
         <span class="flex items-center gap-2 text-lg font-bold text-primary">
           <q-icon name="sym_o_local_shipping" size="24px" />
@@ -44,19 +58,6 @@
           :address="shippingAddress"
           :label="shipping.has_separate_contact ? 'Doručení' : undefined"
           data-testid="shipping-address"
-        />
-      </div>
-
-      <div class="flex flex-col gap-1 md:items-end">
-        <q-btn
-          v-if="editable"
-          class="mt-auto"
-          unelevated
-          color="primary"
-          icon="edit"
-          label="upravit"
-          data-testid="shipping-edit"
-          @click="emit('edit')"
         />
       </div>
     </div>

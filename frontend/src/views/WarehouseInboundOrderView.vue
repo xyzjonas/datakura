@@ -29,34 +29,14 @@
           <InboundWarehouseOrderStateBadge :state="order.state" />
         </div>
       </div>
-      <div class="flex gap-2 items-center">
-        <PrintRecordMenu
-          :record-code="order.code"
-          :documents="[{ target: 'goods_receipt', label: 'Příjemka' }]"
-        />
-        <q-btn
-          v-if="order.state === 'in transit'"
-          unelevated
-          color="primary"
-          icon="sym_o_local_shipping"
-          label="potvrdit příjezd"
-          @click="confirmDialog = true"
-          class="ml-auto"
-        />
-        <div v-else-if="step === 1" class="ml-auto">
-          <q-btn
-            unelevated
-            color="positive"
-            icon="sym_o_order_approve"
-            label="potvrdit"
-            :disable="itemsWithoutWeight.length > 0"
-            @click="confirmDialog = true"
+      <DocumentHeaderActions>
+        <template #print>
+          <PrintRecordMenu
+            :record-code="order.code"
+            :documents="[{ target: 'goods_receipt', label: 'Příjemka' }]"
           />
-          <q-tooltip v-if="itemsWithoutWeight.length > 0" :offset="[0, 10]">
-            Doplňte hmotnost u položek: {{ itemsWithoutWeight.join(', ') }}
-          </q-tooltip>
-        </div>
-      </div>
+        </template>
+      </DocumentHeaderActions>
     </div>
     <div class="flex gap-5">
       <CustomerCard
@@ -187,10 +167,38 @@
       :code="order.code"
       title="Historie stavu příjemky"
     />
+
+    <WorkflowActionBar v-if="workflowLabel" :label="workflowLabel" class="mt-auto">
+      <q-btn
+        v-if="order.state === 'in transit'"
+        unelevated
+        color="positive"
+        icon="sym_o_delivery_truck_speed"
+        label="potvrdit příjezd"
+        data-test="cta-arrival"
+        @click="confirmDialog = true"
+      />
+      <div v-else>
+        <q-btn
+          unelevated
+          color="positive"
+          icon="sym_o_order_approve"
+          label="potvrdit"
+          data-test="cta-confirm"
+          :disable="itemsWithoutWeight.length > 0"
+          @click="confirmDialog = true"
+        />
+        <q-tooltip v-if="itemsWithoutWeight.length > 0" :offset="[0, 10]">
+          Doplňte hmotnost u položek: {{ itemsWithoutWeight.join(', ') }}
+        </q-tooltip>
+      </div>
+    </WorkflowActionBar>
   </div>
 </template>
 
 <script setup lang="ts">
+import DocumentHeaderActions from '@/components/document/DocumentHeaderActions.vue'
+import WorkflowActionBar from '@/components/document/WorkflowActionBar.vue'
 import PrintRecordMenu from '@/components/PrintRecordMenu.vue'
 import { parentOrderPartner, parentOrderPartnerLabel } from '@/utils/parent-order'
 import {
@@ -259,6 +267,12 @@ const hasItems = computed(() => (order.value?.order_items.length ?? 0) > 0)
 const doneItems = computed(() => (order.value?.order_items ?? []).filter((item) => !item.pending))
 
 const step = computed(() => getInboundWarehouseOrderStep(order.value))
+
+const workflowLabel = computed(() => {
+  if (order.value?.state === 'in transit') return 'Zboží je na cestě'
+  if (step.value === 1) return 'Připraveno k potvrzení příjmu'
+  return undefined
+})
 const arrivalLocationCode = ref<string>()
 
 const updateOrderItems = async (

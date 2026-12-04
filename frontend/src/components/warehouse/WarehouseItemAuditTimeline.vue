@@ -19,7 +19,12 @@
           />
         </div>
 
-        <div v-if="entry.reason" class="text-body2">
+        <div
+          v-if="entry.reason"
+          class="text-body2"
+          :class="{ 'text-red-6 font-medium': isAuditError(entry.action) }"
+          :data-error="isAuditError(entry.action) || undefined"
+        >
           <template v-for="(segment, idx) in parseReasonWithLinks(entry.reason)" :key="idx">
             <router-link
               v-if="segment.type === 'link'"
@@ -68,6 +73,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { formatDateTimeLong } from '@/utils/date'
+import { getAuditEntryColor, getAuditEntryIcon, isAuditError } from './audit-entry-presentation'
 import type { AuditTimelineEntrySchema } from '@/client'
 
 const props = defineProps<{
@@ -83,6 +89,7 @@ const ACTION_LABELS: Record<string, string> = {
   transition: 'Změna stavu',
   access: 'Přístup',
   other: 'Ostatní',
+  error: 'Chyba',
 }
 
 function normalizeAction(action?: string | null): string {
@@ -102,42 +109,8 @@ function entryTitle(entry: AuditTimelineEntrySchema): string {
   return entry.object_repr || actionLabel(entry.action)
 }
 
-function entryColor(entry: AuditTimelineEntrySchema): string {
-  const action = normalizeAction(entry.action)
-  if (entry.source === 'movement') {
-    return 'primary'
-  }
-  if (action === 'create') {
-    return 'positive'
-  }
-  if (action === 'delete') {
-    return 'negative'
-  }
-  if (action === 'transition') {
-    return 'warning'
-  }
-  return 'grey-7'
-}
-
-function entryIcon(entry: AuditTimelineEntrySchema): string {
-  if (entry.source === 'movement') {
-    return 'swap_horiz'
-  }
-  const action = normalizeAction(entry.action)
-  if (action === 'create') {
-    return 'add'
-  }
-  if (action === 'delete') {
-    return 'delete'
-  }
-  if (action === 'transition') {
-    return 'sym_o_double_arrow'
-  }
-  if (action === 'update') {
-    return 'edit'
-  }
-  return 'history'
-}
+const entryColor = getAuditEntryColor
+const entryIcon = getAuditEntryIcon
 
 function stringifyValue(value: unknown): string {
   if (value === null || value === undefined) {

@@ -4,7 +4,9 @@
       <h2>{{ title }}</h2>
       <slot name="actions">
         <div class="flex items-center gap-2">
-          <slot name="before-add" />
+          <BulkActionsMenu v-if="$slots['before-add']">
+            <slot name="before-add" />
+          </BulkActionsMenu>
           <q-btn
             unelevated
             color="primary"
@@ -22,6 +24,8 @@
 </template>
 
 <script setup lang="ts">
+import BulkActionsMenu from '@/components/document/BulkActionsMenu.vue'
+
 const emit = defineEmits<{ (e: 'add'): void }>()
 
 defineProps<{ title: string; disabled?: boolean }>()

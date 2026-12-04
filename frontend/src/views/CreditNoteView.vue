@@ -1,6 +1,6 @@
 <template>
   <div v-if="note" class="flex w-full flex-col gap-3">
-    <div class="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
+    <div class="flex justify-between">
       <q-breadcrumbs>
         <q-breadcrumbs-el label="Home" :to="{ name: 'home' }" />
         <q-breadcrumbs-el
@@ -9,52 +9,49 @@
         />
         <q-breadcrumbs-el :label="note.code" />
       </q-breadcrumbs>
-
-      <div class="flex flex-wrap items-center justify-end gap-2">
-        <q-btn
-          flat
-          dense
-          color="primary"
-          icon="sym_o_query_stats"
-          data-test="credit-note-history-button"
-          @click="auditDialog = true"
-        >
-          <q-tooltip :offset="[0, 10]">Zobrazit historii</q-tooltip>
-        </q-btn>
-        <template v-if="note.state === 'waiting_for_confirmation'">
-          <q-btn
-            unelevated
-            color="positive"
-            icon="sym_o_check"
-            label="Potvrdit"
-            data-test="confirm-button"
-            @click="openTransition('confirmed')"
-          />
-          <q-btn
-            unelevated
-            outline
-            color="negative"
-            icon="sym_o_block"
-            label="Zamítnout"
-            data-test="reject-button"
-            @click="openTransition('rejected')"
-          />
-        </template>
-        <PrintDropdownButton
-          :items="[
-            { label: 'Stáhnout PDF', onClick: openPdf },
-            { label: 'Vytisknout', onClick: printPdf },
-          ]"
-        />
-      </div>
+      <q-btn
+        flat
+        dense
+        color="primary"
+        icon="sym_o_query_stats"
+        data-test="credit-note-history-button"
+        @click="auditDialog = true"
+      >
+        <q-tooltip :offset="[0, 10]">Zobrazit historii</q-tooltip>
+      </q-btn>
     </div>
 
-    <div class="flex items-center gap-3">
-      <div>
-        <span class="text-muted">{{ CREDIT_NOTE_DIRECTION_LABELS[direction].document }}</span>
-        <h1 class="mb-1 h1">{{ note.code }}</h1>
+    <div class="flex items-center justify-between" data-test="credit-note-title-row">
+      <div class="flex items-center gap-3">
+        <div>
+          <span class="text-muted">{{ CREDIT_NOTE_DIRECTION_LABELS[direction].document }}</span>
+          <h1 class="mb-1 h1">{{ note.code }}</h1>
+        </div>
+        <GenericStateBadge :state="note.state" />
       </div>
-      <GenericStateBadge :state="note.state" />
+      <DocumentHeaderActions>
+        <template #print>
+          <PrintDropdownButton
+            :items="[
+              { label: 'Stáhnout PDF', onClick: openPdf },
+              { label: 'Vytisknout', onClick: printPdf },
+            ]"
+          />
+        </template>
+        <template #more>
+          <DocumentActionsMenu v-if="isWaiting">
+            <template #danger>
+              <DocumentMenuItem
+                danger
+                icon="sym_o_block"
+                label="Zamítnout"
+                data-test="reject-button"
+                @click="openTransition('rejected')"
+              />
+            </template>
+          </DocumentActionsMenu>
+        </template>
+      </DocumentHeaderActions>
     </div>
 
     <div class="grid gap-3 lg:grid-cols-[1fr_1fr_0.9fr]">
@@ -85,6 +82,17 @@
       :saving="itemsSaving"
       @save="saveItems"
     />
+
+    <WorkflowActionBar v-if="isWaiting" label="Čeká na potvrzení" class="mt-auto">
+      <q-btn
+        unelevated
+        color="positive"
+        icon="sym_o_check"
+        label="Potvrdit"
+        data-test="confirm-button"
+        @click="openTransition('confirmed')"
+      />
+    </WorkflowActionBar>
   </div>
 
   <ForegroundPanel v-else class="grid w-full content-center justify-center text-center">
@@ -119,6 +127,10 @@ import {
   type CreditNoteSchema,
   type CreditNoteUpdateSchema,
 } from '@/client'
+import DocumentActionsMenu from '@/components/document/DocumentActionsMenu.vue'
+import DocumentHeaderActions from '@/components/document/DocumentHeaderActions.vue'
+import DocumentMenuItem from '@/components/document/DocumentMenuItem.vue'
+import WorkflowActionBar from '@/components/document/WorkflowActionBar.vue'
 import CreditNoteHeaderCard from '@/components/credit/CreditNoteHeaderCard.vue'
 import CreditNoteItemsTable from '@/components/credit/CreditNoteItemsTable.vue'
 import { CREDIT_NOTE_DIRECTION_LABELS } from '@/components/credit/credit-note-states'
@@ -149,6 +161,8 @@ const transitionLoading = ref(false)
 const { onResponse } = useApi()
 const { printRecord } = usePrint()
 const $q = useQuasar()
+
+const isWaiting = computed(() => note.value?.state === 'waiting_for_confirmation')
 
 const path = computed(() => ({ direction: props.direction, code: props.code }))
 const counterparty = computed(() =>
