@@ -2542,14 +2542,21 @@ class WarehouseService:
         with transaction.atomic():
             movement_service.move_item(item, context, new_location, amount)
 
-            if warehouse_order.items.filter(location__is_putaway=True).count() == 0:
-                cls._complete_inbound_warehouse_order(warehouse_order, context)
-            else:
-                cls.transition_order(
-                    warehouse_order_code,
-                    InboundWarehouseOrderState.STARTED,
-                    context=context,
-                )
+            cls._sync_inbound_order_after_move(warehouse_order, context)
+
+    @classmethod
+    def _sync_inbound_order_after_move(
+        cls, warehouse_order: InboundWarehouseOrder, context: RequestContext
+    ) -> None:
+        """Complete (or start) an inbound warehouse order after an item left putaway."""
+        if warehouse_order.items.filter(location__is_putaway=True).count() == 0:
+            cls._complete_inbound_warehouse_order(warehouse_order, context)
+        else:
+            cls.transition_order(
+                warehouse_order.code,
+                InboundWarehouseOrderState.STARTED,
+                context=context,
+            )
 
     @classmethod
     def move_item_standalone(
@@ -2588,6 +2595,14 @@ class WarehouseService:
                 f"Requested amount ({amount}) exceeds available amount ({item.amount})"
             )
 
+        # captured up-front: a merged move may delete the source item row
+        order_in = item.order_in
+        left_putaway = item.location.is_putaway and not (
+            WarehouseLocation.objects.filter(
+                code=request.location_to_code, is_putaway=True
+            ).exists()
+        )
+
         with transaction.atomic():
             if request.unpack:
                 if item.tracking_level != TrackingLevel.SERIALIZED_PACKAGE:
@@ -2604,6 +2619,17 @@ class WarehouseService:
                 movement_service.move_item(
                     item, context, request.location_to_code, amount
                 )
+
+            if (
+                left_putaway
+                and order_in is not None
+                and order_in.state
+                in (
+                    InboundWarehouseOrderState.PENDING,
+                    InboundWarehouseOrderState.STARTED,
+                )
+            ):
+                cls._sync_inbound_order_after_move(order_in, context)
 
     @classmethod
     def create_child_warehouse_order(
