@@ -75,7 +75,7 @@
       </div>
 
       <div class="flex items-end justify-between mt-0.5">
-        <div v-if="margin" class="flex flex-col" data-test="item-margin">
+        <div v-if="margin && !incognitoMode" class="flex flex-col" data-test="item-margin">
           <span class="text-[11px] text-slate-500">Marže položky</span>
           <span
             :class="[
@@ -103,6 +103,7 @@
 </template>
 
 <script setup lang="ts">
+import { useAppSettings } from '@/composables/use-app-settings'
 import { formatDecimal } from '@/utils/format-number'
 import type { Margin } from '@/utils/margin'
 import CertificationBadge from '../certification/CertificationBadge.vue'
@@ -113,6 +114,7 @@ import MissingOwnCodeBadge from './MissingOwnCodeBadge.vue'
 import NonPhysicalBadge from './NonPhysicalBadge.vue'
 import ReturnedBadge from './ReturnedBadge.vue'
 
+const { incognitoMode } = useAppSettings()
 const props = defineProps<{
   item: {
     index: number

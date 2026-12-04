@@ -26,7 +26,7 @@
       <q-separator vertical />
     </div>
 
-    <div v-if="showMargin" class="flex justify-between" data-test="order-margin-percent">
+    <div v-if="showMarginFigures" class="flex justify-between" data-test="order-margin-percent">
       <div class="flex flex-col gap-2 p-4">
         <span>Marže</span>
         <span :class="marginColor">
@@ -36,7 +36,7 @@
       <q-separator vertical />
     </div>
 
-    <div v-if="showMargin" class="flex justify-between" data-test="order-markup-percent">
+    <div v-if="showMarginFigures" class="flex justify-between" data-test="order-markup-percent">
       <div class="flex flex-col gap-2 p-4">
         <span>Přirážka</span>
         <span :class="marginColor">
@@ -46,7 +46,7 @@
       <q-separator vertical />
     </div>
 
-    <div v-if="showMargin" class="flex justify-between" data-test="order-profit">
+    <div v-if="showMarginFigures" class="flex justify-between" data-test="order-profit">
       <div class="flex flex-col gap-2 p-4">
         <span>Zisk</span>
         <span :class="marginColor">
@@ -72,10 +72,12 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
+import { useAppSettings } from '@/composables/use-app-settings'
 import { useOrderTotals, type OrderTotalsSource } from '@/composables/use-order-totals'
 
 // Accepts any order-like object with items. Inbound orders have no selling side,
 // so they pass `show-margin="false"` and only get price + weight.
+const { incognitoMode } = useAppSettings()
 const props = withDefaults(defineProps<{ order: OrderTotalsSource; showMargin?: boolean }>(), {
   showMargin: true,
 })
@@ -94,6 +96,8 @@ const {
   isMarginPositive,
   isBelowMinimum,
 } = useOrderTotals(() => props.order)
+
+const showMarginFigures = computed(() => props.showMargin && !incognitoMode.value)
 
 const marginColor = computed(() =>
   isMarginPositive.value && !isBelowMinimum.value ? 'text-green' : 'text-red',

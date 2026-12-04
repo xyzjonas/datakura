@@ -112,7 +112,7 @@
 
         <!-- Margin -->
         <div data-test="item-margin" class="flex flex-col">
-          <template v-if="!item.is_returned">
+          <template v-if="!item.is_returned && !incognitoMode">
             <span class="text-lg tabular-nums text-nowrap"
               ><MarginPercent :margin="margin" :danger="belowMinimumProfit" />
             </span>
@@ -168,6 +168,7 @@
 </template>
 
 <script setup lang="ts">
+import { useAppSettings } from '@/composables/use-app-settings'
 import type { OutboundOrderItemSchema } from '@/client'
 import { useOrderItemCardLayout } from '@/composables/use-order-item-card-layout'
 import { useMinimumProfit } from '@/composables/use-minimum-profit'
@@ -192,6 +193,7 @@ import MarginText from './MarginText.vue'
 import OutboundOrderItemEditDialog from './OutboundOrderItemEditDialog.vue'
 import PriceExplanationButton from './PriceExplanationButton.vue'
 
+const { incognitoMode } = useAppSettings()
 const props = defineProps<{
   /** Document currency (what the customer sees): selling prices and totals are in it. */
   currency: string

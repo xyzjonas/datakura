@@ -5,6 +5,7 @@
       <q-toolbar v-else class="flex gap-5 p-3 items-center">
         <CodeSearch class="w-[512px]" />
         <div class="ml-auto flex items-center gap-10">
+          <IncognitoToggleButton />
           <LoginInfo />
         </div>
         <ToggleDrawerButton />
@@ -201,6 +202,7 @@ import MenuList from '../MenuList.vue'
 import CodeSearch from '../CodeSearch.vue'
 import BackToTopFab from './BackToTopFab.vue'
 import DrawerSelfCustomerCard from './DrawerSelfCustomerCard.vue'
+import IncognitoToggleButton from './IncognitoToggleButton.vue'
 import LoginInfo from './LoginInfo.vue'
 import MobileHeader from './MobileHeader.vue'
 import ToggleDrawerButton from './ToggleDrawerButton.vue'
