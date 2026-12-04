@@ -9,7 +9,7 @@ from apps.warehouse.core.schemas.document_templates import (
     DocumentRecordSchema,
     LayoutFieldSchema,
 )
-from apps.warehouse.models.label_template import LabelTarget
+from apps.warehouse.models.label_template import LabelGate, LabelTarget
 
 Dpi = Literal[203, 300, 600]
 MAX_SECTION_LINES = 6
@@ -97,19 +97,48 @@ class LabelCatalogSchema(Schema):
 class LabelTargetSchema(Schema):
     target: LabelTarget
     label: str
-    # True when the built-in default layout is used (nothing saved)
-    is_default: bool
 
 
-class LabelTemplateSchema(Schema):
-    target: LabelTarget
+class LabelGateSchema(Schema):
+    gate: LabelGate
     label: str
+    # a label used at the gate is of this kind
+    target: LabelTarget
+    # the label printed at the gate, None = the built-in default layout
+    label_id: int | None = None
+    label_name: str | None = None
+
+
+class LabelTemplateListItemSchema(Schema):
+    id: int
+    name: str
+    target: LabelTarget
+    target_label: str
+    gate: LabelGate | None
+    gate_label: str | None
+    printer_code: str | None
+
+
+class LabelTemplateSchema(LabelTemplateListItemSchema):
     layout: LabelLayoutSchema
-    is_default: bool
     catalog: LabelCatalogSchema
 
 
+class LabelTemplateCreateSchema(Schema):
+    name: Annotated[str, Field(min_length=1, max_length=100)]
+    target: LabelTarget
+    gate: LabelGate | None = None
+    printer_code: str | None = None
+    # None => the built-in default layout of the target
+    layout: LabelLayoutSchema | None = None
+
+
 class LabelTemplateUpdateSchema(Schema):
+    name: Annotated[str, Field(min_length=1, max_length=100)]
+    # None = not used anywhere
+    gate: LabelGate | None = None
+    # None = the default label printer of the printing user
+    printer_code: str | None = None
     layout: LabelLayoutSchema
 
 
@@ -138,6 +167,12 @@ class LabelPreviewSchema(Schema):
 
 
 class GetLabelTargetsResponse(Response[list[LabelTargetSchema]]): ...
+
+
+class GetLabelGatesResponse(Response[list[LabelGateSchema]]): ...
+
+
+class GetLabelTemplatesResponse(Response[list[LabelTemplateListItemSchema]]): ...
 
 
 class GetLabelTemplateResponse(Response[LabelTemplateSchema]): ...

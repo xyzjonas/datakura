@@ -156,10 +156,27 @@ describe('MobileInboundOrderDetail', () => {
     await button.trigger('click')
     await flushPromises()
 
+    // every label is printed at the goods receipt gate, over its own order item
+    const context = (itemId: number) => ({ gate: 'goods_receipt', recordCode: 'PR1', itemId })
     expect(mocks.printBarcodes).toHaveBeenCalledWith([
-      { barcode: 'BC-11', text: 'Produkt A' },
-      { barcode: 'BC-12', text: 'Produkt A' },
+      { barcode: 'BC-11', text: 'Produkt A', context: context(1) },
+      { barcode: 'BC-12', text: 'Produkt A', context: context(2) },
     ])
+  })
+
+  it.each([
+    { type: 'Inbound', gate: 'goods_receipt' },
+    { type: 'Manufacturing', gate: 'production_receipt' },
+  ])('prints labels of a $type order at the $gate gate', async ({ type, gate }) => {
+    const order = makeOrder()
+    order.order.type = type as InboundWarehouseOrderSchema['order']['type']
+    const wrapper = mountDetail(order)
+
+    await wrapper.get('[data-test="group-print-all"]').trigger('click')
+    await flushPromises()
+
+    const [labels] = mocks.printBarcodes.mock.calls[0]
+    expect(labels.map((l: { context: { gate: string } }) => l.context.gate)).toEqual([gate, gate])
   })
 
   it('hides the pending groups with the filter', async () => {

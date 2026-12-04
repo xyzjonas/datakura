@@ -635,6 +635,8 @@ def _primary_code(barcode: Any) -> str | None:
 def _stock_item(item: Any, position: int, **extra: Any) -> dict[str, Any]:
     return {
         "index": position,
+        # the order item itself (the labels are printed for it, see `LabelTemplateService`)
+        "item_id": item.id,
         "product_code": item.product.code,
         "product_name": item.product.name,
         "norm": item.product.norm.label if item.product.norm else None,

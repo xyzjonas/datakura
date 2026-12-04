@@ -11,9 +11,11 @@ from __future__ import annotations
 from typing import Any
 
 from django.contrib.auth.models import User
+from django.db import transaction
 from django.utils import timezone
 
 from apps.warehouse.core.exceptions import (
+    ApiBaseException,
     InvalidLabelLayoutError,
     NotFoundException,
 )
@@ -28,8 +30,10 @@ from apps.warehouse.core.schemas.label_templates import (
     LabelItemSchema,
     LabelLayoutSchema,
     LabelPageSchema,
+    LabelGateSchema,
     LabelPreviewSchema,
     LabelTargetSchema,
+    LabelTemplateListItemSchema,
     LabelTemplateSchema,
 )
 from apps.warehouse.core.schemas.printer import (
@@ -51,8 +55,9 @@ from apps.warehouse.core.services.settings import settings_service
 from apps.warehouse.core.services.printing.backends import ZplJob
 from apps.warehouse.core.services.printing.service import printing_service
 from apps.warehouse.models.document_template import DocumentTarget
-from apps.warehouse.models.label_template import LabelTarget, LabelTemplate
-from apps.warehouse.models.printer import PrinterType
+from apps.warehouse.models.label_template import LabelGate, LabelTarget, LabelTemplate
+from apps.warehouse.models.printer import Printer, PrinterType
+from apps.warehouse.models.warehouse import InboundWarehouseOrder
 
 DEFAULT_PT = {"top": 12, "middle": 10, "bottom": 10}
 
@@ -148,34 +153,81 @@ class LabelTemplateService:
     # -- storage
 
     @classmethod
-    def get_layout(cls, target: LabelTarget) -> tuple[LabelLayoutSchema, bool]:
-        """(layout, is the built-in default)"""
+    def _label(cls, label_id: int) -> LabelTemplate:
+        try:
+            return LabelTemplate.objects.select_related("printer").get(pk=label_id)
+        except LabelTemplate.DoesNotExist:
+            raise NotFoundException(f"Label {label_id} not found") from None
+
+    @classmethod
+    def _at_gate(cls, gate: LabelGate | str) -> LabelTemplate | None:
+        return (
+            LabelTemplate.objects.select_related("printer")
+            .filter(gate=LabelGate(gate).value)
+            .first()
+        )
+
+    @classmethod
+    def get_layout(
+        cls, target: LabelTarget, gate: LabelGate | None = None
+    ) -> tuple[LabelLayoutSchema, bool]:
+        """(layout of the label used at the gate - by default the gate of the target -,
+        is the built-in default)"""
         _spec(target)
-        saved = LabelTemplate.objects.filter(target=target).first()
+        saved = cls._at_gate(gate or LabelGate(target.value))
         if saved is None:
             return default_layout(target), True
         return LabelLayoutSchema.model_validate(saved.layout), False
 
     @classmethod
     def list_targets(cls) -> list[LabelTargetSchema]:
-        customised = set(LabelTemplate.objects.values_list("target", flat=True))
+        return [LabelTargetSchema(target=t, label=t.label) for t in LabelTarget]
+
+    @classmethod
+    def list_gates(cls) -> list[LabelGateSchema]:
+        used = {
+            label.gate: label
+            for label in LabelTemplate.objects.filter(gate__isnull=False)
+        }
         return [
-            LabelTargetSchema(
-                target=target,
-                label=target.label,
-                is_default=target.value not in customised,
+            LabelGateSchema(
+                gate=gate,
+                label=gate.label,
+                target=gate.target,
+                label_id=used[gate.value].pk if gate.value in used else None,
+                label_name=used[gate.value].name if gate.value in used else None,
             )
-            for target in LabelTarget
+            for gate in LabelGate
         ]
 
     @classmethod
-    def get_template(cls, target: LabelTarget) -> LabelTemplateSchema:
-        layout, is_default = cls.get_layout(target)
+    def _list_item(cls, label: LabelTemplate) -> LabelTemplateListItemSchema:
+        return LabelTemplateListItemSchema(
+            id=label.pk,
+            name=label.name,
+            target=LabelTarget(label.target),
+            target_label=LabelTarget(label.target).label,
+            gate=LabelGate(label.gate) if label.gate else None,
+            gate_label=LabelGate(label.gate).label if label.gate else None,
+            printer_code=label.printer.code if label.printer else None,
+        )
+
+    @classmethod
+    def list_templates(cls) -> list[LabelTemplateListItemSchema]:
+        return [
+            cls._list_item(label)
+            for label in LabelTemplate.objects.select_related("printer").order_by(
+                "name"
+            )
+        ]
+
+    @classmethod
+    def get_template(cls, label_id: int) -> LabelTemplateSchema:
+        label = cls._label(label_id)
+        target = LabelTarget(label.target)
         return LabelTemplateSchema(
-            target=target,
-            label=LabelTarget(target).label,
-            layout=layout,
-            is_default=is_default,
+            **cls._list_item(label).model_dump(),
+            layout=LabelLayoutSchema.model_validate(label.layout),
             catalog=LabelCatalogSchema(
                 fields=[
                     CatalogFieldSchema(key=f.key, label=f.label)
@@ -184,21 +236,98 @@ class LabelTemplateService:
             ),
         )
 
-    @classmethod
-    def save_template(
-        cls, target: LabelTarget, layout: LabelLayoutSchema
-    ) -> LabelTemplateSchema:
-        cls.validate(target, layout)
-        LabelTemplate.objects.update_or_create(
-            target=target, defaults={"layout": layout.model_dump(mode="json")}
-        )
-        return cls.get_template(target)
+    @staticmethod
+    def _printer(code: str | None) -> Printer | None:
+        if not code:
+            return None
+        printer = Printer.objects.filter(code=code).first()
+        if printer is None:
+            raise NotFoundException(f"Printer '{code}' not found")
+        if printer.printer_type != PrinterType.ZEBRA:
+            raise InvalidLabelLayoutError(
+                f"Printer '{code}' is not a label (Zebra) printer"
+            )
+        return printer
+
+    @staticmethod
+    def _check_name(name: str, own_id: int | None = None) -> str:
+        name = name.strip()
+        if not name:
+            raise InvalidLabelLayoutError("The label needs a name")
+        taken = LabelTemplate.objects.filter(name__iexact=name)
+        if own_id is not None:
+            taken = taken.exclude(pk=own_id)
+        if taken.exists():
+            raise InvalidLabelLayoutError(f"A label named '{name}' already exists")
+        return name
+
+    @staticmethod
+    def _check_gate(target: LabelTarget, gate: LabelGate | None) -> None:
+        if gate is not None and gate.target != target:
+            raise InvalidLabelLayoutError(
+                f"The gate '{gate.label}' prints {gate.target.label}, "
+                f"not {target.label}"
+            )
 
     @classmethod
-    def reset_template(cls, target: LabelTarget) -> LabelTemplateSchema:
+    def create_template(
+        cls,
+        name: str,
+        target: LabelTarget,
+        gate: LabelGate | None = None,
+        printer_code: str | None = None,
+        layout: LabelLayoutSchema | None = None,
+    ) -> LabelTemplateSchema:
         _spec(target)
-        LabelTemplate.objects.filter(target=target).delete()
-        return cls.get_template(target)
+        name = cls._check_name(name)
+        cls._check_gate(target, gate)
+        layout = layout or default_layout(target)
+        cls.validate(target, layout)
+        printer = cls._printer(printer_code)
+        with transaction.atomic():
+            if gate:
+                LabelTemplate.objects.filter(gate=gate.value).update(gate=None)
+            label = LabelTemplate.objects.create(
+                name=name,
+                target=target.value,
+                gate=gate.value if gate else None,
+                printer=printer,
+                layout=layout.model_dump(mode="json"),
+            )
+        return cls.get_template(label.pk)
+
+    @classmethod
+    def update_template(
+        cls,
+        label_id: int,
+        name: str,
+        gate: LabelGate | None,
+        printer_code: str | None,
+        layout: LabelLayoutSchema,
+    ) -> LabelTemplateSchema:
+        label = cls._label(label_id)
+        target = LabelTarget(label.target)
+        name = cls._check_name(name, label.pk)
+        cls._check_gate(target, gate)
+        cls.validate(target, layout)
+        printer = cls._printer(printer_code)
+        with transaction.atomic():
+            # one label per gate: choosing a gate takes it from its previous label
+            if gate:
+                LabelTemplate.objects.filter(gate=gate.value).exclude(
+                    pk=label.pk
+                ).update(gate=None)
+            label.name = name
+            label.gate = gate.value if gate else None
+            label.printer = printer
+            label.layout = layout.model_dump(mode="json")
+            label.save()
+        return cls.get_template(label.pk)
+
+    @classmethod
+    def delete_template(cls, label_id: int) -> None:
+        """The gate of a deleted label prints the built-in default layout again."""
+        cls._label(label_id).delete()
 
     @staticmethod
     def validate(target: LabelTarget, layout: LabelLayoutSchema) -> None:
@@ -246,11 +375,13 @@ class LabelTemplateService:
         record_code: str,
         item_index: int,
         layout: LabelLayoutSchema | None = None,
+        gate: LabelGate | None = None,
     ) -> Label:
-        """The label of one item of a record; `layout` None => the saved (or default) one."""
+        """The label of one item of a record; `layout` None => the saved (or default) one
+        - of the `gate`, by default the one of the target."""
         spec = _spec(target)
         if layout is None:
-            layout, _ = cls.get_layout(target)
+            layout, _ = cls.get_layout(target, gate)
         else:
             cls.validate(target, layout)
         data = spec.build_for_labels(record_code)
@@ -351,6 +482,67 @@ class LabelTemplateService:
             )
         )
         return label_renderer.to_zpl(label_renderer.layout(_page(layout.page), lines))
+
+    @staticmethod
+    def _resolve_gate(gate: LabelGate, record_code: str) -> LabelGate:
+        """Receipts of a production request print at their own gate."""
+        if (
+            gate is LabelGate.GOODS_RECEIPT
+            and InboundWarehouseOrder.objects.filter(
+                code=record_code, manufacturing_order__isnull=False
+            ).exists()
+        ):
+            return LabelGate.PRODUCTION_RECEIPT
+        return gate
+
+    @classmethod
+    def print_at_gate(
+        cls,
+        user: User,
+        gate: str | None,
+        record_code: str | None,
+        item_id: int | None,
+        printer_code: str | None = None,
+        options: PrintOptionsSchema | None = None,
+        *,
+        run_async: bool = True,
+    ) -> PrintJobResultSchema:
+        """Prints the label of a gate over an order item of a record.
+
+        The label (the built-in default when the gate has none) and its printer are the
+        ones configured for the gate; an explicit `printer_code` wins, a label without
+        a printer goes to the default label printer of the user."""
+        if not gate or not record_code or item_id is None:
+            raise ApiBaseException(
+                "Printing at a gate needs the gate, the record and the item",
+                http_status=400,
+            )
+        try:
+            gate_enum = LabelGate(gate)
+        except ValueError:
+            raise NotFoundException(f"Unknown label gate '{gate}'") from None
+        gate_enum = cls._resolve_gate(gate_enum, record_code)
+        label = cls._at_gate(gate_enum)
+        data = _spec(gate_enum.target).build_for_labels(record_code)
+        item = next((i for i in data.items if i.get("item_id") == item_id), None)
+        if item is None:
+            raise NotFoundException(f"Item {item_id} not found in '{record_code}'")
+        zpl = label_renderer.to_zpl(
+            cls.render_label(
+                gate_enum.target, record_code, item["index"], gate=gate_enum
+            )
+        )
+        printer = printing_service.resolve_printer(
+            user,
+            PrinterType.ZEBRA,
+            printer_code or (label.printer.code if label and label.printer else None),
+        )
+        return printing_service.submit(
+            printer,
+            ZplJob(zpl, name=f"{gate_enum.value}-label"),
+            options,
+            run_async=run_async,
+        )
 
     @classmethod
     def test_print(

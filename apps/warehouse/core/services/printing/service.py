@@ -262,7 +262,25 @@ class PrintingService:
         options: PrintOptionsSchema | None = None,
         *,
         run_async: bool = True,
+        gate: str | None = None,
+        record_code: str | None = None,
+        item_id: int | None = None,
     ) -> PrintJobResultSchema:
+        if gate is not None or record_code is not None or item_id is not None:
+            # imported here: the label service itself prints through this module
+            from apps.warehouse.core.services.label_templates import (
+                label_template_service,
+            )
+
+            return label_template_service.print_at_gate(
+                user,
+                gate,
+                record_code,
+                item_id,
+                printer_code=printer_code,
+                options=options,
+                run_async=run_async,
+            )
         if not barcode:
             raise ApiBaseException("Barcode cannot be empty", http_status=400)
         printer = self.resolve_printer(user, PrinterType.ZEBRA, printer_code)

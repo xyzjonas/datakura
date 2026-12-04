@@ -6611,6 +6611,12 @@ export type PrintJobResultSchema = {
 }
 
 /**
+ * LabelGate
+ * Steps of the order flow where a label is printed (see `LabelTemplateService`)
+ */
+export type LabelGate = 'goods_receipt' | 'production_receipt' | 'issue_note'
+
+/**
  * PrintBarcodeRequestSchema
  */
 export type PrintBarcodeRequestSchema = {
@@ -6622,6 +6628,15 @@ export type PrintBarcodeRequestSchema = {
    * Text
    */
   text?: string
+  gate?: LabelGate | null
+  /**
+   * Record Code
+   */
+  record_code?: string | null
+  /**
+   * Item Id
+   */
+  item_id?: number | null
   options?: PrintOptionsSchema | null
 }
 
@@ -8416,9 +8431,9 @@ export type DocumentRenderSchema = {
 }
 
 /**
- * GetLabelTargetsResponse
+ * GetLabelTemplatesResponse
  */
-export type GetLabelTargetsResponse = {
+export type GetLabelTemplatesResponse = {
   /**
    * Success
    */
@@ -8427,28 +8442,41 @@ export type GetLabelTargetsResponse = {
   /**
    * Data
    */
-  data: Array<LabelTargetSchema>
+  data: Array<LabelTemplateListItemSchema>
 }
 
 /**
  * LabelTarget
- * Kinds of printed labels - each has (at most) one customised layout
+ * Documents a label is printed for - their items feed the label (attributes)
  */
 export type LabelTarget = 'goods_receipt' | 'issue_note'
 
 /**
- * LabelTargetSchema
+ * LabelTemplateListItemSchema
  */
-export type LabelTargetSchema = {
+export type LabelTemplateListItemSchema = {
+  /**
+   * Id
+   */
+  id: number
+  /**
+   * Name
+   */
+  name: string
   target: LabelTarget
   /**
-   * Label
+   * Target Label
    */
-  label: string
+  target_label: string
+  gate: LabelGate | null
   /**
-   * Is Default
+   * Gate Label
    */
-  is_default: boolean
+  gate_label: string | null
+  /**
+   * Printer Code
+   */
+  printer_code: string | null
 }
 
 /**
@@ -8537,23 +8565,123 @@ export type LabelPageSchema = {
  * LabelTemplateSchema
  */
 export type LabelTemplateSchema = {
+  /**
+   * Id
+   */
+  id: number
+  /**
+   * Name
+   */
+  name: string
+  target: LabelTarget
+  /**
+   * Target Label
+   */
+  target_label: string
+  gate: LabelGate | null
+  /**
+   * Gate Label
+   */
+  gate_label: string | null
+  /**
+   * Printer Code
+   */
+  printer_code: string | null
+  layout: LabelLayoutSchema
+  catalog: LabelCatalogSchema
+}
+
+/**
+ * LabelTemplateCreateSchema
+ */
+export type LabelTemplateCreateSchema = {
+  /**
+   * Name
+   */
+  name: string
+  target: LabelTarget
+  gate?: LabelGate | null
+  /**
+   * Printer Code
+   */
+  printer_code?: string | null
+  layout?: LabelLayoutSchema | null
+}
+
+/**
+ * GetLabelTargetsResponse
+ */
+export type GetLabelTargetsResponse = {
+  /**
+   * Success
+   */
+  success?: boolean
+  error?: ErrorInformation | null
+  /**
+   * Data
+   */
+  data: Array<LabelTargetSchema>
+}
+
+/**
+ * LabelTargetSchema
+ */
+export type LabelTargetSchema = {
   target: LabelTarget
   /**
    * Label
    */
   label: string
-  layout: LabelLayoutSchema
+}
+
+/**
+ * GetLabelGatesResponse
+ */
+export type GetLabelGatesResponse = {
   /**
-   * Is Default
+   * Success
    */
-  is_default: boolean
-  catalog: LabelCatalogSchema
+  success?: boolean
+  error?: ErrorInformation | null
+  /**
+   * Data
+   */
+  data: Array<LabelGateSchema>
+}
+
+/**
+ * LabelGateSchema
+ */
+export type LabelGateSchema = {
+  gate: LabelGate
+  /**
+   * Label
+   */
+  label: string
+  target: LabelTarget
+  /**
+   * Label Id
+   */
+  label_id?: number | null
+  /**
+   * Label Name
+   */
+  label_name?: string | null
 }
 
 /**
  * LabelTemplateUpdateSchema
  */
 export type LabelTemplateUpdateSchema = {
+  /**
+   * Name
+   */
+  name: string
+  gate?: LabelGate | null
+  /**
+   * Printer Code
+   */
+  printer_code?: string | null
   layout: LabelLayoutSchema
 }
 
@@ -14896,11 +15024,45 @@ export type WarehouseApiRoutesDocumentTemplatesExportDocumentPdfResponses = {
   200: unknown
 }
 
-export type WarehouseApiRoutesLabelTemplatesGetLabelTargetsData = {
+export type WarehouseApiRoutesLabelTemplatesGetLabelTemplatesData = {
   body?: never
   path?: never
   query?: never
   url: '/api/v1/label-templates'
+}
+
+export type WarehouseApiRoutesLabelTemplatesGetLabelTemplatesResponses = {
+  /**
+   * OK
+   */
+  200: GetLabelTemplatesResponse
+}
+
+export type WarehouseApiRoutesLabelTemplatesGetLabelTemplatesResponse =
+  WarehouseApiRoutesLabelTemplatesGetLabelTemplatesResponses[keyof WarehouseApiRoutesLabelTemplatesGetLabelTemplatesResponses]
+
+export type WarehouseApiRoutesLabelTemplatesCreateLabelTemplateData = {
+  body: LabelTemplateCreateSchema
+  path?: never
+  query?: never
+  url: '/api/v1/label-templates'
+}
+
+export type WarehouseApiRoutesLabelTemplatesCreateLabelTemplateResponses = {
+  /**
+   * OK
+   */
+  200: GetLabelTemplateResponse
+}
+
+export type WarehouseApiRoutesLabelTemplatesCreateLabelTemplateResponse =
+  WarehouseApiRoutesLabelTemplatesCreateLabelTemplateResponses[keyof WarehouseApiRoutesLabelTemplatesCreateLabelTemplateResponses]
+
+export type WarehouseApiRoutesLabelTemplatesGetLabelTargetsData = {
+  body?: never
+  path?: never
+  query?: never
+  url: '/api/v1/label-templates/targets'
 }
 
 export type WarehouseApiRoutesLabelTemplatesGetLabelTargetsResponses = {
@@ -14913,40 +15075,55 @@ export type WarehouseApiRoutesLabelTemplatesGetLabelTargetsResponses = {
 export type WarehouseApiRoutesLabelTemplatesGetLabelTargetsResponse =
   WarehouseApiRoutesLabelTemplatesGetLabelTargetsResponses[keyof WarehouseApiRoutesLabelTemplatesGetLabelTargetsResponses]
 
-export type WarehouseApiRoutesLabelTemplatesResetLabelTemplateData = {
+export type WarehouseApiRoutesLabelTemplatesGetLabelGatesData = {
   body?: never
-  path: {
-    /**
-     * LabelTarget
-     * Kinds of printed labels - each has (at most) one customised layout
-     */
-    target: 'goods_receipt' | 'issue_note'
-  }
+  path?: never
   query?: never
-  url: '/api/v1/label-templates/{target}'
+  url: '/api/v1/label-templates/gates'
 }
 
-export type WarehouseApiRoutesLabelTemplatesResetLabelTemplateResponses = {
+export type WarehouseApiRoutesLabelTemplatesGetLabelGatesResponses = {
   /**
    * OK
    */
-  200: GetLabelTemplateResponse
+  200: GetLabelGatesResponse
 }
 
-export type WarehouseApiRoutesLabelTemplatesResetLabelTemplateResponse =
-  WarehouseApiRoutesLabelTemplatesResetLabelTemplateResponses[keyof WarehouseApiRoutesLabelTemplatesResetLabelTemplateResponses]
+export type WarehouseApiRoutesLabelTemplatesGetLabelGatesResponse =
+  WarehouseApiRoutesLabelTemplatesGetLabelGatesResponses[keyof WarehouseApiRoutesLabelTemplatesGetLabelGatesResponses]
+
+export type WarehouseApiRoutesLabelTemplatesDeleteLabelTemplateData = {
+  body?: never
+  path: {
+    /**
+     * Label Id
+     */
+    label_id: number
+  }
+  query?: never
+  url: '/api/v1/label-templates/{label_id}'
+}
+
+export type WarehouseApiRoutesLabelTemplatesDeleteLabelTemplateResponses = {
+  /**
+   * OK
+   */
+  200: EmptyResponse
+}
+
+export type WarehouseApiRoutesLabelTemplatesDeleteLabelTemplateResponse =
+  WarehouseApiRoutesLabelTemplatesDeleteLabelTemplateResponses[keyof WarehouseApiRoutesLabelTemplatesDeleteLabelTemplateResponses]
 
 export type WarehouseApiRoutesLabelTemplatesGetLabelTemplateData = {
   body?: never
   path: {
     /**
-     * LabelTarget
-     * Kinds of printed labels - each has (at most) one customised layout
+     * Label Id
      */
-    target: 'goods_receipt' | 'issue_note'
+    label_id: number
   }
   query?: never
-  url: '/api/v1/label-templates/{target}'
+  url: '/api/v1/label-templates/{label_id}'
 }
 
 export type WarehouseApiRoutesLabelTemplatesGetLabelTemplateResponses = {
@@ -14963,13 +15140,12 @@ export type WarehouseApiRoutesLabelTemplatesUpdateLabelTemplateData = {
   body: LabelTemplateUpdateSchema
   path: {
     /**
-     * LabelTarget
-     * Kinds of printed labels - each has (at most) one customised layout
+     * Label Id
      */
-    target: 'goods_receipt' | 'issue_note'
+    label_id: number
   }
   query?: never
-  url: '/api/v1/label-templates/{target}'
+  url: '/api/v1/label-templates/{label_id}'
 }
 
 export type WarehouseApiRoutesLabelTemplatesUpdateLabelTemplateResponses = {
@@ -14987,7 +15163,7 @@ export type WarehouseApiRoutesLabelTemplatesGetLabelRecordsData = {
   path: {
     /**
      * LabelTarget
-     * Kinds of printed labels - each has (at most) one customised layout
+     * Documents a label is printed for - their items feed the label (attributes)
      */
     target: 'goods_receipt' | 'issue_note'
   }
@@ -15015,7 +15191,7 @@ export type WarehouseApiRoutesLabelTemplatesGetLabelItemsData = {
   path: {
     /**
      * LabelTarget
-     * Kinds of printed labels - each has (at most) one customised layout
+     * Documents a label is printed for - their items feed the label (attributes)
      */
     target: 'goods_receipt' | 'issue_note'
     /**
@@ -15042,7 +15218,7 @@ export type WarehouseApiRoutesLabelTemplatesPreviewLabelData = {
   path: {
     /**
      * LabelTarget
-     * Kinds of printed labels - each has (at most) one customised layout
+     * Documents a label is printed for - their items feed the label (attributes)
      */
     target: 'goods_receipt' | 'issue_note'
   }
@@ -15065,7 +15241,7 @@ export type WarehouseApiRoutesLabelTemplatesTestPrintLabelData = {
   path: {
     /**
      * LabelTarget
-     * Kinds of printed labels - each has (at most) one customised layout
+     * Documents a label is printed for - their items feed the label (attributes)
      */
     target: 'goods_receipt' | 'issue_note'
   }

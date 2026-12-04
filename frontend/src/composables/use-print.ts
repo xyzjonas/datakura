@@ -5,6 +5,7 @@ import {
   warehouseApiRoutesPrintersPrintDocument,
   warehouseApiRoutesPrintersPrintRecord,
   type DocumentTarget,
+  type LabelGate,
   type LabelLayoutSchema,
   type LabelTarget,
   type PrinterSchema,
@@ -16,6 +17,20 @@ import { useApi } from './use-api'
 import { useAuth } from './use-auth'
 
 type PrinterType = NonNullable<PrinterSchema['printer_type']>
+
+/**
+ * Where in the order flow a label is printed: the server prints the label (and on the
+ * printer) configured for the gate, over the order item of the record.
+ */
+export interface LabelGateContext {
+  gate: LabelGate
+  recordCode: string
+  /** id of the order item of the record */
+  itemId: number
+}
+
+const gateBody = (context?: LabelGateContext) =>
+  context ? { gate: context.gate, record_code: context.recordCode, item_id: context.itemId } : {}
 
 /**
  * Print requests. The kind of print decides which printer is used: barcodes go to the
@@ -46,13 +61,23 @@ export const usePrint = () => {
   const notifyQueued = (printerCode: string) =>
     $q.notify({ type: 'positive', message: `Tisk odeslán na ${printerCode}` })
 
-  const printBarcode = async (barcode: string, text = '', options?: PrintOptionsSchema) => {
-    const printerCode = await pickPrinter('zebra')
+  /**
+   * A plain barcode label; with a gate `context` the label configured for the gate is
+   * printed instead - on the printer of the gate, else on the user's default one (the
+   * server decides, so the user is not asked).
+   */
+  const printBarcode = async (
+    barcode: string,
+    text = '',
+    options?: PrintOptionsSchema,
+    context?: LabelGateContext,
+  ) => {
+    const printerCode = context ? undefined : await pickPrinter('zebra')
     if (printerCode === null) return false
     const response = onResponse(
       await warehouseApiRoutesPrintersPrintBarcode({
         query: { printer_code: printerCode },
-        body: { barcode, text, options },
+        body: { barcode, text, options, ...gateBody(context) },
       }),
     )
     if (response?.data) notifyQueued(response.data.printer_code)
@@ -63,9 +88,11 @@ export const usePrint = () => {
    * Prints a whole batch of labels in one go (one printer prompt, one notification).
    * Stops at the first failure and returns how many labels were sent.
    */
-  const printBarcodes = async (labels: { barcode: string; text?: string }[]) => {
+  const printBarcodes = async (
+    labels: { barcode: string; text?: string; context?: LabelGateContext }[],
+  ) => {
     if (labels.length === 0) return 0
-    const printerCode = await pickPrinter('zebra')
+    const printerCode = labels[0]?.context ? undefined : await pickPrinter('zebra')
     if (printerCode === null) return 0
     let sent = 0
     let usedPrinter = ''
@@ -73,7 +100,7 @@ export const usePrint = () => {
       const response = onResponse(
         await warehouseApiRoutesPrintersPrintBarcode({
           query: { printer_code: printerCode },
-          body: { barcode: label.barcode, text: label.text ?? '' },
+          body: { barcode: label.barcode, text: label.text ?? '', ...gateBody(label.context) },
         }),
       )
       if (!response?.data) break

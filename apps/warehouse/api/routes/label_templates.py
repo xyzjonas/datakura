@@ -7,13 +7,17 @@ from django.http import HttpRequest
 from ninja import Query, Router
 
 from apps.warehouse.core.auth import superuser_auth
+from apps.warehouse.core.schemas.base import EmptyResponse
 from apps.warehouse.core.schemas.label_templates import (
+    GetLabelGatesResponse,
     GetLabelItemsResponse,
     GetLabelPreviewResponse,
     GetLabelRecordsResponse,
     GetLabelTargetsResponse,
     GetLabelTemplateResponse,
+    GetLabelTemplatesResponse,
     LabelRenderSchema,
+    LabelTemplateCreateSchema,
     LabelTemplateUpdateSchema,
 )
 from apps.warehouse.core.schemas.printer import PrintBarcodeResponse
@@ -24,29 +28,51 @@ from apps.warehouse.models.label_template import LabelTarget
 routes = Router(tags=["label-templates"], auth=superuser_auth)
 
 
-@routes.get("", response={200: GetLabelTargetsResponse})
+@routes.get("", response={200: GetLabelTemplatesResponse})
+def get_label_templates(request: HttpRequest):
+    return GetLabelTemplatesResponse(data=label_template_service.list_templates())
+
+
+@routes.post("", response={200: GetLabelTemplateResponse})
+def create_label_template(request: HttpRequest, body: LabelTemplateCreateSchema):
+    return GetLabelTemplateResponse(
+        data=label_template_service.create_template(
+            body.name, body.target, body.gate, body.printer_code, body.layout
+        )
+    )
+
+
+@routes.get("/targets", response={200: GetLabelTargetsResponse})
 def get_label_targets(request: HttpRequest):
     return GetLabelTargetsResponse(data=label_template_service.list_targets())
 
 
-@routes.get("/{target}", response={200: GetLabelTemplateResponse})
-def get_label_template(request: HttpRequest, target: LabelTarget):
-    return GetLabelTemplateResponse(data=label_template_service.get_template(target))
+@routes.get("/gates", response={200: GetLabelGatesResponse})
+def get_label_gates(request: HttpRequest):
+    return GetLabelGatesResponse(data=label_template_service.list_gates())
 
 
-@routes.put("/{target}", response={200: GetLabelTemplateResponse})
+@routes.get("/{int:label_id}", response={200: GetLabelTemplateResponse})
+def get_label_template(request: HttpRequest, label_id: int):
+    return GetLabelTemplateResponse(data=label_template_service.get_template(label_id))
+
+
+@routes.put("/{int:label_id}", response={200: GetLabelTemplateResponse})
 def update_label_template(
-    request: HttpRequest, target: LabelTarget, body: LabelTemplateUpdateSchema
+    request: HttpRequest, label_id: int, body: LabelTemplateUpdateSchema
 ):
     return GetLabelTemplateResponse(
-        data=label_template_service.save_template(target, body.layout)
+        data=label_template_service.update_template(
+            label_id, body.name, body.gate, body.printer_code, body.layout
+        )
     )
 
 
-@routes.delete("/{target}", response={200: GetLabelTemplateResponse})
-def reset_label_template(request: HttpRequest, target: LabelTarget):
-    """Drops the customised layout - the built-in default is used again."""
-    return GetLabelTemplateResponse(data=label_template_service.reset_template(target))
+@routes.delete("/{int:label_id}", response={200: EmptyResponse})
+def delete_label_template(request: HttpRequest, label_id: int):
+    """The gate of the label prints the built-in default layout again."""
+    label_template_service.delete_template(label_id)
+    return EmptyResponse(success=True)
 
 
 @routes.get("/{target}/records", response={200: GetLabelRecordsResponse})

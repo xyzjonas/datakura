@@ -3,6 +3,7 @@ from unittest.mock import patch
 
 import pytest
 from django.contrib.auth.models import User
+from django.core.exceptions import ObjectDoesNotExist
 from ninja.testing import TestClient
 
 from apps.warehouse.api.routes.printers import routes
@@ -15,6 +16,16 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import Client
 from apps.warehouse.models.printer import Printer, UserAppSettings
 from apps.warehouse.tests.factories.order import InvoiceFactory, OutboundOrderFactory
+from apps.warehouse.core.schemas.document_templates import LayoutFieldSchema
+from apps.warehouse.core.services.label_templates import default_layout
+from apps.warehouse.models.label_template import LabelGate, LabelTarget
+from apps.warehouse.tests.factories.label_template import (
+    create_label,
+    create_printer,
+)
+from apps.warehouse.models.warehouse import InboundWarehouseOrder
+from apps.warehouse.tests.factories.manufacturing import ManufacturingOrderFactory
+from apps.warehouse.tests.factories.product import StockProductFactory
 from apps.warehouse.tests.factories.warehouse import (
     InboundWarehouseOrderFactory,
     WarehouseOrderOutFactory,
@@ -546,3 +557,255 @@ def test_print_record_unknown_record_404(db, user) -> None:
     assert res.status_code == 404
     render.assert_not_called()
     delay.assert_not_called()
+
+
+# --- printing at a gate of the order flow --------------------------------------------
+
+
+@pytest.fixture
+def receipt(db) -> dict:
+    """What identifies the one item of a goods receipt for a gate print"""
+    product = StockProductFactory(code="SCR-100", name="Šroub")
+    order = InboundWarehouseOrderFactory.create_complete(product=product)
+    return {"record_code": order.code, "item_id": order.order_items.get().pk}
+
+
+def _gate_print(client, query: str = "", **body):
+    body = {"barcode": "BC-1", "gate": "goods_receipt", **body}
+    with patch("apps.warehouse.tasks.print_job.delay") as delay:
+        delay.return_value.id = "j"
+        res = client.post(f"/print{query}", json=body)
+    return res, delay
+
+
+def _queued_zpl(delay) -> str:
+    return delay.call_args.args[1]["zpl"]
+
+
+def test_print_at_gate_uses_the_default_layout_without_a_label(
+    db, client, user, receipt
+) -> None:
+    printer: Printer = create_printer(code="USER-DEFAULT")  # type: ignore[assignment]
+    UserAppSettings.objects.create(user=user, default_barcode_printer=printer)
+
+    res, delay = _gate_print(client, **receipt)
+
+    assert res.status_code == 200, res.json()
+    assert res.json()["data"]["printer_code"] == "USER-DEFAULT"
+    assert ">:SCR-100" in _queued_zpl(delay)
+
+
+def test_print_at_gate_uses_the_label_and_printer_of_the_gate(
+    db, client, user, receipt
+) -> None:
+    layout = default_layout(LabelTarget.GOODS_RECEIPT)
+    layout.top = [LayoutFieldSchema(text="Interní sklad")]
+    gate_printer = create_printer(code="GATE-PRINTER")
+    UserAppSettings.objects.create(
+        user=user, default_barcode_printer=create_printer(code="USER-DEFAULT")
+    )
+    create_label(layout=layout.model_dump(mode="json"), printer=gate_printer)
+
+    res, delay = _gate_print(client, **receipt)
+
+    assert res.json()["data"]["printer_code"] == "GATE-PRINTER"
+    assert "Interní sklad" in _queued_zpl(delay)
+
+
+def test_explicit_printer_wins_over_the_printer_of_the_gate(
+    db, client, receipt
+) -> None:
+    create_label(printer=create_printer(code="GATE-PRINTER"))
+    create_printer(code="EXPLICIT")
+
+    res, _ = _gate_print(client, "?printer_code=EXPLICIT", **receipt)
+
+    assert res.json()["data"]["printer_code"] == "EXPLICIT"
+
+
+def test_label_of_another_gate_is_not_used(db, client, user, receipt) -> None:
+    UserAppSettings.objects.create(
+        user=user, default_barcode_printer=create_printer(code="USER-DEFAULT")
+    )
+    layout = default_layout(LabelTarget.ISSUE_NOTE)
+    layout.top = [LayoutFieldSchema(text="Expedice")]
+    create_label(target=LabelTarget.ISSUE_NOTE, layout=layout.model_dump(mode="json"))
+
+    _, delay = _gate_print(client, **receipt)
+
+    assert "Expedice" not in _queued_zpl(delay)
+
+
+def test_production_receipt_gate_uses_its_own_label(db, client, user, receipt) -> None:
+    UserAppSettings.objects.create(
+        user=user, default_barcode_printer=create_printer(code="USER-DEFAULT")
+    )
+    layout = default_layout(LabelTarget.GOODS_RECEIPT)
+    layout.top = [LayoutFieldSchema(text="Výroba")]
+    create_label(
+        name="Production",
+        layout=layout.model_dump(mode="json"),
+        gate=LabelGate.PRODUCTION_RECEIPT,
+    )
+    layout.top = [LayoutFieldSchema(text="Sklad")]
+    create_label(layout=layout.model_dump(mode="json"))
+
+    _, production = _gate_print(client, gate="production_receipt", **receipt)
+    _, plain = _gate_print(client, gate="goods_receipt", **receipt)
+
+    assert "Výroba" in _queued_zpl(production)
+    assert "Sklad" not in _queued_zpl(production)
+    assert "Sklad" in _queued_zpl(plain)
+    assert "Výroba" not in _queued_zpl(plain)
+
+
+def test_production_receipt_gate_without_a_label_uses_the_default_layout(
+    db, client, user, receipt
+) -> None:
+    UserAppSettings.objects.create(
+        user=user, default_barcode_printer=create_printer(code="USER-DEFAULT")
+    )
+    layout = default_layout(LabelTarget.GOODS_RECEIPT)
+    layout.top = [LayoutFieldSchema(text="Sklad")]
+    create_label(layout=layout.model_dump(mode="json"))  # goods receipt gate only
+
+    res, delay = _gate_print(client, gate="production_receipt", **receipt)
+
+    assert res.status_code == 200, res.json()
+    assert "Sklad" not in _queued_zpl(delay)
+    assert ">:SCR-100" in _queued_zpl(delay)
+
+
+@pytest.fixture
+def production_receipt(receipt) -> dict:
+    """The receipt of a production request instead of a purchase order"""
+    InboundWarehouseOrder.objects.filter(code=receipt["record_code"]).update(
+        order=None, manufacturing_order=ManufacturingOrderFactory()
+    )
+    return receipt
+
+
+def _label_with_top(text: str, gate: str | None) -> None:
+    layout = default_layout(LabelTarget.GOODS_RECEIPT)
+    layout.top = [LayoutFieldSchema(text=text)]
+    create_label(layout=layout.model_dump(mode="json"), gate=gate)
+
+
+@pytest.mark.parametrize(
+    "gate, expected, other",
+    [
+        ("production_receipt", "Z vyroby", "Z nakupu"),
+        ("goods_receipt", "Z nakupu", "Z vyroby"),
+    ],
+)
+def test_production_receipts_print_the_label_of_their_own_gate(
+    db, client, user, production_receipt, gate, expected, other
+) -> None:
+    """A production receipt uses the production gate label, if there is one; a label
+    of the purchase gate is never used for it (and vice versa: see next test)."""
+    UserAppSettings.objects.create(
+        user=user, default_barcode_printer=create_printer(code="USER-DEFAULT")
+    )
+    _label_with_top(expected, gate)
+
+    _, delay = _gate_print(client, **production_receipt)
+
+    assert (expected in _queued_zpl(delay)) == (gate == "production_receipt")
+    assert other not in _queued_zpl(delay)
+
+
+def test_production_receipt_uses_the_printer_of_the_production_gate(
+    db, client, user, production_receipt
+) -> None:
+    create_label(gate="goods_receipt", printer=create_printer(code="PURCHASE"))
+    create_label(
+        name="Production",
+        gate="production_receipt",
+        printer=create_printer(code="PRODUCTION"),
+    )
+
+    res, _ = _gate_print(client, **production_receipt)
+
+    assert res.json()["data"]["printer_code"] == "PRODUCTION"
+
+
+def test_purchase_receipt_ignores_the_production_gate(
+    db, client, user, receipt
+) -> None:
+    _label_with_top("Z vyroby", "production_receipt")
+    UserAppSettings.objects.create(
+        user=user, default_barcode_printer=create_printer(code="USER-DEFAULT")
+    )
+
+    _, delay = _gate_print(client, **receipt)
+
+    assert "Z vyroby" not in _queued_zpl(delay)
+
+
+@pytest.mark.parametrize(
+    "body, status",
+    [
+        ({"record_code": None}, 400),  # gate without a record
+        ({"item_id": None}, 400),  # gate without an item
+        ({"gate": None}, 400),  # record without a gate
+        ({"gate": "nowhere"}, 422),
+        ({"record_code": "NOPE-1"}, 404),
+        ({"item_id": 999_999}, 404),
+    ],
+)
+def test_print_at_gate_input_errors(db, client, receipt, body, status) -> None:
+    create_printer(code="Z")
+    body = {**receipt, **body}
+
+    with patch("apps.warehouse.tasks.print_job.delay") as delay:
+        try:
+            code = _gate_print(client, "?printer_code=Z", **body)[0].status_code
+        except ApiBaseException as exc:  # raised through the test client
+            code = exc.http_status
+        except ObjectDoesNotExist:  # mapped to 404 by the API's handler
+            code = 404
+
+    assert code == status
+    delay.assert_not_called()
+
+
+def test_print_at_gate_needs_a_label_printer(db, client, receipt) -> None:
+    with pytest.raises(ApiBaseException, match="No printer specified"):
+        _gate_print(client, **receipt)
+
+
+def test_print_at_the_issue_note_gate_picks_the_item_by_id(db, client, user) -> None:
+    from apps.warehouse.tests.factories.customer import CustomerFactory
+    from apps.warehouse.tests.factories.order import OutboundOrderItemFactory
+    from apps.warehouse.tests.factories.warehouse import (
+        OutboundWarehouseOrderItemFactory,
+    )
+
+    UserAppSettings.objects.create(
+        user=user, default_barcode_printer=create_printer(code="USER-DEFAULT")
+    )
+    product = StockProductFactory(code="NUT-7", name="Matice")
+    order = OutboundOrderFactory.it(customer=CustomerFactory(), currency="CZK")
+    note = WarehouseOrderOutFactory.it(order=order)
+    items = [
+        OutboundWarehouseOrderItemFactory.it(
+            warehouse_order=note,
+            source_order_item=OutboundOrderItemFactory(
+                order=order, stock_product=product
+            ),
+        )
+        for _ in range(2)
+    ]
+    layout = default_layout(LabelTarget.ISSUE_NOTE)
+    layout.top = [LayoutFieldSchema(text="Expedice")]
+    create_label(target=LabelTarget.ISSUE_NOTE, layout=layout.model_dump(mode="json"))
+
+    res, delay = _gate_print(
+        client, gate="issue_note", record_code=note.code, item_id=items[1].pk
+    )
+
+    assert res.status_code == 200, res.json()
+    assert "Expedice" in _queued_zpl(delay)
+    missing = items[1].pk + 1000
+    with pytest.raises(NotFoundException):
+        _gate_print(client, gate="issue_note", record_code=note.code, item_id=missing)

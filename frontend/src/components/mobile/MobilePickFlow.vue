@@ -464,7 +464,11 @@ const onLocationScan = async (code: string) => {
 const printLabel = async () => {
   const picked = labelItem.value
   if (!picked?.primary_barcode) return
-  await printBarcode(picked.primary_barcode, picked.product.name)
+  await printBarcode(picked.primary_barcode, picked.product.name, undefined, {
+    gate: 'issue_note',
+    recordCode: props.warehouseOrderCode,
+    itemId: props.item.id,
+  })
 }
 
 watch(show, (opened) => {
