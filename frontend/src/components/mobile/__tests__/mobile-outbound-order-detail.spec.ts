@@ -32,9 +32,9 @@ const order = {
   order_items: [item(1, true), item(2, false), item(3, true)],
 } as unknown as OutboundWarehouseOrderSchema
 
-const mountIt = () =>
+const mountIt = (o: OutboundWarehouseOrderSchema = order) =>
   mount(MobileOutboundOrderDetail, {
-    props: { order },
+    props: { order: o },
     global: {
       stubs: {
         MobileOutboundItemCard: { props: ['item'], template: '<div data-test="card" />' },
@@ -62,5 +62,21 @@ describe('MobileOutboundOrderDetail', () => {
     await w.get('[data-test="toggle-pending"]').trigger('click')
     expect(w.findAll('[data-test="card"]')).toHaveLength(0)
     expect(w.text()).toContain('Žádné položky')
+  })
+
+  it.each([
+    { itemsPending: false, toggle: 'toggle-done', label: 'Žádné položky k vychystání' },
+    { itemsPending: true, toggle: 'toggle-pending', label: 'Žádné přiřazené položky' },
+  ])('labels the empty bucket ($label)', async ({ itemsPending, toggle, label }) => {
+    // all items in one bucket; hide that bucket so the empty one is shown
+    const items = [item(1, itemsPending), item(2, itemsPending)]
+    const w = mountIt({ ...order, order_items: items } as OutboundWarehouseOrderSchema)
+    await w.get(`[data-test="${toggle}"]`).trigger('click')
+    expect(w.get('[data-test="empty-label"]').text()).toBe(label)
+  })
+
+  it('keeps the generic label for an order without items', () => {
+    const w = mountIt({ ...order, order_items: [] } as unknown as OutboundWarehouseOrderSchema)
+    expect(w.get('[data-test="empty-label"]').text()).toBe('Žádné položky')
   })
 })

@@ -144,6 +144,7 @@
     <InboundWarehouseOrderItemsList
       v-if="showPending"
       :items="todoItems"
+      :empty-label="emptyItemsLabel('inbound', 'pending', hasItems)"
       :readonly="order.state !== 'draft'"
       :allow-move="order.state === 'pending' || order.state === 'started'"
       :warehouse-order-code="order.code"
@@ -156,8 +157,9 @@
     />
 
     <InboundWarehouseOrderItemsList
-      v-if="showDone && doneItems.length > 0"
+      v-if="showDone && hasItems"
       :items="doneItems"
+      :empty-label="emptyItemsLabel('inbound', 'done', hasItems)"
       readonly
       :allow-move="false"
     />
@@ -217,6 +219,7 @@ import type { TrackingType } from '@/components/putaway/InboundWarehouseOrderTra
 import ReceivingLocationSelect from '@/components/selects/ReceivingLocationSelect.vue'
 import AuditLogDialog from '@/components/warehouse/AuditLogDialog.vue'
 import MobileInboundOrderDetail from '@/components/mobile/MobileInboundOrderDetail.vue'
+import { emptyItemsLabel } from '@/utils/empty-items-label'
 import { useApi } from '@/composables/use-api'
 import { useAppSettings } from '@/composables/use-app-settings'
 import { getInboundWarehouseOrderStep } from '@/constants/inbound-warehouse-order'
@@ -250,6 +253,8 @@ const pendingOrderItems = computed(() =>
 )
 
 const todoItems = computed(() => pendingOrderItems.value)
+
+const hasItems = computed(() => (order.value?.order_items.length ?? 0) > 0)
 
 const doneItems = computed(() => (order.value?.order_items ?? []).filter((item) => !item.pending))
 

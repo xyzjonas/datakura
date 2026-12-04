@@ -84,7 +84,9 @@
         @updated="(next) => (order = next)"
       />
     </div>
-    <div v-else class="text-center text-base text-muted py-8">Žádné položky</div>
+    <div v-else class="text-center text-base text-muted py-8" data-test="empty-label">
+      {{ emptyLabel }}
+    </div>
 
     <AuditLogDialog
       v-model:show="auditDialog"
@@ -98,6 +100,7 @@
 <script setup lang="ts">
 import type { OutboundWarehouseOrderSchema } from '@/client'
 import { formatDateTimeLong } from '@/utils/date'
+import { activeBucket, emptyItemsLabel } from '@/utils/empty-items-label'
 import { computed, ref } from 'vue'
 import OrderProgress from '../OrderProgress.vue'
 import OutboundWarehouseOrderStateBadge from '../putaway/OutboundWarehouseOrderStateBadge.vue'
@@ -115,6 +118,13 @@ const doneItems = computed(() =>
   order.value.order_items
     .filter((i) => !i.pending)
     .sort((a, b) => new Date(a.changed).getTime() - new Date(b.changed).getTime()),
+)
+const emptyLabel = computed(() =>
+  emptyItemsLabel(
+    'outbound',
+    activeBucket(showPending.value, showDone.value),
+    order.value.order_items.length > 0,
+  ),
 )
 const visibleItems = computed(() => [
   ...(showPending.value ? todoItems.value : []),

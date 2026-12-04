@@ -78,7 +78,9 @@
     </div>
 
     <!-- groups -->
-    <div v-if="groups.length === 0" class="text-center text-muted py-6">Žádné položky</div>
+    <div v-if="groups.length === 0" class="text-center text-muted py-6" data-test="empty-label">
+      {{ emptyLabel }}
+    </div>
     <q-expansion-item
       v-for="group in groups"
       :key="group.code"
@@ -137,6 +139,7 @@
 import type { InboundWarehouseOrderItemSchema, InboundWarehouseOrderSchema } from '@/client'
 import { useBarcodeLookup } from '@/composables/use-barcode-lookup'
 import { usePrint } from '@/composables/use-print'
+import { activeBucket, emptyItemsLabel } from '@/utils/empty-items-label'
 import { parentOrderPartner, parentOrderPartnerLabel } from '@/utils/parent-order'
 import { computed, reactive, ref, watch } from 'vue'
 import OrderProgress from '../OrderProgress.vue'
@@ -176,6 +179,14 @@ const allowPutaway = computed(() => ['pending', 'started'].includes(order.value.
 
 const todoCount = computed(() => order.value.order_items.filter((i) => i.pending).length)
 const doneCount = computed(() => order.value.order_items.filter((i) => !i.pending).length)
+
+const emptyLabel = computed(() =>
+  emptyItemsLabel(
+    'inbound',
+    activeBucket(showPending.value, showDone.value),
+    order.value.order_items.length > 0,
+  ),
+)
 
 const groups = computed<Group[]>(() => {
   const map = new Map<string, Group>()

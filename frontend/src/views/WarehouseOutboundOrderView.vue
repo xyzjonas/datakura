@@ -92,6 +92,13 @@
 
     <OutboundWarehouseOrderItemsList
       :items="visibleItems"
+      :empty-label="
+        emptyItemsLabel(
+          'outbound',
+          activeBucket(showPending, showAssigned),
+          order.order_items.length > 0,
+        )
+      "
       :warehouse-order-code="order.code"
       @updated="replaceOrder"
     />
@@ -125,6 +132,7 @@ import OutboundWarehouseOrderItemsList from '@/components/putaway/OutboundWareho
 import OutboundWarehouseOrderStateBadge from '@/components/putaway/OutboundWarehouseOrderStateBadge.vue'
 import AuditLogDialog from '@/components/warehouse/AuditLogDialog.vue'
 import MobileOutboundOrderDetail from '@/components/mobile/MobileOutboundOrderDetail.vue'
+import { activeBucket, emptyItemsLabel } from '@/utils/empty-items-label'
 import { useApi } from '@/composables/use-api'
 import { useAppSettings } from '@/composables/use-app-settings'
 import { computed, ref } from 'vue'
