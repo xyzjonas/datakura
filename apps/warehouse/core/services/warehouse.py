@@ -41,7 +41,7 @@ from apps.warehouse.core.schemas.warehouse import (
 )
 from apps.warehouse.core.services.ordering import OrderingMap, ordering_service
 from apps.warehouse.core.services.audit import audit_service
-from apps.warehouse.core.schemas.credit_notes import CreditNoteDirection
+from apps.warehouse.core.schemas.base_orders import CreditNoteDirection
 from apps.warehouse.core.services.credit_notes import credit_notes_service
 from apps.warehouse.core.services.manufacturing import manufacturing_orders_service
 from apps.warehouse.core.services.order_returns import order_returns_service

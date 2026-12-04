@@ -1,21 +1,17 @@
 from datetime import date
-from enum import StrEnum
 from typing import Literal
 
 from ninja import Schema
 from pydantic import Field
 
 from apps.warehouse.core.schemas.base import BaseResponse, PaginatedResponse
-from apps.warehouse.core.schemas.base_orders import BaseOrder, CreditNoteBaseSchema
-
-
-class CreditNoteDirection(StrEnum):
-    ISSUED = "issued"  # to a customer (DV)
-    RECEIVED = "received"  # from a supplier (DP)
+from apps.warehouse.core.schemas.base_orders import (
+    BaseOrder,
+    CreditNoteBaseSchema,
+)
 
 
 class CreditNoteSchema(CreditNoteBaseSchema):
-    direction: CreditNoteDirection
     order: BaseOrder
     # receipt the note refers to (if any)
     warehouse_order_code: str | None = None

@@ -22,12 +22,10 @@ from apps.warehouse.core.schemas.base_orders import (
     BaseOrder,
     CreditNoteItemSchema,
     CreditNoteBaseSchema,
+    CreditNoteDirection,
     OrderType,
 )
-from apps.warehouse.core.schemas.credit_notes import (
-    CreditNoteDirection,
-    CreditNoteSchema,
-)
+from apps.warehouse.core.schemas.credit_notes import CreditNoteSchema
 from apps.warehouse.core.schemas.customer import (
     ContactPersonSchema,
     CustomerDefaultPaymentMethodSchema,
@@ -894,6 +892,11 @@ def credit_note_orm_to_base_schema(
     ]
     return CreditNoteBaseSchema(
         code=credit_note.code,
+        direction=(
+            CreditNoteDirection.RECEIVED
+            if isinstance(credit_note, CreditNoteToSupplier)
+            else CreditNoteDirection.ISSUED
+        ),
         created=credit_note.created,
         changed=credit_note.changed,
         reason=credit_note.reason,
@@ -1163,11 +1166,6 @@ def credit_note_orm_to_schema(
     warehouse_order = credit_note.warehouse_order
     return CreditNoteSchema(
         **credit_note_orm_to_base_schema(credit_note).model_dump(),
-        direction=(
-            CreditNoteDirection.RECEIVED
-            if isinstance(credit_note, CreditNoteToSupplier)
-            else CreditNoteDirection.ISSUED
-        ),
         order=base_order_orm_to_schema(credit_note.order),
         warehouse_order_code=warehouse_order.code if warehouse_order else None,
     )

@@ -21,8 +21,8 @@ from django.forms.models import model_to_dict
 
 from apps.warehouse.core.exceptions import NotFoundException
 from apps.warehouse.core.schemas.document_templates import DocumentRecordSchema
+from apps.warehouse.core.schemas.base_orders import CreditNoteDirection
 from apps.warehouse.core.schemas.credit_notes import (
-    CreditNoteDirection,
     CreditNoteFilterSchema,
 )
 from apps.warehouse.core.services.credit_notes import credit_notes_service

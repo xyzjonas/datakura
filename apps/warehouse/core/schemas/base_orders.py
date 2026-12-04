@@ -74,16 +74,22 @@ class OutboundWarehouseOrderBaseSchema(BaseSchema):
     child_orders: list["OutboundWarehouseOrderBaseSchema"] = []
 
 
+class CreditNoteDirection(StrEnum):
+    ISSUED = "issued"  # to a customer (DV)
+    RECEIVED = "received"  # from a supplier (DP)
+
+
 class CreditNoteBaseSchema(BaseSchema):
     code: str
+    direction: CreditNoteDirection
     reason: str | None = None
     note: str | None = None
     state: str
     # set while confirmed only
     confirmed_date: date | None = None
     items: list[CreditNoteItemSchema]
-    total_price: float = 0
-    total_price_with_tax: float = 0
+    total_price: float
+    total_price_with_tax: float
 
 
 # class ManufacturingOrderBaseSchema(BaseSchema):

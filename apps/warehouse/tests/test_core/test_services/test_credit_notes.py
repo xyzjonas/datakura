@@ -4,7 +4,7 @@ from unittest import mock
 
 import pytest
 
-from apps.warehouse.core.schemas.credit_notes import CreditNoteDirection
+from apps.warehouse.core.schemas.base_orders import CreditNoteDirection
 from apps.warehouse.core.services.credit_notes import credit_notes_service
 from apps.warehouse.core.services.warehouse import warehouse_service
 from apps.warehouse.models.orders import (

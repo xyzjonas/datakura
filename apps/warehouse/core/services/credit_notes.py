@@ -25,8 +25,8 @@ from apps.warehouse.core.exceptions import (
 from apps.warehouse.core.invoice_money import row_total, to_amount, to_cents
 from apps.warehouse.core.query_optimization import customer_related, product_prefetch
 from apps.warehouse.core.schemas.context import RequestContext
+from apps.warehouse.core.schemas.base_orders import CreditNoteDirection
 from apps.warehouse.core.schemas.credit_notes import (
-    CreditNoteDirection,
     CreditNoteFilterSchema,
     CreditNoteItemsUpdateSchema,
     CreditNoteSchema,

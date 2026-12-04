@@ -6,8 +6,8 @@ from ninja.router import Router
 from apps.warehouse.api.pagination import CreditNotesPagination
 from apps.warehouse.core.schemas.audit import GetAuditTimelineResponse
 from apps.warehouse.core.schemas.context import RequestContext
+from apps.warehouse.core.schemas.base_orders import CreditNoteDirection
 from apps.warehouse.core.schemas.credit_notes import (
-    CreditNoteDirection,
     CreditNoteFilterSchema,
     CreditNoteItemsUpdateSchema,
     CreditNoteSchema,
