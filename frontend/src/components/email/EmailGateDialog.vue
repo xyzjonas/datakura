@@ -131,12 +131,12 @@
         </q-card-section>
 
         <q-card-actions align="right" class="px-4 pb-4">
-          <q-btn v-close-popup flat color="negative" label="zrušit" />
+          <q-btn v-close-popup flat color="secondary" label="zrušit" />
           <q-btn
             v-if="draft.confirms || draft.applies"
             type="submit"
             unelevated
-            color="primary"
+            color="positive"
             :icon="submitIcon"
             :label="submitLabel"
             :loading="sending"

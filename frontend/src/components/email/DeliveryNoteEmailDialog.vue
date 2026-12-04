@@ -1,31 +1,14 @@
 <template>
-  <q-btn
-    v-if="available"
-    unelevated
-    outline
-    color="primary"
-    icon="sym_o_forward_to_inbox"
-    label="Odeslat dodací list"
-    data-test="delivery-note-send-email"
-    @click="dialog = true"
-  >
-    <q-tooltip :offset="[0, 10]"
-      >Zákazník si zboží vyzvedává osobně - pošlete mu dodací list</q-tooltip
-    >
-  </q-btn>
-  <EmailGateDialog
-    v-model:show="dialog"
-    gate="delivery_note"
-    :record-code="orderCode"
-  />
+  <EmailGateDialog v-model:show="open" gate="delivery_note" :record-code="orderCode" />
 </template>
 
 <script setup lang="ts">
 import { warehouseApiRoutesGateEmailsGetEmailDraft } from '@/client'
 import { useApi } from '@/composables/use-api'
-import { ref, watch } from 'vue'
+import { watch } from 'vue'
 import EmailGateDialog from './EmailGateDialog.vue'
 
+// headless: only the dialog + the availability check, the trigger lives in the parent
 const props = defineProps<{
   // the sales order the výdejka belongs to
   orderCode: string
@@ -34,8 +17,9 @@ const props = defineProps<{
 }>()
 
 const { onResponse } = useApi()
-const available = ref(false)
-const dialog = ref(false)
+// the gate is offered - the parent shows its entry point (e.g. a menu item)
+const available = defineModel<boolean>('available', { default: false })
+const open = defineModel<boolean>('open', { default: false })
 
 // the gate applies to personal pickups only, the server decides
 const check = async (): Promise<boolean> => {
@@ -45,8 +29,10 @@ const check = async (): Promise<boolean> => {
     }),
     { hideNotification: true },
   )
-  available.value = !!response?.data?.applies && !!response.data.smtp_configured
-  return available.value
+  // not read back from the model: a controlled parent only updates it on the next tick
+  const offered = !!response?.data?.applies && !!response.data.smtp_configured
+  available.value = offered
+  return offered
 }
 
 // already completed on arrival: only offer the button, no popup
@@ -60,7 +46,7 @@ watch(
       available.value = false
       return
     }
-    if (!wasCompleted && (await check())) dialog.value = true
+    if (!wasCompleted && (await check())) open.value = true
   },
 )
 </script>

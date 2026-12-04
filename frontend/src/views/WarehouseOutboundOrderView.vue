@@ -9,11 +9,31 @@
       </q-breadcrumbs>
       <div class="flex flex-col items-end gap-3 flex-1">
         <OrderProgress :order="order" class="h-6 w-full" />
-        <PrintRecordMenu
-          :record-code="order.code"
-          :documents="[{ target: 'issue_note', label: 'Výdejka' }]"
-        />
-        <DeliveryNoteEmailButton
+        <DocumentHeaderActions>
+          <template #print>
+            <PrintRecordMenu
+              :record-code="order.code"
+              :documents="[{ target: 'issue_note', label: 'Výdejka' }]"
+            />
+          </template>
+          <template #more>
+            <DocumentActionsMenu v-if="deliveryNoteAvailable">
+              <DocumentMenuItem
+                icon="sym_o_forward_to_inbox"
+                label="Odeslat e-mailem"
+                data-test="delivery-note-send-email"
+                @click="deliveryNoteDialog = true"
+              >
+                <q-tooltip :offset="[0, 10]">
+                  Zákazník si zboží vyzvedává osobně - pošlete mu dodací list
+                </q-tooltip>
+              </DocumentMenuItem>
+            </DocumentActionsMenu>
+          </template>
+        </DocumentHeaderActions>
+        <DeliveryNoteEmailDialog
+          v-model:available="deliveryNoteAvailable"
+          v-model:open="deliveryNoteDialog"
           :order-code="order.order.code"
           :completed="order.state === 'completed'"
         />
@@ -118,7 +138,10 @@
 
 <script setup lang="ts">
 import PrintRecordMenu from '@/components/PrintRecordMenu.vue'
-import DeliveryNoteEmailButton from '@/components/email/DeliveryNoteEmailButton.vue'
+import DocumentActionsMenu from '@/components/document/DocumentActionsMenu.vue'
+import DocumentHeaderActions from '@/components/document/DocumentHeaderActions.vue'
+import DocumentMenuItem from '@/components/document/DocumentMenuItem.vue'
+import DeliveryNoteEmailDialog from '@/components/email/DeliveryNoteEmailDialog.vue'
 import {
   type OutboundWarehouseOrderSchema,
   warehouseApiRoutesWarehouseGetOutboundWarehouseOrder,
@@ -172,4 +195,6 @@ const replaceOrder = (nextOrder: OutboundWarehouseOrderSchema) => {
 }
 
 const auditDialog = ref(false)
+const deliveryNoteAvailable = ref(false)
+const deliveryNoteDialog = ref(false)
 </script>

@@ -57,8 +57,13 @@ describe('BulkOriginCountryButton', () => {
 
   it('is disabled on demand', () => {
     expect(
-      mountIt({ disabled: true }).get('[data-test="bulk-origin-country"]').attributes('disabled'),
-    ).toBeDefined()
+      mountIt({ disabled: true })
+        .get('[data-test="bulk-origin-country"]')
+        .attributes('aria-disabled'),
+    ).toBe('true')
+    expect(
+      mountIt().get('[data-test="bulk-origin-country"]').attributes('aria-disabled'),
+    ).toBeUndefined()
   })
 
   it('cannot apply without a chosen country', () => {

@@ -12,6 +12,7 @@
           color="primary"
           icon="edit"
           data-testid="shipping-edit"
+          label="upravit dopravu"
           @click="emit('edit')"
         >
           <span class="ml-1 hidden sm:inline">Upravit</span>
