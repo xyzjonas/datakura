@@ -6,6 +6,16 @@
       Změny se hned promítnou do náhledu, uloží se až tlačítkem.
     </p>
     <div class="flex flex-wrap items-center gap-3">
+      <q-btn
+        unelevated
+        :color="isDirty ? 'primary' : 'positive'"
+        :label="isDirty ? 'uložit' : 'uloženo'"
+        :loading="saving"
+        :disable="!isDirty"
+        data-test="save"
+        @click="save"
+        class="h-10 w-40"
+      />
       <q-select
         :model-value="target"
         :options="targets"
@@ -41,6 +51,7 @@
           <q-item><q-item-section class="text-muted">Žádný záznam</q-item-section></q-item>
         </template>
       </q-select>
+
       <q-space />
       <q-badge v-if="template" :color="template.is_default ? 'grey' : 'primary'">
         {{ template.is_default ? 'výchozí vzhled' : 'upravený vzhled' }}
@@ -68,16 +79,6 @@
     </div>
     <div v-if="template && layout" class="grid h-[75vh] grid-cols-[minmax(20rem,26rem)_1fr] gap-3">
       <div class="overflow-y-auto pr-1">
-        <q-btn
-          unelevated
-          class="w-full mb-2"
-          :color="isDirty ? 'primary' : 'positive'"
-          :label="isDirty ? 'uložit' : 'uloženo'"
-          :loading="saving"
-          :disable="!isDirty"
-          data-test="save"
-          @click="save"
-        />
         <LayoutEditor
           v-model="layout"
           :catalog="template.catalog"

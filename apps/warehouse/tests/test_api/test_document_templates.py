@@ -15,6 +15,8 @@ from apps.warehouse.tests.factories.customer import CustomerFactory
 from apps.warehouse.tests.factories.order import (
     InvoiceFactory,
     InvoiceItemFactory,
+    OutboundCalculationFactory,
+    OutboundCalculationItemFactory,
     OutboundOrderFactory,
     OutboundOrderItemFactory,
 )
@@ -710,3 +712,254 @@ def test_item_catalog_offers_the_base_unit_amount(admin_client, target) -> None:
 
     items = {f["key"]: f for f in res.json()["data"]["catalog"]["item_columns"]}
     assert {"base_amount", "base_unit"} <= set(items)
+
+
+# --- invoice title for several orders / order header --------------------------------
+
+
+def _invoice_with_orders(*order_codes: str | None) -> str:
+    invoice = InvoiceFactory.it(currency="CZK")
+    for code in order_codes:
+        InvoiceItemFactory.it(invoice=invoice, order_code=code)
+    return invoice.code
+
+
+def _preview(client: Client, target: str, code: str, layout: dict) -> str:
+    response = _send(
+        client,
+        "post",
+        f"{URL}/{target}/preview",
+        {"record_code": code, "layout": layout},
+    )
+    assert response.status_code == 200
+    return response.json()["data"]
+
+
+def _title_of(html: str) -> str:
+    return html.split('<h1 class="title">')[1].split("</h1>")[0]
+
+
+@pytest.mark.parametrize(
+    ("orders", "title_multi", "expected"),
+    [
+        (["ORD-1"], "Souhrnný", "Daňový doklad"),
+        (["ORD-1", "ORD-1"], "Souhrnný", "Daňový doklad"),
+        (["ORD-1", "ORD-2"], "Souhrnný", "Souhrnný"),
+        (["ORD-1", "ORD-2", "ORD-3"], "Souhrnný", "Souhrnný"),
+        (["ORD-1", "ORD-2"], "", "Daňový doklad"),
+        (["ORD-1", None], "Souhrnný", "Daňový doklad"),
+        ([None, None], "Souhrnný", "Daňový doklad"),
+        ([], "Souhrnný", "Daňový doklad"),
+    ],
+)
+def test_invoice_title_follows_the_number_of_orders(
+    admin_client, orders, title_multi, expected
+) -> None:
+    layout = _layout("outbound_invoice")
+    layout["header"]["title_multi"] = title_multi
+
+    html = _preview(
+        admin_client, "outbound_invoice", _invoice_with_orders(*orders), layout
+    )
+
+    assert _title_of(html) == expected
+
+
+def test_default_invoice_layout_titles_and_order_header(admin_client) -> None:
+    layout = admin_client.get(f"{URL}/outbound_invoice").json()["data"]["layout"]
+
+    assert layout["header"]["title"] == "Daňový doklad"
+    assert layout["header"]["title_multi"] == "Souhrnný daňový doklad"
+    assert layout["items"]["order_header"]["enabled"] is True
+    assert [f["key"] for f in layout["items"]["order_header"]["fields"]] == [
+        "order_code"
+    ]
+
+
+@pytest.mark.parametrize("target", [t.value for t in DocumentTarget])
+def test_order_header_is_offered_for_invoices_only(admin_client, target) -> None:
+    template = admin_client.get(f"{URL}/{target}").json()["data"]
+
+    keys = [f["key"] for f in template["catalog"]["order_header_fields"]]
+    if target == "outbound_invoice":
+        assert keys == [
+            "order_code",
+            "items_count",
+            "total_amount",
+            "total_amount_with_tax",
+        ]
+        assert template["layout"]["items"]["order_header"]["enabled"] is True
+    else:
+        assert keys == []
+        assert template["layout"]["items"]["order_header"]["enabled"] is False
+
+
+def test_legacy_saved_layout_without_new_keys_loads(admin_client) -> None:
+    layout = _layout("outbound_invoice")
+    del layout["header"]["title_multi"]
+    del layout["items"]["order_header"]
+    DocumentTemplate.objects.create(target="outbound_invoice", layout=layout)
+
+    saved = admin_client.get(f"{URL}/outbound_invoice").json()["data"]["layout"]
+
+    assert saved["header"]["title_multi"] == ""
+    assert saved["items"]["order_header"] == {"enabled": False, "fields": []}
+    code = _invoice_with_orders("ORD-1", "ORD-2")
+    html = _preview(admin_client, "outbound_invoice", code, saved)
+    assert "order-row" not in html.split("<body>")[1]
+    assert _title_of(html) == "Daňový doklad"
+
+
+def test_order_header_groups_items_by_order(admin_client) -> None:
+    # interleaved orders are grouped, orders keep the order of first appearance
+    invoice = InvoiceFactory.it(currency="CZK")
+    for index, (order, name) in enumerate(
+        [("ORD-2", "Beta"), (None, "Manual"), ("ORD-1", "Alpha"), ("ORD-2", "Gamma")]
+    ):
+        InvoiceItemFactory.it(
+            invoice=invoice, index=index, order_code=order, product_name=name
+        )
+    layout = _layout("outbound_invoice")
+    layout["items"]["order_header"]["fields"].append(
+        {"key": "items_count", "label": "Položek:"}
+    )
+
+    html = _preview(admin_client, "outbound_invoice", invoice.code, layout)
+
+    body = html.split("<tbody>")[1]
+    positions = [
+        body.index(token) for token in ("Manual", "ORD-2", "Beta", "Gamma", "ORD-1")
+    ]
+    assert positions == sorted(positions)
+    assert body.index("Alpha") > body.index("ORD-1")
+    assert body.count('class="order-row"') == 2
+    assert body.index("Manual") < body.index('class="order-row"')
+    assert "Položek:" in body
+
+
+def test_order_header_summary_is_computed_from_the_invoice_rows(admin_client) -> None:
+    invoice = InvoiceFactory.it(currency="CZK")
+    InvoiceItemFactory.it(
+        invoice=invoice, index=0, order_code="ORD-1", total_price=300, unit_price=300
+    )
+    InvoiceItemFactory.it(
+        invoice=invoice,
+        index=1,
+        order_code="ORD-1",
+        total_price=100,
+        unit_price=100,
+        is_returned=True,
+    )
+    layout = _layout("outbound_invoice")
+    layout["items"]["order_header"]["fields"] = [
+        {"key": "total_amount", "label": "Sub"},
+        {"key": "items_count", "label": "Cnt"},
+    ]
+
+    body = _preview(admin_client, "outbound_invoice", invoice.code, layout)
+
+    row = body.split('class="order-row"')[1].split("</tr>")[0]
+    assert "200.00 CZK" in row  # the returned item counts negatively
+    assert "Cnt" in row and '<span class="v">2</span>' in row
+
+
+def test_order_header_disabled_prints_no_header_row(admin_client) -> None:
+    layout = _layout("outbound_invoice")
+    layout["items"]["order_header"]["enabled"] = False
+
+    html = _preview(
+        admin_client,
+        "outbound_invoice",
+        _invoice_with_orders("ORD-1", "ORD-2"),
+        layout,
+    )
+
+    assert 'class="order-row"' not in html.split("<body>")[1]
+
+
+def test_order_header_with_a_single_order_is_still_printed(admin_client) -> None:
+    html = _preview(
+        admin_client,
+        "outbound_invoice",
+        _invoice_with_orders("ORD-1"),
+        _layout("outbound_invoice"),
+    )
+
+    assert html.count('class="order-row"') == 1
+
+
+@pytest.mark.parametrize(
+    "fields",
+    [
+        [{"key": "nope"}],
+        [{"key": "product_name"}],  # an item column, not an order attribute
+        [{"parts": [{"key": "order_code"}, {"key": "nope"}]}],
+    ],
+)
+def test_unknown_order_header_key_is_rejected(admin_client, fields) -> None:
+    layout = _layout("outbound_invoice")
+    layout["items"]["order_header"] = {"enabled": True, "fields": fields}
+
+    response = _send(admin_client, "put", f"{URL}/outbound_invoice", {"layout": layout})
+
+    assert response.status_code == 422
+    assert not DocumentTemplate.objects.exists()
+
+
+def test_order_header_over_the_field_limit_is_rejected(admin_client) -> None:
+    layout = _layout("outbound_invoice")
+    layout["items"]["order_header"]["fields"] = [{"key": "order_code"}] * 11
+
+    response = _send(admin_client, "put", f"{URL}/outbound_invoice", {"layout": layout})
+
+    assert response.status_code == 422
+
+
+def test_order_header_is_ignored_for_other_documents(admin_client) -> None:
+    offer = OutboundCalculationFactory.it()
+    OutboundCalculationItemFactory(calculation=offer)
+    layout = _layout("offer")
+    layout["items"]["order_header"] = {
+        "enabled": True,
+        "fields": [{"key": "order_code"}],
+    }
+
+    html = _preview(admin_client, "offer", offer.code, layout)
+
+    assert 'class="order-row"' not in html.split("<body>")[1]
+
+
+def test_order_header_round_trips_through_save_and_export(admin_client) -> None:
+    layout = _layout("outbound_invoice")
+    layout["header"]["title_multi"] = "Souhrn"
+    layout["items"]["order_header"]["fields"].append({"key": "total_amount"})
+    assert (
+        _send(
+            admin_client, "put", f"{URL}/outbound_invoice", {"layout": layout}
+        ).status_code
+        == 200
+    )
+
+    archive = admin_client.get(f"{URL}/export").content
+    with zipfile.ZipFile(io.BytesIO(archive)) as z:
+        exported = json.loads(z.read("outbound_invoice.json"))["layout"]
+
+    assert exported["header"]["title_multi"] == "Souhrn"
+    assert [f["key"] for f in exported["items"]["order_header"]["fields"]] == [
+        "order_code",
+        "total_amount",
+    ]
+
+
+def test_pdf_of_a_multi_order_invoice(admin_client) -> None:
+    code = _invoice_with_orders("ORD-1", "ORD-2", None)
+
+    response = _send(
+        admin_client,
+        "post",
+        f"{URL}/outbound_invoice/pdf",
+        {"record_code": code, "layout": _layout("outbound_invoice")},
+    )
+
+    assert response.status_code == 200
+    assert response.content.startswith(b"%PDF")

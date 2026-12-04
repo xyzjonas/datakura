@@ -2,6 +2,7 @@ import type {
   FooterBlockSchema,
   HeaderBlockSchema,
   ItemsBlockSchema,
+  OrderHeaderBlockSchema,
   PageSchema,
   PaginationSchema,
   PartyBlockSchema,
@@ -12,7 +13,9 @@ export interface DocumentLayout {
   header: Required<HeaderBlockSchema>
   supplier: Required<PartyBlockSchema>
   customer: Required<PartyBlockSchema>
-  items: Required<ItemsBlockSchema>
+  items: Required<Omit<ItemsBlockSchema, 'order_header'>> & {
+    order_header: Required<OrderHeaderBlockSchema>
+  }
   footer: Required<FooterBlockSchema>
   pagination: Required<PaginationSchema>
   page: Required<PageSchema>

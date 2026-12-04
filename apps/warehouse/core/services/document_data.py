@@ -145,6 +145,8 @@ class DocumentSpec:
     has_contact: bool = False  # the document has a contact person of the customer
     # attributes only the labels print (one label per warehouse item, not per product)
     label_columns: list[FieldDef] = field(default_factory=list)
+    # attributes of the per-order header row of the items table (invoice only)
+    order_header_fields: list[FieldDef] = field(default_factory=list)
     # the un-aggregated rows (one per warehouse item) feeding the labels
     build_items: Callable[[str], DocumentData] | None = None
 
@@ -168,7 +170,7 @@ class DocumentSpec:
     def fields_of(self, block: str) -> dict[str, FieldDef]:
         """Attributes of a block by key.
 
-        "header" | "supplier" | "customer" | "items" | "summaries"
+        "header" | "supplier" | "customer" | "items" | "summaries" | "order_header"
         """
         if not self._by_block:
             self._by_block.update(
@@ -180,6 +182,7 @@ class DocumentSpec:
                 customer={f.key: f for f in self.customer_fields},
                 items={f.key: f for f in (*self.item_columns, PRINTED_AT)},
                 summaries={f.key: f for f in (*self.summaries, PRINTED_AT)},
+                order_header={f.key: f for f in self.order_header_fields},
             )
         return self._by_block[block]
 
@@ -338,6 +341,11 @@ def _priced_summaries(items: list[dict[str, Any]]) -> dict[str, Any]:
         "total_amount": _sum(items, "total_price"),
         "total_amount_with_tax": _total_with_tax(items),
     }
+
+
+def order_summary(order_code: str, items: list[dict[str, Any]]) -> dict[str, Any]:
+    """Values of the per-order header row, computed from the invoice's own rows."""
+    return {"order_code": order_code, **_priced_summaries(items)}
 
 
 def _record_getter(model: type[Model]) -> Callable[[str], Model]:
@@ -705,6 +713,12 @@ _PRICED_SUMMARIES = [
     ITEMS_COUNT,
     TOTAL_QUANTITY,
 ]
+_ORDER_HEADER_FIELDS = [
+    F("order_code", "Objednávka"),
+    ITEMS_COUNT,
+    F("total_amount", "Mezisoučet", Kind.MONEY),
+    F("total_amount_with_tax", "Mezisoučet s DPH", Kind.MONEY),
+]
 _OUTBOUND_HEADER = [
     F("external_code", "Externí kód"),
     F("state", "Stav"),
@@ -736,6 +750,7 @@ SPECS: dict[DocumentTarget, DocumentSpec] = {
             *_PRICED_ITEMS[4:],
         ],
         summaries=_PRICED_SUMMARIES,
+        order_header_fields=_ORDER_HEADER_FIELDS,
         list_records=_list_invoices,
         build=_build_invoice,
         get_record=_record_getter(Invoice),

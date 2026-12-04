@@ -10,6 +10,17 @@
         maxlength="100"
         data-test="header-title"
       />
+      <q-input
+        v-if="hasOrderHeader"
+        v-model="model.header.title_multi"
+        outlined
+        dense
+        hide-bottom-space
+        label="Nadpis pro více objednávek"
+        hint="Použije se, když doklad obsahuje položky z 2 a více objednávek"
+        maxlength="100"
+        data-test="header-title-multi"
+      />
       <div v-for="section in sections" :key="section.key" class="flex flex-col gap-1">
         <div class="text-sm font-semibold">{{ section.label }}</div>
         <FieldListEditor v-model="model.header[section.key]" :options="catalog.header_fields" />
@@ -32,6 +43,11 @@
       <FieldListEditor v-model="model.items.columns" :options="catalog.item_columns" />
       <div class="text-sm font-semibold">Souhrny pod tabulkou</div>
       <FieldListEditor v-model="model.items.summaries" :options="catalog.summaries" />
+      <OrderHeaderEditor
+        v-if="hasOrderHeader"
+        v-model="model.items.order_header"
+        :options="catalog.order_header_fields ?? []"
+      />
     </LayoutBlock>
 
     <LayoutBlock v-model:enabled="model.footer.enabled" title="Patička" toggleable>
@@ -62,17 +78,22 @@
 </template>
 
 <script setup lang="ts">
+import { computed } from 'vue'
 import type { DocumentCatalogSchema } from '@/client'
 import FieldListEditor from './FieldListEditor.vue'
 import FooterTextEditor from './FooterTextEditor.vue'
 import LayoutBlock from './LayoutBlock.vue'
+import OrderHeaderEditor from './OrderHeaderEditor.vue'
 import PageBlockEditor from './PageBlockEditor.vue'
 import PartyBlockEditor from './PartyBlockEditor.vue'
 import type { DocumentLayout } from './types'
 
-defineProps<{ catalog: DocumentCatalogSchema }>()
+const props = defineProps<{ catalog: DocumentCatalogSchema }>()
 const emit = defineEmits<{ (e: 'apply-page-to-all'): void }>()
 const model = defineModel<DocumentLayout>({ required: true })
+
+// only the invoice offers the per-order header (and with it the second title)
+const hasOrderHeader = computed(() => !!props.catalog.order_header_fields?.length)
 
 const sections = [
   { key: 'left', label: 'Vlevo' },
