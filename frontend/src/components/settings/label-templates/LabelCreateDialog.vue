@@ -3,13 +3,12 @@
     <q-card class="w-[26rem] max-w-full">
       <div class="flex flex-col gap-3 p-4">
         <div class="flex items-center">
-          <span class="text-xl uppercase">Nový štítek</span>
+          <span class="text-xl uppercase">Nový typ štítku</span>
           <q-btn flat round icon="close" class="ml-auto" @click="onDialogCancel" />
         </div>
         <q-input
           v-model="name"
           outlined
-          dense
           autofocus
           label="Název"
           maxlength="100"
@@ -25,7 +24,6 @@
           emit-value
           map-options
           outlined
-          dense
           label="Tisk pro doklad"
           hide-bottom-space
           data-test="target"

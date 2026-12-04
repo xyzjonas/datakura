@@ -14,8 +14,7 @@
         emit-value
         map-options
         outlined
-        dense
-        label="Štítek"
+        label="Vyberte štítek"
         class="w-56"
         hide-bottom-space
         data-test="label"
@@ -28,6 +27,7 @@
         label="Nový štítek"
         data-test="create"
         @click="createLabel"
+        color="primary"
       />
       <q-space />
       <q-btn
@@ -53,22 +53,23 @@
       </q-btn>
       <q-btn
         unelevated
-        color="primary"
-        label="uložit"
+        :color="isDirty ? 'primary' : 'positive'"
+        :label="isDirty ? 'Uložit' : 'Uloženo'"
         :loading="saving"
         :disable="!isDirty"
         data-test="save"
         @click="save"
       />
     </div>
-    <div v-if="template" class="flex flex-wrap items-center gap-3">
+    <q-separator />
+    <div v-if="template" class="flex flex-wrap gap-2">
       <q-input
         v-model="name"
         outlined
         dense
         label="Název"
+        hint="Libovolné označení štítku"
         maxlength="100"
-        class="w-56"
         hide-bottom-space
         data-test="name"
       />
@@ -77,15 +78,16 @@
         :options="gateOptions"
         option-value="gate"
         option-label="label"
+        clear-icon="sym_o_close_small"
         emit-value
         map-options
         clearable
         outlined
         dense
         label="Kdy se tiskne"
-        class="w-72"
-        hide-bottom-space
+        hint="Pro kterou část objednávky je tento typ štítku určen"
         data-test="gate"
+        class="flex-1"
       >
         <template #hint>Krok procesu, ve kterém se tento štítek tiskne</template>
       </q-select>
@@ -93,8 +95,8 @@
         v-model="printerCode"
         printer-type="zebra"
         label="Tiskárna"
+        dense
         hint="Prázdné = výchozí tiskárna uživatele"
-        class="w-72"
         data-test="printer"
       />
       <q-select
@@ -104,7 +106,6 @@
         option-label="label"
         emit-value
         map-options
-        use-input
         input-debounce="250"
         outlined
         dense
