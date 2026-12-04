@@ -127,6 +127,27 @@ describe('MobileInboundOrderDetail', () => {
     expect(groups[1].text()).toContain('1 hotovo')
   })
 
+  it.each([
+    { itemsPending: false, hidden: 'filter-done', label: 'Žádné položky k naskladnění' },
+    { itemsPending: true, hidden: 'filter-pending', label: 'Žádné hotové položky' },
+    { itemsPending: true, hidden: null, label: 'Žádné položky' },
+  ])('labels the empty bucket ($label)', async ({ itemsPending, hidden, label }) => {
+    const order = makeOrder()
+    // all items in one bucket; hide that bucket so the empty one is shown (null: hide both)
+    order.order_items = order.order_items.map((i) => ({ ...i, pending: itemsPending }))
+    const wrapper = mountDetail(order)
+    if (hidden) await wrapper.get(`[data-test="${hidden}"]`).trigger('click')
+    else await wrapper.get('[data-test="filter-pending"]').trigger('click')
+    if (!hidden) await wrapper.get('[data-test="filter-done"]').trigger('click')
+    expect(wrapper.get('[data-test="empty-label"]').text()).toBe(label)
+  })
+
+  it('keeps the generic label for an order without items', () => {
+    const order = makeOrder()
+    order.order_items = []
+    expect(mountDetail(order).get('[data-test="empty-label"]').text()).toBe('Žádné položky')
+  })
+
   it('bulk prints every label of the product group', async () => {
     const wrapper = mountDetail()
     const button = wrapper.get('[data-test="group-print-all"]')

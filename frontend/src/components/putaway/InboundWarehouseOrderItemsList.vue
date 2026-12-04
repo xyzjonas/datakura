@@ -23,7 +23,7 @@
   </div>
   <EmptyPanel v-else icon="sym_o_apps_outage">
     <div class="flex flex-col gap-2 items-start py-10">
-      <h3 class="uppercase">Žádné položky</h3>
+      <h3 class="uppercase">{{ emptyLabel }}</h3>
       <span v-if="!readonly" class="link uppercase" @click="$emit('addItem')">přidat položku</span>
     </div>
   </EmptyPanel>
@@ -55,10 +55,14 @@ defineEmits<{
   (e: 'offloaded'): void
   (e: 'corrected'): void
 }>()
-defineProps<{
-  items: InboundWarehouseOrderItemSchema[]
-  readonly?: boolean
-  allowMove?: boolean
-  warehouseOrderCode?: string
-}>()
+withDefaults(
+  defineProps<{
+    items: InboundWarehouseOrderItemSchema[]
+    readonly?: boolean
+    allowMove?: boolean
+    warehouseOrderCode?: string
+    emptyLabel?: string
+  }>(),
+  { emptyLabel: 'Žádné položky' },
+)
 </script>

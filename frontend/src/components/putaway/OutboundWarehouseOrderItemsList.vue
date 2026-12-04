@@ -14,7 +14,7 @@
   </div>
   <EmptyPanel v-else icon="sym_o_apps_outage" class="min-h-xs">
     <div class="flex flex-col gap-2 items-start py-10">
-      <h3 class="uppercase">Žádné položky</h3>
+      <h3 class="uppercase">{{ emptyLabel }}</h3>
     </div>
   </EmptyPanel>
 </template>
@@ -24,10 +24,14 @@ import type { OutboundWarehouseOrderItemSchema, OutboundWarehouseOrderSchema } f
 import EmptyPanel from '../EmptyPanel.vue'
 import OutboundWarehouseOrderItemRow from './OutboundWarehouseOrderItemRow.vue'
 
-defineProps<{
-  items: OutboundWarehouseOrderItemSchema[]
-  warehouseOrderCode: string
-}>()
+withDefaults(
+  defineProps<{
+    items: OutboundWarehouseOrderItemSchema[]
+    warehouseOrderCode: string
+    emptyLabel?: string
+  }>(),
+  { emptyLabel: 'Žádné položky' },
+)
 
 defineEmits<{
   (e: 'updated', order: OutboundWarehouseOrderSchema): void
