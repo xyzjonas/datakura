@@ -76,7 +76,9 @@ def log_print_event(
     }
     audit_service.add_entry_for_ref(
         audit,
-        AuditAction.OTHER,
+        AuditAction.ERROR
+        if message is AuditMessages.PRINT_FAILED
+        else AuditAction.OTHER,
         changes={k: v for k, v in params.items() if v not in ("", None)},
         reason=message.CS.format(**params),
     )

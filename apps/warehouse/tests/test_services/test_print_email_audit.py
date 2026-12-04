@@ -6,6 +6,7 @@ import pytest
 from django.core import mail
 
 from apps.warehouse.core.services.audit import audit_service
+from apps.warehouse.core.exceptions import EmailSendError
 from apps.warehouse.core.services.email import EmailAttachment, email_service
 from apps.warehouse.core.services.printing.backends import DocumentJob
 from apps.warehouse.core.services.printing.service import (
@@ -83,6 +84,7 @@ def test_transient_error_is_retried_and_audited(invoice, printer, error):
     retry.assert_called_once()
     assert retry.call_args.kwargs["countdown"] > 0
     (entry,) = trail(invoice)
+    assert entry.action == AuditAction.OTHER  # not final yet
     assert "opakován" in (entry.reason or "")
     assert entry.changes["attempt"] == 1
     assert entry.changes["error"].startswith(error.__name__)
@@ -101,6 +103,7 @@ def test_retries_exhausted_is_failed(invoice, printer):
             task.pop_request()
 
     (entry,) = trail(invoice)
+    assert entry.action == AuditAction.ERROR
     assert "selhal" in (entry.reason or "")
     assert entry.changes["attempt"] == PRINT_MAX_RETRIES + 1
 
@@ -116,6 +119,7 @@ def test_permanent_error_fails_without_retry(invoice, printer):
 
     retry.assert_not_called()
     (entry,) = trail(invoice)
+    assert entry.action == AuditAction.ERROR
     assert "selhal" in (entry.reason or "")
 
 
@@ -131,8 +135,25 @@ def test_in_process_print_is_audited(invoice, printer, user):
         )
 
     sent, failed = trail(invoice)
+    assert sent.action == AuditAction.OTHER
     assert "odeslán" in (sent.reason or "")
+    assert failed.action == AuditAction.ERROR
     assert "selhal" in (failed.reason or "")
+
+
+@pytest.mark.parametrize("error", [ValueError, ConnectionError, TimeoutError])
+def test_in_process_print_failure_is_error(invoice, printer, error):
+    with patch(RAW_SEND, side_effect=error("nope")), pytest.raises(Exception):
+        printing_service.submit(
+            printer,
+            DocumentJob(b"%PDF", "INV-1"),
+            run_async=False,
+            audit=audit_service.encode_ref(invoice),
+        )
+
+    (entry,) = trail(invoice)
+    assert entry.action == AuditAction.ERROR
+    assert entry.changes["error"] == "nope"
 
 
 def test_print_record_queues_with_audit_ref(invoice, printer, user):
@@ -225,5 +246,62 @@ def test_failed_email_is_not_audited_as_sent(
         audit=audit_service.encode_ref(invoice),
     )
 
+    assert email_service.get_job_status(result.job_id or "").state == "failed"
+    (entry,) = trail(invoice)
+    assert entry.action == AuditAction.ERROR  # a failure, not a "sent" entry
+    assert "selhalo" in (entry.reason or "")
+
+
+@pytest.fixture
+def smtp_down(monkeypatch):
+    def boom(self, *args, **kwargs):
+        raise OSError("smtp down")
+
+    monkeypatch.setattr("django.core.mail.message.EmailMessage.send", boom)
+
+
+@pytest.mark.parametrize("execution", ["in_process", "queue"])
+def test_email_failure_is_audited_as_error(
+    invoice, mail_settings, user, smtp_down, execution, celery_inline
+):
+    audit = audit_service.encode_ref(invoice, user)
+    kwargs = dict(attachments=[PDF], execution=execution, audit=audit)
+    if execution == "in_process":
+        with pytest.raises(EmailSendError):
+            email_service.send(["a@example.com", "b@example.com"], "Invoice", **kwargs)
+    else:
+        email_service.send(["a@example.com", "b@example.com"], "Invoice", **kwargs)
+
+    (entry,) = trail(invoice)
+    assert entry.action == AuditAction.ERROR
+    assert entry.user == user
+    assert entry.changes == {
+        "document": "INV-1.pdf",
+        "to": ["a@example.com", "b@example.com"],
+        "subject": "Invoice",
+        "error": "OSError: smtp down",
+    }
+    assert "a@example.com, b@example.com" in (entry.reason or "")
+    assert "smtp down" in (entry.reason or "")
+
+
+@pytest.mark.parametrize("execution", ["in_process", "queue"])
+def test_email_failure_without_audit_ref_writes_nothing(
+    mail_settings, smtp_down, execution, celery_inline
+):
+    if execution == "in_process":
+        with pytest.raises(EmailSendError):
+            email_service.send(["a@example.com"], "T", execution=execution)
+    else:
+        email_service.send(["a@example.com"], "T", execution=execution)
+    assert AuditLog.objects.count() == 0
+
+
+def test_email_failure_on_deleted_record_does_not_crash(
+    invoice, mail_settings, smtp_down, celery_inline
+):
+    audit = audit_service.encode_ref(invoice)
+    invoice.delete()
+    result = email_service.send(["a@example.com"], "T", audit=audit)
     assert email_service.get_job_status(result.job_id or "").state == "failed"
     assert AuditLog.objects.count() == 0

@@ -129,7 +129,7 @@ class AutoPrintService:
             params = {"document": warehouse_order_code, "error": error}
             audit_service.add_entry_for_ref(
                 audit_service.encode_ref(order, user),
-                AuditAction.OTHER,
+                AuditAction.ERROR,
                 changes=params,
                 reason=AuditMessages.AUTO_PRINT_FAILED.CS.format(**params),
             )

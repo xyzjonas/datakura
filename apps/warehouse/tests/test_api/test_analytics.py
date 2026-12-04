@@ -213,6 +213,23 @@ def test_get_recent_activity_api_uses_fallback_message_when_reason_missing(db, c
     assert payload[0]["object_repr"] == "Fallback produkt"
 
 
+@pytest.mark.parametrize("action", [AuditAction.ERROR, AuditAction.OTHER])
+def test_get_recent_activity_api_returns_error_action(db, client, action):
+    product = StockProductFactory(code="ACTIVITY-003", name="Chybny produkt")
+    log = audit_service.add_entry(
+        product, action=action, reason=None, object_repr="Chybny produkt"
+    )
+    AuditLog.objects.filter(pk=log.pk).update(created=timezone.now())  # type: ignore
+
+    response = client.get("recent-activity")
+
+    assert response.status_code == 200
+    (entry,) = [e for e in response.json()["data"] if e["id"] == log.pk]
+    assert entry["action"] == action.value
+    expected = "Chyba" if action == AuditAction.ERROR else "Provedena akce nad záznamem"
+    assert entry["message"] == f"{expected}: Chybny produkt"
+
+
 def test_get_warehouse_movements_api_returns_paginated_results(db, client):
     product = StockProductFactory(code="MOVE-001", name="Test Product")
     location_from = WarehouseLocationFactory(code="A-01")

@@ -439,6 +439,12 @@ class AuditMessages:
             AuditLanguage.CS: "Tisk '{document}' na tiskárně '{printer}' byl opakován (pokus {attempt}): {error}",
         }
     )
+    EMAIL_FAILED = LocalizedAuditMessage(
+        {
+            AuditLanguage.EN: "Sending of '{document}' by e-mail to {recipients} failed: {error}",
+            AuditLanguage.CS: "Odeslání '{document}' e-mailem na {recipients} selhalo: {error}",
+        }
+    )
     EMAIL_SENT = LocalizedAuditMessage(
         {
             AuditLanguage.EN: "Document '{document}' sent by e-mail to {recipients}",
