@@ -8,15 +8,14 @@
         </div>
         <slot></slot>
         <div class="flex justify-end gap-2 mt-8">
+          <q-btn label="zrušit" @click="showDialog = false" flat color="secondary"></q-btn>
           <q-btn
             label="potvrdit"
             @click="$emit('confirm')"
             unelevated
-            outline
-            color="primary"
+            color="positive"
             v-close-popup
           ></q-btn>
-          <q-btn label="zrušit" @click="showDialog = false" flat color="negative"></q-btn>
         </div>
       </div>
     </q-card>

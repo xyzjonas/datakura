@@ -1,5 +1,5 @@
 <template>
-  <div v-if="note" class="flex w-full flex-col gap-3" :class="{ 'pb-20': isWaiting }">
+  <div v-if="note" class="flex w-full flex-col gap-3">
     <div class="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
       <q-breadcrumbs>
         <q-breadcrumbs-el label="Home" :to="{ name: 'home' }" />
@@ -84,7 +84,7 @@
       @save="saveItems"
     />
 
-    <WorkflowActionBar v-if="isWaiting" label="Čeká na potvrzení">
+    <WorkflowActionBar v-if="isWaiting" label="Čeká na potvrzení" class="mt-auto">
       <q-btn
         unelevated
         color="positive"

@@ -1,5 +1,5 @@
 <template>
-  <div v-if="order" class="w-full flex flex-col gap-5" :class="{ 'pb-20': workflowStep }">
+  <div v-if="order" class="w-full flex flex-col gap-5">
     <div class="flex justify-between">
       <q-breadcrumbs class="mb-5">
         <q-breadcrumbs-el label="Home" :to="{ name: 'home' }" />
@@ -161,7 +161,7 @@
       title="Historie změn objednávky"
     />
 
-    <WorkflowActionBar v-if="workflowStep" :label="workflowStep.label">
+    <WorkflowActionBar v-if="workflowStep" :label="workflowStep.label" class="mt-auto">
       <q-btn
         v-if="workflowStep.key === 'inquire'"
         unelevated
@@ -175,7 +175,7 @@
       <q-btn
         v-else-if="workflowStep.key === 'attach-invoice'"
         unelevated
-        color="primary"
+        color="positive"
         label="Připojit fakturu"
         icon="sym_o_receipt_long"
         data-test="cta-attach-invoice"
@@ -185,7 +185,7 @@
         v-else
         unelevated
         color="positive"
-        label="Potvrdit"
+        label="vytvořit příjemku"
         icon="sym_o_check"
         data-test="cta-confirm"
         @click="createWarehouseOrderDialog = true"
