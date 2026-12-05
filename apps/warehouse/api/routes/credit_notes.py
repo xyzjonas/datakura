@@ -15,6 +15,10 @@ from apps.warehouse.core.schemas.credit_notes import (
     CreditNoteUpdateSchema,
     GetCreditNoteResponse,
 )
+from apps.warehouse.core.services.accounting_export.service import (
+    AccountingSystem,
+    accounting_export_service,
+)
 from apps.warehouse.core.services.credit_notes import credit_notes_service
 
 routes = Router(tags=["credit_note"])
@@ -107,3 +111,17 @@ def get_credit_note_html(
     return HttpResponse(
         credit_notes_service.get_html(direction, code), content_type="text/html"
     )
+
+
+@routes.get("/{direction}/{code}/export")
+def export_credit_note(
+    request: HttpRequest,
+    direction: CreditNoteDirection,
+    code: str,
+    system: AccountingSystem = AccountingSystem.ABRA_FLEXI,
+):
+    """Accounting-system import file of a confirmed credit note (default: ABRA Flexi XML)."""
+    file = accounting_export_service.export_credit_note(direction, code, system)
+    response = HttpResponse(file.content, content_type=file.content_type)
+    response["Content-Disposition"] = f'attachment; filename="{file.filename}"'
+    return response
