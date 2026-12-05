@@ -10,6 +10,7 @@
         </div>
         <ToggleDrawerButton />
       </q-toolbar>
+      <WriteQueueBanner />
     </q-header>
 
     <q-drawer
@@ -161,6 +162,12 @@
                   routeName: 'settings',
                   routeMatch: 'settings',
                 },
+                {
+                  label: 'Fronta změn',
+                  icon: 'sym_o_cloud_sync',
+                  routeName: 'writeQueue',
+                  routeMatch: 'writeQueue',
+                },
               ]"
             />
           </q-list>
@@ -207,6 +214,7 @@ import IncognitoToggleButton from './IncognitoToggleButton.vue'
 import LoginInfo from './LoginInfo.vue'
 import MobileHeader from './MobileHeader.vue'
 import ToggleDrawerButton from './ToggleDrawerButton.vue'
+import WriteQueueBanner from './WriteQueueBanner.vue'
 
 const { isOpened, mobileOpened } = useDrawer()
 const { scannerMode } = useAppSettings()

@@ -37,6 +37,11 @@ export default defineConfig({
     vueDevTools(),
     VitePWA({
       registerType: 'autoUpdate',
+      // custom worker (src/sw.ts): replays the failed writes in the background
+      strategies: 'injectManifest',
+      srcDir: 'src',
+      filename: 'sw.ts',
+      injectManifest: { injectionPoint: undefined },
       // the HTML shell is rendered by Django (no index.html in dist), so we register the SW in main.ts
       injectRegister: false,
       includeAssets: ['favicon.ico', 'logo.svg', 'apple-touch-icon-180x180.png'],
@@ -58,19 +63,6 @@ export default defineConfig({
             sizes: '512x512',
             type: 'image/png',
             purpose: 'maskable',
-          },
-        ],
-      },
-      workbox: {
-        // Pages and the API are dynamic (auth, CSRF) - never precache or serve them offline.
-        globPatterns: [],
-        navigateFallback: null,
-        // Hashed build output is immutable, safe to cache-first.
-        runtimeCaching: [
-          {
-            urlPattern: ({ url }) => url.pathname.startsWith('/static/'),
-            handler: 'CacheFirst',
-            options: { cacheName: 'static-assets' },
           },
         ],
       },

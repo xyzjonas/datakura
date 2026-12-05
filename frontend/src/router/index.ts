@@ -31,6 +31,7 @@ import WarehouseOutboundOrderView from '@/views/WarehouseOutboundOrderView.vue'
 import WarehouseItemView from '@/views/WarehouseItemView.vue'
 import WarehouseTransferView from '@/views/WarehouseTransferView.vue'
 import WarehouseView from '@/views/WarehouseView.vue'
+import WriteQueueView from '@/views/WriteQueueView.vue'
 import { createRouter, createWebHistory } from 'vue-router'
 import { useDrawer } from '@/composables/use-drawer'
 import { useQuasar } from 'quasar'
@@ -191,6 +192,11 @@ const router = createRouter({
       name: 'invoiceDetail',
       component: InvoiceView,
       props: true,
+    },
+    {
+      path: '/diagnostics/write-queue',
+      name: 'writeQueue',
+      component: WriteQueueView,
     },
     {
       path: '/settings',

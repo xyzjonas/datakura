@@ -11,6 +11,13 @@ export function doubleEncodePath(url: URL): URL {
   return encoded
 }
 
+/** The URL that is really requested: API paths with escaped characters are encoded twice */
+export function encodeApiRequestUrl(url: URL): URL {
+  return url.pathname.startsWith(API_PREFIX) && url.pathname.includes('%')
+    ? doubleEncodePath(url)
+    : url
+}
+
 /** `fetch` replacement for the generated SDK client, see `doubleEncodePath` */
 export async function fetchWithEncodedPath(
   input: RequestInfo | URL,

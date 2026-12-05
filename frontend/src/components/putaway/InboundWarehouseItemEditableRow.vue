@@ -11,6 +11,7 @@
       <div class="flex flex-col gap-1">
         <span :class="['text-xs font-bold', item.pending ? 'text-orange' : 'text-positive']">
           {{ item.pending ? 'K NASKLADNĚNÍ' : 'HOTOVO' }}
+          <PendingWriteMarker :subject="`inbound-item:${item.id}`" />
         </span>
         <router-link :to="{ name: 'productDetail', params: { productCode: item.product.code } }">
           <h5 class="link text-lg">{{ item.product.name }}</h5>
@@ -187,6 +188,7 @@ import type {
 } from '@/client'
 import { warehouseApiRoutesWarehouseOffloadItemsToChildOrder } from '@/client'
 import { computed, ref } from 'vue'
+import PendingWriteMarker from '../PendingWriteMarker.vue'
 import BatchBadge from '../warehouse/BatchBadge.vue'
 import CertificationBadge from '../certification/CertificationBadge.vue'
 import CountryBadge from '../CountryBadge.vue'
