@@ -59,6 +59,12 @@
     </div>
 
     <div class="flex gap-2 items-center self-end lg:self-auto">
+      <PrintBarcodeButton
+        v-if="!item.pending && item.warehouse_item?.primary_barcode"
+        :barcode="item.warehouse_item.primary_barcode"
+        :text="item.product.name"
+        :context="{ gate: 'issue_note', recordCode: warehouseOrderCode, itemId: item.id }"
+      />
       <q-btn
         v-if="item.pending"
         flat
@@ -110,6 +116,7 @@ import OffloadItemToChildOrderDialog from './OffloadItemToChildOrderDialog.vue'
 import OutboundWarehousePickDialog from './OutboundWarehousePickDialog.vue'
 import WarehouseItemLink from '../links/WarehouseItemLink.vue'
 import IndexRectangle from '../IndexRectangle.vue'
+import PrintBarcodeButton from '../PrintBarcodeButton.vue'
 
 const props = defineProps<{
   index: number

@@ -74,6 +74,12 @@
         allowMove ? 'lg:grid-cols-1' : 'lg:grid-cols-2',
       ]"
     >
+      <PrintBarcodeButton
+        v-if="barcode && warehouseOrderCode && gate"
+        :barcode="barcode"
+        :text="item.product.name"
+        :context="{ gate, recordCode: warehouseOrderCode, itemId: item.id }"
+      />
       <q-btn
         v-if="isRemovable"
         @click="removeItemDialog = true"
@@ -182,6 +188,7 @@
 import type {
   BatchSchema,
   InboundWarehouseOrderItemSchema,
+  LabelGate,
   WarehouseItemSchema,
   WarehouseLocationSchema,
 } from '@/client'
@@ -202,6 +209,7 @@ import LocationSelectionDialog from './LocationSelectionDialog.vue'
 import OffloadItemToChildOrderDialog from './OffloadItemToChildOrderDialog.vue'
 import WarehouseItemLink from '../links/WarehouseItemLink.vue'
 import IndexRectangle from '../IndexRectangle.vue'
+import PrintBarcodeButton from '../PrintBarcodeButton.vue'
 import ProductCustomsWeightDialog from '../product/ProductCustomsWeightDialog.vue'
 
 const props = defineProps<{
@@ -210,6 +218,10 @@ const props = defineProps<{
   allowMove?: boolean
   readonly?: boolean
   warehouseOrderCode?: string
+  /** primary barcode of the materialised warehouse item (label printing) */
+  barcode?: string | null
+  /** where in the order flow the label is printed */
+  gate?: LabelGate
 }>()
 
 const emit = defineEmits<{

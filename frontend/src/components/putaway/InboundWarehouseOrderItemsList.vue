@@ -9,6 +9,8 @@
         :readonly="readonly"
         :allow-move="allowMove"
         :warehouse-order-code="warehouseOrderCode"
+        :barcode="barcodeOf(item)"
+        :gate="gate"
         @dissolve-item="() => $emit('dissolveItem', item.id)"
         @packaged="
           (newItems, batch, trackingType) =>
@@ -33,6 +35,7 @@
 import type {
   BatchSchema,
   InboundWarehouseOrderItemSchema,
+  LabelGate,
   WarehouseItemSchema,
   WarehouseLocationSchema,
 } from '@/client'
@@ -55,14 +58,20 @@ defineEmits<{
   (e: 'offloaded'): void
   (e: 'corrected'): void
 }>()
-withDefaults(
+const props = withDefaults(
   defineProps<{
     items: InboundWarehouseOrderItemSchema[]
     readonly?: boolean
     allowMove?: boolean
     warehouseOrderCode?: string
     emptyLabel?: string
+    /** the materialised warehouse items of the order (their barcodes are printed) */
+    warehouseItems?: WarehouseItemSchema[]
+    gate?: LabelGate
   }>(),
-  { emptyLabel: 'Žádné položky' },
+  { emptyLabel: 'Žádné položky', warehouseItems: () => [], gate: undefined },
 )
+
+const barcodeOf = (item: InboundWarehouseOrderItemSchema) =>
+  props.warehouseItems.find((w) => w.id === item.warehouse_item_id)?.primary_barcode ?? null
 </script>
