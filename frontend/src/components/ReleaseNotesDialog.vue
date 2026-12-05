@@ -1,6 +1,6 @@
 <template>
   <q-dialog v-model="show">
-    <q-card class="flex flex-col min-w-lg max-w-180 max-h-[90vh]">
+    <q-card class="flex flex-col flex-nowrap min-w-lg max-w-180 max-h-[90vh]">
       <q-card-section class="shrink-0 border-b border-gray-200">
         <h2 v-if="showAll">CHANGELOG</h2>
         <h2 v-else>Nový release! 🚀</h2>
