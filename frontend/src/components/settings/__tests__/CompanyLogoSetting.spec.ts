@@ -2,6 +2,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import CompanyLogoSetting from '@/components/settings/CompanyLogoSetting.vue'
+import { useCompanyLogo } from '@/composables/use-company-logo'
 
 const mocks = vi.hoisted(() => ({
   notify: vi.fn(),
@@ -10,7 +11,7 @@ const mocks = vi.hoisted(() => ({
   deleteLogo: vi.fn(),
 }))
 
-vi.mock('@/client', () => ({
+vi.mock('@/client/sdk.gen', () => ({
   warehouseApiRoutesSettingsGetGlobalSettings: mocks.getSettings,
   warehouseApiRoutesSettingsUploadLogo: mocks.uploadLogo,
   warehouseApiRoutesSettingsDeleteLogo: mocks.deleteLogo,
@@ -85,6 +86,8 @@ describe('CompanyLogoSetting', () => {
     expect(mocks.uploadLogo).toHaveBeenCalledWith({ body: { logo: expect.any(File) } })
     expect(wrapper.find('[data-test="logo-preview"]').attributes('src')).toBe('/media/logo/new.png')
     expect(mocks.notify).toHaveBeenCalledWith(expect.objectContaining({ type: 'positive' }))
+    // shared with the app header
+    expect(useCompanyLogo().logoUrl.value).toBe('/media/logo/new.png')
   })
 
   it('keeps the current logo when the upload fails', async () => {
@@ -111,6 +114,7 @@ describe('CompanyLogoSetting', () => {
 
     expect(mocks.deleteLogo).toHaveBeenCalled()
     expect(wrapper.find('[data-test="logo-empty"]').exists()).toBe(true)
+    expect(useCompanyLogo().logoUrl.value).toBeNull()
   })
 
   it('notifies about a too large file', async () => {
