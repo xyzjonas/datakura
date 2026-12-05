@@ -9,9 +9,9 @@
       data-test="mobile-menu"
       @click="mobileOpened = !mobileOpened"
     />
-    <router-link :to="{ name: 'home' }" class="font-bold text-xl text-white no-underline"
-      >SKLAD</router-link
-    >
+    <router-link :to="{ name: 'home' }" class="font-bold text-xl text-white no-underline">
+      <AppLogoImage>SKLAD</AppLogoImage>
+    </router-link>
     <q-space />
     <IncognitoToggleButton size="lg" />
     <q-btn
@@ -57,6 +57,7 @@
 
 <script setup lang="ts">
 import { useAuth } from '@/composables/use-auth'
+import AppLogoImage from './AppLogoImage.vue'
 import IncognitoToggleButton from './IncognitoToggleButton.vue'
 import { useDrawer } from '@/composables/use-drawer'
 
