@@ -1,21 +1,21 @@
 <template>
   <div
     :class="[
-      'flex flex-col lg:flex-row lg:items-center lg:justify-between flex-1 py-1 border border-l-5 rounded-sm px-5 py-4 min-h-30',
+      'flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 flex-1 py-1 border border-l-3 rounded-sm px-5 py-4 min-h-30',
       item.pending ? 'border-l-orange' : 'border-l-positive',
       'relative',
     ]"
   >
-    <div class="flex gap-4 items-start lg:items-center">
+    <div class="flex gap-4 items-start lg:items-center min-w-0">
       <IndexRectangle :index="index + 1" />
-      <div class="flex flex-col gap-1">
+      <div class="flex flex-col gap-1 min-w-0">
         <span :class="['text-xs font-bold', item.pending ? 'text-orange' : 'text-positive']">
           {{ item.pending ? 'K NASKLADNĚNÍ' : 'HOTOVO' }}
         </span>
         <router-link :to="{ name: 'productDetail', params: { productCode: item.product.code } }">
           <h5 class="link text-lg">{{ item.product.name }}</h5>
         </router-link>
-        <span class="text-muted text-xs">{{ item.product.code }}</span>
+        <span class="font-mono text-xs text-[#6d6d6d]">{{ item.product.code }}</span>
 
         <div class="flex flex-wrap gap-2 items-center">
           <WarehouseItemAmountBadge :item="amountBadgeItem" />
@@ -29,25 +29,34 @@
             :certification="item.certification"
           />
           <CountryBadge :code="item.origin_country" />
-          <q-badge v-if="missingWeight" color="negative" class="py-1" data-test="missing-weight">
-            <q-icon name="sym_o_warning" class="mr-1" />Chybí hmotnost
-          </q-badge>
-          <q-badge
-            v-if="item.product.customs_declaration_group"
-            outline
-            color="grey-7"
-            class="py-1"
+          <ItemPill
+            v-if="missingWeight"
+            variant="danger"
+            icon="sym_o_warning"
+            data-test="missing-weight"
           >
-            <q-icon name="sym_o_assured_workload" class="mr-1" />
+            Chybí hmotnost
+          </ItemPill>
+          <ItemPill
+            v-if="item.product.customs_declaration_group"
+            variant="outline"
+            icon="sym_o_assured_workload"
+          >
             {{ item.product.customs_declaration_group }}
-          </q-badge>
-          <q-badge v-else color="warning" class="py-1" data-test="missing-customs">
-            <q-icon name="sym_o_assured_workload" class="mr-1" />CHYBÍ CELNÍ KÓD
-          </q-badge>
-          <q-badge
+          </ItemPill>
+          <ItemPill
+            v-else
+            variant="warning"
+            icon="sym_o_assured_workload"
+            data-test="missing-customs"
+          >
+            CHYBÍ CELNÍ KÓD
+          </ItemPill>
+          <ItemPill
             v-if="item.outbound_order_code"
-            color="primary"
-            class="py-1 cursor-pointer"
+            variant="info"
+            class="cursor-pointer"
+            data-test="outbound-order-pill"
             @click="
               $router.push({
                 name: 'warehouseOutboundOrderDetail',
@@ -56,7 +65,7 @@
             "
           >
             VÝDEJKA {{ item.outbound_order_code }}
-          </q-badge>
+          </ItemPill>
         </div>
 
         <div
@@ -69,73 +78,61 @@
     </div>
 
     <div
-      :class="[
-        'grid gap-3 grid-cols-4 grid self-end sm:self-auto mt-5 lg:mt-0',
-        allowMove ? 'lg:grid-cols-1' : 'lg:grid-cols-2',
-      ]"
+      v-if="showPrimary || showMenu"
+      class="flex items-center gap-2 self-end lg:self-center mt-5 lg:mt-0 lg:w-40 shrink-0 justify-end"
     >
-      <q-btn
-        v-if="isRemovable"
-        @click="removeItemDialog = true"
-        unelevated
-        dense
-        icon="delete"
-        label="dobropis"
-        color="negative"
-      >
-        <q-tooltip :offset="[0, 10]">Odstranit položku z příjemky do dobropisu</q-tooltip>
-      </q-btn>
-      <q-btn
-        v-if="isTracked"
-        @click="dissolveDialog = true"
-        unelevated
-        dense
-        label="zrušit"
-        icon="close"
-        color="primary"
-      >
-        <q-tooltip :offset="[0, 10]">Zrušit evidenci položky ⤍ skladem volně</q-tooltip>
-      </q-btn>
       <q-btn
         v-if="isReadyToBeTracked"
         unelevated
         no-caps
-        color="primary"
         icon="sym_o_qr_code_scanner"
         label="Evidovat"
+        class="bg-[#1976d2] text-white rounded-md"
+        data-test="primary-btn"
         @click="setItemTrackingDialog = true"
       />
       <q-btn
-        v-if="!props.readonly"
-        flat
-        no-caps
-        :color="missingWeight ? 'negative' : 'grey-7'"
-        icon="sym_o_edit_note"
-        label="Korekce"
-        data-test="correction-btn"
-        @click="correctionDialog = true"
-      >
-        <q-tooltip :offset="[0, 10]">Doplnit hmotnost a celní kód produktu</q-tooltip>
-      </q-btn>
-
-      <q-btn
-        v-if="allowMove"
+        v-else-if="allowMove"
         unelevated
         no-caps
-        color="primary"
         icon="sym_o_place_item"
         label="Naskladnit"
+        class="bg-[#1976d2] text-white rounded-md"
+        data-test="primary-btn"
         @click="moveDialog = true"
       />
-      <q-btn
-        v-if="!props.readonly"
-        unelevated
-        no-caps
-        color="secondary"
-        icon="sym_o_move_down"
-        label="Do podřízené"
-        @click="offloadDialog = true"
-      />
+      <DocumentActionsMenu v-if="showMenu">
+        <q-item v-close-popup clickable data-test="offload-btn" @click="offloadDialog = true">
+          <q-item-section avatar><q-icon name="sym_o_move_down" /></q-item-section>
+          <q-item-section>Do podřízené</q-item-section>
+        </q-item>
+        <q-item
+          v-close-popup
+          clickable
+          data-test="correction-btn"
+          :class="{ 'text-negative': missingWeight }"
+          @click="correctionDialog = true"
+        >
+          <q-item-section avatar><q-icon name="sym_o_edit_note" /></q-item-section>
+          <q-item-section>Korekce</q-item-section>
+        </q-item>
+        <q-item v-if="isTracked" v-close-popup clickable data-test="dissolve-btn" @click="dissolveDialog = true">
+          <q-item-section avatar><q-icon name="close" /></q-item-section>
+          <q-item-section>Zrušit evidenci</q-item-section>
+        </q-item>
+        <template #danger>
+          <q-item
+            v-close-popup
+            clickable
+            class="text-[#d92b2b]"
+            data-test="remove-btn"
+            @click="removeItemDialog = true"
+          >
+            <q-item-section avatar><q-icon name="delete" /></q-item-section>
+            <q-item-section>Dobropis</q-item-section>
+          </q-item>
+        </template>
+      </DocumentActionsMenu>
     </div>
   </div>
   <ProductCustomsWeightDialog
@@ -202,6 +199,8 @@ import LocationSelectionDialog from './LocationSelectionDialog.vue'
 import OffloadItemToChildOrderDialog from './OffloadItemToChildOrderDialog.vue'
 import WarehouseItemLink from '../links/WarehouseItemLink.vue'
 import IndexRectangle from '../IndexRectangle.vue'
+import DocumentActionsMenu from '../document/DocumentActionsMenu.vue'
+import ItemPill from './ItemPill.vue'
 import ProductCustomsWeightDialog from '../product/ProductCustomsWeightDialog.vue'
 
 const props = defineProps<{
@@ -275,11 +274,12 @@ const trackingType = computed<TrackingType>(() => (props.item.package?.type ? 'p
 
 const isTracked = computed(() => !props.readonly && props.item.tracking_level !== 'FUNGIBLE')
 
-// props.item.tracking_level !== 'FUNGIBLE' && // why ??
-const isRemovable = computed(() => !props.readonly)
 const isReadyToBeTracked = computed(
   () => props.item.tracking_level === 'FUNGIBLE' && !props.readonly,
 )
+
+const showPrimary = computed(() => isReadyToBeTracked.value || !!props.allowMove)
+const showMenu = computed(() => !props.readonly)
 
 const onOffload = async (itemId: number, amount: number) => {
   if (!props.warehouseOrderCode) return
@@ -295,5 +295,3 @@ const onOffload = async (itemId: number, amount: number) => {
   }
 }
 </script>
-
-<style lang="scss" scoped></style>
