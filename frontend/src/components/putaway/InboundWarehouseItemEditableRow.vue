@@ -82,7 +82,7 @@
       class="flex items-center gap-2 self-end lg:self-center mt-5 lg:mt-0 lg:w-50 shrink-0 justify-end"
     >
       <PrintBarcodeButton
-        v-if="barcode && warehouseOrderCode && gate"
+        v-if="warehouseOrderCode && gate"
         :barcode="barcode"
         :text="item.product.name"
         :context="{ gate, recordCode: warehouseOrderCode, itemId: item.id }"

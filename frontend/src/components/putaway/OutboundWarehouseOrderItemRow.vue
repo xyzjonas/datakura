@@ -60,8 +60,8 @@
 
     <div class="flex gap-2 items-center self-end lg:self-auto">
       <PrintBarcodeButton
-        v-if="!item.pending && item.warehouse_item?.primary_barcode"
-        :barcode="item.warehouse_item.primary_barcode"
+        v-if="!item.pending"
+        :barcode="item.warehouse_item?.primary_barcode"
         :text="item.product.name"
         :context="{ gate: 'issue_note', recordCode: warehouseOrderCode, itemId: item.id }"
       />
