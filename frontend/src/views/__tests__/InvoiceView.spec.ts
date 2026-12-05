@@ -401,6 +401,8 @@ describe('InvoiceView', () => {
           QTooltip: { template: '<span />' },
           PrintDropdownButton: { template: '<div />' },
           ForegroundPanel: { template: '<div><slot /></div>' },
+          InvoiceDetailsListCard: { template: '<div />' },
+          CommentCard: { template: '<div><slot /></div>' },
           CustomerCard: { template: '<div><slot /></div>' },
           InboundOrderStateBadge: { template: '<div />' },
           OutboundOrderStateBadge: { template: '<div />' },

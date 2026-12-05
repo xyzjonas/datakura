@@ -46,10 +46,10 @@
 <script setup lang="ts">
 import {
   warehouseApiRoutesSettingsDeleteLogo,
-  warehouseApiRoutesSettingsGetGlobalSettings,
   warehouseApiRoutesSettingsUploadLogo,
-} from '@/client'
+} from '@/client/sdk.gen'
 import { useApi } from '@/composables/use-api'
+import { useCompanyLogo } from '@/composables/use-company-logo'
 import { useQuasar } from 'quasar'
 import { onMounted, ref } from 'vue'
 
@@ -59,14 +59,11 @@ const MAX_FILE_BYTES = 2 * 1024 * 1024
 const { onResponse } = useApi()
 const $q = useQuasar()
 
-const logoUrl = ref<string | null>(null)
+const { logoUrl, refresh } = useCompanyLogo()
 const file = ref<File | null>(null)
 const saving = ref(false)
 
-onMounted(async () => {
-  const response = onResponse(await warehouseApiRoutesSettingsGetGlobalSettings())
-  if (response?.data) logoUrl.value = response.data.logo_url ?? null
-})
+onMounted(refresh)
 
 const upload = async (picked: File | null) => {
   if (!picked) return

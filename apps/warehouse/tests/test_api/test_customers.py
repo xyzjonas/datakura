@@ -587,3 +587,29 @@ def test_customer_invoice_emails_default_blank(db, client) -> None:
     res = client.get(f"/{customer.code}")
 
     assert res.json()["data"]["invoice_emails"] == ""
+
+
+def test_get_inactive_customers_never_returns_deleted(db, client) -> None:
+    inactive = cast(
+        Customer, CustomerFactoryWithContacts(is_valid=False, is_deleted=False)
+    )
+    CustomerFactoryWithContacts(is_valid=False, is_deleted=True)
+
+    res = client.get("/?is_active=false")
+
+    assert res.status_code == 200
+    response = GetCustomersResponse(**res.data)
+    assert [c.code for c in response.data] == [inactive.code]
+
+
+@pytest.mark.parametrize(("term", "expected"), [("Alpha", 1), ("Beta", 0)])
+def test_get_inactive_customers_respects_search_term(
+    db, client, term, expected
+) -> None:
+    CustomerFactoryWithContacts(is_valid=False, name="Alpha Inactive")
+    CustomerFactoryWithContacts(is_valid=True, name="Beta Active")
+
+    res = client.get(f"/?is_active=false&search_term={term}")
+
+    assert res.status_code == 200
+    assert GetCustomersResponse(**res.data).count == expected
