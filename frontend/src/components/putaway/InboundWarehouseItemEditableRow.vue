@@ -79,15 +79,15 @@
 
     <div
       v-if="showPrimary || showMenu"
-      class="flex items-center gap-2 self-end lg:self-center mt-5 lg:mt-0 lg:w-40 shrink-0 justify-end"
+      class="flex items-center gap-2 self-end lg:self-center mt-5 lg:mt-0 lg:w-50 shrink-0 justify-end"
     >
       <q-btn
         v-if="isReadyToBeTracked"
+        color="primary"
         unelevated
         no-caps
         icon="sym_o_qr_code_scanner"
         label="Evidovat"
-        class="bg-[#1976d2] text-white rounded-md"
         data-test="primary-btn"
         @click="setItemTrackingDialog = true"
       />
@@ -97,7 +97,7 @@
         no-caps
         icon="sym_o_place_item"
         label="Naskladnit"
-        class="bg-[#1976d2] text-white rounded-md"
+        color="primary"
         data-test="primary-btn"
         @click="moveDialog = true"
       />
@@ -116,7 +116,13 @@
           <q-item-section avatar><q-icon name="sym_o_edit_note" /></q-item-section>
           <q-item-section>Korekce</q-item-section>
         </q-item>
-        <q-item v-if="isTracked" v-close-popup clickable data-test="dissolve-btn" @click="dissolveDialog = true">
+        <q-item
+          v-if="isTracked"
+          v-close-popup
+          clickable
+          data-test="dissolve-btn"
+          @click="dissolveDialog = true"
+        >
           <q-item-section avatar><q-icon name="close" /></q-item-section>
           <q-item-section>Zrušit evidenci</q-item-section>
         </q-item>
