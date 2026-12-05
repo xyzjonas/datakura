@@ -37,6 +37,7 @@ const mountIt = (o: OutboundWarehouseOrderSchema = order) =>
     props: { order: o },
     global: {
       stubs: {
+        MobileLabelPrintMode: { template: '<div data-test="print-mode" />' },
         MobileOutboundItemCard: { props: ['item'], template: '<div data-test="card" />' },
         OutboundWarehouseOrderStateBadge: true,
         OrderProgress: true,
@@ -78,5 +79,20 @@ describe('MobileOutboundOrderDetail', () => {
   it('keeps the generic label for an order without items', () => {
     const w = mountIt({ ...order, order_items: [] } as unknown as OutboundWarehouseOrderSchema)
     expect(w.get('[data-test="empty-label"]').text()).toBe('Žádné položky')
+  })
+
+  it.each([
+    { name: 'a picked item has a barcode', picked: { primary_barcode: 'B1' }, shown: true },
+    { name: 'the picked item has no barcode', picked: { primary_barcode: null }, shown: false },
+    { name: 'nothing is picked yet', picked: undefined, shown: false },
+  ])('print mode toggle: $name -> $shown', async ({ picked, shown }) => {
+    const items = picked ? [{ ...item(2, false), warehouse_item: picked }] : [item(1, true)]
+    const w = mountIt({ ...order, order_items: items } as unknown as OutboundWarehouseOrderSchema)
+    const toggle = w.find('[data-test="print-mode-toggle"]')
+    expect(toggle.exists()).toBe(shown)
+    if (!shown) return
+    await toggle.trigger('click')
+    expect(w.find('[data-test="print-mode"]').exists()).toBe(true)
+    expect(w.find('[data-test="card"]').exists()).toBe(false)
   })
 })
