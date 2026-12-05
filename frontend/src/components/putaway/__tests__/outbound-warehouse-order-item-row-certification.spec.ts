@@ -47,3 +47,41 @@ describe('OutboundWarehouseOrderItemRow - certification', () => {
     expect(wrapper.find('[data-test="certification-badge"]').exists()).toBe(false)
   })
 })
+
+describe('OutboundWarehouseOrderItemRow - label print button', () => {
+  it.each([
+    {
+      name: 'picked item with a barcode',
+      pending: false,
+      wi: { primary_barcode: 'B1' },
+      shown: true,
+      disabled: false,
+    },
+    {
+      name: 'picked item without a barcode',
+      pending: false,
+      wi: { primary_barcode: null },
+      shown: true,
+      disabled: true,
+    },
+    {
+      name: 'picked item without a warehouse item',
+      pending: false,
+      wi: null,
+      shown: true,
+      disabled: true,
+    },
+    {
+      name: 'pending item',
+      pending: true,
+      wi: { primary_barcode: 'B1' },
+      shown: false,
+      disabled: false,
+    },
+  ])('$name -> button shown: $shown', ({ pending, wi, shown, disabled }) => {
+    const wrapper = mountIt(item({ pending, warehouse_item: wi } as never))
+    const btn = wrapper.find('[data-test="print-barcode"]')
+    expect(btn.exists()).toBe(shown)
+    if (shown) expect(btn.attributes('disabled') !== undefined).toBe(disabled)
+  })
+})

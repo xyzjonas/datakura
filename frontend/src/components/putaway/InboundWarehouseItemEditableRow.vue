@@ -81,6 +81,12 @@
       v-if="showPrimary || showMenu"
       class="flex items-center gap-2 self-end lg:self-center mt-5 lg:mt-0 lg:w-50 shrink-0 justify-end"
     >
+      <PrintBarcodeButton
+        v-if="warehouseOrderCode && gate"
+        :barcode="barcode"
+        :text="item.product.name"
+        :context="{ gate, recordCode: warehouseOrderCode, itemId: item.id }"
+      />
       <q-btn
         v-if="isReadyToBeTracked"
         color="primary"
@@ -185,6 +191,7 @@
 import type {
   BatchSchema,
   InboundWarehouseOrderItemSchema,
+  LabelGate,
   WarehouseItemSchema,
   WarehouseLocationSchema,
 } from '@/client'
@@ -205,6 +212,7 @@ import LocationSelectionDialog from './LocationSelectionDialog.vue'
 import OffloadItemToChildOrderDialog from './OffloadItemToChildOrderDialog.vue'
 import WarehouseItemLink from '../links/WarehouseItemLink.vue'
 import IndexRectangle from '../IndexRectangle.vue'
+import PrintBarcodeButton from '../PrintBarcodeButton.vue'
 import DocumentActionsMenu from '../document/DocumentActionsMenu.vue'
 import ItemPill from './ItemPill.vue'
 import ProductCustomsWeightDialog from '../product/ProductCustomsWeightDialog.vue'
@@ -215,6 +223,10 @@ const props = defineProps<{
   allowMove?: boolean
   readonly?: boolean
   warehouseOrderCode?: string
+  /** primary barcode of the materialised warehouse item (label printing) */
+  barcode?: string | null
+  /** where in the order flow the label is printed */
+  gate?: LabelGate
 }>()
 
 const emit = defineEmits<{

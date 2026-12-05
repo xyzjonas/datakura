@@ -53,40 +53,56 @@
       />
     </div>
 
-    <div class="grid grid-cols-2 gap-2">
-      <q-btn
-        :outline="!showPending"
-        :color="showPending ? 'primary' : 'grey-7'"
-        :label="`K vychystání (${todoItems.length})`"
-        no-caps
-        class="touch-btn"
-        data-test="toggle-pending"
-        @click="showPending = !showPending"
-      />
-      <q-btn
-        :outline="!showDone"
-        :color="showDone ? 'positive' : 'grey-7'"
-        :label="`Hotovo (${doneItems.length})`"
-        no-caps
-        class="touch-btn"
-        data-test="toggle-done"
-        @click="showDone = !showDone"
-      />
-    </div>
+    <MobileLabelPrintMode v-if="printMode" :order="order" @close="printMode = false" />
 
-    <div v-if="visibleItems.length > 0" class="flex flex-col gap-2">
-      <MobileOutboundItemCard
-        v-for="(item, index) in visibleItems"
-        :key="item.id"
-        :index="index"
-        :item="item"
-        :warehouse-order-code="order.code"
-        @updated="(next) => (order = next)"
+    <template v-else>
+      <div class="grid grid-cols-2 gap-2">
+        <q-btn
+          :outline="!showPending"
+          :color="showPending ? 'primary' : 'grey-7'"
+          :label="`K vychystání (${todoItems.length})`"
+          no-caps
+          class="touch-btn"
+          data-test="toggle-pending"
+          @click="showPending = !showPending"
+        />
+        <q-btn
+          :outline="!showDone"
+          :color="showDone ? 'positive' : 'grey-7'"
+          :label="`Hotovo (${doneItems.length})`"
+          no-caps
+          class="touch-btn"
+          data-test="toggle-done"
+          @click="showDone = !showDone"
+        />
+      </div>
+
+      <q-btn
+        v-if="canPrintLabels"
+        outline
+        no-caps
+        color="primary"
+        icon="sym_o_print"
+        label="Tisk štítků"
+        class="touch-btn"
+        data-test="print-mode-toggle"
+        @click="printMode = true"
       />
-    </div>
-    <div v-else class="text-center text-base text-muted py-8" data-test="empty-label">
-      {{ emptyLabel }}
-    </div>
+
+      <div v-if="visibleItems.length > 0" class="flex flex-col gap-2">
+        <MobileOutboundItemCard
+          v-for="(item, index) in visibleItems"
+          :key="item.id"
+          :index="index"
+          :item="item"
+          :warehouse-order-code="order.code"
+          @updated="(next) => (order = next)"
+        />
+      </div>
+      <div v-else class="text-center text-base text-muted py-8" data-test="empty-label">
+        {{ emptyLabel }}
+      </div>
+    </template>
 
     <AuditLogDialog
       v-model:show="auditDialog"
@@ -105,6 +121,7 @@ import { computed, ref } from 'vue'
 import OrderProgress from '../OrderProgress.vue'
 import OutboundWarehouseOrderStateBadge from '../putaway/OutboundWarehouseOrderStateBadge.vue'
 import AuditLogDialog from '../warehouse/AuditLogDialog.vue'
+import MobileLabelPrintMode from './MobileLabelPrintMode.vue'
 import MobileOutboundItemCard from './MobileOutboundItemCard.vue'
 
 const order = defineModel<OutboundWarehouseOrderSchema>('order', { required: true })
@@ -112,7 +129,11 @@ const order = defineModel<OutboundWarehouseOrderSchema>('order', { required: tru
 const showPending = ref(true)
 const showDone = ref(true)
 const auditDialog = ref(false)
+const printMode = ref(false)
 
+const canPrintLabels = computed(() =>
+  order.value.order_items.some((i) => !i.pending && !!i.warehouse_item?.primary_barcode),
+)
 const todoItems = computed(() => order.value.order_items.filter((i) => i.pending))
 const doneItems = computed(() =>
   order.value.order_items

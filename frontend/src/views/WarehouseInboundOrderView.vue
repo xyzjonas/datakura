@@ -128,6 +128,8 @@
       :readonly="order.state !== 'draft'"
       :allow-move="order.state === 'pending' || order.state === 'started'"
       :warehouse-order-code="order.code"
+      :warehouse-items="order.items"
+      :gate="receiptGateOf(order)"
       @packaged="updateOrderItems"
       @dissolve-item="dissolveItem"
       @remove-item="removeItem"
@@ -228,6 +230,7 @@ import ReceivingLocationSelect from '@/components/selects/ReceivingLocationSelec
 import AuditLogDialog from '@/components/warehouse/AuditLogDialog.vue'
 import MobileInboundOrderDetail from '@/components/mobile/MobileInboundOrderDetail.vue'
 import { emptyItemsLabel } from '@/utils/empty-items-label'
+import { receiptGateOf } from '@/utils/label-gate'
 import { useApi } from '@/composables/use-api'
 import { useAppSettings } from '@/composables/use-app-settings'
 import { getInboundWarehouseOrderStep } from '@/constants/inbound-warehouse-order'

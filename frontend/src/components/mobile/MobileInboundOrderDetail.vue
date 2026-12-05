@@ -138,6 +138,7 @@
 </template>
 
 <script setup lang="ts">
+import { receiptGateOf } from '@/utils/label-gate'
 import type {
   InboundWarehouseOrderItemSchema,
   InboundWarehouseOrderSchema,
@@ -233,10 +234,7 @@ watch(putawayShown, (shown) => {
   }
 })
 
-// receipts of production requests are labelled apart from the regular ones
-const receiptGate = computed<LabelGate>(() =>
-  order.value.order.type === 'Manufacturing' ? 'production_receipt' : 'goods_receipt',
-)
+const receiptGate = computed<LabelGate>(() => receiptGateOf(order.value))
 
 const printGroup = async (group: Group) => {
   printingGroup.value = group.code
