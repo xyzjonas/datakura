@@ -1,7 +1,7 @@
 <template>
   <q-dialog v-model="show">
-    <q-card class="flex flex-col min-w-lg" style="max-width: 720px">
-      <q-card-section class="border-b border-gray-200">
+    <q-card class="flex flex-col min-w-lg max-w-180 max-h-[90vh]">
+      <q-card-section class="shrink-0 border-b border-gray-200">
         <h2 v-if="showAll">CHANGELOG</h2>
         <h2 v-else>Nový release! 🚀</h2>
         <div v-if="!showAll" class="text-lg">Co je nového?</div>
@@ -10,7 +10,7 @@
         </div>
       </q-card-section>
 
-      <q-card-section class="flex-1">
+      <q-card-section class="flex-1 min-h-0 overflow-y-auto">
         <section v-for="entry in entries" :key="entry.version" class="mb-4 last:mb-0">
           <div class="flex items-center gap-2 mb-2">
             <h2 class="text-subtitle1 font-semibold">{{ entry.version }}</h2>
@@ -27,7 +27,7 @@
         </section>
       </q-card-section>
 
-      <span v-if="!showAll" class="text-muted text-2xs p-2 px-3"
+      <span v-if="!showAll" class="shrink-0 text-muted text-2xs p-2 px-3"
         >Úplný seznam změn je vždy možné zobrazit v modulu nastavení aplikace</span
       >
       <q-card-actions align="right" class="shrink-0 border-t border-gray-200 bg-white py-3">
