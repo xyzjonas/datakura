@@ -63,6 +63,8 @@ import type {
   WarehouseApiRoutesCertificationsGetCertificationsResponses,
   WarehouseApiRoutesCertificationsUpdateCertificationData,
   WarehouseApiRoutesCertificationsUpdateCertificationResponses,
+  WarehouseApiRoutesCreditNotesExportCreditNoteData,
+  WarehouseApiRoutesCreditNotesExportCreditNoteResponses,
   WarehouseApiRoutesCreditNotesGetCreditNoteAuditsData,
   WarehouseApiRoutesCreditNotesGetCreditNoteAuditsResponses,
   WarehouseApiRoutesCreditNotesGetCreditNoteData,
@@ -208,6 +210,8 @@ import type {
   WarehouseApiRoutesInvoicePaymentMethodsUpdateInvoicePaymentMethodResponses,
   WarehouseApiRoutesInvoicesCreateOutboundInvoiceData,
   WarehouseApiRoutesInvoicesCreateOutboundInvoiceResponses,
+  WarehouseApiRoutesInvoicesExportInvoiceData,
+  WarehouseApiRoutesInvoicesExportInvoiceResponses,
   WarehouseApiRoutesInvoicesGetInboundInvoicesData,
   WarehouseApiRoutesInvoicesGetInboundInvoicesResponses,
   WarehouseApiRoutesInvoicesGetInvoiceAuditsData,
@@ -4624,6 +4628,30 @@ export const warehouseApiRoutesCreditNotesGetCreditNoteHtml = <
 }
 
 /**
+ * Export Credit Note
+ * Accounting-system import file of a confirmed credit note (default: ABRA Flexi XML).
+ */
+export const warehouseApiRoutesCreditNotesExportCreditNote = <ThrowOnError extends boolean = false>(
+  options: Options<WarehouseApiRoutesCreditNotesExportCreditNoteData, ThrowOnError>,
+) => {
+  return (options.client ?? client).get<
+    WarehouseApiRoutesCreditNotesExportCreditNoteResponses,
+    unknown,
+    ThrowOnError
+  >({
+    security: [
+      {
+        in: 'cookie',
+        name: 'sessionid',
+        type: 'apiKey',
+      },
+    ],
+    url: '/api/v1/credit-notes/{direction}/{code}/export',
+    ...options,
+  })
+}
+
+/**
  * Get Inventory Value
  */
 export const warehouseApiRoutesAnalyticsGetInventoryValue = <ThrowOnError extends boolean = false>(
@@ -5162,6 +5190,30 @@ export const warehouseApiRoutesInvoicesGetInvoiceHtml = <ThrowOnError extends bo
       },
     ],
     url: '/api/v1/invoices/{invoice_code}/html',
+    ...options,
+  })
+}
+
+/**
+ * Export Invoice
+ * Accounting-system import file (default: ABRA Flexi XML).
+ */
+export const warehouseApiRoutesInvoicesExportInvoice = <ThrowOnError extends boolean = false>(
+  options: Options<WarehouseApiRoutesInvoicesExportInvoiceData, ThrowOnError>,
+) => {
+  return (options.client ?? client).get<
+    WarehouseApiRoutesInvoicesExportInvoiceResponses,
+    unknown,
+    ThrowOnError
+  >({
+    security: [
+      {
+        in: 'cookie',
+        name: 'sessionid',
+        type: 'apiKey',
+      },
+    ],
+    url: '/api/v1/invoices/{invoice_code}/export',
     ...options,
   })
 }

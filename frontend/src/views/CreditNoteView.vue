@@ -39,8 +39,13 @@
           />
         </template>
         <template #more>
-          <DocumentActionsMenu v-if="isWaiting">
-            <template #danger>
+          <DocumentActionsMenu v-if="isConfirmed || isWaiting">
+            <AccountingExportMenuItem
+              v-if="isConfirmed"
+              :fetch-export="exportNote"
+              :filename="`${note.code}.xml`"
+            />
+            <template v-if="isWaiting" #danger>
               <DocumentMenuItem
                 danger
                 icon="sym_o_block"
@@ -119,6 +124,7 @@
 <script setup lang="ts">
 import {
   warehouseApiRoutesCreditNotesGetCreditNote,
+  warehouseApiRoutesCreditNotesExportCreditNote,
   warehouseApiRoutesCreditNotesGetCreditNotePdf,
   warehouseApiRoutesCreditNotesTransitionCreditNote,
   warehouseApiRoutesCreditNotesUpdateCreditNote,
@@ -127,6 +133,7 @@ import {
   type CreditNoteSchema,
   type CreditNoteUpdateSchema,
 } from '@/client'
+import AccountingExportMenuItem from '@/components/document/AccountingExportMenuItem.vue'
 import DocumentActionsMenu from '@/components/document/DocumentActionsMenu.vue'
 import DocumentHeaderActions from '@/components/document/DocumentHeaderActions.vue'
 import DocumentMenuItem from '@/components/document/DocumentMenuItem.vue'
@@ -162,6 +169,7 @@ const { onResponse } = useApi()
 const { printRecord } = usePrint()
 const $q = useQuasar()
 
+const isConfirmed = computed(() => note.value?.state === 'confirmed')
 const isWaiting = computed(() => note.value?.state === 'waiting_for_confirmation')
 
 const path = computed(() => ({ direction: props.direction, code: props.code }))
@@ -244,6 +252,9 @@ const transition = async (confirmedDate: string | undefined) => {
     transitionLoading.value = false
   }
 }
+
+const exportNote = () =>
+  warehouseApiRoutesCreditNotesExportCreditNote({ path: path.value, parseAs: 'blob' })
 
 const openPdf = async () => {
   const response = await warehouseApiRoutesCreditNotesGetCreditNotePdf({ path: path.value })
