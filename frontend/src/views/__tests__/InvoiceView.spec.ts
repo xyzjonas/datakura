@@ -1,7 +1,10 @@
+import { installQuasarPlugin } from '@quasar/quasar-app-extension-testing-unit-vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import InvoiceView from '@/views/InvoiceView.vue'
+
+installQuasarPlugin()
 
 const mocks = vi.hoisted(() => ({
   warehouseApiRoutesInvoicesGetInvoice: vi.fn(),
