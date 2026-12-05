@@ -3,7 +3,7 @@
     v-if="logoUrl && !broken"
     :src="logoUrl"
     alt="Logo"
-    class="h-10 max-w-48 object-contain bg-white rounded-md p-1"
+    class="h-7 max-w-48 object-contain bg-transparent rounded-md p-1"
     data-test="app-logo-image"
     @error="broken = true"
   />
