@@ -65,8 +65,25 @@ export function useQueryCustomers() {
     },
   })
 
+  const showInactive = computed<boolean>({
+    get() {
+      return route.query.inactive === '1'
+    },
+    set(val: boolean) {
+      const query = { ...route.query }
+      if (val) {
+        query.inactive = '1'
+      } else {
+        delete query.inactive
+      }
+      delete query.page
+      router.push({ query })
+    },
+  })
+
   return {
     search,
+    showInactive,
     page,
     pageSize,
   }

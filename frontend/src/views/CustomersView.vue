@@ -19,6 +19,7 @@
           clearable
           :debounce="300"
         ></SearchInput>
+        <q-toggle v-model="showInactive" label="Zobrazit neaktivní" class="ml-4" />
       </template>
       <template #top-right>
         <q-btn color="primary" unelevated icon="add" label="vytvořit" @click="onCreateCustomer" />
@@ -90,7 +91,7 @@ import { type QTableColumn, type QTableProps, useQuasar } from 'quasar'
 import { onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 
-const { page, pageSize, search } = useQueryCustomers()
+const { page, pageSize, search, showInactive } = useQueryCustomers()
 const { onResponse } = useApi()
 const $q = useQuasar()
 const router = useRouter()
@@ -144,6 +145,7 @@ const fetchCustomers = async () => {
         page: page.value,
         page_size: pageSize.value,
         search_term: search.value,
+        is_active: !showInactive.value,
         ordering: ordering.value,
       },
     })
@@ -244,7 +246,7 @@ watch(currentRoute, () => {
   }
 })
 
-watch(search, () => {
+watch([search, showInactive], () => {
   fetchCustomers()
 })
 
