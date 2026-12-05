@@ -90,3 +90,34 @@ def test_product_carries_the_tax_rate_of_its_type(db, product_client) -> None:
 
     assert res.status_code == 200
     assert res.json()["data"]["tax_rate"] == 12.0
+
+
+@pytest.mark.parametrize(
+    "value, expected",
+    [("604100", "604100"), ("  604 ", "604"), ("", None), ("   ", None), (None, None)],
+)
+def test_type_analytical_account_create_and_update(
+    db, product_client, value, expected
+) -> None:
+    res = product_client.post("/types", json={"name": "T", "analytical_account": value})
+
+    assert res.status_code == 200
+    assert res.json()["data"]["analytical_account"] == expected
+    assert ProductType.objects.get(name="T").analytical_account == expected
+
+    res = product_client.put(
+        "/types/T", json={"name": "T", "analytical_account": "999"}
+    )
+    assert res.json()["data"]["analytical_account"] == "999"
+    res = product_client.put(
+        "/types/T", json={"name": "T", "analytical_account": value}
+    )
+    assert res.json()["data"]["analytical_account"] == expected
+
+
+def test_type_analytical_account_too_long_rejected(db, product_client) -> None:
+    res = product_client.post(
+        "/types", json={"name": "T", "analytical_account": "x" * 33}
+    )
+
+    assert res.status_code == 422

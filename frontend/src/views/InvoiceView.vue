@@ -41,8 +41,13 @@
           <q-btn unelevated color="primary" icon="edit" label="Upravit" @click="openEditDialog" />
         </template>
         <template #more>
-          <DocumentActionsMenu v-if="!invoice.inbound_orders?.length">
+          <DocumentActionsMenu>
+            <AccountingExportMenuItem
+              :fetch-export="exportInvoice"
+              :filename="`${invoice.code}.xml`"
+            />
             <DocumentMenuItem
+              v-if="!invoice.inbound_orders?.length"
               icon="sym_o_forward_to_inbox"
               label="Odeslat e-mailem"
               data-test="invoice-send-email"
@@ -217,6 +222,7 @@ import {
   type InvoiceStoreSchema,
   warehouseApiRoutesInvoicesGetInvoice,
   warehouseApiRoutesInvoicesUpdateInvoiceItems,
+  warehouseApiRoutesInvoicesExportInvoice,
   warehouseApiRoutesInvoicesGetInvoicePdf,
   type InvoiceDetailSchema,
 } from '@/client'
@@ -227,6 +233,7 @@ import CommentCard from '@/components/CommentCard.vue'
 import InvoiceItemsTable from '@/components/invoice/InvoiceItemsTable.vue'
 import { MANUAL_EDIT_EXPLANATION } from '@/components/invoice/invoice-manual-edit'
 import CustomerCard from '@/components/customer/CustomerCard.vue'
+import AccountingExportMenuItem from '@/components/document/AccountingExportMenuItem.vue'
 import DocumentActionsMenu from '@/components/document/DocumentActionsMenu.vue'
 import DocumentHeaderActions from '@/components/document/DocumentHeaderActions.vue'
 import DocumentMenuItem from '@/components/document/DocumentMenuItem.vue'
@@ -445,6 +452,12 @@ const markAsPaid = async () => {
     markPaidLoading.value = false
   }
 }
+
+const exportInvoice = () =>
+  warehouseApiRoutesInvoicesExportInvoice({
+    path: { invoice_code: invoice.value?.code ?? props.code },
+    parseAs: 'blob',
+  })
 
 const fetchPdf = () =>
   warehouseApiRoutesInvoicesGetInvoicePdf({

@@ -18,6 +18,10 @@ from apps.warehouse.core.schemas.invoice import (
     InvoiceStoreSchema,
     OutboundInvoiceCreateSchema,
 )
+from apps.warehouse.core.services.accounting_export.service import (
+    AccountingSystem,
+    accounting_export_service,
+)
 from apps.warehouse.core.services.invoices import invoice_service
 from apps.warehouse.models.orders import Invoice
 
@@ -123,3 +127,16 @@ def get_invoice_html(request: HttpRequest, invoice_code: str):
         invoice_service.get_html(invoice_code),
         content_type="text/html",
     )
+
+
+@routes.get("/{invoice_code}/export")
+def export_invoice(
+    request: HttpRequest,
+    invoice_code: str,
+    system: AccountingSystem = AccountingSystem.ABRA_FLEXI,
+):
+    """Accounting-system import file (default: ABRA Flexi XML)."""
+    file = accounting_export_service.export_invoice(invoice_code, system)
+    response = HttpResponse(file.content, content_type=file.content_type)
+    response["Content-Disposition"] = f'attachment; filename="{file.filename}"'
+    return response
