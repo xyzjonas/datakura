@@ -75,6 +75,7 @@ class ContactPersonSchema(BaseSchema):
 class CustomerDefaultPaymentMethodSchema(BaseSchema):
     id: int
     name: str
+    bank_account_id: int | None = None
 
     model_config = ConfigDict(from_attributes=True)
 

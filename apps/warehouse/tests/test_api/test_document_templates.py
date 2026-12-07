@@ -1,6 +1,7 @@
 import io
 import json
 import zipfile
+from datetime import date
 from typing import cast
 
 import pytest
@@ -12,7 +13,10 @@ from apps.warehouse.core.services.document_data import SPECS
 from apps.warehouse.core.services.document_templates import default_layout
 from apps.warehouse.models.document_template import DocumentTarget, DocumentTemplate
 from apps.warehouse.tests.factories.customer import CustomerFactory
+from apps.warehouse.models.orders import BankAccount
 from apps.warehouse.tests.factories.order import (
+    BankAccountFactory,
+    InvoicePaymentMethodFactory,
     InvoiceFactory,
     InboundOrderFactory,
     InvoiceItemFactory,
@@ -1001,3 +1005,88 @@ def test_pdf_of_a_multi_order_invoice(admin_client) -> None:
 
     assert response.status_code == 200
     assert response.content.startswith(b"%PDF")
+
+
+# --- payment details of the invoice -------------------------------------------------
+
+_PAYMENT_KEYS = [
+    "bank_account_number",
+    "iban",
+    "bank_name",
+    "swift",
+    "variable_symbol",
+    "payment_qr",
+]
+
+
+def test_invoice_payment_attributes_are_in_the_catalog(admin_client) -> None:
+    template = admin_client.get(f"{URL}/outbound_invoice").json()["data"]
+
+    keys = [f["key"] for f in template["catalog"]["header_fields"]]
+
+    assert set(_PAYMENT_KEYS) <= set(keys)
+
+
+def _payment_preview(client: Client, invoice) -> str:
+    layout = _layout("outbound_invoice")
+    layout["header"]["left"].extend({"key": key} for key in _PAYMENT_KEYS)
+    return _preview(client, "outbound_invoice", invoice.code, layout)
+
+
+def _invoice_with_account(**invoice_kwargs):
+    account = BankAccountFactory.it(name="Fio")
+    method = InvoicePaymentMethodFactory.it(bank_account=account)
+    invoice = InvoiceFactory.it(
+        payment_method=method, currency="CZK", code="FV2026001", **invoice_kwargs
+    )
+    InvoiceItemFactory.it(invoice=invoice, unit_price=100, amount=1, total_price=100)
+    return invoice
+
+
+def test_invoice_renders_account_and_qr(admin_client) -> None:
+    invoice = _invoice_with_account(paid_date=None)
+
+    html = _payment_preview(admin_client, invoice)
+
+    assert "19-2000145399/0800" in html
+    assert "CZ6508000000192000145399" in html
+    assert "GIBACZPX" in html
+    assert "2026001" in html
+    assert 'class="qr-img"' in html
+    # the QR honours the section alignment like the logo does
+    style = html.split("</style>")[0]
+    assert ".sec-right .logo-img, .sec-right .qr-img { margin-left: auto; }" in style
+    assert ".sec-middle .logo-img, .sec-middle .qr-img { margin: 0 auto; }" in style
+
+
+@pytest.mark.parametrize(
+    "setup",
+    ["paid", "no_iban", "no_account"],
+)
+def test_invoice_has_no_qr_when_not_payable(admin_client, setup) -> None:
+    if setup == "paid":
+        invoice = _invoice_with_account(paid_date=date(2026, 1, 1))
+    elif setup == "no_iban":
+        invoice = _invoice_with_account(paid_date=None)
+        BankAccount.objects.update(iban="")
+    else:
+        invoice = _invoice_with_account(paid_date=None)
+        invoice.payment_method.bank_account = None
+        invoice.payment_method.save()
+
+    html = _payment_preview(admin_client, invoice)
+
+    assert "qr-img" not in html.split("</style>")[-1]
+
+
+def test_invoice_qr_uses_override_account(admin_client) -> None:
+    invoice = _invoice_with_account(paid_date=None)
+    invoice.bank_account = BankAccountFactory.it(
+        name="Other", iban="DE89370400440532013000", account_number="", bank_code=""
+    )
+    invoice.save()
+
+    html = _payment_preview(admin_client, invoice)
+
+    assert "DE89370400440532013000" in html
+    assert "CZ6508000000192000145399" not in html

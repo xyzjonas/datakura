@@ -24,6 +24,7 @@ from apps.warehouse.core.schemas.invoice import (
 )
 from apps.warehouse.core.services.ordering import OrderingMap, lower, ordering_service
 from apps.warehouse.core.services import audit_service
+from apps.warehouse.core.services.bank_accounts import bank_account_service
 from apps.warehouse.core.services.settings import settings_service
 from apps.warehouse.core.services.order_returns import order_returns_service
 from apps.warehouse.core.transformation import invoice_orm_to_detail_schema
@@ -33,6 +34,7 @@ from apps.warehouse.models.document_template import DocumentTarget
 from apps.warehouse.models.orders import (
     Invoice,
     InvoiceItem,
+    BankAccount,
     InvoicePaymentMethod,
     OutboundOrder,
     OutboundOrderState,
@@ -71,6 +73,7 @@ class InvoicesService:
         customer: Customer | None,
         supplier: Customer | None,
         payment_method: InvoicePaymentMethod | None,
+        bank_account: BankAccount | None,
         code: str,
         issued_date: date | None,
         due_date: date | None,
@@ -104,6 +107,10 @@ class InvoicesService:
             "payment_method": (
                 invoice.payment_method.name if invoice.payment_method else None,
                 payment_method.name if payment_method else None,
+            ),
+            "bank_account": (
+                invoice.bank_account.name if invoice.bank_account else None,
+                bank_account.name if bank_account else None,
             ),
             "external_code": (invoice.external_code, external_code),
             "taxable_supply_date": (
@@ -149,6 +156,7 @@ class InvoicesService:
             "payment_method": invoice.payment_method.name
             if invoice.payment_method
             else None,
+            "bank_account": invoice.bank_account.name if invoice.bank_account else None,
             "external_code": invoice.external_code,
             "taxable_supply_date": iso(invoice.taxable_supply_date),
             "paid_date": iso(invoice.paid_date),
@@ -245,7 +253,8 @@ class InvoicesService:
         return Invoice.objects.select_related(
             "customer",
             "supplier",
-            "payment_method",
+            "payment_method__bank_account",
+            "bank_account",
         ).prefetch_related(
             "items",
             "inbound_orders__items__stock_product__unit_of_measure",
@@ -473,6 +482,7 @@ class InvoicesService:
         payment_method = cls._resolve_payment_method(
             customer, params.payment_method_name
         )
+        bank_account = bank_account_service.get_or_none(params.bank_account_id)
         due_date = cls._resolve_due_date(customer, params.issued_date, params.due_date)
         external_code = cls._resolve_external_code(ordered_orders, params.external_code)
         invoice_code = cls.generate_next_outbound_invoice_code()
@@ -486,6 +496,7 @@ class InvoicesService:
                 issued_date=params.issued_date,
                 due_date=due_date,
                 payment_method=payment_method,
+                bank_account=bank_account,
                 external_code=external_code,
                 taxable_supply_date=params.taxable_supply_date,
                 paid_date=params.paid_date,
@@ -543,11 +554,13 @@ class InvoicesService:
             else None
         )
         payment_method = InvoicePaymentMethod.resolve(params.payment_method_name)
+        bank_account = bank_account_service.get_or_none(params.bank_account_id)
         changes = cls._build_invoice_changes(
             invoice,
             customer=customer,
             supplier=supplier,
             payment_method=payment_method,
+            bank_account=bank_account,
             code=params.code,
             issued_date=params.issued_date,
             due_date=params.due_date,
@@ -567,6 +580,7 @@ class InvoicesService:
             invoice.issued_date = params.issued_date
             invoice.due_date = params.due_date
             invoice.payment_method = payment_method
+            invoice.bank_account = bank_account
             invoice.external_code = params.external_code
             invoice.taxable_supply_date = params.taxable_supply_date
             invoice.paid_date = params.paid_date

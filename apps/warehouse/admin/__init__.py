@@ -19,6 +19,7 @@ from apps.warehouse.models.orders import (
     OutboundOrder,
     OutboundOrderItem,
     Invoice,
+    BankAccount,
     InvoicePaymentMethod,
 )
 from apps.warehouse.models.packaging import PackageType
@@ -135,6 +136,7 @@ admin.site.register(OutboundCalculation)
 admin.site.register(OutboundCalculationItem)
 admin.site.register(Invoice)
 admin.site.register(InvoicePaymentMethod)
+admin.site.register(BankAccount)
 admin.site.register(ShippingType)
 admin.site.register(OutboundOrderShipping)
 admin.site.register(UserAppSettings)

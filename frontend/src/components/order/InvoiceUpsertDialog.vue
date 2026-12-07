@@ -94,6 +94,11 @@
                 hint="Zvolte způsob úhrady uvedený na faktuře."
               />
 
+              <BankAccountSelect
+                v-model="form.bank_account_id"
+                hint="Prázdné = účet podle platební metody."
+              />
+
               <q-input
                 v-model="form.paid_date"
                 outlined
@@ -145,6 +150,7 @@ import type { CustomerBaseSchema, InvoiceStoreSchema, MediaFileSchema } from '@/
 import { rules } from '@/utils/rules'
 import { ref, watch } from 'vue'
 import CustomerSearchSelect from '../selects/CustomerSearchSelect.vue'
+import BankAccountSelect from '../selects/BankAccountSelect.vue'
 import InvoicePaymentMethodSelect from '../selects/InvoicePaymentMethodSelect.vue'
 import type { InvoiceUpsertSubmitPayload } from './invoice-upload'
 

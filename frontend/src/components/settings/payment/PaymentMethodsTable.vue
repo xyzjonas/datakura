@@ -106,6 +106,7 @@ const editingMethod = ref<InvoicePaymentMethodSchema | null>(null)
 
 const createDefaultForm = (): InvoicePaymentMethodCreateOrUpdateSchema => ({
   name: '',
+  bank_account_id: null,
 })
 
 const methodForm = ref<InvoicePaymentMethodCreateOrUpdateSchema>(createDefaultForm())
@@ -151,6 +152,7 @@ const openEditForm = (method: InvoicePaymentMethodSchema) => {
   editingMethod.value = method
   methodForm.value = {
     name: method.name,
+    bank_account_id: method.bank_account?.id ?? null,
   }
   showEditDialog.value = true
 }
@@ -213,6 +215,12 @@ const columns: QTableColumn[] = [
     name: 'name',
     field: 'name',
     label: 'Název',
+    align: 'left',
+  },
+  {
+    name: 'bank_account',
+    field: (row: InvoicePaymentMethodSchema) => row.bank_account?.name ?? '-',
+    label: 'Bankovní účet',
     align: 'left',
   },
 ]

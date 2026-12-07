@@ -37,6 +37,12 @@
           invoice.payment_method?.name ?? '-'
         }}</q-item-section>
       </q-item>
+      <q-item v-if="invoice.effective_bank_account" clickable>
+        <q-item-section>Bankovní účet</q-item-section>
+        <q-item-section avatar data-test="invoice-bank-account">{{
+          bankAccountLabel
+        }}</q-item-section>
+      </q-item>
       <q-item clickable>
         <q-item-section>Měna</q-item-section>
         <q-item-section avatar data-test="invoice-currency">{{ invoice.currency }}</q-item-section>
@@ -87,4 +93,14 @@ const props = defineProps<{ invoice: InvoiceDetailSchema & InvoiceDetailLike }>(
 
 const orderCount = computed(() => getInvoiceDetailOrders(props.invoice).length)
 const total = computed(() => getInvoiceDetailTotal(props.invoice))
+const bankAccountLabel = computed(() => {
+  const account = props.invoice.effective_bank_account
+  if (!account) {
+    return '-'
+  }
+  const number = account.account_number
+    ? `${account.account_number}${account.bank_code ? '/' + account.bank_code : ''}`
+    : account.iban
+  return number ? `${account.name} (${number})` : account.name
+})
 </script>

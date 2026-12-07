@@ -28,7 +28,10 @@
 </template>
 
 <script setup lang="ts">
-import { warehouseApiRoutesOutboundOrdersGetOutboundOrder, type OutboundOrderSchema } from '@/client'
+import {
+  warehouseApiRoutesOutboundOrdersGetOutboundOrder,
+  type OutboundOrderSchema,
+} from '@/client'
 import EmailGateDialog from '@/components/email/EmailGateDialog.vue'
 import { useApi } from '@/composables/use-api'
 import { itemsMissingOwnCode } from '@/utils/own-codes'

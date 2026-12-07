@@ -7,7 +7,10 @@ from apps.warehouse.core.schemas.customer import GetCustomersResponse
 from apps.warehouse.models.customer import Customer
 from apps.warehouse.tests.factories.product import PriceGroupFactory
 from apps.warehouse.tests.factories.customer import CustomerFactoryWithContacts
-from apps.warehouse.tests.factories.order import InvoicePaymentMethodFactory
+from apps.warehouse.tests.factories.order import (
+    BankAccountFactory,
+    InvoicePaymentMethodFactory,
+)
 from apps.warehouse.api.routes.customer import routes
 
 
@@ -255,6 +258,23 @@ def test_update_customer(db, client) -> None:
     assert data["phone"] == "+999999999"
     assert data["is_self"] is True
     assert data["default_payment_method"]["name"] == payment_method.name
+
+
+@pytest.mark.parametrize("with_account", [True, False])
+def test_customer_default_payment_method_exposes_bank_account(
+    db, client, with_account
+) -> None:
+    account = BankAccountFactory.it() if with_account else None
+    method = InvoicePaymentMethodFactory.it(name="Transfer", bank_account=account)
+    customer = cast(Customer, CustomerFactoryWithContacts())
+    customer.default_payment_method = method
+    customer.save()
+
+    res = client.get(f"/{customer.code}")
+
+    assert res.status_code == 200
+    payment = res.json()["data"]["default_payment_method"]
+    assert payment["bank_account_id"] == (account.pk if account else None)
 
 
 def test_delete_customer_soft_delete(db, client) -> None:

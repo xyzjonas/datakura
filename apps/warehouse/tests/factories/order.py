@@ -20,6 +20,7 @@ from apps.warehouse.models.orders import (
     CreditNoteToSupplierItem,
     Invoice,
     InvoiceItem,
+    BankAccount,
     InvoicePaymentMethod,
 )
 from apps.warehouse.models.shipping import OutboundOrderShipping, ShippingType
@@ -223,6 +224,24 @@ class CreditNoteCustomerItemFactory(DjangoModelFactory):
     amount = Decimal("2")
     unit_price = Decimal("100")
     tax_rate = Decimal("21")
+
+
+class BankAccountFactory(DjangoModelFactory):
+    class Meta:
+        model = BankAccount
+        django_get_or_create = ("name",)
+
+    @classmethod
+    def it(cls, **kwargs) -> BankAccount:
+        return cls(**kwargs)  # type: ignore
+
+    name = factory.Sequence(lambda n: f"Bank Account {n:04d}")
+    account_number = "19-2000145399"
+    iban = "CZ6508000000192000145399"
+    bank_code = "0800"
+    bank_name = "Ceska sporitelna"
+    swift = "GIBACZPX"
+    currency = "CZK"
 
 
 class InvoicePaymentMethodFactory(DjangoModelFactory):

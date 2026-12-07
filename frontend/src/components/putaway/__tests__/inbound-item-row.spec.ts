@@ -29,9 +29,11 @@ const item = (patch: Record<string, unknown> = {}, product: Record<string, unkno
     ...patch,
   }) as unknown as InboundWarehouseOrderItemSchema
 
-const mountRow = (
-  props: { item: InboundWarehouseOrderItemSchema; allowMove?: boolean; readonly?: boolean },
-) =>
+const mountRow = (props: {
+  item: InboundWarehouseOrderItemSchema
+  allowMove?: boolean
+  readonly?: boolean
+}) =>
   mount(InboundWarehouseItemEditableRow, {
     props: { index: 0, ...props },
     global: {

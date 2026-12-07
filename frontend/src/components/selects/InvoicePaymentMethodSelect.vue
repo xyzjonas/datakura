@@ -31,9 +31,13 @@ import {
   warehouseApiRoutesInvoicePaymentMethodsGetInvoicePaymentMethods,
   type InvoicePaymentMethodSchema,
 } from '@/client'
-import { ref } from 'vue'
+import { ref, watch } from 'vue'
 
 const modelValue = defineModel<string | null | undefined>()
+
+const emit = defineEmits<{
+  (e: 'change', method: InvoicePaymentMethodSchema | null): void
+}>()
 
 withDefaults(
   defineProps<{
@@ -52,8 +56,13 @@ type SelectOption = {
 }
 
 const options = ref<SelectOption[]>([])
+const known = new Map<string, InvoicePaymentMethodSchema>()
+
+// only user-driven changes are announced, not the initial prefill
+watch(modelValue, (name) => emit('change', (name && known.get(name)) || null))
 
 const toOptions = (items: InvoicePaymentMethodSchema[]): SelectOption[] => {
+  items.forEach((item) => known.set(item.name, item))
   return items.map((item) => ({
     label: item.name,
     value: item.name,

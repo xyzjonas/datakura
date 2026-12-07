@@ -18,11 +18,7 @@
     </template>
   </DocumentActionsMenu>
 
-  <ConfirmDialog
-    v-model:show="cancelDialog"
-    title="Uzavřít přijatou objednávku?"
-    @confirm="cancel"
-  >
+  <ConfirmDialog v-model:show="cancelDialog" title="Uzavřít přijatou objednávku?" @confirm="cancel">
     <span>objednávka bude označena jako <OutboundOrderStateBadge state="cancelled" />.</span>
   </ConfirmDialog>
 </template>

@@ -117,8 +117,34 @@ class CreditNoteState(models.IntegerChoices):
         return str(value)
 
 
+class BankAccount(BaseModel):
+    """Own bank account the customers pay to, linked to payment methods / invoices."""
+
+    name = models.CharField(max_length=100, unique=True)
+    account_number = models.CharField(max_length=34, blank=True, default="")
+    iban = models.CharField(max_length=34, blank=True, default="")
+    bank_code = models.CharField(max_length=10, blank=True, default="")
+    bank_name = models.CharField(max_length=100, blank=True, default="")
+    swift = models.CharField(max_length=11, blank=True, default="")
+    currency = models.CharField(max_length=3, choices=CURRENCY_CHOICES, default="CZK")
+    note = models.TextField(blank=True, default="")
+
+    class Meta(BaseModel.Meta):
+        ordering = ["name"]
+
+    def __str__(self) -> str:
+        return self.name
+
+
 class InvoicePaymentMethod(BaseModel):
     name = models.CharField(max_length=100, unique=True)
+    bank_account = models.ForeignKey(
+        BankAccount,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="payment_methods",
+    )
 
     class Meta(BaseModel.Meta):
         ordering = ["name"]
@@ -160,6 +186,14 @@ class Invoice(BaseModel):
         on_delete=models.PROTECT,
         related_name="invoices",
     )
+    # overrides the account of the payment method
+    bank_account = models.ForeignKey(
+        BankAccount,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="invoices",
+    )
     external_code = models.CharField(max_length=50, null=True, blank=True)
     taxable_supply_date = models.DateField(null=True, blank=True)
     paid_date = models.DateField(null=True, blank=True)
@@ -181,6 +215,13 @@ class Invoice(BaseModel):
 
     def __str__(self) -> str:
         return self.code
+
+    @property
+    def effective_bank_account(self) -> "BankAccount | None":
+        """Invoice override, else the account of the payment method."""
+        if self.bank_account_id:
+            return self.bank_account
+        return self.payment_method.bank_account if self.payment_method else None
 
 
 class InvoiceItem(BaseModel):

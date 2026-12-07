@@ -68,6 +68,7 @@ const stubs = {
     template: '<div :data-disable="disable">{{ label }}</div>',
   },
   InvoicePaymentMethodSelect: { template: '<div>Platební metoda</div>' },
+  BankAccountSelect: { template: '<div>Bankovní účet</div>' },
 }
 
 describe('InvoiceUpsertDialog', () => {
@@ -180,6 +181,7 @@ describe('InvoiceUpsertDialog', () => {
           InvoicePaymentMethodSelect: {
             template: '<div>Platební metoda</div>',
           },
+          BankAccountSelect: { template: '<div>Bankovní účet</div>' },
         },
       },
     })
