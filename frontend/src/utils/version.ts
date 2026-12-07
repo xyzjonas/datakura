@@ -7,10 +7,25 @@ export type ChangelogEntry = {
   rows: string[]
 }
 
-export const APP_VERSION = '0.0.4'
+export const APP_VERSION = '0.0.5'
 export const STORAGE_KEY = 'app-last-acknowledged-version'
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
+  {
+    version: '0.0.5',
+    releaseDate: '2026-12-07',
+    rows: [
+      'Možnost tisku štítků ve Výdejce',
+      'Bankovní účty, propojení platební metody a QR platba SPAYD',
+      'Export do ABRA Flexi s rozdělením na analytické účty',
+      'Zobrazení loga firmy v záhlaví aplikace',
+      'Oprava: zrušení výdejky při odebrání jejího posledního řádku z OP',
+      'Seřazení nabídek',
+      'Přepínač pro zobrazení neaktivních zákazníků',
+      'Redesign detailu zákazníka',
+      'Redesign řádku příjmu položky',
+    ],
+  },
   {
     version: '0.0.4',
     releaseDate: '2026-12-04',
