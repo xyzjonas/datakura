@@ -42,7 +42,6 @@ import CustomerFlagsPanel from '@/components/customer/CustomerFlagsPanel.vue'
 import CustomerIdentityPanel from '@/components/customer/CustomerIdentityPanel.vue'
 import CustomerProfileHeader from '@/components/customer/CustomerProfileHeader.vue'
 import CustomerQuickFacts from '@/components/customer/CustomerQuickFacts.vue'
-import CustomerQuickFacts from '@/components/customer/CustomerQuickFacts.vue'
 import CustomerTermsPanel from '@/components/customer/CustomerTermsPanel.vue'
 import CustomerUpsertDialog, {
   type CustomerDialogTab,

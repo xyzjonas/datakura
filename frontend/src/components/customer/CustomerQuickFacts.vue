@@ -24,7 +24,6 @@
 import type { CustomerSchema } from '@/client'
 import { customerTypeLabel } from '@/components/customer/customer-flags'
 import ForegroundPanel from '@/components/ForegroundPanel.vue'
-import ForegroundPanel from '@/components/ForegroundPanel.vue'
 import { countryFlag, countryName } from '@/utils/countries'
 import { computed } from 'vue'
 
@@ -59,7 +58,6 @@ const facts = computed(() => {
     },
     {
       key: 'country',
-      icon: 'sym_o_public',
       icon: 'sym_o_public',
       label: 'Země',
       value: c.state ? `${countryFlag(c.state)} ${countryName(c.state)}`.trim() : '—',
