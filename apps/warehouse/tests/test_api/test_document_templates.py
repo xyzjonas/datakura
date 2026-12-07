@@ -5,10 +5,12 @@ from datetime import date
 from typing import cast
 
 import pytest
+from ninja.testing import TestClient
 from django.contrib.auth.models import User
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import Client
 
+from apps.warehouse.api.routes.invoices import routes as invoice_routes
 from apps.warehouse.core.services import payment_qr
 from apps.warehouse.core.services.document_data import SPECS
 from apps.warehouse.core.services.document_templates import default_layout
@@ -1061,18 +1063,26 @@ def test_invoice_renders_account_and_qr(admin_client) -> None:
     assert ".sec-middle .logo-img, .sec-middle .qr-img { margin: 0 auto; }" in style
 
 
+@pytest.mark.parametrize("paid_date", [None, date(2026, 1, 1)])
+def test_invoice_renders_qr_in_every_payment_state(admin_client, paid_date) -> None:
+    invoice = _invoice_with_account(paid_date=paid_date)
+
+    html = _payment_preview(admin_client, invoice)
+
+    assert "qr-img" in html.split("</style>")[-1]
+
+
 @pytest.mark.parametrize(
     "setup",
-    ["paid", "no_iban", "no_account"],
+    ["no_iban", "no_account", "invalid_iban"],
 )
 def test_invoice_has_no_qr_when_not_payable(admin_client, setup, caplog) -> None:
-    if setup == "paid":
-        invoice = _invoice_with_account(paid_date=date(2026, 1, 1))
-    elif setup == "no_iban":
-        invoice = _invoice_with_account(paid_date=None)
+    invoice = _invoice_with_account(paid_date=None)
+    if setup == "no_iban":
         BankAccount.objects.update(iban="")
+    elif setup == "invalid_iban":
+        BankAccount.objects.update(iban="CZ6508000000192000145398")
     else:
-        invoice = _invoice_with_account(paid_date=None)
         invoice.payment_method.bank_account = None
         invoice.payment_method.save()
 
@@ -1081,9 +1091,9 @@ def test_invoice_has_no_qr_when_not_payable(admin_client, setup, caplog) -> None
 
     assert "qr-img" not in html.split("</style>")[-1]
     reason = {
-        "paid": "already paid",
-        "no_iban": "no IBAN",
+        "no_iban": "empty IBAN",
         "no_account": "no bank account",
+        "invalid_iban": "invalid IBAN",
     }[setup]
     assert f"Payment QR skipped for FV2026001: {reason}" in caplog.text
 
@@ -1114,3 +1124,72 @@ def test_invoice_qr_uses_override_account(admin_client) -> None:
 
     assert "DE89370400440532013000" in html
     assert "CZ6508000000192000145399" not in html
+
+
+def _preview_data(client, code: str) -> dict:
+    response = TestClient(invoice_routes).get(f"/{code}/preview")
+    assert response.status_code == 200
+    return response.json()["data"]
+
+
+def test_invoice_preview_clean(admin_client) -> None:
+    invoice = _invoice_with_account(paid_date=None)
+
+    data = _preview_data(admin_client, invoice.code)
+
+    assert data == {"qr_ok": True, "warnings": [], "errors": []}
+
+
+def test_invoice_preview_ok_for_paid_invoice(admin_client) -> None:
+    invoice = _invoice_with_account(paid_date=date(2026, 1, 1))
+
+    assert _preview_data(admin_client, invoice.code)["qr_ok"] is True
+
+
+@pytest.mark.parametrize(
+    ("setup", "code"),
+    [
+        ("no_account", "no_bank_account"),
+        ("no_iban", "missing_iban"),
+        ("invalid_iban", "invalid_iban"),
+        ("zero_total", "non_positive_total"),
+    ],
+)
+def test_invoice_preview_reports_issue(admin_client, setup, code) -> None:
+    invoice = _invoice_with_account(paid_date=None)
+    if setup == "no_account":
+        invoice.payment_method.bank_account = None
+        invoice.payment_method.save()
+    elif setup == "no_iban":
+        BankAccount.objects.update(iban="")
+    elif setup == "invalid_iban":
+        BankAccount.objects.update(iban="CZ6508000000192000145398")
+    else:
+        invoice.items.update(unit_price=0, total_price=0)
+
+    data = _preview_data(admin_client, invoice.code)
+
+    assert data["qr_ok"] is False
+    assert data["warnings"] == []
+    assert [e["code"] for e in data["errors"]] == [code]
+    assert data["errors"][0]["severity"] == "error"
+    assert data["errors"][0]["message"]
+
+
+def test_invoice_preview_reports_generation_failure(admin_client, monkeypatch) -> None:
+    invoice = _invoice_with_account(paid_date=None)
+
+    def boom(payload):
+        raise RuntimeError("boom")
+
+    monkeypatch.setattr(payment_qr, "to_png_data_uri", boom)
+
+    data = _preview_data(admin_client, invoice.code)
+
+    assert data["qr_ok"] is False
+    assert [e["code"] for e in data["errors"]] == ["qr_generation_failed"]
+    assert "boom" in data["errors"][0]["message"]
+
+
+def test_invoice_preview_unknown_invoice_is_404(admin_client) -> None:
+    assert admin_client.get("/api/v1/invoices/NOPE/preview").status_code == 404

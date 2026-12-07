@@ -410,21 +410,17 @@ def _account_number(account: BankAccountSchema | None) -> str | None:
     return account.account_number
 
 
-def _payment_qr(
+def payment_qr_result(
     invoice: InvoiceDetailSchema, account: BankAccountSchema | None
-) -> str | None:
-    """SPAYD QR of the invoice; none without an IBAN or when already paid."""
+) -> tuple[str | None, list[payment_qr.QrIssue]]:
+    """QR data URI (None when it cannot be built) plus the reasons why."""
     if account is None:
-        reason = "no bank account"
-    elif not account.iban:
-        reason = "no IBAN"
-    elif invoice.paid_date:
-        reason = "already paid"
-    else:
-        reason = None
-    if reason or account is None:
-        logger.warning("Payment QR skipped for %s: %s", invoice.code, reason)
-        return None
+        return None, [payment_qr.QrIssue("no_bank_account", "error", "no bank account")]
+    issues = payment_qr.validate_payment_qr(
+        iban=account.iban, amount=invoice.total_price
+    )
+    if issues:
+        return None, issues
     try:
         payload = payment_qr.build_spayd(
             iban=account.iban,
@@ -433,10 +429,29 @@ def _payment_qr(
             invoice_code=invoice.code,
             message=invoice.code,
         )
-        return payment_qr.to_png_data_uri(payload) if payload else None
-    except Exception:
+        if payload is None:  # unreachable after validation, kept for safety
+            return None, [
+                payment_qr.QrIssue("qr_generation_failed", "error", "no payload")
+            ]
+        return payment_qr.to_png_data_uri(payload), []
+    except Exception as exc:
         logger.exception("Payment QR generation failed for %s", invoice.code)
-        return None
+        return None, [
+            payment_qr.QrIssue(
+                "qr_generation_failed", "error", f"QR generation failed: {exc}"
+            )
+        ]
+
+
+def _payment_qr(
+    invoice: InvoiceDetailSchema, account: BankAccountSchema | None
+) -> str | None:
+    """SPAYD QR of the invoice (any state); none when it cannot be built."""
+    uri, issues = payment_qr_result(invoice, account)
+    for issue in issues:
+        if issue.code != "qr_generation_failed":  # already logged with traceback
+            logger.warning("Payment QR skipped for %s: %s", invoice.code, issue.message)
+    return uri
 
 
 def _build_invoice(code: str) -> DocumentData:

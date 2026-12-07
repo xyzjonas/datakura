@@ -11,6 +11,7 @@ from apps.warehouse.api.pagination import InvoicesPagination
 from apps.warehouse.core.schemas.audit import GetAuditTimelineResponse
 from apps.warehouse.core.schemas.context import RequestContext
 from apps.warehouse.core.schemas.invoice import (
+    GetInvoicePreviewResponse,
     GetInvoiceResponse,
     InvoiceItemsUpdateSchema,
     InvoiceMarkPaidSchema,
@@ -110,6 +111,11 @@ def mark_invoice_paid(
         paid_date=body.paid_date,
     )
     return GetInvoiceResponse(data=invoice)
+
+
+@routes.get("/{invoice_code}/preview", response={200: GetInvoicePreviewResponse})
+def get_invoice_preview(request: HttpRequest, invoice_code: str):
+    return GetInvoicePreviewResponse(data=invoice_service.get_preview(invoice_code))
 
 
 @routes.get("/{invoice_code}/pdf")

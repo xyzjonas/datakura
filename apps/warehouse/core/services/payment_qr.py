@@ -7,6 +7,7 @@ import io
 import logging
 import re
 import unicodedata
+from dataclasses import dataclass
 from decimal import ROUND_HALF_UP, Decimal
 
 import segno
@@ -48,6 +49,37 @@ def _message(text: str | None) -> str:
     return ascii_text.strip()[:_MAX_MESSAGE]
 
 
+@dataclass(frozen=True)
+class QrIssue:
+    """Why a payment QR is missing (error) or questionable (warning)."""
+
+    code: str
+    severity: str  # "error" | "warning"
+    message: str
+
+
+def validate_payment_qr(*, iban: str, amount: Decimal | float) -> list[QrIssue]:
+    """All reasons the QR cannot be built - the single source of truth."""
+    iban = normalize_iban(iban)
+    if not iban:
+        return [QrIssue("missing_iban", "error", "empty IBAN")]
+    if not is_valid_iban(iban):
+        return [QrIssue("invalid_iban", "error", f"invalid IBAN (ends ...{iban[-4:]})")]
+    if _amount(amount) <= 0:
+        return [
+            QrIssue(
+                "non_positive_total",
+                "error",
+                f"non-positive amount {_amount(amount)}",
+            )
+        ]
+    return []
+
+
+def _amount(amount: Decimal | float) -> Decimal:
+    return Decimal(str(amount)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+
+
 def build_spayd(
     *,
     iban: str,
@@ -57,23 +89,12 @@ def build_spayd(
     message: str | None = None,
 ) -> str | None:
     """SPAYD string; None when the account has no IBAN or there is nothing to pay."""
+    issues = validate_payment_qr(iban=iban, amount=amount)
+    if issues:
+        logger.warning("Payment QR skipped for %s: %s", invoice_code, issues[0].message)
+        return None
     iban = normalize_iban(iban)
-    if not iban:
-        logger.warning("Payment QR skipped for %s: empty IBAN", invoice_code)
-        return None
-    if not is_valid_iban(iban):
-        logger.warning(
-            "Payment QR skipped for %s: invalid IBAN (ends ...%s)",
-            invoice_code,
-            iban[-4:],
-        )
-        return None
-    value = Decimal(str(amount)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
-    if value <= 0:
-        logger.warning(
-            "Payment QR skipped for %s: non-positive amount %s", invoice_code, value
-        )
-        return None
+    value = _amount(amount)
     parts = [
         "SPD*1.0",
         f"ACC:{iban}",

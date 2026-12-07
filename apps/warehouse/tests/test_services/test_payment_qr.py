@@ -127,3 +127,22 @@ def test_spayd_skip_is_logged_without_full_iban(caplog, iban, amount, reason) ->
     assert "FV1" in caplog.text
     assert reason in caplog.text
     assert iban[:-4] not in caplog.text or not iban
+
+
+@pytest.mark.parametrize(
+    ("iban", "amount", "codes"),
+    [
+        (IBAN, 100, []),
+        (" cz65 0800 0000 1920 0014 5399 ", 100, []),
+        ("", 10, ["missing_iban"]),
+        ("CZ6508000000192000145398", 10, ["invalid_iban"]),
+        (IBAN, 0, ["non_positive_total"]),
+        (IBAN, -5, ["non_positive_total"]),
+        (IBAN, 0.004, ["non_positive_total"]),
+    ],
+)
+def test_validate_payment_qr(iban, amount, codes) -> None:
+    issues = payment_qr.validate_payment_qr(iban=iban, amount=amount)
+
+    assert [i.code for i in issues] == codes
+    assert all(i.severity == "error" and i.message for i in issues)

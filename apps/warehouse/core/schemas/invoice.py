@@ -191,3 +191,18 @@ class GetInvoicesResponse(PaginatedResponse[InvoiceSchema]): ...
 
 
 class GetInvoiceResponse(Response[InvoiceDetailSchema]): ...
+
+
+class PaymentQrIssueSchema(Schema):
+    code: str
+    severity: str
+    message: str
+
+
+class InvoicePreviewSchema(Schema):
+    qr_ok: bool
+    warnings: list[PaymentQrIssueSchema]
+    errors: list[PaymentQrIssueSchema]
+
+
+class GetInvoicePreviewResponse(Response[InvoicePreviewSchema]): ...
