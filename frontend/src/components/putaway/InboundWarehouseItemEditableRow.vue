@@ -78,9 +78,18 @@
     </div>
 
     <div
-      v-if="showPrimary || showMenu"
+      v-if="showPrimary || showMenu || showPrint"
       class="flex items-center gap-2 self-end lg:self-center mt-5 lg:mt-0 lg:w-50 shrink-0 justify-end"
     >
+      <PrintItemLabelButton
+        v-if="showPrint"
+        compact
+        :gate="printGate!"
+        :record-code="warehouseOrderCode!"
+        :item-id="item.id"
+        :text="item.product.name"
+        data-test="print-label"
+      />
       <q-btn
         v-if="isReadyToBeTracked"
         color="primary"
@@ -185,11 +194,13 @@
 import type {
   BatchSchema,
   InboundWarehouseOrderItemSchema,
+  LabelGate,
   WarehouseItemSchema,
   WarehouseLocationSchema,
 } from '@/client'
 import { warehouseApiRoutesWarehouseOffloadItemsToChildOrder } from '@/client'
 import { computed, ref } from 'vue'
+import PrintItemLabelButton from '../PrintItemLabelButton.vue'
 import BatchBadge from '../warehouse/BatchBadge.vue'
 import CertificationBadge from '../certification/CertificationBadge.vue'
 import CountryBadge from '../CountryBadge.vue'
@@ -215,6 +226,8 @@ const props = defineProps<{
   allowMove?: boolean
   readonly?: boolean
   warehouseOrderCode?: string
+  /** gate whose label the item's print button prints (no button without it) */
+  printGate?: LabelGate
 }>()
 
 const emit = defineEmits<{
@@ -286,6 +299,9 @@ const isReadyToBeTracked = computed(
 
 const showPrimary = computed(() => isReadyToBeTracked.value || !!props.allowMove)
 const showMenu = computed(() => !props.readonly)
+const showPrint = computed(
+  () => !!props.printGate && !!props.warehouseOrderCode && !!props.item.warehouse_item_id,
+)
 
 const onOffload = async (itemId: number, amount: number) => {
   if (!props.warehouseOrderCode) return

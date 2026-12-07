@@ -53,6 +53,17 @@
       />
     </div>
 
+    <q-btn
+      outline
+      no-caps
+      color="primary"
+      icon="sym_o_print"
+      label="Tisk štítků"
+      class="touch-btn"
+      data-test="print-mode"
+      @click="printMode = true"
+    />
+
     <div class="grid grid-cols-2 gap-2">
       <q-btn
         :outline="!showPending"
@@ -88,6 +99,8 @@
       {{ emptyLabel }}
     </div>
 
+    <MobileOutboundPrintMode v-model:show="printMode" :order="order" />
+
     <AuditLogDialog
       v-model:show="auditDialog"
       source="warehouse-outbound-order"
@@ -105,6 +118,7 @@ import { computed, ref } from 'vue'
 import OrderProgress from '../OrderProgress.vue'
 import OutboundWarehouseOrderStateBadge from '../putaway/OutboundWarehouseOrderStateBadge.vue'
 import AuditLogDialog from '../warehouse/AuditLogDialog.vue'
+import MobileOutboundPrintMode from './MobileOutboundPrintMode.vue'
 import MobileOutboundItemCard from './MobileOutboundItemCard.vue'
 
 const order = defineModel<OutboundWarehouseOrderSchema>('order', { required: true })
@@ -112,6 +126,7 @@ const order = defineModel<OutboundWarehouseOrderSchema>('order', { required: tru
 const showPending = ref(true)
 const showDone = ref(true)
 const auditDialog = ref(false)
+const printMode = ref(false)
 
 const todoItems = computed(() => order.value.order_items.filter((i) => i.pending))
 const doneItems = computed(() =>

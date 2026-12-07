@@ -22,6 +22,15 @@
             :rules="[rules.notEmpty, validTaxRate]"
           />
 
+          <q-input
+            v-model.trim="form.analytical_account"
+            outlined
+            label="Analytický účet"
+            hint="Kód analytického účtu pro export do účetnictví (volitelné)"
+            maxlength="32"
+            clearable
+          />
+
           <q-toggle
             v-model="form.non_physical"
             color="negative"

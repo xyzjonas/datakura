@@ -279,7 +279,11 @@ class InvoicesService:
 
     @staticmethod
     def _has_completed_warehouse_order(order: OutboundOrder) -> bool:
-        warehouse_orders = list(order.warehouse_orders.all())
+        warehouse_orders = [
+            warehouse_order
+            for warehouse_order in order.warehouse_orders.all()
+            if warehouse_order.state != OutboundWarehouseOrderState.CANCELLED
+        ]
         if not warehouse_orders:
             # nothing to pick at all (non-physical items only) - nothing to wait for
             return (

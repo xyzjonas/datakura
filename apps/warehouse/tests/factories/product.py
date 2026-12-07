@@ -29,6 +29,7 @@ class ProductTypeFactory(DjangoModelFactory):
         ["Raw Material", "Finished Good", "Component", "Consumable", "Tool"]
     )
     tax_rate = Decimal("21")
+    analytical_account = None
 
 
 class ProductGroupFactory(DjangoModelFactory):

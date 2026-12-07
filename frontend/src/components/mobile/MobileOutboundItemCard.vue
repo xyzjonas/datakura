@@ -66,16 +66,14 @@
         @click="offloadDialog = true"
       />
     </template>
-    <q-btn
-      v-else-if="item.warehouse_item?.primary_barcode"
-      outline
-      color="primary"
-      icon="sym_o_print"
-      label="Štítek"
-      class="touch-btn"
-      :loading="printing"
+    <PrintItemLabelButton
+      v-else
+      gate="issue_note"
+      :record-code="warehouseOrderCode"
+      :item-id="item.id"
+      :barcode="item.item_barcode"
+      :text="item.product.name"
       data-test="print"
-      @click="printLabel"
     />
 
     <MobilePickFlow
@@ -101,8 +99,8 @@ import {
   type WarehouseItemSchema,
 } from '@/client'
 import { useApi } from '@/composables/use-api'
-import { usePrint } from '@/composables/use-print'
 import { computed, ref } from 'vue'
+import PrintItemLabelButton from '../PrintItemLabelButton.vue'
 import CountryBadge from '../CountryBadge.vue'
 import PackageTypeBadge from '../PackageTypeBadge.vue'
 import OffloadItemToChildOrderDialog from '../putaway/OffloadItemToChildOrderDialog.vue'
@@ -118,11 +116,9 @@ const props = defineProps<{
 const emit = defineEmits<{ (e: 'updated', order: OutboundWarehouseOrderSchema): void }>()
 
 const { onResponse } = useApi()
-const { printBarcode } = usePrint()
 
 const pickDialog = ref(false)
 const offloadDialog = ref(false)
-const printing = ref(false)
 
 const offloadItem = computed<WarehouseItemSchema>(() => ({
   id: props.item.id,
@@ -160,20 +156,5 @@ const offload = async (itemId: number, amount: number) => {
   })
   const data = onResponse(response)
   if (data?.data) emit('updated', data.data)
-}
-
-const printLabel = async () => {
-  const barcode = props.item.warehouse_item?.primary_barcode
-  if (!barcode) return
-  printing.value = true
-  try {
-    await printBarcode(barcode, props.item.product.name, undefined, {
-      gate: 'issue_note',
-      recordCode: props.warehouseOrderCode,
-      itemId: props.item.id,
-    })
-  } finally {
-    printing.value = false
-  }
 }
 </script>

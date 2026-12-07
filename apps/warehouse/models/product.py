@@ -35,6 +35,15 @@ class ProductType(BaseModel):
         validators=[MinValueValidator(Decimal("0")), MaxValueValidator(Decimal("100"))],
         help_text="VAT rate (%) of the products of this type.",
     )
+    analytical_account = models.CharField(
+        max_length=32,
+        null=True,
+        blank=True,
+        help_text=(
+            "Analytical account code the sales of this type are booked to "
+            "(accounting export splits the document by it)."
+        ),
+    )
 
     def __str__(self) -> str:
         return self.name

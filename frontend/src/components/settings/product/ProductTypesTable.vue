@@ -101,6 +101,7 @@ const createDefaultForm = (): ProductTypeCreateOrUpdateSchema => ({
   name: '',
   non_physical: false,
   tax_rate: 21,
+  analytical_account: null,
 })
 
 const typeForm = ref<ProductTypeCreateOrUpdateSchema>(createDefaultForm())
@@ -159,6 +160,7 @@ const openEditForm = (type: ProductTypeSchema) => {
     name: type.name,
     non_physical: type.non_physical ?? false,
     tax_rate: type.tax_rate ?? 21,
+    analytical_account: type.analytical_account ?? null,
   }
   showEditDialog.value = true
 }
@@ -217,6 +219,12 @@ const columns: QTableColumn[] = [
     label: 'DPH',
     align: 'left',
     format: (v: number) => `${v} %`,
+  },
+  {
+    name: 'analytical_account',
+    field: 'analytical_account',
+    label: 'Analytický účet',
+    align: 'left',
   },
   {
     name: 'non_physical',

@@ -60,6 +60,7 @@ Notes:
 - OP with only non-physical items gets no V and counts as ready for invoicing.
 - `WAITING_FOR_PAYMENT` is resolved only when an invoice is created, updated or paid. There is no scheduled job, so it does not flip on its own when the due date passes.
 - `PACKING`, `SHIPPING` and `COMPLETED` still exist in the enum. `next` from `PICKING`/`PACKING`/`SHIPPING` goes to `SENT`. Nothing sets `PACKING`/`SHIPPING` in the normal flow.
+- When the last row of an open V is removed from the OP (item deleted or amount set to 0), the V is `CANCELLED` (audited). If only picked rows remain it becomes `COMPLETED`. The OP state is left unchanged. `CANCELLED` V are ignored when checking whether an OP is ready for invoicing.
 - Delivery note and delivery labels are documents/labels printed from templates, they carry no state.
 
 ### State enums
