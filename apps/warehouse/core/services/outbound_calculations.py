@@ -39,6 +39,7 @@ from apps.warehouse.core.services.outbound_common import (
     outbound_order_schema_with_pricing,
     with_pricing_details,
 )
+from apps.warehouse.core.services.ordering import OrderingMap, lower, ordering_service
 from apps.warehouse.core.services.outbound_orders import outbound_orders_service
 from apps.warehouse.core.transformation import (
     customer_codes_of_items,
@@ -56,6 +57,14 @@ from apps.warehouse.models.orders import (
     OutboundOrderState,
 )
 from apps.warehouse.models.product import StockProduct
+
+
+CALCULATIONS_ORDERING: OrderingMap = {
+    "code": "code",
+    "created": "created",
+    "state": "state",
+    "customer": lower("customer__name"),
+}
 
 
 class OutboundCalculationsService:
@@ -92,6 +101,7 @@ class OutboundCalculationsService:
         stock_product_code: str | None = None,
         customer_code: str | None = None,
         include_all: bool = False,
+        ordering: str | None = None,
     ):
         """Non-deleted calculations; closed ones only with `include_all` or a search."""
         qs = outbound_calculations_for_schema(OutboundCalculation.objects.active())
@@ -111,7 +121,7 @@ class OutboundCalculationsService:
         if customer_code:
             qs = qs.filter(customer__code=customer_code)
 
-        return qs
+        return ordering_service.apply(qs, ordering, CALCULATIONS_ORDERING)
 
     @staticmethod
     def generate_next_calculation_code() -> str:
