@@ -72,11 +72,9 @@
             :hint="paymentMethodHint"
             :placeholder="defaultPaymentMethodName || 'Vyberte platební metodu'"
             :rules="[rules.notEmpty]"
+            @change="onPaymentMethodChange"
           />
-          <BankAccountSelect
-            v-model="form.bank_account_id"
-            hint="Prázdné = účet podle platební metody."
-          />
+          <BankAccountSelect v-model="form.bank_account_id" />
           <q-input
             :model-value="supplierName"
             outlined
@@ -125,7 +123,7 @@
 </template>
 
 <script setup lang="ts">
-import type { CustomerSchema, OutboundInvoiceCreateSchema, OutboundOrderSchema } from '@/client'
+import type { CustomerSchema, InvoicePaymentMethodSchema, OutboundInvoiceCreateSchema, OutboundOrderSchema } from '@/client'
 import BankAccountSelect from '@/components/selects/BankAccountSelect.vue'
 import InvoicePaymentMethodSelect from '@/components/selects/InvoicePaymentMethodSelect.vue'
 import { rules } from '@/utils/rules'
@@ -167,6 +165,10 @@ const paymentMethodHint = computed(() =>
     ? `Predvyplneno z odberatele: ${defaultPaymentMethodName.value}`
     : 'Zpusob uhrady pro vygenerovanou fakturu.',
 )
+
+const onPaymentMethodChange = (method: InvoicePaymentMethodSchema | null) => {
+  form.value.bank_account_id = method?.bank_account?.id ?? null
+}
 
 const resetForm = () => {
   form.value = createDefaultOutboundInvoiceForm(props.selectedOrders)

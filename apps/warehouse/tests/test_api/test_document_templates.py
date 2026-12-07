@@ -1053,6 +1053,10 @@ def test_invoice_renders_account_and_qr(admin_client) -> None:
     assert "GIBACZPX" in html
     assert "2026001" in html
     assert 'class="qr-img"' in html
+    # the QR honours the section alignment like the logo does
+    style = html.split("</style>")[0]
+    assert ".sec-right .logo-img, .sec-right .qr-img { margin-left: auto; }" in style
+    assert ".sec-middle .logo-img, .sec-middle .qr-img { margin: 0 auto; }" in style
 
 
 @pytest.mark.parametrize(
