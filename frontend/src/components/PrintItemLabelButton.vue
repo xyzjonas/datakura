@@ -1,24 +1,11 @@
 <template>
   <q-btn
-    v-if="compact"
-    flat
-    dense
-    round
-    icon="sym_o_print"
-    size="sm"
-    :loading="loading"
-    @click.stop="print"
-  >
-    <q-tooltip>Vytisknout štítek</q-tooltip>
-  </q-btn>
-  <q-btn
-    v-else
     outline
     no-caps
     color="primary"
     icon="sym_o_print"
     label="Štítek"
-    class="touch-btn"
+    :class="$q.screen.lt.md ? 'touch-btn' : ''"
     :loading="loading"
     @click="print"
   />

@@ -61,7 +61,6 @@
     <div class="flex gap-2 items-center self-end lg:self-auto">
       <PrintItemLabelButton
         v-if="!item.pending"
-        compact
         gate="issue_note"
         :record-code="warehouseOrderCode"
         :item-id="item.id"
