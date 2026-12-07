@@ -44,7 +44,7 @@
     </div>
     <CustomerMinimumValueFields
       v-model:minimum-item-value="form.minimum_item_value"
-      :disable="!form.minimum_item_value_enabled"
+      v-model:enabled="form.minimum_item_value_enabled"
     />
     <CustomerCurrencySelect v-model="form.currency" />
     <q-input v-model.trim="form.note" outlined type="textarea" rows="3" label="Poznámka" />

@@ -8,13 +8,18 @@
         nastavení. Zaokrouhlování lze pro zákazníka úplně vypnout přepínačem níže.
       </span>
     </div>
+    <q-toggle
+      v-model="enabled"
+      label="Zaokrouhlovat minimální hodnotu položky nahoru"
+      class="font-medium translate-x-[-4px]"
+    />
     <q-input
       v-model.number="minimumItemValue"
       outlined
       type="number"
       min="0"
       clearable
-      :disable="disable"
+      :disable="!enabled"
       label="Vlastní minimální hodnota"
       hint="Prázdné = použije se globální nastavení"
     />
@@ -22,7 +27,6 @@
 </template>
 
 <script setup lang="ts">
-defineProps<{ disable?: boolean }>()
-
 const minimumItemValue = defineModel<number | null | undefined>('minimumItemValue')
+const enabled = defineModel<boolean>('enabled')
 </script>
