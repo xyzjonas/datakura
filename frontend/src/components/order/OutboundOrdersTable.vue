@@ -239,17 +239,15 @@ const pagination = ref<Pagination>({
   rowsNumber: pageSize.value,
 })
 
-// calculations have no server-side sorting
 const { ordering, onRequest, withSortable } = useTableSort(
-  props.calculations
-    ? {}
-    : {
-        code: 'code',
-        state: 'state',
-        calculationCode: 'calculation',
-        created: 'created',
-        customer: 'customer',
-      },
+  {
+    code: 'code',
+    state: 'state',
+    created: 'created',
+    customer: 'customer',
+    // calculations have no calculation code column
+    ...(props.calculations ? {} : { calculationCode: 'calculation' }),
+  },
   pagination,
 )
 

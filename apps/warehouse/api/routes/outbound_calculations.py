@@ -34,6 +34,7 @@ def get_outbound_calculations(
     stock_product_code: str | None = None,
     customer_code: str | None = None,
     include_all: bool = False,
+    ordering: str | None = None,
 ):
     """List calculations (deleted ones never; closed ones only with `include_all`)."""
     return outbound_calculations_service.get_calculations(
@@ -41,6 +42,7 @@ def get_outbound_calculations(
         stock_product_code=stock_product_code,
         customer_code=customer_code,
         include_all=include_all,
+        ordering=ordering,
     )
 
 

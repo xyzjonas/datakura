@@ -10,11 +10,13 @@ from ninja.testing import TestClient
 
 from apps.warehouse.api.app import api
 from apps.warehouse.api.routes import customer, inbound_orders, invoices
-from apps.warehouse.api.routes import outbound_orders, product, warehouse
+from apps.warehouse.api.routes import outbound_calculations, outbound_orders
+from apps.warehouse.api.routes import product, warehouse
 from apps.warehouse.tests.factories.customer import CustomerFactory
 from apps.warehouse.tests.factories.order import (
     InboundOrderFactory,
     InvoiceFactory,
+    OutboundCalculationFactory,
     OutboundOrderFactory,
 )
 from apps.warehouse.tests.factories.product import (
@@ -48,6 +50,15 @@ def _outbound_orders(key: str, values: list[str]) -> list[str]:
         return [OutboundOrderFactory.it(code=v).code for v in values]
     return [
         OutboundOrderFactory.it(customer=CustomerFactory.it(name=v)).code
+        for v in values
+    ]
+
+
+def _outbound_calculations(key: str, values: list[str]) -> list[str]:
+    if key == "code":
+        return [OutboundCalculationFactory.it(code=v).code for v in values]
+    return [
+        OutboundCalculationFactory.it(customer=CustomerFactory.it(name=v)).code
         for v in values
     ]
 
@@ -110,6 +121,13 @@ RESOURCES = {
         _outbound_orders,
         ["code", "customer"],
         "/orders-outgoing",
+    ),
+    "outbound_calculations": Resource(
+        outbound_calculations.routes,
+        "/",
+        _outbound_calculations,
+        ["code", "customer"],
+        "/calculations-outgoing",
     ),
     "inbound_orders": Resource(
         inbound_orders.routes, "/", _inbound_orders, ["code", "supplier"], "/orders"
@@ -210,6 +228,7 @@ def test_empty_ordering_keeps_default_order(db, name, ordering) -> None:
     ("name", "key"),
     [
         ("outbound_orders", "customer"),
+        ("outbound_calculations", "customer"),
         ("inbound_orders", "supplier"),
         ("customers", "name"),
         ("products", "group"),

@@ -3,6 +3,7 @@ from decimal import Decimal
 import pytest
 from ninja.testing import TestClient
 
+from apps.warehouse.api.app import api
 from apps.warehouse.api.routes.outbound_calculations import routes
 from apps.warehouse.core.exceptions import WarehouseItemBadRequestError
 from apps.warehouse.models.audit import AuditAction, AuditLog
@@ -260,6 +261,59 @@ def test_list_is_paginated(db) -> None:
     assert res["count"] == 3
     assert len(res["data"]) == 2
     assert (res["next"], res["previous"]) == (2, None)
+
+
+@pytest.mark.parametrize("descending", [False, True], ids=["asc", "desc"])
+def test_list_orders_by_state_and_created(db, descending: bool) -> None:
+    client = TestClient(routes)
+    first = OutboundCalculationFactory.it(state=OutboundCalculationState.CLOSED)
+    second = OutboundCalculationFactory.it(state=OutboundCalculationState.OPEN)
+    third = OutboundCalculationFactory.it(state=OutboundCalculationState.CLOSED)
+    prefix = "-" if descending else ""
+
+    by_created = _codes(client.get(f"/?include_all=true&ordering={prefix}created"))
+    by_state = _codes(client.get(f"/?include_all=true&ordering={prefix}state"))
+
+    created_asc = [first.code, second.code, third.code]
+    assert by_created == (created_asc[::-1] if descending else created_asc)
+    # equal states fall back to the pk tiebreak
+    states = [by_state.index(c) for c in (first.code, third.code)]
+    assert states == sorted(states)
+    assert (by_state.index(second.code) < by_state.index(first.code)) != descending
+
+
+def test_list_default_order_is_newest_first(db) -> None:
+    client = TestClient(routes)
+    old = OutboundCalculationFactory.it()
+    new = OutboundCalculationFactory.it()
+
+    assert _codes(client.get("/")) == [new.code, old.code]
+
+
+def test_list_ordering_combines_with_filters_and_pagination(db) -> None:
+    client = TestClient(routes)
+    product = StockProductFactory()
+    calcs = []
+    for name in ("Charlie", "alpha", "Bravo"):
+        calc = _calculation_with_items(0, customer=CustomerFactory(name=name))
+        # several matching items must not duplicate the row when sorting
+        for index in range(2):
+            OutboundCalculationItemFactory(
+                calculation=calc, stock_product=product, index=index
+            )
+        calcs.append(calc)
+    OutboundCalculationFactory.it(state=OutboundCalculationState.CLOSED)
+
+    url = f"/?stock_product_code={product.code}&ordering=customer&page_size=2"
+
+    assert _codes(client.get(url)) == [calcs[1].code, calcs[2].code]
+    assert _codes(client.get(f"{url}&page=2")) == [calcs[0].code]
+
+
+def test_list_unknown_ordering_is_422(db) -> None:
+    res = TestClient(api).get("/calculations-outgoing?ordering=bogus")
+
+    assert res.status_code == 422
 
 
 # --- items --- #
