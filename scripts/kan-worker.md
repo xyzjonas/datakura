@@ -23,14 +23,16 @@
   - Read the card (title, description, comments, labels) and explore the codebase for relevance.
   - Write a final description: problem, acceptance criteria, concrete implementation proposal
     (files/modules affected, API/test changes, edge cases), open risks. Always use English language and rewrite any non-english content of the card.
-  - If anything is ambiguous and needs the user's decision: add label `needs input`, comment the specific questions, move to 'WIP' queue
+  - If anything is ambiguous and needs the user's decision: add label `needs input`, comment the specific questions, move to 'needs input' queue
     release the lock, stop. Do NOT guess.
   - Otherwise update the description, move the card to `Refined`, release the lock.
 
   ## MODE B - implement
   - Move card to `WIP`.
-  - New git worktree + branch from a freshly fetched origin/main (per AGENTS.md). Branch: `kan/<card-publicId>-<slug>`.
+  - Always run `git worktree prune` before a new worktree.
+  - New git worktree + branch from a freshly fetched origin/main (per AGENTS.md). Branch: `kan/<card-visible-name>-<slug>`.
   - Implement per the proposal, with tests (factory boy, parametrize, edge cases, API tests are mandatory).
+  - For long running implementations keep posting short comments to the card once in a while indicating the task progress (very efficiently, single sentence is okay), most importantly before any long running phases like final validation (`just`) or when an obstacle has been met.
   - Plain `just` must pass before commit. Semantic commits. Push, open a PR via `gh`,
     with a description referencing the card.
   - Put the PR link in the card description, move the card to `In Review`, release the lock.
