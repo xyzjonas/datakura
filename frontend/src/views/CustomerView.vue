@@ -1,17 +1,16 @@
 <template>
   <div v-if="customer" class="flex flex-col gap-2 flex-1">
     <CustomerProfileHeader :customer="customer" @edit="openEditor('identity')" />
+    <CustomerQuickFacts :customer="customer" />
     <div class="flex flex-col lg:flex-row gap-2 items-start">
-      <div class="flex flex-col gap-2 w-full lg:w-2/5 shrink-0">
+      <div class="flex flex-col gap-2 w-full lg:flex-1 min-w-0">
+        <CustomerFlagsPanel v-model="customer" @edit="openEditor('flags')" />
+        <CustomerWorkspaceTabs v-model:contacts="customerContacts" :customer="customer" />
+      </div>
+      <div class="flex flex-col gap-2 w-full lg:flex-1 min-w-0">
         <CustomerIdentityPanel :customer="customer" @edit="openEditor('identity')" />
         <CustomerTermsPanel :customer="customer" @edit="openEditor('terms')" />
-        <CustomerFlagsPanel v-model="customer" @edit="openEditor('flags')" />
       </div>
-      <CustomerWorkspaceTabs
-        v-model:contacts="customerContacts"
-        :customer="customer"
-        class="w-full lg:flex-1 min-w-0"
-      />
     </div>
   </div>
   <ForegroundPanel v-else class="grid justify-center w-full content-center text-center">
@@ -42,6 +41,8 @@ import { mapContactToEditor, type ContactEditor } from '@/components/customer/co
 import CustomerFlagsPanel from '@/components/customer/CustomerFlagsPanel.vue'
 import CustomerIdentityPanel from '@/components/customer/CustomerIdentityPanel.vue'
 import CustomerProfileHeader from '@/components/customer/CustomerProfileHeader.vue'
+import CustomerQuickFacts from '@/components/customer/CustomerQuickFacts.vue'
+import CustomerQuickFacts from '@/components/customer/CustomerQuickFacts.vue'
 import CustomerTermsPanel from '@/components/customer/CustomerTermsPanel.vue'
 import CustomerUpsertDialog, {
   type CustomerDialogTab,
