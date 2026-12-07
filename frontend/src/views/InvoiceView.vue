@@ -71,6 +71,8 @@
       <div class="text-sm">{{ MANUAL_EDIT_EXPLANATION }}</div>
     </q-banner>
 
+    <PaymentQrWarnings :issues="qrIssues" />
+
     <div class="flex gap-3">
       <InvoiceDetailsListCard :invoice="invoice" class="flex-[2]" />
       <CustomerCard
@@ -224,12 +226,15 @@ import {
   warehouseApiRoutesInvoicesUpdateInvoiceItems,
   warehouseApiRoutesInvoicesExportInvoice,
   warehouseApiRoutesInvoicesGetInvoicePdf,
+  warehouseApiRoutesInvoicesGetInvoicePreview,
+  type PaymentQrIssueSchema,
   type InvoiceDetailSchema,
 } from '@/client'
 import { formDataBodySerializer } from '@/client/client'
 import { client } from '@/client/client.gen'
 import InvoiceDetailsListCard from '@/components/invoice/InvoiceDetailsListCard.vue'
 import CommentCard from '@/components/CommentCard.vue'
+import PaymentQrWarnings from '@/components/invoice/PaymentQrWarnings.vue'
 import InvoiceItemsTable from '@/components/invoice/InvoiceItemsTable.vue'
 import { MANUAL_EDIT_EXPLANATION } from '@/components/invoice/invoice-manual-edit'
 import CustomerCard from '@/components/customer/CustomerCard.vue'
@@ -308,9 +313,20 @@ const toInvoiceForm = (currentInvoice?: InvoiceDetailModel): InvoiceStoreSchema 
   supplier_code: currentInvoice?.supplier?.code,
 })
 
+const qrIssues = ref<PaymentQrIssueSchema[]>([])
+
+const loadQrIssues = async (invoiceCode: string) => {
+  const response = await warehouseApiRoutesInvoicesGetInvoicePreview({
+    path: { invoice_code: invoiceCode },
+  })
+  const data = onResponse(response)
+  qrIssues.value = data ? [...data.data.warnings, ...data.data.errors] : []
+}
+
 const setInvoice = (nextInvoice?: InvoiceDetailSchema) => {
   invoice.value = nextInvoice as InvoiceDetailModel | undefined
   invoiceForm.value = toInvoiceForm(invoice.value)
+  if (nextInvoice) void loadQrIssues(nextInvoice.code)
 }
 
 const loadInvoice = async (invoiceCode: string) => {

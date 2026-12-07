@@ -6,6 +6,7 @@ import InvoiceView from '@/views/InvoiceView.vue'
 const mocks = vi.hoisted(() => ({
   warehouseApiRoutesInvoicesGetInvoice: vi.fn(),
   warehouseApiRoutesInvoicesGetInvoicePdf: vi.fn(),
+  warehouseApiRoutesInvoicesGetInvoicePreview: vi.fn(),
   clientPut: vi.fn(),
   clientPost: vi.fn(),
   goToInvoice: vi.fn(),
@@ -15,6 +16,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock('@/client', () => ({
   warehouseApiRoutesInvoicesGetInvoice: mocks.warehouseApiRoutesInvoicesGetInvoice,
   warehouseApiRoutesInvoicesGetInvoicePdf: mocks.warehouseApiRoutesInvoicesGetInvoicePdf,
+  warehouseApiRoutesInvoicesGetInvoicePreview: mocks.warehouseApiRoutesInvoicesGetInvoicePreview,
 }))
 
 vi.mock('@/client/client', () => ({
@@ -160,6 +162,10 @@ describe('InvoiceView', () => {
   beforeEach(() => {
     mocks.warehouseApiRoutesInvoicesGetInvoice.mockReset()
     mocks.warehouseApiRoutesInvoicesGetInvoicePdf.mockReset()
+    mocks.warehouseApiRoutesInvoicesGetInvoicePreview.mockReset()
+    mocks.warehouseApiRoutesInvoicesGetInvoicePreview.mockResolvedValue(
+      ok({ qr_ok: true, warnings: [], errors: [] }),
+    )
     mocks.clientPut.mockReset()
     mocks.clientPost.mockReset()
     mocks.goToInvoice.mockReset()
@@ -422,6 +428,50 @@ describe('InvoiceView', () => {
       }
     },
   )
+
+  it.each([
+    ['errors and warnings', [{ code: 'missing_iban' }], [{ code: 'w' }], ['w', 'missing_iban']],
+    ['nothing when clean', [], [], []],
+  ])('passes payment QR issues to the banner: %s', async (_name, errors, warnings, codes) => {
+    mocks.warehouseApiRoutesInvoicesGetInvoice.mockResolvedValue(ok(baseInvoice))
+    mocks.warehouseApiRoutesInvoicesGetInvoicePreview.mockResolvedValue(
+      ok({ qr_ok: errors.length === 0, warnings, errors }),
+    )
+
+    const wrapper = mount(InvoiceView, {
+      props: { code: 'INV-001' },
+      global: {
+        stubs: {
+          QBtn: { template: '<button><slot /></button>' },
+          QBreadcrumbs: { template: '<div><slot /></div>' },
+          QBreadcrumbsEl: { template: '<div><slot /></div>' },
+          QMarkupTable: { template: '<table><slot /></table>' },
+          QTooltip: { template: '<span />' },
+          PrintDropdownButton: { template: '<div />' },
+          ForegroundPanel: { template: '<div><slot /></div>' },
+          InvoiceDetailsListCard: { template: '<div />' },
+          CommentCard: { template: '<div><slot /></div>' },
+          CustomerCard: { template: '<div><slot /></div>' },
+          AuditLogDialog: { template: '<div />' },
+          InboundOrderStateBadge: { template: '<div />' },
+          OutboundOrderStateBadge: { template: '<div />' },
+          InvoiceUpsertDialog: { template: '<div />' },
+          PaymentQrWarnings: {
+            name: 'PaymentQrWarnings',
+            props: ['issues'],
+            template: '<div />',
+          },
+        },
+      },
+    })
+
+    await flushPromises()
+    const banner = wrapper.findComponent({ name: 'PaymentQrWarnings' })
+    expect(banner.props('issues').map((i: { code: string }) => i.code)).toEqual(codes)
+    expect(mocks.warehouseApiRoutesInvoicesGetInvoicePreview).toHaveBeenCalledWith({
+      path: { invoice_code: 'INV-001' },
+    })
+  })
 
   it('shows no workflow bar when the invoice is not found', async () => {
     mocks.warehouseApiRoutesInvoicesGetInvoice.mockResolvedValue(ok(undefined))

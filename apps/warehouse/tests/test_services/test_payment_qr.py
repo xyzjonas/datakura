@@ -1,3 +1,4 @@
+import base64
 from decimal import Decimal
 
 import pytest
@@ -100,4 +101,48 @@ def test_spayd_message(message, expected) -> None:
 def test_to_svg_data_uri() -> None:
     uri = payment_qr.to_svg_data_uri("SPD*1.0*ACC:" + IBAN)
 
-    assert uri.startswith("data:image/svg+xml;base64,")
+    prefix = "data:image/svg+xml;base64,"
+    assert uri.startswith(prefix)
+    assert base64.b64decode(uri[len(prefix) :]).lstrip().startswith(b"<svg")
+
+
+@pytest.mark.parametrize(
+    ("iban", "amount", "reason"),
+    [
+        ("", 10, "empty IBAN"),
+        ("CZ6508000000192000145398", 10, "invalid IBAN (ends ...5398)"),
+        (IBAN, 0, "non-positive amount"),
+        (IBAN, -5, "non-positive amount"),
+    ],
+)
+def test_spayd_skip_is_logged_without_full_iban(caplog, iban, amount, reason) -> None:
+    with caplog.at_level("WARNING"):
+        assert (
+            payment_qr.build_spayd(
+                iban=iban, amount=amount, currency="CZK", invoice_code="FV1"
+            )
+            is None
+        )
+
+    assert "FV1" in caplog.text
+    assert reason in caplog.text
+    assert iban[:-4] not in caplog.text or not iban
+
+
+@pytest.mark.parametrize(
+    ("iban", "amount", "codes"),
+    [
+        (IBAN, 100, []),
+        (" cz65 0800 0000 1920 0014 5399 ", 100, []),
+        ("", 10, ["missing_iban"]),
+        ("CZ6508000000192000145398", 10, ["invalid_iban"]),
+        (IBAN, 0, ["non_positive_total"]),
+        (IBAN, -5, ["non_positive_total"]),
+        (IBAN, 0.004, ["non_positive_total"]),
+    ],
+)
+def test_validate_payment_qr(iban, amount, codes) -> None:
+    issues = payment_qr.validate_payment_qr(iban=iban, amount=amount)
+
+    assert [i.code for i in issues] == codes
+    assert all(i.severity == "error" and i.message for i in issues)

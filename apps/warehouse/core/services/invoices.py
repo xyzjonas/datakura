@@ -19,7 +19,9 @@ from apps.warehouse.core.schemas.context import RequestContext
 from apps.warehouse.core.schemas.invoice import (
     InvoiceDetailSchema,
     InvoiceItemsUpdateSchema,
+    InvoicePreviewSchema,
     InvoiceStoreSchema,
+    PaymentQrIssueSchema,
     OutboundInvoiceCreateSchema,
 )
 from apps.warehouse.core.services.ordering import OrderingMap, lower, ordering_service
@@ -391,6 +393,25 @@ class InvoicesService:
 
         return document_template_service.render_record_html(
             DocumentTarget.OUTBOUND_INVOICE, invoice_code
+        )
+
+    @classmethod
+    def get_preview(cls, invoice_code: str) -> InvoicePreviewSchema:
+        """Validation of what /html and /pdf render (payment QR), no rendering."""
+        from apps.warehouse.core.services import document_data
+
+        invoice = cls.get_invoice(invoice_code)
+        _, issues = document_data.payment_qr_result(
+            invoice, invoice.effective_bank_account
+        )
+        schemas = [
+            PaymentQrIssueSchema.model_validate(i, from_attributes=True) for i in issues
+        ]
+        errors = [i for i in schemas if i.severity == "error"]
+        return InvoicePreviewSchema(
+            qr_ok=not errors,
+            warnings=[i for i in schemas if i.severity == "warning"],
+            errors=errors,
         )
 
     @classmethod

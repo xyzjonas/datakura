@@ -231,6 +231,8 @@ import type {
   WarehouseApiRoutesInvoicesGetInvoiceHtmlResponses,
   WarehouseApiRoutesInvoicesGetInvoicePdfData,
   WarehouseApiRoutesInvoicesGetInvoicePdfResponses,
+  WarehouseApiRoutesInvoicesGetInvoicePreviewData,
+  WarehouseApiRoutesInvoicesGetInvoicePreviewResponses,
   WarehouseApiRoutesInvoicesGetInvoiceResponses,
   WarehouseApiRoutesInvoicesGetOutboundInvoicesData,
   WarehouseApiRoutesInvoicesGetOutboundInvoicesResponses,
@@ -5183,6 +5185,29 @@ export const warehouseApiRoutesInvoicesMarkInvoicePaid = <ThrowOnError extends b
       'Content-Type': 'application/json',
       ...options.headers,
     },
+  })
+}
+
+/**
+ * Get Invoice Preview
+ */
+export const warehouseApiRoutesInvoicesGetInvoicePreview = <ThrowOnError extends boolean = false>(
+  options: Options<WarehouseApiRoutesInvoicesGetInvoicePreviewData, ThrowOnError>,
+) => {
+  return (options.client ?? client).get<
+    WarehouseApiRoutesInvoicesGetInvoicePreviewResponses,
+    unknown,
+    ThrowOnError
+  >({
+    security: [
+      {
+        in: 'cookie',
+        name: 'sessionid',
+        type: 'apiKey',
+      },
+    ],
+    url: '/api/v1/invoices/{invoice_code}/preview',
+    ...options,
   })
 }
 

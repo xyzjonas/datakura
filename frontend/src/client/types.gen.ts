@@ -6196,6 +6196,54 @@ export type InvoiceMarkPaidSchema = {
 }
 
 /**
+ * GetInvoicePreviewResponse
+ */
+export type GetInvoicePreviewResponse = {
+  /**
+   * Success
+   */
+  success?: boolean
+  error?: ErrorInformation | null
+  data: InvoicePreviewSchema
+}
+
+/**
+ * InvoicePreviewSchema
+ */
+export type InvoicePreviewSchema = {
+  /**
+   * Qr Ok
+   */
+  qr_ok: boolean
+  /**
+   * Warnings
+   */
+  warnings: Array<PaymentQrIssueSchema>
+  /**
+   * Errors
+   */
+  errors: Array<PaymentQrIssueSchema>
+}
+
+/**
+ * PaymentQrIssueSchema
+ */
+export type PaymentQrIssueSchema = {
+  /**
+   * Code
+   */
+  code: string
+  /**
+   * Severity
+   */
+  severity: string
+  /**
+   * Message
+   */
+  message: string
+}
+
+/**
  * PagedInvoicePaymentMethodSchema
  */
 export type PagedInvoicePaymentMethodSchema = {
@@ -13372,6 +13420,28 @@ export type WarehouseApiRoutesInvoicesMarkInvoicePaidResponses = {
 
 export type WarehouseApiRoutesInvoicesMarkInvoicePaidResponse =
   WarehouseApiRoutesInvoicesMarkInvoicePaidResponses[keyof WarehouseApiRoutesInvoicesMarkInvoicePaidResponses]
+
+export type WarehouseApiRoutesInvoicesGetInvoicePreviewData = {
+  body?: never
+  path: {
+    /**
+     * Invoice Code
+     */
+    invoice_code: string
+  }
+  query?: never
+  url: '/api/v1/invoices/{invoice_code}/preview'
+}
+
+export type WarehouseApiRoutesInvoicesGetInvoicePreviewResponses = {
+  /**
+   * OK
+   */
+  200: GetInvoicePreviewResponse
+}
+
+export type WarehouseApiRoutesInvoicesGetInvoicePreviewResponse =
+  WarehouseApiRoutesInvoicesGetInvoicePreviewResponses[keyof WarehouseApiRoutesInvoicesGetInvoicePreviewResponses]
 
 export type WarehouseApiRoutesInvoicesGetInvoicePdfData = {
   body?: never
