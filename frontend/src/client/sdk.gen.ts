@@ -116,6 +116,8 @@ import type {
   WarehouseApiRoutesCustomerGroupsGetCustomerGroupsResponses,
   WarehouseApiRoutesCustomerGroupsUpdateCustomerGroupData,
   WarehouseApiRoutesCustomerGroupsUpdateCustomerGroupResponses,
+  WarehouseApiRoutesCustomerPatchCustomerFlagsData,
+  WarehouseApiRoutesCustomerPatchCustomerFlagsResponses,
   WarehouseApiRoutesCustomerUpdateCustomerContactData,
   WarehouseApiRoutesCustomerUpdateCustomerContactResponses,
   WarehouseApiRoutesCustomerUpdateCustomerData,
@@ -2524,6 +2526,34 @@ export const warehouseApiRoutesCustomerAssignCustomerDiscountGroup = <
       },
     ],
     url: '/api/v1/customers/{customer_code}/discount-group',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  })
+}
+
+/**
+ * Patch Customer Flags
+ * Partially update the boolean flags of a customer
+ */
+export const warehouseApiRoutesCustomerPatchCustomerFlags = <ThrowOnError extends boolean = false>(
+  options: Options<WarehouseApiRoutesCustomerPatchCustomerFlagsData, ThrowOnError>,
+) => {
+  return (options.client ?? client).patch<
+    WarehouseApiRoutesCustomerPatchCustomerFlagsResponses,
+    unknown,
+    ThrowOnError
+  >({
+    security: [
+      {
+        in: 'cookie',
+        name: 'sessionid',
+        type: 'apiKey',
+      },
+    ],
+    url: '/api/v1/customers/{customer_code}/flags',
     ...options,
     headers: {
       'Content-Type': 'application/json',
