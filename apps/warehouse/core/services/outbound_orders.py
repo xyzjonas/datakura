@@ -106,7 +106,11 @@ class OutboundOrdersService:
 
     @classmethod
     def _has_completed_warehouse_order(cls, order: OutboundOrder) -> bool:
-        warehouse_orders = list(order.warehouse_orders.all())
+        warehouse_orders = [
+            warehouse_order
+            for warehouse_order in order.warehouse_orders.all()
+            if warehouse_order.state != OutboundWarehouseOrderState.CANCELLED
+        ]
         if not warehouse_orders:
             # nothing to pick at all (non-physical items only) - nothing to wait for
             return order.items.exists() and not cls._has_physical_items(order)
@@ -475,11 +479,19 @@ class OutboundOrdersService:
             .order_by("created", "pk")
         )
 
+        touched_warehouse_orders = {
+            requirement.warehouse_order_id: requirement.warehouse_order
+            for requirement in pending_requirements
+        }
+
         if remaining_amount == 0:
             if pending_requirements:
                 OutboundWarehouseOrderItem.objects.filter(
                     pk__in=[requirement.pk for requirement in pending_requirements]
                 ).delete()
+            cls._cancel_emptied_warehouse_orders(
+                touched_warehouse_orders.values(), context
+            )
             return
 
         target_order = cls._find_open_warehouse_order(order)
@@ -525,6 +537,19 @@ class OutboundOrdersService:
             OutboundWarehouseOrderItem.objects.filter(
                 pk__in=[requirement.pk for requirement in pending_requirements[1:]]
             ).delete()
+
+        # requirements moved away / deduplicated may have left a V without rows
+        cls._cancel_emptied_warehouse_orders(touched_warehouse_orders.values(), context)
+
+    @staticmethod
+    def _cancel_emptied_warehouse_orders(
+        warehouse_orders: Iterable[OutboundWarehouseOrder],
+        context: RequestContext,
+    ) -> None:
+        from apps.warehouse.core.services.warehouse import warehouse_service
+
+        for warehouse_order in warehouse_orders:
+            warehouse_service.cancel_if_empty(warehouse_order, context)
 
     @staticmethod
     def update_or_create_outgoing(
@@ -752,8 +777,15 @@ class OutboundOrdersService:
 
         with transaction.atomic():
             OutboundOrder.objects.select_for_update().get(pk=order.pk)
+            affected_warehouse_orders = list(
+                OutboundWarehouseOrder.objects.filter(
+                    order_items__source_order_item=item_model,
+                    state__in=cls._EDITABLE_WAREHOUSE_ORDER_STATES,
+                ).distinct()
+            )
             item_model.delete()
             compact_order_items(order.items.select_for_update())
+            cls._cancel_emptied_warehouse_orders(affected_warehouse_orders, context)
 
         return cls.get_outbound_order(code)
 
