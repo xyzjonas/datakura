@@ -447,6 +447,37 @@ def test_logo_is_printed_wherever_it_is_placed(records, section, block) -> None:
     assert 'class="logo-img"' in html
 
 
+@pytest.mark.parametrize("flag", [True, False])
+@pytest.mark.parametrize("has_logo", [True, False])
+def test_logo_top_right_is_in_the_title_row_only_with_flag_and_logo(
+    records, flag, has_logo
+) -> None:
+    target = DocumentTarget.OFFER
+    layout = default_layout(target)
+    layout.header.title = "Nabidka"
+    layout.header.logo_top_right = flag
+    layout.page.logo = PIXEL if has_logo else None
+
+    html = service.render_record_html(target, records[target], layout)
+    body = html.split("</style>")[1]
+
+    assert ('class="title-row"' in body) is (flag and has_logo)
+    assert (f'src="{PIXEL}"' in body) is (flag and has_logo)
+    assert "<h1" in body  # the title is always printed
+
+
+def test_logo_top_right_survives_export_and_import(records) -> None:
+    layout = default_layout(DocumentTarget.OFFER)
+    layout.header.logo_top_right = True
+    service.save_template(DocumentTarget.OFFER, layout)
+
+    archive = service.export_archive()
+    service.reset_template(DocumentTarget.OFFER)
+    service.import_archive(archive)
+
+    assert service.get_layout(DocumentTarget.OFFER)[0].header.logo_top_right
+
+
 def test_logo_can_be_placed_twice(records) -> None:
     target = DocumentTarget.OFFER
     layout = _logo_layout("left")

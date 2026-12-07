@@ -84,6 +84,8 @@ class HeaderBlockSchema(Schema):
     title: Label = ""
     # printed instead of `title` when the document spans 2+ orders (invoice only)
     title_multi: Label = ""
+    # print the page logo in the title row, right edge (needs an uploaded logo)
+    logo_top_right: bool = False
     # three sections side by side, each a list of attributes (one per line)
     left: list[LayoutFieldSchema] = Field(default_factory=list, max_length=20)
     middle: list[LayoutFieldSchema] = Field(default_factory=list, max_length=20)

@@ -8459,6 +8459,10 @@ export type HeaderBlockSchema = {
    */
   title_multi?: string
   /**
+   * Logo Top Right
+   */
+  logo_top_right?: boolean
+  /**
    * Left
    */
   left?: Array<LayoutFieldSchema>

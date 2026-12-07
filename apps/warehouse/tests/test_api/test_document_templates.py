@@ -168,6 +168,32 @@ def test_save_get_and_reset(admin_client) -> None:
     assert not DocumentTemplate.objects.exists()
 
 
+def test_logo_top_right_defaults_to_false_and_roundtrips(admin_client) -> None:
+    got = admin_client.get(f"{URL}/offer").json()["data"]
+    assert got["layout"]["header"]["logo_top_right"] is False
+
+    layout = _layout()
+    layout["header"]["logo_top_right"] = True
+    assert (
+        _send(admin_client, "put", f"{URL}/offer", {"layout": layout}).status_code
+        == 200
+    )
+
+    got = admin_client.get(f"{URL}/offer").json()["data"]
+    assert got["layout"]["header"]["logo_top_right"] is True
+
+
+@pytest.mark.parametrize("value", ["nope", [], {}, 5])
+def test_logo_top_right_must_be_boolean(admin_client, value) -> None:
+    layout = _layout()
+    layout["header"]["logo_top_right"] = value
+
+    response = _send(admin_client, "put", f"{URL}/offer", {"layout": layout})
+
+    assert response.status_code == 422
+    assert not DocumentTemplate.objects.exists()
+
+
 @pytest.mark.parametrize(
     "mutate",
     [

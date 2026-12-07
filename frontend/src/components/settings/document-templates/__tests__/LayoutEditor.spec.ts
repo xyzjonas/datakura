@@ -7,7 +7,7 @@ import type { DocumentLayout } from '../types'
 
 const layout = (): DocumentLayout =>
   ({
-    header: { title: 'Doklad', title_multi: '', left: [], middle: [], right: [] },
+    header: { title: 'Doklad', title_multi: '', logo_top_right: false, left: [], middle: [], right: [] },
     supplier: { enabled: true, title: '', fields: [] },
     customer: { enabled: true, title: '', fields: [] },
     items: {
@@ -43,6 +43,11 @@ const mountEditor = (orderHeader: boolean) =>
         FooterTextEditor: true,
         OrderHeaderEditor: { template: '<div data-test="order-header" />' },
         QSelect: true,
+        QToggle: {
+          props: ['modelValue'],
+          emits: ['update:modelValue'],
+          template: '<button @click="$emit(\'update:modelValue\', !modelValue)" />',
+        },
         QInput: { template: '<input />' },
       },
     },
@@ -57,5 +62,14 @@ describe('LayoutEditor', () => {
 
     expect(wrapper.find('[data-test="order-header"]').exists()).toBe(shown)
     expect(wrapper.findAll('input')).toHaveLength(shown ? 2 : 1)
+  })
+
+  it('logo top right toggle writes into the layout', async () => {
+    const wrapper = mountEditor(false)
+    const toggle = wrapper.find('[data-test="header-logo-top-right"]')
+
+    await toggle.trigger('click')
+
+    expect(wrapper.props('modelValue').header.logo_top_right).toBe(true)
   })
 })

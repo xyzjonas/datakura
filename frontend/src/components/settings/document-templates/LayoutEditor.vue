@@ -10,6 +10,10 @@
         maxlength="100"
         data-test="header-title"
       />
+      <div class="flex items-center gap-2">
+        <q-toggle v-model="model.header.logo_top_right" dense data-test="header-logo-top-right" />
+        <div class="text-sm">Logo vpravo nahoře (v řádku s nadpisem)</div>
+      </div>
       <q-input
         v-if="hasOrderHeader"
         v-model="model.header.title_multi"
