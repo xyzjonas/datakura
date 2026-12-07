@@ -17,14 +17,6 @@
       <q-btn
         outline
         color="primary"
-        icon="sym_o_label"
-        label="Štítek"
-        disable
-        data-test="label-btn"
-      />
-      <q-btn
-        outline
-        color="primary"
         icon="sym_o_order_play"
         label="Rychlá objednávka"
         disable

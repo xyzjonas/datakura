@@ -1,18 +1,20 @@
 <template>
   <ForegroundPanel no-padding class="flex flex-col">
-    <div class="flex items-center justify-between px-4 py-2 border-b dark:border-dark-3">
-      <h3 class="font-bold">{{ title }}</h3>
-      <q-btn
-        flat
-        round
-        dense
-        size="sm"
-        icon="edit"
-        :data-test="`edit-${testId}`"
-        :aria-label="`Upravit ${title}`"
-        @click="emit('edit')"
-      />
-    </div>
+    <template #header>
+      <div class="flex justify-between items-center w-full">
+        <span class="text-muted">{{ title }}</span>
+        <q-btn
+          flat
+          round
+          dense
+          size="sm"
+          icon="edit"
+          :data-test="`edit-${testId}`"
+          :aria-label="`Upravit ${title}`"
+          @click="emit('edit')"
+        />
+      </div>
+    </template>
     <div class="p-4 flex flex-col gap-3">
       <slot />
     </div>

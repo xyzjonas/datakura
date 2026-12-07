@@ -59,7 +59,7 @@ const facts = computed(() => {
     {
       key: 'country',
       icon: 'sym_o_public',
-      label: 'Země',
+      label: 'Sídlo',
       value: c.state ? `${countryFlag(c.state)} ${countryName(c.state)}`.trim() : '—',
     },
   ]

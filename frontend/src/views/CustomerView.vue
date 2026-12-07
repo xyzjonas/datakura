@@ -1,7 +1,7 @@
 <template>
   <div v-if="customer" class="flex flex-col gap-2 flex-1">
     <CustomerProfileHeader :customer="customer" @edit="openEditor('identity')" />
-    <CustomerQuickFacts :customer="customer" />
+    <CustomerQuickFacts :customer="customer" class="mb-3" />
     <div class="flex flex-col lg:flex-row gap-2 items-start">
       <div class="flex flex-col gap-2 w-full lg:flex-1 min-w-0">
         <CustomerFlagsPanel v-model="customer" @edit="openEditor('flags')" />
