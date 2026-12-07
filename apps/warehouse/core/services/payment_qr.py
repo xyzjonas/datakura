@@ -110,10 +110,10 @@ def build_spayd(
     return "*".join(parts)
 
 
-def to_png_data_uri(payload: str) -> str:
-    """The payload as a QR code PNG data URI (renders everywhere, unlike SVG)."""
+def to_svg_data_uri(payload: str) -> str:
+    """The payload as a QR code SVG data URI (vector, scales losslessly)."""
     buffer = io.BytesIO()
     segno.make(payload, error="m", micro=False).save(
-        buffer, kind="png", scale=4, border=2
+        buffer, kind="svg", scale=4, border=2, xmldecl=False, nl=False
     )
-    return "data:image/png;base64," + base64.b64encode(buffer.getvalue()).decode()
+    return "data:image/svg+xml;base64," + base64.b64encode(buffer.getvalue()).decode()

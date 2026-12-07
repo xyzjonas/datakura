@@ -98,12 +98,12 @@ def test_spayd_message(message, expected) -> None:
         assert spayd.endswith(f"*{expected}")
 
 
-def test_to_png_data_uri() -> None:
-    uri = payment_qr.to_png_data_uri("SPD*1.0*ACC:" + IBAN)
+def test_to_svg_data_uri() -> None:
+    uri = payment_qr.to_svg_data_uri("SPD*1.0*ACC:" + IBAN)
 
-    prefix = "data:image/png;base64,"
+    prefix = "data:image/svg+xml;base64,"
     assert uri.startswith(prefix)
-    assert base64.b64decode(uri[len(prefix) :]).startswith(b"\x89PNG\r\n\x1a\n")
+    assert base64.b64decode(uri[len(prefix) :]).lstrip().startswith(b"<svg")
 
 
 @pytest.mark.parametrize(

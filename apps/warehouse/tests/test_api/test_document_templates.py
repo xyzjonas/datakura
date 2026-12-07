@@ -1056,7 +1056,7 @@ def test_invoice_renders_account_and_qr(admin_client) -> None:
     assert "GIBACZPX" in html
     assert "2026001" in html
     assert 'class="qr-img"' in html
-    assert 'src="data:image/png;base64,' in html
+    assert 'src="data:image/svg+xml;base64,' in html
     # the QR honours the section alignment like the logo does
     style = html.split("</style>")[0]
     assert ".sec-right .logo-img, .sec-right .qr-img { margin-left: auto; }" in style
@@ -1104,7 +1104,7 @@ def test_invoice_qr_failure_is_logged_not_raised(admin_client, caplog, monkeypat
     def boom(payload):
         raise RuntimeError("boom")
 
-    monkeypatch.setattr(payment_qr, "to_png_data_uri", boom)
+    monkeypatch.setattr(payment_qr, "to_svg_data_uri", boom)
 
     with caplog.at_level("ERROR"):
         html = _payment_preview(admin_client, invoice)
@@ -1182,7 +1182,7 @@ def test_invoice_preview_reports_generation_failure(admin_client, monkeypatch) -
     def boom(payload):
         raise RuntimeError("boom")
 
-    monkeypatch.setattr(payment_qr, "to_png_data_uri", boom)
+    monkeypatch.setattr(payment_qr, "to_svg_data_uri", boom)
 
     data = _preview_data(admin_client, invoice.code)
 

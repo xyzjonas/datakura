@@ -433,7 +433,7 @@ def payment_qr_result(
             return None, [
                 payment_qr.QrIssue("qr_generation_failed", "error", "no payload")
             ]
-        return payment_qr.to_png_data_uri(payload), []
+        return payment_qr.to_svg_data_uri(payload), []
     except Exception as exc:
         logger.exception("Payment QR generation failed for %s", invoice.code)
         return None, [
