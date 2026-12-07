@@ -20,6 +20,11 @@ from django.db.models import Model, Q
 from django.forms.models import model_to_dict
 
 from apps.warehouse.core.exceptions import NotFoundException
+from apps.warehouse.core.item_barcode import (
+    issued_item_barcode as _issued_item_barcode,
+    item_barcode as _item_barcode,
+    primary_code as _primary_code,
+)
 from apps.warehouse.core.schemas.document_templates import DocumentRecordSchema
 from apps.warehouse.core.schemas.base_orders import CreditNoteDirection
 from apps.warehouse.core.schemas.credit_notes import (
@@ -36,7 +41,7 @@ from apps.warehouse.models.customer import ContactPerson, Customer
 from apps.warehouse.models.barcode import prefetch_barcodes
 from apps.warehouse.models.document_template import DocumentTarget
 from apps.warehouse.models.packaging import UnitOfMeasure
-from apps.warehouse.models.warehouse import TrackingLevel, WarehouseItem
+from apps.warehouse.models.warehouse import WarehouseItem
 from apps.warehouse.models.orders import (
     CreditNoteToCustomer,
     CreditNoteToSupplier,
@@ -602,36 +607,6 @@ def _list_goods_receipts(q: str | None) -> list[DocumentRecordSchema]:
     return [_record(o.code, _customer_name(o.order)) for o in qs[:MAX_RECORDS]]
 
 
-def _item_barcode(
-    tracking_level: TrackingLevel | None,
-    *,
-    own: str | None,
-    batch: str | None,
-    product: str | None,
-) -> str | None:
-    """The code scanned to find the item in the warehouse ("čárový kód položky").
-
-    Non-fungible (serialized) items carry their own unique barcode, batched ones the
-    batch code and fully fungible goods the product's primary EAN. Never substituted
-    by another level's code - a wrong code would make the scan find the wrong thing.
-    `tracking_level` None (item not picked yet): the requested batch, else the product.
-    """
-    if tracking_level in (
-        TrackingLevel.SERIALIZED_PIECE,
-        TrackingLevel.SERIALIZED_PACKAGE,
-    ):
-        return own
-    if tracking_level == TrackingLevel.BATCH:
-        return batch
-    if tracking_level is None and batch:
-        return batch
-    return product
-
-
-def _primary_code(barcode: Any) -> str | None:
-    return barcode.code if barcode else None
-
-
 def _stock_item(item: Any, position: int, **extra: Any) -> dict[str, Any]:
     return {
         "index": position,
@@ -688,21 +663,6 @@ def _parent_customer_codes(order_code: str) -> dict[str, str]:
         for i in order.items
         if i.customer_product_code
     }
-
-
-def _issued_item_barcode(item: Any) -> str | None:
-    picked = item.warehouse_item
-    product = _primary_code(item.product.primary_barcode)
-    if picked is None:
-        return _item_barcode(
-            None, own=None, batch=item.desired_batch_code, product=product
-        )
-    return _item_barcode(
-        picked.tracking_level,
-        own=picked.primary_barcode,
-        batch=_primary_code(picked.batch.primary_barcode) if picked.batch else None,
-        product=product,
-    )
 
 
 def _build_issue_note(code: str, *, aggregate: bool = True) -> DocumentData:

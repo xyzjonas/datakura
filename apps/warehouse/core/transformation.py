@@ -7,6 +7,7 @@ from typing import cast
 
 from django.contrib.contenttypes.models import ContentType
 
+from apps.warehouse.core.item_barcode import issued_item_barcode
 from apps.warehouse.core.invoice_money import (
     credit_note_total,
     credit_note_total_with_tax,
@@ -1491,29 +1492,27 @@ def warehouse_outbound_order_orm_to_schema(
             assigned_item_schema = warehouse_item_orm_to_schema(item.warehouse_item)
             assigned_items.append(assigned_item_schema)
 
-        order_item_schemas.append(
-            OutboundWarehouseOrderItemSchema(
-                id=item.pk,
-                product=product_orm_to_schema(item.stock_product),
-                unit_of_measure=item.stock_product.unit_of_measure.name,
-                amount=item.amount,
-                desired_package_type_name=item.desired_package_type.name
-                if item.desired_package_type
-                else None,
-                desired_batch_code=desired_batch_barcode,
-                desired_batch_certification=batch_certification_ref(item.desired_batch),
-                required_origin_country=item.required_origin_country,
-                warehouse_item_id=item.warehouse_item.pk
-                if item.warehouse_item
-                else None,
-                warehouse_item=assigned_item_schema,
-                pending=item.warehouse_item is None,
-                index=item.index,
-                price_at_shipment=item.price_at_shipment,
-                created=item.created,
-                changed=item.changed,
-            )
+        item_schema = OutboundWarehouseOrderItemSchema(
+            id=item.pk,
+            product=product_orm_to_schema(item.stock_product),
+            unit_of_measure=item.stock_product.unit_of_measure.name,
+            amount=item.amount,
+            desired_package_type_name=item.desired_package_type.name
+            if item.desired_package_type
+            else None,
+            desired_batch_code=desired_batch_barcode,
+            desired_batch_certification=batch_certification_ref(item.desired_batch),
+            required_origin_country=item.required_origin_country,
+            warehouse_item_id=item.warehouse_item.pk if item.warehouse_item else None,
+            warehouse_item=assigned_item_schema,
+            pending=item.warehouse_item is None,
+            index=item.index,
+            price_at_shipment=item.price_at_shipment,
+            created=item.created,
+            changed=item.changed,
         )
+        item_schema.item_barcode = issued_item_barcode(item_schema)
+        order_item_schemas.append(item_schema)
 
     expected_amount = sum(float(item.amount) for item in order_items)
     remaining_amount = sum(

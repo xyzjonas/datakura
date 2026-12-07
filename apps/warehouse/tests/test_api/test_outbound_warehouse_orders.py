@@ -14,6 +14,7 @@ from apps.warehouse.models.warehouse import (
     OutboundWarehouseOrder,
     OutboundWarehouseOrderItem,
     OutboundWarehouseOrderState,
+    TrackingLevel,
     WarehouseItem,
     WarehouseMovement,
 )
@@ -489,3 +490,47 @@ def test_outbound_warehouse_order_item_exposes_certification_of_the_desired_batc
         assert item["desired_batch_certification"]["code"] == "ISO-W"
     else:
         assert item["desired_batch_certification"] is None
+
+
+@pytest.mark.parametrize(
+    "picked, level, expected",
+    [
+        (False, None, "BATCH-X"),  # pending: the requested batch
+        (True, TrackingLevel.BATCH, "BATCH-X"),
+        (True, TrackingLevel.FUNGIBLE, "8590000000011"),  # no own barcode at all
+        (True, TrackingLevel.SERIALIZED_PIECE, "SER-X"),
+    ],
+)
+def test_outbound_warehouse_order_item_exposes_the_scan_barcode(
+    db, picked, level, expected
+) -> None:
+    client = TestClient(routes)
+    product = StockProductFactory()
+    product.attach_barcode("8590000000011", is_primary=True)
+    batch = Batch.objects.create()
+    batch.attach_barcode("BATCH-X", is_primary=True)
+    outbound_order = OutboundOrderFactory.it()
+    source_item = OutboundOrderItemFactory.it(
+        order=outbound_order, stock_product=product, amount=1
+    )
+    warehouse_order = WarehouseOrderOutFactory.it(order=outbound_order)
+    warehouse_item = None
+    if picked:
+        warehouse_item = WarehouseItemFactory.it(
+            stock_product=product, tracking_level=level, amount=1, batch=batch
+        )
+        warehouse_item.attach_barcode("SER-X", is_primary=True)
+    OutboundWarehouseOrderItemFactory.it(
+        warehouse_order=warehouse_order,
+        source_order_item=source_item,
+        stock_product=product,
+        amount=1,
+        desired_batch=None if picked else batch,
+        warehouse_item=warehouse_item,
+    )
+
+    res = client.get(f"/orders-outgoing/{warehouse_order.code}")
+
+    assert res.status_code == 200
+    (item,) = res.json()["data"]["order_items"]
+    assert item["item_barcode"] == expected
