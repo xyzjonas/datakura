@@ -11850,6 +11850,10 @@ export type WarehouseApiRoutesOutboundCalculationsGetOutboundCalculationsData = 
      */
     include_all?: boolean
     /**
+     * Ordering
+     */
+    ordering?: string | null
+    /**
      * Page
      */
     page?: number

@@ -120,9 +120,8 @@ describe('OutboundOrdersTable calculations', () => {
     expect(mocks.getOutboundOrders).not.toHaveBeenCalled()
     expect(wrapper.text()).not.toContain('Kalkulace')
     expect(wrapper.text()).not.toContain('Vydejka')
-    // no server-side sorting for calculations
-    expect(mocks.getOutboundCalculations.mock.calls[0][0].query).not.toHaveProperty('ordering')
-    expect(wrapper.findAll('th.sortable')).toHaveLength(0)
+    // code, state, created, customer - no calculation code column to sort by
+    expect(wrapper.findAll('th.sortable')).toHaveLength(4)
   })
 
   it('orders table has sortable columns and asks the API with the URL ordering', async () => {

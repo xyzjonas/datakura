@@ -45,7 +45,6 @@ export type OutboundDocumentListQuery = {
   /** inclusive `YYYY-MM-DD` */
   shipped_from?: string | null
   shipped_to?: string | null
-  /** orders only - calculations have no server-side sorting */
   ordering?: string
 }
 
@@ -75,6 +74,7 @@ export const useOutboundDocumentApi = (kind?: MaybeRefOrGetter<OutboundDocumentK
     const { ordering, ...rest } = query
     const cleaned = {
       ...rest,
+      ordering: ordering || undefined,
       search_term: query.search_term || undefined,
       customer_code: query.customer_code || undefined,
       stock_product_code: query.stock_product_code || undefined,
@@ -89,7 +89,7 @@ export const useOutboundDocumentApi = (kind?: MaybeRefOrGetter<OutboundDocumentK
       })
     }
     return warehouseApiRoutesOutboundOrdersGetOutboundOrders({
-      query: { ...cleaned, ordering: ordering || undefined },
+      query: cleaned,
     })
   }
 
