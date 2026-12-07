@@ -1,17 +1,21 @@
 <template>
   <CustomerPanel title="Nastavení a příznaky" test-id="flags" @edit="emit('edit')">
-    <div class="flex flex-col gap-1">
-      <q-toggle
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+      <div
         v-for="flag in CUSTOMER_FLAGS"
         :key="flag.key"
-        :model-value="customer[flag.key]"
-        :label="flag.label"
-        :disable="pending.has(flag.key)"
-        :data-test="`flag-${flag.key}`"
-        dense
-        class="text-sm"
-        @update:model-value="(value) => toggle(flag.key, value)"
-      />
+        class="rounded border border-gray-2 bg-gray-1 px-3 py-2 dark:border-dark-3 dark:bg-dark-7"
+      >
+        <q-toggle
+          :model-value="customer[flag.key]"
+          :label="flag.label"
+          :disable="pending.has(flag.key)"
+          :data-test="`flag-${flag.key}`"
+          dense
+          class="text-sm"
+          @update:model-value="(value) => toggle(flag.key, value)"
+        />
+      </div>
     </div>
   </CustomerPanel>
 </template>
