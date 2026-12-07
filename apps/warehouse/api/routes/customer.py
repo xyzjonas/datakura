@@ -10,6 +10,7 @@ from apps.warehouse.core.schemas.customer import (
     GetCustomerResponse,
     CustomerSchema,
     CustomerDiscountGroupAssignSchema,
+    CustomerFlagsPatchSchema,
     CustomerCreateOrUpdateSchema,
     ContactPersonCreateOrUpdateSchema,
     ContactPersonSchema,
@@ -20,7 +21,6 @@ from apps.warehouse.core.services.customers import (
     contact_person_service,
 )
 from apps.warehouse.models.customer import Customer, ContactPerson
-from apps.warehouse.models.product import PriceGroup
 
 routes = Router(tags=["customers"])
 
@@ -99,25 +99,21 @@ def assign_customer_discount_group(
     customer_code: str,
     body: CustomerDiscountGroupAssignSchema,
 ):
-    customer = Customer.objects.get(code=customer_code)
-    if body.discount_group_code:
-        customer.discount_group = PriceGroup.objects.get(code=body.discount_group_code)
-    else:
-        customer.discount_group = None
-    customer.save(update_fields=["discount_group", "changed"])
-
-    customer = (
-        Customer.objects.select_related(
-            "customer_group",
-            "discount_group",
-            "responsible_user",
-            "owner",
-            "default_payment_method",
-        )
-        .prefetch_related("contacts")
-        .get(code=customer_code)
+    result = customer_service.assign_discount_group(
+        customer_code, body.discount_group_code
     )
-    return GetCustomerResponse(data=customer_orm_to_schema(customer))
+    return GetCustomerResponse(data=result)
+
+
+@routes.patch("/{customer_code}/flags", response={200: GetCustomerResponse})
+def patch_customer_flags(
+    request: HttpRequest,
+    customer_code: str,
+    body: CustomerFlagsPatchSchema,
+):
+    """Partially update the boolean flags of a customer"""
+    result = customer_service.patch_flags(customer_code, body)
+    return GetCustomerResponse(data=result)
 
 
 # ============ CONTACT PERSON ENDPOINTS ============

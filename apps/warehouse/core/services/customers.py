@@ -9,6 +9,7 @@ from django.db import transaction
 from apps.warehouse.core.exceptions import WarehouseGenericError, SelfNotFoundException
 from apps.warehouse.core.schemas.customer import (
     CustomerCreateOrUpdateSchema,
+    CustomerFlagsPatchSchema,
     ContactPersonCreateOrUpdateSchema,
 )
 from apps.warehouse.core.services.ordering import OrderingMap, lower, ordering_service
@@ -282,6 +283,47 @@ class CustomerService:
         )
 
         # Fetch and return the customer with all relations
+        customer = CustomerService._get_customer_queryset().get(code=customer.code)
+        return customer_orm_to_schema(customer)
+
+    @staticmethod
+    @transaction.atomic
+    def patch_flags(customer_code: str, patch: CustomerFlagsPatchSchema):
+        """Apply only the sent boolean flags; no-op (no audit entry) when nothing changes"""
+        customer = Customer.objects.get(code=customer_code)
+        changes = {
+            field: value
+            for field, value in patch.model_dump(exclude_unset=True).items()
+            if value is not None and getattr(customer, field) != value
+        }
+
+        if changes:
+            CustomerService._validate_self_customer(
+                changes.get("is_self", customer.is_self),
+                changes.get("is_deleted", customer.is_deleted),
+                customer_id=customer.pk,
+            )
+            for field, value in changes.items():
+                setattr(customer, field, value)
+            customer.save(update_fields=[*changes, "changed"])
+            audit_service.add_entry(
+                customer,
+                action=AuditAction.UPDATE,
+                reason=AuditMessages.CUSTOMER_UPDATED.CS,
+            )
+
+        customer = CustomerService._get_customer_queryset().get(code=customer.code)
+        return customer_orm_to_schema(customer)
+
+    @staticmethod
+    @transaction.atomic
+    def assign_discount_group(customer_code: str, discount_group_code: str | None):
+        customer = Customer.objects.get(code=customer_code)
+        customer.discount_group = CustomerService._get_discount_group(
+            discount_group_code
+        )
+        customer.save(update_fields=["discount_group", "changed"])
+
         customer = CustomerService._get_customer_queryset().get(code=customer.code)
         return customer_orm_to_schema(customer)
 

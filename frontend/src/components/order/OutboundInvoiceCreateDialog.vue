@@ -123,7 +123,12 @@
 </template>
 
 <script setup lang="ts">
-import type { CustomerSchema, InvoicePaymentMethodSchema, OutboundInvoiceCreateSchema, OutboundOrderSchema } from '@/client'
+import type {
+  CustomerSchema,
+  InvoicePaymentMethodSchema,
+  OutboundInvoiceCreateSchema,
+  OutboundOrderSchema,
+} from '@/client'
 import BankAccountSelect from '@/components/selects/BankAccountSelect.vue'
 import InvoicePaymentMethodSelect from '@/components/selects/InvoicePaymentMethodSelect.vue'
 import { rules } from '@/utils/rules'

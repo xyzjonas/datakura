@@ -1,5 +1,5 @@
 <template>
-  <ForegroundPanel class="flex flex-col flex-1">
+  <ForegroundPanel class="flex flex-col flex-1" flat>
     <div class="mb-2">
       <h2>{{ calculations ? 'Nabídky' : 'Historie objednávek' }}</h2>
       <span class="text-gray-5">

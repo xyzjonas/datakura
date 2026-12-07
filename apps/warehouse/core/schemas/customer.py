@@ -158,6 +158,21 @@ class CustomerDiscountGroupAssignSchema(Schema):
     discount_group_code: str | None = None
 
 
+class CustomerFlagsPatchSchema(Schema):
+    """Partial update of the boolean flags; only the sent fields are applied."""
+
+    is_self: bool | None = None
+    is_supplier: bool | None = None
+    requires_origin_country: bool | None = None
+    requires_own_codes: bool | None = None
+    requires_order_email: bool | None = None
+    minimum_item_value_enabled: bool | None = None
+    data_collection_agreement: bool | None = None
+    marketing_data_use_agreement: bool | None = None
+    is_valid: bool | None = None
+    is_deleted: bool | None = None
+
+
 class CustomerGroupCreateOrUpdateSchema(Schema):
     code: str
     name: str

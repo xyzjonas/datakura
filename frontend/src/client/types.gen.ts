@@ -3159,6 +3159,53 @@ export type CustomerDiscountGroupAssignSchema = {
 }
 
 /**
+ * CustomerFlagsPatchSchema
+ * Partial update of the boolean flags; only the sent fields are applied.
+ */
+export type CustomerFlagsPatchSchema = {
+  /**
+   * Is Self
+   */
+  is_self?: boolean | null
+  /**
+   * Is Supplier
+   */
+  is_supplier?: boolean | null
+  /**
+   * Requires Origin Country
+   */
+  requires_origin_country?: boolean | null
+  /**
+   * Requires Own Codes
+   */
+  requires_own_codes?: boolean | null
+  /**
+   * Requires Order Email
+   */
+  requires_order_email?: boolean | null
+  /**
+   * Minimum Item Value Enabled
+   */
+  minimum_item_value_enabled?: boolean | null
+  /**
+   * Data Collection Agreement
+   */
+  data_collection_agreement?: boolean | null
+  /**
+   * Marketing Data Use Agreement
+   */
+  marketing_data_use_agreement?: boolean | null
+  /**
+   * Is Valid
+   */
+  is_valid?: boolean | null
+  /**
+   * Is Deleted
+   */
+  is_deleted?: boolean | null
+}
+
+/**
  * ContactPersonCreateOrUpdateSchema
  * Schema for creating/updating ContactPerson
  */
@@ -10720,6 +10767,28 @@ export type WarehouseApiRoutesCustomerAssignCustomerDiscountGroupResponses = {
 
 export type WarehouseApiRoutesCustomerAssignCustomerDiscountGroupResponse =
   WarehouseApiRoutesCustomerAssignCustomerDiscountGroupResponses[keyof WarehouseApiRoutesCustomerAssignCustomerDiscountGroupResponses]
+
+export type WarehouseApiRoutesCustomerPatchCustomerFlagsData = {
+  body: CustomerFlagsPatchSchema
+  path: {
+    /**
+     * Customer Code
+     */
+    customer_code: string
+  }
+  query?: never
+  url: '/api/v1/customers/{customer_code}/flags'
+}
+
+export type WarehouseApiRoutesCustomerPatchCustomerFlagsResponses = {
+  /**
+   * OK
+   */
+  200: GetCustomerResponse
+}
+
+export type WarehouseApiRoutesCustomerPatchCustomerFlagsResponse =
+  WarehouseApiRoutesCustomerPatchCustomerFlagsResponses[keyof WarehouseApiRoutesCustomerPatchCustomerFlagsResponses]
 
 export type WarehouseApiRoutesCustomerGetCustomerContactsData = {
   body?: never
