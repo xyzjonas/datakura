@@ -1044,6 +1044,28 @@ class WarehouseService:
             )
 
     @classmethod
+    def cancel_if_empty(
+        cls,
+        warehouse_order: OutboundWarehouseOrder,
+        context: RequestContext,
+    ) -> None:
+        """
+        Re-sync a V after its rows were removed from the parent OP: an empty V is
+        cancelled, a V whose remaining rows are all picked is completed.
+        COMPLETED / CANCELLED V are never touched.
+        """
+        warehouse_order.refresh_from_db()
+        if warehouse_order.state in (
+            OutboundWarehouseOrderState.COMPLETED,
+            OutboundWarehouseOrderState.CANCELLED,
+        ):
+            return
+        if warehouse_order.order_items.exists():
+            cls._sync_outbound_warehouse_order_state(warehouse_order, context)
+            return
+        cls.cancel_outbound_warehouse_order(warehouse_order, context)
+
+    @classmethod
     def cancel_outbound_warehouse_order(
         cls,
         warehouse_order: OutboundWarehouseOrder,
