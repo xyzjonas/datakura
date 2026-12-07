@@ -7,6 +7,7 @@ which attributes the admin may pick for each block.
 
 from __future__ import annotations
 
+import logging
 from collections import defaultdict
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
@@ -56,6 +57,8 @@ from apps.warehouse.models.warehouse import (
     InboundWarehouseOrder,
     OutboundWarehouseOrder,
 )
+
+logger = logging.getLogger(__name__)
 
 MAX_RECORDS = 50
 RETURNED_SUFFIX = " (vratka)"
@@ -411,16 +414,29 @@ def _payment_qr(
     invoice: InvoiceDetailSchema, account: BankAccountSchema | None
 ) -> str | None:
     """SPAYD QR of the invoice; none without an IBAN or when already paid."""
-    if account is None or not account.iban or invoice.paid_date:
+    if account is None:
+        reason = "no bank account"
+    elif not account.iban:
+        reason = "no IBAN"
+    elif invoice.paid_date:
+        reason = "already paid"
+    else:
+        reason = None
+    if reason or account is None:
+        logger.warning("Payment QR skipped for %s: %s", invoice.code, reason)
         return None
-    payload = payment_qr.build_spayd(
-        iban=account.iban,
-        amount=invoice.total_price,
-        currency=invoice.currency,
-        invoice_code=invoice.code,
-        message=invoice.code,
-    )
-    return payment_qr.to_svg_data_uri(payload) if payload else None
+    try:
+        payload = payment_qr.build_spayd(
+            iban=account.iban,
+            amount=invoice.total_price,
+            currency=invoice.currency,
+            invoice_code=invoice.code,
+            message=invoice.code,
+        )
+        return payment_qr.to_png_data_uri(payload) if payload else None
+    except Exception:
+        logger.exception("Payment QR generation failed for %s", invoice.code)
+        return None
 
 
 def _build_invoice(code: str) -> DocumentData:

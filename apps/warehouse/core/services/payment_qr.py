@@ -4,11 +4,14 @@ from __future__ import annotations
 
 import base64
 import io
+import logging
 import re
 import unicodedata
 from decimal import ROUND_HALF_UP, Decimal
 
 import segno
+
+logger = logging.getLogger(__name__)
 
 _IBAN_RE = re.compile(r"^[A-Z]{2}\d{2}[A-Z0-9]{11,30}$")
 _MAX_MESSAGE = 60
@@ -55,10 +58,21 @@ def build_spayd(
 ) -> str | None:
     """SPAYD string; None when the account has no IBAN or there is nothing to pay."""
     iban = normalize_iban(iban)
-    if not iban or not is_valid_iban(iban):
+    if not iban:
+        logger.warning("Payment QR skipped for %s: empty IBAN", invoice_code)
+        return None
+    if not is_valid_iban(iban):
+        logger.warning(
+            "Payment QR skipped for %s: invalid IBAN (ends ...%s)",
+            invoice_code,
+            iban[-4:],
+        )
         return None
     value = Decimal(str(amount)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
     if value <= 0:
+        logger.warning(
+            "Payment QR skipped for %s: non-positive amount %s", invoice_code, value
+        )
         return None
     parts = [
         "SPD*1.0",
@@ -75,10 +89,10 @@ def build_spayd(
     return "*".join(parts)
 
 
-def to_svg_data_uri(payload: str) -> str:
-    """The payload as a QR code SVG data URI."""
+def to_png_data_uri(payload: str) -> str:
+    """The payload as a QR code PNG data URI (renders everywhere, unlike SVG)."""
     buffer = io.BytesIO()
     segno.make(payload, error="m", micro=False).save(
-        buffer, kind="svg", scale=4, border=2, xmldecl=False, nl=False
+        buffer, kind="png", scale=4, border=2
     )
-    return "data:image/svg+xml;base64," + base64.b64encode(buffer.getvalue()).decode()
+    return "data:image/png;base64," + base64.b64encode(buffer.getvalue()).decode()

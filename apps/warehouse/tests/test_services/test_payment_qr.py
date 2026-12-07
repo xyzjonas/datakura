@@ -1,3 +1,4 @@
+import base64
 from decimal import Decimal
 
 import pytest
@@ -97,7 +98,32 @@ def test_spayd_message(message, expected) -> None:
         assert spayd.endswith(f"*{expected}")
 
 
-def test_to_svg_data_uri() -> None:
-    uri = payment_qr.to_svg_data_uri("SPD*1.0*ACC:" + IBAN)
+def test_to_png_data_uri() -> None:
+    uri = payment_qr.to_png_data_uri("SPD*1.0*ACC:" + IBAN)
 
-    assert uri.startswith("data:image/svg+xml;base64,")
+    prefix = "data:image/png;base64,"
+    assert uri.startswith(prefix)
+    assert base64.b64decode(uri[len(prefix) :]).startswith(b"\x89PNG\r\n\x1a\n")
+
+
+@pytest.mark.parametrize(
+    ("iban", "amount", "reason"),
+    [
+        ("", 10, "empty IBAN"),
+        ("CZ6508000000192000145398", 10, "invalid IBAN (ends ...5398)"),
+        (IBAN, 0, "non-positive amount"),
+        (IBAN, -5, "non-positive amount"),
+    ],
+)
+def test_spayd_skip_is_logged_without_full_iban(caplog, iban, amount, reason) -> None:
+    with caplog.at_level("WARNING"):
+        assert (
+            payment_qr.build_spayd(
+                iban=iban, amount=amount, currency="CZK", invoice_code="FV1"
+            )
+            is None
+        )
+
+    assert "FV1" in caplog.text
+    assert reason in caplog.text
+    assert iban[:-4] not in caplog.text or not iban

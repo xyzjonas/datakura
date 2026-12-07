@@ -9,6 +9,7 @@ from django.contrib.auth.models import User
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import Client
 
+from apps.warehouse.core.services import payment_qr
 from apps.warehouse.core.services.document_data import SPECS
 from apps.warehouse.core.services.document_templates import default_layout
 from apps.warehouse.models.document_template import DocumentTarget, DocumentTemplate
@@ -1053,6 +1054,7 @@ def test_invoice_renders_account_and_qr(admin_client) -> None:
     assert "GIBACZPX" in html
     assert "2026001" in html
     assert 'class="qr-img"' in html
+    assert 'src="data:image/png;base64,' in html
     # the QR honours the section alignment like the logo does
     style = html.split("</style>")[0]
     assert ".sec-right .logo-img, .sec-right .qr-img { margin-left: auto; }" in style
@@ -1063,7 +1065,7 @@ def test_invoice_renders_account_and_qr(admin_client) -> None:
     "setup",
     ["paid", "no_iban", "no_account"],
 )
-def test_invoice_has_no_qr_when_not_payable(admin_client, setup) -> None:
+def test_invoice_has_no_qr_when_not_payable(admin_client, setup, caplog) -> None:
     if setup == "paid":
         invoice = _invoice_with_account(paid_date=date(2026, 1, 1))
     elif setup == "no_iban":
@@ -1074,9 +1076,31 @@ def test_invoice_has_no_qr_when_not_payable(admin_client, setup) -> None:
         invoice.payment_method.bank_account = None
         invoice.payment_method.save()
 
-    html = _payment_preview(admin_client, invoice)
+    with caplog.at_level("WARNING"):
+        html = _payment_preview(admin_client, invoice)
 
     assert "qr-img" not in html.split("</style>")[-1]
+    reason = {
+        "paid": "already paid",
+        "no_iban": "no IBAN",
+        "no_account": "no bank account",
+    }[setup]
+    assert f"Payment QR skipped for FV2026001: {reason}" in caplog.text
+
+
+def test_invoice_qr_failure_is_logged_not_raised(admin_client, caplog, monkeypatch):
+    invoice = _invoice_with_account(paid_date=None)
+
+    def boom(payload):
+        raise RuntimeError("boom")
+
+    monkeypatch.setattr(payment_qr, "to_png_data_uri", boom)
+
+    with caplog.at_level("ERROR"):
+        html = _payment_preview(admin_client, invoice)
+
+    assert "qr-img" not in html.split("</style>")[-1]
+    assert "Payment QR generation failed for FV2026001" in caplog.text
 
 
 def test_invoice_qr_uses_override_account(admin_client) -> None:
