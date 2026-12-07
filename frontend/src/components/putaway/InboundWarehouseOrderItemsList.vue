@@ -9,6 +9,7 @@
         :readonly="readonly"
         :allow-move="allowMove"
         :warehouse-order-code="warehouseOrderCode"
+        :print-gate="printGate"
         @dissolve-item="() => $emit('dissolveItem', item.id)"
         @packaged="
           (newItems, batch, trackingType) =>
@@ -33,6 +34,7 @@
 import type {
   BatchSchema,
   InboundWarehouseOrderItemSchema,
+  LabelGate,
   WarehouseItemSchema,
   WarehouseLocationSchema,
 } from '@/client'
@@ -61,6 +63,7 @@ withDefaults(
     readonly?: boolean
     allowMove?: boolean
     warehouseOrderCode?: string
+    printGate?: LabelGate
     emptyLabel?: string
   }>(),
   { emptyLabel: 'Žádné položky' },

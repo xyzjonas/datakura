@@ -53,17 +53,14 @@
         data-test="item-putaway"
         @click="$emit('putaway')"
       />
-      <q-btn
+      <PrintItemLabelButton
         v-if="barcode"
-        outline
-        no-caps
-        color="primary"
-        icon="sym_o_print"
-        label="Štítek"
-        class="touch-btn"
-        :loading="printing"
+        :gate="gate"
+        :record-code="warehouseOrderCode"
+        :item-id="item.id"
+        :barcode="barcode"
+        :text="item.product.name"
         data-test="item-print"
-        @click="print"
       />
     </div>
   </div>
@@ -71,12 +68,12 @@
 
 <script setup lang="ts">
 import type { InboundWarehouseOrderItemSchema, LabelGate, WarehouseItemSchema } from '@/client'
-import { usePrint } from '@/composables/use-print'
-import { computed, ref } from 'vue'
+import { computed } from 'vue'
 import CertificationBadge from '../certification/CertificationBadge.vue'
 import CountryBadge from '../CountryBadge.vue'
 import PackageTypeBadge from '../PackageTypeBadge.vue'
 import BatchBadge from '../warehouse/BatchBadge.vue'
+import PrintItemLabelButton from '../PrintItemLabelButton.vue'
 import TrackingLevelBadge from '../warehouse/TrackingLevelBadge.vue'
 
 const props = defineProps<{
@@ -92,9 +89,6 @@ const props = defineProps<{
 
 defineEmits<{ (e: 'putaway'): void }>()
 
-const { printBarcode } = usePrint()
-const printing = ref(false)
-
 const warehouseItem = computed(() =>
   props.warehouseItems.find((i) => i.id === props.item.warehouse_item_id),
 )
@@ -103,18 +97,4 @@ const location = computed(() => warehouseItem.value?.location?.code ?? null)
 const canPutaway = computed(
   () => props.allowPutaway && props.item.pending && !!props.item.warehouse_item_id,
 )
-
-const print = async () => {
-  if (!barcode.value) return
-  printing.value = true
-  try {
-    await printBarcode(barcode.value, props.item.product.name, undefined, {
-      gate: props.gate,
-      recordCode: props.warehouseOrderCode,
-      itemId: props.item.id,
-    })
-  } finally {
-    printing.value = false
-  }
-}
 </script>

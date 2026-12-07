@@ -505,7 +505,7 @@ def test_outbound_warehouse_order_item_exposes_the_scan_barcode(
     db, picked, level, expected
 ) -> None:
     client = TestClient(routes)
-    product = StockProductFactory()
+    product = StockProductFactory.it()
     product.attach_barcode("8590000000011", is_primary=True)
     batch = Batch.objects.create()
     batch.attach_barcode("BATCH-X", is_primary=True)

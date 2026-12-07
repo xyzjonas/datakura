@@ -128,6 +128,7 @@
       :readonly="order.state !== 'draft'"
       :allow-move="order.state === 'pending' || order.state === 'started'"
       :warehouse-order-code="order.code"
+      :print-gate="printGate"
       @packaged="updateOrderItems"
       @dissolve-item="dissolveItem"
       @remove-item="removeItem"
@@ -142,6 +143,8 @@
       :empty-label="emptyItemsLabel('inbound', 'done', hasItems)"
       readonly
       :allow-move="false"
+      :warehouse-order-code="order.code"
+      :print-gate="printGate"
     />
 
     <ConfirmDialog
@@ -210,6 +213,7 @@ import {
   warehouseApiRoutesWarehouseRemoveFromOrderToCreditNote,
   warehouseApiRoutesWarehouseTrackInboundWarehouseOrderItem,
   warehouseApiRoutesWarehouseTransitionInboundWarehouseOrder,
+  type LabelGate,
   type WarehouseItemSchema,
   type WarehouseLocationSchema,
 } from '@/client'
@@ -242,6 +246,10 @@ const $q = useQuasar()
 
 const scanDialog = ref(false)
 // receipt of goods taken back from a customer: the shipped items can be scanned back in
+// receipts of production requests are labelled apart from the regular ones
+const printGate = computed<LabelGate>(() =>
+  order.value?.order.type === 'Manufacturing' ? 'production_receipt' : 'goods_receipt',
+)
 const isReturnReceipt = computed(() => order.value?.order.type === 'Outbound')
 const showPending = ref(true)
 const showDone = ref(true)

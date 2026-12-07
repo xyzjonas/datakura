@@ -41,12 +41,23 @@ const mountIt = (o: OutboundWarehouseOrderSchema = order) =>
         OutboundWarehouseOrderStateBadge: true,
         OrderProgress: true,
         AuditLogDialog: true,
+        MobileOutboundPrintMode: {
+          props: ['show'],
+          template: '<div data-test="print-dialog" :data-show="show" />',
+        },
         'router-link': { template: '<a><slot /></a>' },
       },
     },
   })
 
 describe('MobileOutboundOrderDetail', () => {
+  it('opens the print mode', async () => {
+    const w = mountIt()
+    expect(w.get('[data-test="print-dialog"]').attributes('data-show')).toBe('false')
+    await w.get('[data-test="print-mode"]').trigger('click')
+    expect(w.get('[data-test="print-dialog"]').attributes('data-show')).toBe('true')
+  })
+
   it('shows header info and remaining / total', () => {
     const w = mountIt()
     expect(w.get('[data-test="order-code"]').text()).toBe('WOUT-1')
