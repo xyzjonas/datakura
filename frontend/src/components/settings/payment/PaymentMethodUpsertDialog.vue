@@ -9,6 +9,10 @@
 
         <q-form class="flex flex-col gap-3" @submit="onSubmit">
           <q-input v-model.trim="form.name" outlined label="Název" :rules="[rules.notEmpty]" />
+          <BankAccountSelect
+            v-model="form.bank_account_id"
+            hint="Účet, na který zákazník platí (prázdné = bez účtu, např. hotově)"
+          />
 
           <div class="mt-2 flex justify-end">
             <q-btn
@@ -28,6 +32,7 @@
 
 <script setup lang="ts">
 import type { InvoicePaymentMethodCreateOrUpdateSchema } from '@/client'
+import BankAccountSelect from '@/components/selects/BankAccountSelect.vue'
 import { rules } from '@/utils/rules'
 
 const showDialog = defineModel<boolean>('show', { default: false })

@@ -49,6 +49,14 @@ import type {
   WarehouseApiRoutesAuthWhoamiData,
   WarehouseApiRoutesAuthWhoamiErrors,
   WarehouseApiRoutesAuthWhoamiResponses,
+  WarehouseApiRoutesBankAccountsCreateBankAccountData,
+  WarehouseApiRoutesBankAccountsCreateBankAccountResponses,
+  WarehouseApiRoutesBankAccountsDeleteBankAccountData,
+  WarehouseApiRoutesBankAccountsDeleteBankAccountResponses,
+  WarehouseApiRoutesBankAccountsGetBankAccountsData,
+  WarehouseApiRoutesBankAccountsGetBankAccountsResponses,
+  WarehouseApiRoutesBankAccountsUpdateBankAccountData,
+  WarehouseApiRoutesBankAccountsUpdateBankAccountResponses,
   WarehouseApiRoutesCertificationsCreateCertificationData,
   WarehouseApiRoutesCertificationsCreateCertificationResponses,
   WarehouseApiRoutesCertificationsDeleteCertificationData,
@@ -5278,6 +5286,112 @@ export const warehouseApiRoutesInvoicePaymentMethodsUpdateInvoicePaymentMethod =
       },
     ],
     url: '/api/v1/invoice-payment-methods/{method_id}',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  })
+}
+
+/**
+ * Get Bank Accounts
+ */
+export const warehouseApiRoutesBankAccountsGetBankAccounts = <ThrowOnError extends boolean = false>(
+  options?: Options<WarehouseApiRoutesBankAccountsGetBankAccountsData, ThrowOnError>,
+) => {
+  return (options?.client ?? client).get<
+    WarehouseApiRoutesBankAccountsGetBankAccountsResponses,
+    unknown,
+    ThrowOnError
+  >({
+    security: [
+      {
+        in: 'cookie',
+        name: 'sessionid',
+        type: 'apiKey',
+      },
+    ],
+    url: '/api/v1/bank-accounts',
+    ...options,
+  })
+}
+
+/**
+ * Create Bank Account
+ */
+export const warehouseApiRoutesBankAccountsCreateBankAccount = <
+  ThrowOnError extends boolean = false,
+>(
+  options: Options<WarehouseApiRoutesBankAccountsCreateBankAccountData, ThrowOnError>,
+) => {
+  return (options.client ?? client).post<
+    WarehouseApiRoutesBankAccountsCreateBankAccountResponses,
+    unknown,
+    ThrowOnError
+  >({
+    security: [
+      {
+        in: 'cookie',
+        name: 'sessionid',
+        type: 'apiKey',
+      },
+    ],
+    url: '/api/v1/bank-accounts',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  })
+}
+
+/**
+ * Delete Bank Account
+ */
+export const warehouseApiRoutesBankAccountsDeleteBankAccount = <
+  ThrowOnError extends boolean = false,
+>(
+  options: Options<WarehouseApiRoutesBankAccountsDeleteBankAccountData, ThrowOnError>,
+) => {
+  return (options.client ?? client).delete<
+    WarehouseApiRoutesBankAccountsDeleteBankAccountResponses,
+    unknown,
+    ThrowOnError
+  >({
+    security: [
+      {
+        in: 'cookie',
+        name: 'sessionid',
+        type: 'apiKey',
+      },
+    ],
+    url: '/api/v1/bank-accounts/{account_id}',
+    ...options,
+  })
+}
+
+/**
+ * Update Bank Account
+ */
+export const warehouseApiRoutesBankAccountsUpdateBankAccount = <
+  ThrowOnError extends boolean = false,
+>(
+  options: Options<WarehouseApiRoutesBankAccountsUpdateBankAccountData, ThrowOnError>,
+) => {
+  return (options.client ?? client).put<
+    WarehouseApiRoutesBankAccountsUpdateBankAccountResponses,
+    unknown,
+    ThrowOnError
+  >({
+    security: [
+      {
+        in: 'cookie',
+        name: 'sessionid',
+        type: 'apiKey',
+      },
+    ],
+    url: '/api/v1/bank-accounts/{account_id}',
     ...options,
     headers: {
       'Content-Type': 'application/json',

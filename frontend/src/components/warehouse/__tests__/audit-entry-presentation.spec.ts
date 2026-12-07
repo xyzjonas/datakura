@@ -1,10 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import {
-  getAuditEntryColor,
-  getAuditEntryIcon,
-  isAuditError,
-} from '../audit-entry-presentation'
+import { getAuditEntryColor, getAuditEntryIcon, isAuditError } from '../audit-entry-presentation'
 
 describe('audit entry presentation', () => {
   it.each([

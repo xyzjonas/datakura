@@ -148,6 +148,7 @@ describe('OutboundInvoiceCreateDialog', () => {
             template:
               '<div :data-label="label" :data-model-value="modelValue" :data-readonly="readonly" :data-hint="hint"></div>',
           },
+          BankAccountSelect: { template: '<div data-test="bank-account"></div>' },
           InvoicePaymentMethodSelect: {
             props: ['modelValue', 'hint', 'placeholder'],
             template:

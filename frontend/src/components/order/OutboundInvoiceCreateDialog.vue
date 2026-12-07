@@ -73,6 +73,10 @@
             :placeholder="defaultPaymentMethodName || 'Vyberte platební metodu'"
             :rules="[rules.notEmpty]"
           />
+          <BankAccountSelect
+            v-model="form.bank_account_id"
+            hint="Prázdné = účet podle platební metody."
+          />
           <q-input
             :model-value="supplierName"
             outlined
@@ -122,6 +126,7 @@
 
 <script setup lang="ts">
 import type { CustomerSchema, OutboundInvoiceCreateSchema, OutboundOrderSchema } from '@/client'
+import BankAccountSelect from '@/components/selects/BankAccountSelect.vue'
 import InvoicePaymentMethodSelect from '@/components/selects/InvoicePaymentMethodSelect.vue'
 import { rules } from '@/utils/rules'
 import { computed, ref, watch } from 'vue'

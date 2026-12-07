@@ -3263,6 +3263,56 @@ export type CustomerGroupCreateOrUpdateSchema = {
 }
 
 /**
+ * BankAccountSchema
+ */
+export type BankAccountSchema = {
+  /**
+   * Created
+   */
+  created: string
+  /**
+   * Changed
+   */
+  changed: string
+  /**
+   * Id
+   */
+  id: number
+  /**
+   * Name
+   */
+  name: string
+  /**
+   * Account Number
+   */
+  account_number: string
+  /**
+   * Iban
+   */
+  iban: string
+  /**
+   * Bank Code
+   */
+  bank_code: string
+  /**
+   * Bank Name
+   */
+  bank_name: string
+  /**
+   * Swift
+   */
+  swift: string
+  /**
+   * Currency
+   */
+  currency: string
+  /**
+   * Note
+   */
+  note: string
+}
+
+/**
  * CertificationSchema
  */
 export type CertificationSchema = {
@@ -3474,6 +3524,7 @@ export type InvoicePaymentMethodSchema = {
    * Name
    */
   name: string
+  bank_account?: BankAccountSchema | null
 }
 
 /**
@@ -3503,6 +3554,8 @@ export type InvoiceSchema = {
    */
   due_date?: string | null
   payment_method?: InvoicePaymentMethodSchema | null
+  bank_account?: BankAccountSchema | null
+  effective_bank_account?: BankAccountSchema | null
   /**
    * External Code
    */
@@ -3655,6 +3708,10 @@ export type InvoiceStoreSchema = {
    * Payment Method Name
    */
   payment_method_name?: string | null
+  /**
+   * Bank Account Id
+   */
+  bank_account_id?: number | null
   /**
    * External Code
    */
@@ -5731,6 +5788,8 @@ export type InvoiceDetailSchema = {
    */
   due_date?: string | null
   payment_method?: InvoicePaymentMethodSchema | null
+  bank_account?: BankAccountSchema | null
+  effective_bank_account?: BankAccountSchema | null
   /**
    * External Code
    */
@@ -6005,6 +6064,10 @@ export type OutboundInvoiceCreateSchema = {
    */
   payment_method_name?: string | null
   /**
+   * Bank Account Id
+   */
+  bank_account_id?: number | null
+  /**
    * External Code
    */
   external_code?: string | null
@@ -6111,6 +6174,87 @@ export type InvoicePaymentMethodCreateOrUpdateSchema = {
    * Name
    */
   name: string
+  /**
+   * Bank Account Id
+   */
+  bank_account_id?: number | null
+}
+
+/**
+ * PagedBankAccountSchema
+ */
+export type PagedBankAccountSchema = {
+  /**
+   * Success
+   */
+  success?: boolean
+  error?: ErrorInformation | null
+  /**
+   * Data
+   */
+  data: Array<BankAccountSchema>
+  /**
+   * Count
+   */
+  count: number
+  /**
+   * Next
+   */
+  next: number | null
+  /**
+   * Previous
+   */
+  previous: number | null
+}
+
+/**
+ * GetBankAccountResponse
+ */
+export type GetBankAccountResponse = {
+  /**
+   * Success
+   */
+  success?: boolean
+  error?: ErrorInformation | null
+  data: BankAccountSchema
+}
+
+/**
+ * BankAccountCreateOrUpdateSchema
+ */
+export type BankAccountCreateOrUpdateSchema = {
+  /**
+   * Name
+   */
+  name: string
+  /**
+   * Account Number
+   */
+  account_number?: string
+  /**
+   * Iban
+   */
+  iban?: string
+  /**
+   * Bank Code
+   */
+  bank_code?: string
+  /**
+   * Bank Name
+   */
+  bank_name?: string
+  /**
+   * Swift
+   */
+  swift?: string
+  /**
+   * Currency
+   */
+  currency?: string
+  /**
+   * Note
+   */
+  note?: string
 }
 
 /**
@@ -10903,6 +11047,10 @@ export type WarehouseApiRoutesInboundOrdersStoreInboundOrderInvoiceData = {
      */
     payment_method_name?: string | null
     /**
+     * Bank Account Id
+     */
+    bank_account_id?: number | null
+    /**
      * External Code
      */
     external_code?: string | null
@@ -11418,6 +11566,10 @@ export type WarehouseApiRoutesOutboundOrdersStoreOutboundOrderInvoiceData = {
      * Payment Method Name
      */
     payment_method_name?: string | null
+    /**
+     * Bank Account Id
+     */
+    bank_account_id?: number | null
     /**
      * External Code
      */
@@ -12980,6 +13132,10 @@ export type WarehouseApiRoutesInvoicesUpdateInvoiceData = {
      */
     payment_method_name?: string | null
     /**
+     * Bank Account Id
+     */
+    bank_account_id?: number | null
+    /**
      * External Code
      */
     external_code?: string | null
@@ -13223,6 +13379,97 @@ export type WarehouseApiRoutesInvoicePaymentMethodsUpdateInvoicePaymentMethodRes
 
 export type WarehouseApiRoutesInvoicePaymentMethodsUpdateInvoicePaymentMethodResponse =
   WarehouseApiRoutesInvoicePaymentMethodsUpdateInvoicePaymentMethodResponses[keyof WarehouseApiRoutesInvoicePaymentMethodsUpdateInvoicePaymentMethodResponses]
+
+export type WarehouseApiRoutesBankAccountsGetBankAccountsData = {
+  body?: never
+  path?: never
+  query?: {
+    /**
+     * Search Term
+     */
+    search_term?: string | null
+    /**
+     * Page
+     */
+    page?: number
+    /**
+     * Page Size
+     */
+    page_size?: number
+  }
+  url: '/api/v1/bank-accounts'
+}
+
+export type WarehouseApiRoutesBankAccountsGetBankAccountsResponses = {
+  /**
+   * OK
+   */
+  200: PagedBankAccountSchema
+}
+
+export type WarehouseApiRoutesBankAccountsGetBankAccountsResponse =
+  WarehouseApiRoutesBankAccountsGetBankAccountsResponses[keyof WarehouseApiRoutesBankAccountsGetBankAccountsResponses]
+
+export type WarehouseApiRoutesBankAccountsCreateBankAccountData = {
+  body: BankAccountCreateOrUpdateSchema
+  path?: never
+  query?: never
+  url: '/api/v1/bank-accounts'
+}
+
+export type WarehouseApiRoutesBankAccountsCreateBankAccountResponses = {
+  /**
+   * OK
+   */
+  200: GetBankAccountResponse
+}
+
+export type WarehouseApiRoutesBankAccountsCreateBankAccountResponse =
+  WarehouseApiRoutesBankAccountsCreateBankAccountResponses[keyof WarehouseApiRoutesBankAccountsCreateBankAccountResponses]
+
+export type WarehouseApiRoutesBankAccountsDeleteBankAccountData = {
+  body?: never
+  path: {
+    /**
+     * Account Id
+     */
+    account_id: number
+  }
+  query?: never
+  url: '/api/v1/bank-accounts/{account_id}'
+}
+
+export type WarehouseApiRoutesBankAccountsDeleteBankAccountResponses = {
+  /**
+   * OK
+   */
+  200: EmptyResponse
+}
+
+export type WarehouseApiRoutesBankAccountsDeleteBankAccountResponse =
+  WarehouseApiRoutesBankAccountsDeleteBankAccountResponses[keyof WarehouseApiRoutesBankAccountsDeleteBankAccountResponses]
+
+export type WarehouseApiRoutesBankAccountsUpdateBankAccountData = {
+  body: BankAccountCreateOrUpdateSchema
+  path: {
+    /**
+     * Account Id
+     */
+    account_id: number
+  }
+  query?: never
+  url: '/api/v1/bank-accounts/{account_id}'
+}
+
+export type WarehouseApiRoutesBankAccountsUpdateBankAccountResponses = {
+  /**
+   * OK
+   */
+  200: GetBankAccountResponse
+}
+
+export type WarehouseApiRoutesBankAccountsUpdateBankAccountResponse =
+  WarehouseApiRoutesBankAccountsUpdateBankAccountResponses[keyof WarehouseApiRoutesBankAccountsUpdateBankAccountResponses]
 
 export type WarehouseApiRoutesShippingTypesGetShippingTypesData = {
   body?: never

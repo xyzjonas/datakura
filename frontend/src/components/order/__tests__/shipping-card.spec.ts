@@ -120,7 +120,9 @@ describe('ShippingCard', () => {
   it('renders the edit button in the header, not in the body', () => {
     const wrapper = mountCard()
 
-    expect(wrapper.find('[data-testid="shipping-header"] [data-testid="shipping-edit"]').exists()).toBe(true)
+    expect(
+      wrapper.find('[data-testid="shipping-header"] [data-testid="shipping-edit"]').exists(),
+    ).toBe(true)
     expect(wrapper.findAll('[data-testid="shipping-edit"]')).toHaveLength(1)
   })
 

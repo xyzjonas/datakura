@@ -17,7 +17,9 @@ installQuasarPlugin()
 // OutboundReturnBar embeds PrintReceiptOption, which loads the global settings on mount
 vi.mock('@/client', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/client')>()),
-  warehouseApiRoutesSettingsGetGlobalSettings: vi.fn().mockResolvedValue({ data: { data: {} }, response: { ok: true } }),
+  warehouseApiRoutesSettingsGetGlobalSettings: vi
+    .fn()
+    .mockResolvedValue({ data: { data: {} }, response: { ok: true } }),
 }))
 
 const makeItem = (overrides: Partial<OutboundOrderItemSchema> = {}) =>
