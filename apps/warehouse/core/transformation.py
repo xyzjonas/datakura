@@ -167,6 +167,7 @@ def product_type_orm_to_schema(product_type: ProductType) -> ProductTypeSchema:
         name=product_type.name,
         non_physical=product_type.non_physical,
         tax_rate=float(product_type.tax_rate),
+        analytical_account=product_type.analytical_account,
         created=product_type.created,
         changed=product_type.changed,
     )

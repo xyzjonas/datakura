@@ -2035,6 +2035,10 @@ export type ProductTypeSchema = {
    * Tax Rate
    */
   tax_rate?: number
+  /**
+   * Analytical Account
+   */
+  analytical_account?: string | null
 }
 
 /**
@@ -2065,6 +2069,10 @@ export type ProductTypeCreateOrUpdateSchema = {
    * Tax Rate
    */
   tax_rate?: number
+  /**
+   * Analytical Account
+   */
+  analytical_account?: string | null
 }
 
 /**
@@ -5054,6 +5062,11 @@ export type CreditNoteTransitionSchema = {
    */
   confirmed_date?: string | null
 }
+
+/**
+ * AccountingSystem
+ */
+export type AccountingSystem = 'abra_flexi'
 
 /**
  * GetLatestInventoryValueResponse
@@ -12568,6 +12581,34 @@ export type WarehouseApiRoutesCreditNotesGetCreditNoteHtmlResponses = {
   200: unknown
 }
 
+export type WarehouseApiRoutesCreditNotesExportCreditNoteData = {
+  body?: never
+  path: {
+    /**
+     * CreditNoteDirection
+     */
+    direction: 'issued' | 'received'
+    /**
+     * Code
+     */
+    code: string
+  }
+  query?: {
+    /**
+     * AccountingSystem
+     */
+    system?: 'abra_flexi'
+  }
+  url: '/api/v1/credit-notes/{direction}/{code}/export'
+}
+
+export type WarehouseApiRoutesCreditNotesExportCreditNoteResponses = {
+  /**
+   * OK
+   */
+  200: unknown
+}
+
 export type WarehouseApiRoutesAnalyticsGetInventoryValueData = {
   body?: never
   path?: never
@@ -13127,6 +13168,30 @@ export type WarehouseApiRoutesInvoicesGetInvoiceHtmlData = {
 }
 
 export type WarehouseApiRoutesInvoicesGetInvoiceHtmlResponses = {
+  /**
+   * OK
+   */
+  200: unknown
+}
+
+export type WarehouseApiRoutesInvoicesExportInvoiceData = {
+  body?: never
+  path: {
+    /**
+     * Invoice Code
+     */
+    invoice_code: string
+  }
+  query?: {
+    /**
+     * AccountingSystem
+     */
+    system?: 'abra_flexi'
+  }
+  url: '/api/v1/invoices/{invoice_code}/export'
+}
+
+export type WarehouseApiRoutesInvoicesExportInvoiceResponses = {
   /**
    * OK
    */

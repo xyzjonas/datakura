@@ -48,6 +48,10 @@ PRODUCTS_ORDERING: OrderingMap = {
 }
 
 
+def _blank_to_none(value: str | None) -> str | None:
+    return (value or "").strip() or None
+
+
 class StockProductsService:
     @staticmethod
     def search(qs: QuerySet[StockProduct], term: str) -> QuerySet[StockProduct]:
@@ -236,6 +240,7 @@ class StockProductsService:
             defaults={
                 "non_physical": params.non_physical,
                 "tax_rate": Decimal(str(params.tax_rate)),
+                "analytical_account": _blank_to_none(params.analytical_account),
             },
         )
         return product_type
@@ -248,6 +253,7 @@ class StockProductsService:
         product_type.name = params.name
         product_type.non_physical = params.non_physical
         product_type.tax_rate = Decimal(str(params.tax_rate))
+        product_type.analytical_account = _blank_to_none(params.analytical_account)
         product_type.save()
         return product_type
 
