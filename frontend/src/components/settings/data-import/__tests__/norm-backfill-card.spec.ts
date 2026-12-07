@@ -87,4 +87,36 @@ describe('NormBackfillCard', () => {
     expect(wrapper.find('[data-test="norm-error"]').text()).toContain('boom')
     expect(wrapper.find('[data-test="result-stub"]').exists()).toBe(false)
   })
+
+  it.each(['pending', 'running'])(
+    'offers to stop tracking a %s job instead of hiding the result',
+    async (state) => {
+      mocks.status.value = { job_id: 'j', state }
+      mocks.running.value = true
+
+      const wrapper = mountCard()
+      const stop = wrapper.find('[data-test="norm-backfill-stop"]')
+
+      expect(stop.text()).toBe('přestat sledovat')
+      expect(wrapper.find('[data-test="norm-backfill-dismiss"]').exists()).toBe(false)
+      await stop.trigger('click')
+      expect(mocks.dismiss).toHaveBeenCalledOnce()
+    },
+  )
+
+  it.each(['succeeded', 'failed'])('has no stop button for a %s job', (state) => {
+    mocks.status.value = { job_id: 'j', state, result: { products_scanned: 1 } }
+
+    const wrapper = mountCard()
+
+    expect(wrapper.find('[data-test="norm-backfill-stop"]').exists()).toBe(false)
+    expect(wrapper.find('[data-test="norm-backfill-dismiss"]').text()).toBe('skrýt výsledek')
+  })
+
+  it('has no stop button when no job is tracked', () => {
+    const wrapper = mountCard()
+
+    expect(wrapper.find('[data-test="norm-backfill-stop"]').exists()).toBe(false)
+    expect(wrapper.find('[data-test="norm-backfill-dismiss"]').exists()).toBe(false)
+  })
 })

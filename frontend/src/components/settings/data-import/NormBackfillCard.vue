@@ -19,11 +19,11 @@
         @click="start"
       />
       <q-btn
-        v-if="status && !running"
+        v-if="status"
         flat
         dense
-        label="skrýt výsledek"
-        data-test="norm-backfill-dismiss"
+        :label="running ? 'přestat sledovat' : 'skrýt výsledek'"
+        :data-test="running ? 'norm-backfill-stop' : 'norm-backfill-dismiss'"
         @click="dismiss"
       />
     </div>
