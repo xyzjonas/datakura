@@ -633,3 +633,120 @@ def test_get_inactive_customers_respects_search_term(
 
     assert res.status_code == 200
     assert GetCustomersResponse(**res.data).count == expected
+
+
+# ============ PATCH /flags ============
+
+FLAG_FIELDS = [
+    "is_self",
+    "is_supplier",
+    "requires_origin_country",
+    "requires_own_codes",
+    "requires_order_email",
+    "minimum_item_value_enabled",
+    "data_collection_agreement",
+    "marketing_data_use_agreement",
+    "is_valid",
+    "is_deleted",
+]
+
+
+def _audit_count(customer: Customer) -> int:
+    from apps.warehouse.models.audit import AuditLog
+
+    return AuditLog.objects.for_object(customer).count()
+
+
+@pytest.mark.parametrize("field", FLAG_FIELDS)
+@pytest.mark.parametrize("value", [True, False])
+def test_patch_customer_flag(db, client, field, value) -> None:
+    customer = cast(Customer, CustomerFactoryWithContacts(**{field: not value}))
+    others = {f: getattr(customer, f) for f in FLAG_FIELDS if f != field}
+
+    res = client.patch(f"/{customer.code}/flags", json={field: value})
+
+    assert res.status_code == 200
+    assert res.json()["data"][field] is value
+    customer.refresh_from_db()
+    assert getattr(customer, field) is value
+    assert {f: getattr(customer, f) for f in others} == others
+    assert _audit_count(customer) == 1
+
+
+def test_patch_customer_flags_leaves_other_fields_untouched(db, client) -> None:
+    customer = cast(Customer, CustomerFactoryWithContacts(is_supplier=False))
+    name, email = customer.name, customer.email
+
+    client.patch(f"/{customer.code}/flags", json={"is_supplier": True})
+
+    customer.refresh_from_db()
+    assert (customer.name, customer.email) == (name, email)
+
+
+@pytest.mark.parametrize("body", [{}, {"is_supplier": None}])
+def test_patch_customer_flags_empty_is_noop(db, client, body) -> None:
+    customer = cast(Customer, CustomerFactoryWithContacts(is_supplier=False))
+
+    res = client.patch(f"/{customer.code}/flags", json=body)
+
+    assert res.status_code == 200
+    assert res.json()["data"]["is_supplier"] is False
+    assert _audit_count(customer) == 0
+
+
+def test_patch_customer_flags_unchanged_value_writes_no_audit(db, client) -> None:
+    customer = cast(Customer, CustomerFactoryWithContacts(is_supplier=True))
+
+    res = client.patch(f"/{customer.code}/flags", json={"is_supplier": True})
+
+    assert res.status_code == 200
+    assert _audit_count(customer) == 0
+
+
+def test_patch_customer_flags_unknown_code(db, client) -> None:
+    with pytest.raises(Customer.DoesNotExist):
+        client.patch("/nope/flags", json={"is_supplier": True})
+
+
+def test_patch_customer_flags_rejects_second_self(db, client) -> None:
+    from apps.warehouse.core.exceptions import WarehouseGenericError
+
+    CustomerFactoryWithContacts(is_self=True)
+    other = cast(Customer, CustomerFactoryWithContacts(is_self=False))
+
+    with pytest.raises(WarehouseGenericError, match="Only one"):
+        client.patch(f"/{other.code}/flags", json={"is_self": True})
+
+    other.refresh_from_db()
+    assert other.is_self is False
+    assert _audit_count(other) == 0
+
+
+def test_patch_customer_flags_self_on_deleted_customer_allowed(db, client) -> None:
+    CustomerFactoryWithContacts(is_self=True)
+    other = cast(Customer, CustomerFactoryWithContacts(is_deleted=True))
+
+    res = client.patch(f"/{other.code}/flags", json={"is_self": True})
+
+    assert res.status_code == 200
+
+
+def test_patch_customer_flags_undelete_second_self_rejected(db, client) -> None:
+    from apps.warehouse.core.exceptions import WarehouseGenericError
+
+    CustomerFactoryWithContacts(is_self=True)
+    other = cast(Customer, CustomerFactoryWithContacts(is_self=True, is_deleted=True))
+
+    with pytest.raises(WarehouseGenericError):
+        client.patch(f"/{other.code}/flags", json={"is_deleted": False})
+
+
+def test_assign_discount_group_unknown_group(db, client) -> None:
+    from apps.warehouse.core.exceptions import WarehouseGenericError
+
+    customer = cast(Customer, CustomerFactoryWithContacts())
+
+    with pytest.raises(WarehouseGenericError):
+        client.patch(
+            f"/{customer.code}/discount-group", json={"discount_group_code": "ZZZ"}
+        )
