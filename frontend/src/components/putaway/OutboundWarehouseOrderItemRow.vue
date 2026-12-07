@@ -59,6 +59,16 @@
     </div>
 
     <div class="flex gap-2 items-center self-end lg:self-auto">
+      <PrintItemLabelButton
+        v-if="!item.pending"
+        compact
+        gate="issue_note"
+        :record-code="warehouseOrderCode"
+        :item-id="item.id"
+        :barcode="item.item_barcode"
+        :text="item.product.name"
+        data-test="print-label"
+      />
       <q-btn
         v-if="item.pending"
         flat
@@ -109,6 +119,7 @@ import WarehouseItemTypeBadgeGroup from '../warehouse/WarehouseItemTypeBadgeGrou
 import OffloadItemToChildOrderDialog from './OffloadItemToChildOrderDialog.vue'
 import OutboundWarehousePickDialog from './OutboundWarehousePickDialog.vue'
 import WarehouseItemLink from '../links/WarehouseItemLink.vue'
+import PrintItemLabelButton from '../PrintItemLabelButton.vue'
 import IndexRectangle from '../IndexRectangle.vue'
 
 const props = defineProps<{

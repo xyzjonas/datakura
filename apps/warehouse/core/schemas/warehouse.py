@@ -181,6 +181,8 @@ class OutboundWarehouseOrderItemSchema(BaseSchema):
     pending: bool
     index: int
     price_at_shipment: Decimal | None = None
+    # code scanned to find the item (see `issued_item_barcode`); drives label printing
+    item_barcode: str | None = None
 
 
 class InboundWarehouseOrderUpdateSchema(Schema):

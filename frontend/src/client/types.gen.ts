@@ -1633,6 +1633,10 @@ export type OutboundWarehouseOrderItemSchema = {
    * Price At Shipment
    */
   price_at_shipment?: string | null
+  /**
+   * Item Barcode
+   */
+  item_barcode?: string | null
 }
 
 /**
