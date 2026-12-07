@@ -10,7 +10,7 @@
     data-test="incognito-toggle"
     @click="incognitoMode = !incognitoMode"
   >
-    <q-tooltip> Inkognito režim, skryje citlivé informace (marže, siky, atp.) </q-tooltip>
+    <q-tooltip> Inkognito režim, skryje citlivé informace (marže, zisk, atp...) </q-tooltip>
   </q-btn>
 </template>
 
