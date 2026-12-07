@@ -375,7 +375,9 @@ def _value(
     for leaf in ref.leaves:
         text = _leaf_text(leaf, defs, values, currency)
         if text:
-            is_logo = not leaf.text and leaf.key == LOGO_KEY
+            is_logo = not leaf.text and (
+                leaf.key == LOGO_KEY or defs[leaf.key].kind is Kind.QR
+            )
             # a text that cannot be a barcode is printed as text (never a logo)
             barcode = (
                 barcode_svg.to_data_uri(text) if leaf.barcode and not is_logo else None
@@ -384,6 +386,7 @@ def _value(
                 {
                     "text": "" if is_logo else text,
                     "image": text if is_logo else None,
+                    "qr": is_logo and defs[leaf.key].kind is Kind.QR,
                     "barcode": barcode,
                     "barcode_text": barcode is not None and leaf.barcode_text,
                     **_style(leaf),

@@ -29,6 +29,7 @@ from apps.warehouse.core.schemas.orders import (
 )
 from apps.warehouse.core.schemas.shipping import GetShippingTypesResponse
 from apps.warehouse.core.schemas.invoice import (
+    GetBankAccountsResponse,
     GetInvoicePaymentMethodsResponse,
     GetInvoicesResponse,
 )
@@ -59,6 +60,7 @@ from apps.warehouse.core.transformation import (
     warehouse_outbound_order_orm_to_schema,
     credit_note_orm_to_schema,
     location_orm_to_schema,
+    bank_account_orm_to_schema,
     invoice_payment_method_orm_to_schema,
     shipping_type_orm_to_schema,
     invoice_orm_to_schema,
@@ -75,6 +77,7 @@ from apps.warehouse.models.orders import (
     CreditNoteToCustomer,
     CreditNoteToSupplier,
     Invoice,
+    BankAccount,
     InvoicePaymentMethod,
 )
 from apps.warehouse.models.product import StockProduct, ProductGroup, ProductType
@@ -580,6 +583,36 @@ class UnitOfMeasurePagination(PaginationBase):
                 )
                 for item in items
             ],
+            "count": count,
+            "next": pagination.page + 1
+            if offset + pagination.page_size < count
+            else None,
+            "previous": pagination.page - 1 if pagination.page > 1 else None,
+        }
+
+
+class BankAccountPagination(PaginationBase):
+    items_attribute: str = "data"
+
+    class Input(Schema):
+        page: int = 1
+        page_size: int = 20
+
+    class Output(GetBankAccountsResponse): ...
+
+    def paginate_queryset(
+        self,
+        queryset: QuerySet[BankAccount],
+        pagination: Input,
+        request: HttpRequest,
+        **params,
+    ):
+        offset = (pagination.page - 1) * pagination.page_size
+        items = queryset[offset : offset + pagination.page_size]
+        count = queryset.count()
+
+        return {
+            "data": [bank_account_orm_to_schema(account) for account in items],
             "count": count,
             "next": pagination.page + 1
             if offset + pagination.page_size < count

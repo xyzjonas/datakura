@@ -22,9 +22,11 @@ from django.forms.models import model_to_dict
 from apps.warehouse.core.exceptions import NotFoundException
 from apps.warehouse.core.schemas.document_templates import DocumentRecordSchema
 from apps.warehouse.core.schemas.base_orders import CreditNoteDirection
+from apps.warehouse.core.schemas.invoice import BankAccountSchema, InvoiceDetailSchema
 from apps.warehouse.core.schemas.credit_notes import (
     CreditNoteFilterSchema,
 )
+from apps.warehouse.core.services import payment_qr
 from apps.warehouse.core.services.credit_notes import credit_notes_service
 from apps.warehouse.core.services.invoices import invoice_service
 from apps.warehouse.core.services.outbound_calculations import (
@@ -62,6 +64,7 @@ class Kind(StrEnum):
     MONEY = "money"  # 2 decimals + the currency of the document
     PERCENT = "percent"  # no trailing zeros + " %"
     LOGO = "logo"  # the uploaded logo image (a data URL)
+    QR = "qr"  # a generated QR code image (a data URL)
 
 
 @dataclass(frozen=True)
@@ -391,6 +394,30 @@ def _list_invoices(q: str | None) -> list[DocumentRecordSchema]:
     return [_record(i.code, _customer_name(i)) for i in qs[:MAX_RECORDS]]
 
 
+def _account_number(account: BankAccountSchema | None) -> str | None:
+    if account is None or not account.account_number:
+        return None
+    if account.bank_code:
+        return f"{account.account_number}/{account.bank_code}"
+    return account.account_number
+
+
+def _payment_qr(
+    invoice: InvoiceDetailSchema, account: BankAccountSchema | None
+) -> str | None:
+    """SPAYD QR of the invoice; none without an IBAN or when already paid."""
+    if account is None or not account.iban or invoice.paid_date:
+        return None
+    payload = payment_qr.build_spayd(
+        iban=account.iban,
+        amount=invoice.total_price,
+        currency=invoice.currency,
+        invoice_code=invoice.code,
+        message=invoice.code,
+    )
+    return payment_qr.to_svg_data_uri(payload) if payload else None
+
+
 def _build_invoice(code: str) -> DocumentData:
     invoice = invoice_service.get_invoice(code)
     # the invoice's own (possibly hand-corrected) rows - never the orders
@@ -415,6 +442,7 @@ def _build_invoice(code: str) -> DocumentData:
         for item in invoice.items
     ]
     payment = invoice.payment_method
+    account = invoice.effective_bank_account
     return DocumentData(
         code=invoice.code,
         currency=invoice.currency,
@@ -424,6 +452,12 @@ def _build_invoice(code: str) -> DocumentData:
             "taxable_supply_date": invoice.taxable_supply_date,
             "paid_date": invoice.paid_date,
             "payment_method": payment.name if payment else None,
+            "bank_account_number": _account_number(account),
+            "iban": account.iban if account else None,
+            "bank_name": account.bank_name if account else None,
+            "swift": account.swift if account else None,
+            "variable_symbol": payment_qr.variable_symbol(invoice.code),
+            "payment_qr": _payment_qr(invoice, account),
             "external_code": invoice.external_code,
             "currency": invoice.currency,
             "note": invoice.note,
@@ -845,6 +879,12 @@ SPECS: dict[DocumentTarget, DocumentSpec] = {
             F("taxable_supply_date", "DUZP", Kind.DATE),
             F("paid_date", "Uhrazeno", Kind.DATE),
             F("payment_method", "Způsob platby"),
+            F("bank_account_number", "Číslo účtu"),
+            F("iban", "IBAN"),
+            F("bank_name", "Banka"),
+            F("swift", "SWIFT/BIC"),
+            F("variable_symbol", "Variabilní symbol"),
+            F("payment_qr", "QR platba", Kind.QR),
             F("external_code", "Externí číslo"),
             F("currency", "Měna"),
             F("note", "Poznámka"),

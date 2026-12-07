@@ -24,6 +24,7 @@
         /* browser preview: one page high, the footer sticks to its bottom (the PDF measures instead, see pdf.py) */
         @media screen { .page { min-height: calc(297mm - {{ margin.margin_top|add:margin.margin_bottom }}px - 2px); } .footer { margin-top: auto; } }
         .logo-img { display: block; max-height: 70px; max-width: 260px; }
+        .qr-img { display: block; width: 110px; height: 110px; }
         .sec-right .logo-img { margin-left: auto; }
         .sec-middle .logo-img { margin: 0 auto; }
         /* left / right take the room their content needs and sit at the edges; with a

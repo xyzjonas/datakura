@@ -16,6 +16,7 @@ from apps.warehouse.models.orders import Invoice, OutboundOrderState
 from apps.warehouse.tests.factories.customer import CustomerFactory
 from apps.warehouse.tests.factories.order import (
     InboundOrderFactory,
+    BankAccountFactory,
     InboundOrderItemFactory,
     InvoiceFactory,
     InvoicePaymentMethodFactory,
@@ -724,3 +725,100 @@ def test_create_outbound_invoice_external_code(
     assert response.status_code == 200
     assert response.json()["data"]["external_code"] == expected
     assert Invoice.objects.get().external_code == expected
+
+
+# --- bank account inheritance ---------------------------------------------------
+
+
+def test_invoice_inherits_bank_account_from_payment_method(db) -> None:
+    client = TestClient(routes)
+    account = BankAccountFactory.it(name="Fio")
+    method = InvoicePaymentMethodFactory.it(bank_account=account)
+    invoice = InvoiceFactory.it(payment_method=method, bank_account=None)
+
+    data = client.get(f"/{invoice.code}").json()["data"]
+
+    assert data["bank_account"] is None
+    assert data["effective_bank_account"]["name"] == "Fio"
+
+
+def test_invoice_bank_account_override_wins(db) -> None:
+    client = TestClient(routes)
+    method = InvoicePaymentMethodFactory.it(bank_account=BankAccountFactory.it())
+    override = BankAccountFactory.it(name="Override")
+    invoice = InvoiceFactory.it(payment_method=method, bank_account=override)
+
+    data = client.get(f"/{invoice.code}").json()["data"]
+
+    assert data["bank_account"]["name"] == "Override"
+    assert data["effective_bank_account"]["name"] == "Override"
+
+
+def test_invoice_without_any_bank_account(db) -> None:
+    client = TestClient(routes)
+    invoice = InvoiceFactory.it(
+        payment_method=InvoicePaymentMethodFactory.it(name="Cash")
+    )
+
+    data = client.get(f"/{invoice.code}").json()["data"]
+
+    assert data["effective_bank_account"] is None
+
+
+def test_update_invoice_sets_and_clears_bank_account_with_audit(db) -> None:
+    client = TestClient(routes)
+    account = BankAccountFactory.it(name="Fio")
+    invoice = InvoiceFactory.it()
+
+    res = client.put(
+        f"/{invoice.code}", data={"code": invoice.code, "bank_account_id": account.id}
+    )
+    assert res.status_code == 200
+    assert res.json()["data"]["bank_account"]["id"] == account.id
+    audit = AuditLog.objects.filter(changes__has_key="bank_account").first()
+    assert audit is not None
+    assert audit.changes["bank_account"]["new"] == "Fio"
+
+    res = client.put(f"/{invoice.code}", data={"code": invoice.code})
+    assert res.json()["data"]["bank_account"] is None
+
+
+def test_update_invoice_rejects_unknown_bank_account(db) -> None:
+    client = TestClient(routes)
+    invoice = InvoiceFactory.it()
+
+    with pytest.raises(WarehouseItemBadRequestError):
+        client.put(
+            f"/{invoice.code}", data={"code": invoice.code, "bank_account_id": 9999}
+        )
+
+
+def test_create_outbound_invoice_with_bank_account_override(db) -> None:
+    client = TestClient(routes)
+    customer = CustomerFactory()
+    CustomerFactory(is_self=True)
+    account = BankAccountFactory.it(name="Override")
+    order = OutboundOrderFactory.it(
+        customer=customer,
+        currency="CZK",
+        invoice=None,
+        state=OutboundOrderState.SUBMITTED,
+    )
+    WarehouseOrderOutFactory.it(
+        order=order, state=OutboundWarehouseOrderState.COMPLETED
+    )
+
+    response = client.post(
+        "/outbound",
+        json={
+            "order_codes": [order.code],
+            "issued_date": "2026-04-01",
+            "due_date": "2026-04-15",
+            "taxable_supply_date": "2026-04-01",
+            "payment_method_name": "Cash",
+            "bank_account_id": account.id,
+        },
+    )
+
+    assert response.status_code == 200
+    assert response.json()["data"]["effective_bank_account"]["name"] == "Override"

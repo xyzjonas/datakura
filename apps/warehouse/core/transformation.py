@@ -43,6 +43,7 @@ from apps.warehouse.core.schemas.invoice import (
     InvoiceOrderProductSchema,
     InvoiceOutboundOrderItemSchema,
     InvoiceOutboundOrderSchema,
+    BankAccountSchema,
     InvoicePaymentMethodSchema,
     InvoiceSchema,
 )
@@ -125,6 +126,7 @@ from apps.warehouse.models.orders import (
     CreditNoteState,
     Invoice,
     InvoiceItem,
+    BankAccount,
     InvoicePaymentMethod,
 )
 from apps.warehouse.models.packaging import PackageType
@@ -185,12 +187,31 @@ def barcode_orm_to_schema(barcode: Barcode | None = None) -> BarcodeSchema | Non
     )
 
 
+def bank_account_orm_to_schema(account: BankAccount) -> BankAccountSchema:
+    return BankAccountSchema(
+        id=account.pk,
+        name=account.name,
+        account_number=account.account_number,
+        iban=account.iban,
+        bank_code=account.bank_code,
+        bank_name=account.bank_name,
+        swift=account.swift,
+        currency=account.currency,
+        note=account.note,
+        created=account.created,
+        changed=account.changed,
+    )
+
+
 def invoice_payment_method_orm_to_schema(
     payment_method: InvoicePaymentMethod,
 ) -> InvoicePaymentMethodSchema:
     return InvoicePaymentMethodSchema(
         id=payment_method.pk,
         name=payment_method.name,
+        bank_account=bank_account_orm_to_schema(payment_method.bank_account)
+        if payment_method.bank_account
+        else None,
         created=payment_method.created,
         changed=payment_method.changed,
     )
@@ -282,6 +303,12 @@ def invoice_orm_to_schema(invoice: Invoice) -> InvoiceSchema:
         due_date=invoice.due_date,
         payment_method=invoice_payment_method_orm_to_schema(invoice.payment_method)
         if invoice.payment_method
+        else None,
+        bank_account=bank_account_orm_to_schema(invoice.bank_account)
+        if invoice.bank_account
+        else None,
+        effective_bank_account=bank_account_orm_to_schema(account)
+        if (account := invoice.effective_bank_account)
         else None,
         external_code=invoice.external_code,
         taxable_supply_date=invoice.taxable_supply_date,

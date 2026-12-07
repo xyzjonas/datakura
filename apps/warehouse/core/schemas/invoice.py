@@ -8,13 +8,44 @@ from apps.warehouse.core.schemas.base import MediaFileSchema
 from apps.warehouse.core.schemas.customer import CustomerSchema
 
 
+class BankAccountSchema(BaseSchema):
+    id: int
+    name: str
+    account_number: str
+    iban: str
+    bank_code: str
+    bank_name: str
+    swift: str
+    currency: str
+    note: str
+
+
+class BankAccountCreateOrUpdateSchema(Schema):
+    name: str
+    account_number: str = ""
+    iban: str = ""
+    bank_code: str = ""
+    bank_name: str = ""
+    swift: str = ""
+    currency: str = "CZK"
+    note: str = ""
+
+
+class GetBankAccountResponse(Response[BankAccountSchema]): ...
+
+
+class GetBankAccountsResponse(PaginatedResponse[BankAccountSchema]): ...
+
+
 class InvoicePaymentMethodSchema(BaseSchema):
     id: int
     name: str
+    bank_account: BankAccountSchema | None = None
 
 
 class InvoicePaymentMethodCreateOrUpdateSchema(Schema):
     name: str
+    bank_account_id: int | None = None
 
 
 class GetInvoicePaymentMethodResponse(Response[InvoicePaymentMethodSchema]): ...
@@ -32,6 +63,10 @@ class InvoiceSchema(BaseSchema):
     issued_date: date | None = None
     due_date: date | None = None
     payment_method: InvoicePaymentMethodSchema | None = None
+    # per-invoice override of the payment method's account
+    bank_account: BankAccountSchema | None = None
+    # override, else the account of the payment method
+    effective_bank_account: BankAccountSchema | None = None
     external_code: str | None = None
     taxable_supply_date: date | None = None
     paid_date: date | None = None
@@ -50,6 +85,7 @@ class InvoiceStoreSchema(Schema):
     issued_date: date | None = None
     due_date: date | None = None
     payment_method_name: str | None = None
+    bank_account_id: int | None = None
     external_code: str | None = None
     taxable_supply_date: date | None = None
     paid_date: date | None = None
@@ -64,6 +100,7 @@ class OutboundInvoiceCreateSchema(Schema):
     issued_date: date
     due_date: date | None = None
     payment_method_name: str | None = None
+    bank_account_id: int | None = None
     external_code: str | None = None
     taxable_supply_date: date
     paid_date: date | None = None
