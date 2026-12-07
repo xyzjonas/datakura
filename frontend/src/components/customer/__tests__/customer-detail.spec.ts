@@ -94,6 +94,11 @@ describe('CustomerQuickFacts', () => {
     expect(wrapper.get('[data-test="fact-role"]').text()).toBe(role)
   })
 
+  it('renders an icon tile for every fact', () => {
+    const wrapper = mount(CustomerQuickFacts, { props: { customer: makeCustomer() } })
+    expect(wrapper.findAllComponents({ name: 'QIcon' })).toHaveLength(5)
+  })
+
   it('falls back to a dash without country', () => {
     const wrapper = mount(CustomerQuickFacts, {
       props: { customer: makeCustomer({ state: '' }) },
