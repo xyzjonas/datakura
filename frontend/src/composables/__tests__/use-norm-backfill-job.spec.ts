@@ -142,6 +142,54 @@ describe('useNormBackfillJob', () => {
     scope.stop()
   })
 
+  it.each(['pending', 'running'])('dismiss clears a stuck %s job so running is false', async (state) => {
+    mocks.getJob.mockResolvedValue(job({ state }))
+    const { api, scope } = setup()
+    await api.start()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(api.running.value).toBe(true)
+
+    api.dismiss()
+
+    expect(api.running.value).toBe(false)
+    scope.stop()
+  })
+
+  it('ignores a poll response that arrives after dismiss', async () => {
+    let resolvePoll!: (value: unknown) => void
+    mocks.getJob.mockReturnValue(new Promise((resolve) => (resolvePoll = resolve)))
+    const { api, scope } = setup()
+    await api.start()
+    await vi.advanceTimersByTimeAsync(0)
+
+    api.dismiss()
+    resolvePoll(job({ state: 'running', percent: 50 }))
+    await tick(5 * POLL_INTERVAL_MS)
+
+    expect(api.status.value).toBeNull()
+    expect(localStorage.getItem(STORAGE_KEY)).toBeNull()
+    expect(mocks.getJob).toHaveBeenCalledTimes(1)
+    scope.stop()
+  })
+
+  it('tracks a new job started right after dismiss', async () => {
+    const NEW_ID = '11111111-2222-4333-8444-555555555555'
+    mocks.getJob.mockResolvedValue(job({ state: 'pending' }))
+    const { api, scope } = setup()
+    await api.start()
+    await vi.advanceTimersByTimeAsync(0)
+
+    api.dismiss()
+    mocks.start.mockResolvedValue({ data: { data: { job_id: NEW_ID } } })
+    mocks.getJob.mockResolvedValue(job({ job_id: NEW_ID, state: 'running', percent: 5 }))
+    await api.start()
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(api.status.value?.job_id).toBe(NEW_ID)
+    expect(localStorage.getItem(STORAGE_KEY)).toContain(NEW_ID)
+    scope.stop()
+  })
+
   it('gives up after repeated poll errors', async () => {
     mocks.getJob.mockResolvedValue({ data: undefined })
     const { api, scope } = setup()
