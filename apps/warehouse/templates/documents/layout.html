@@ -34,6 +34,9 @@
         .header-sections.has-middle > .sec-left, .header-sections.has-middle > .sec-right { flex: 1 1 0; }
         .header-sections .sec-middle { text-align: center; }
         .header-sections .sec-right { text-align: right; }
+        .title-row { display: flex; justify-content: space-between; align-items: flex-start; gap: 20px; margin-bottom: 8px; }
+        .title-row .title { margin: 0; min-width: 0; flex: 1 1 auto; }
+        .title-row .title-logo { flex: 0 0 auto; margin-left: auto; }
         .title { margin: 0 0 8px 0; font-size: 24px; line-height: 1.1; }
         .line { margin: 2px 0; }
         .bold { font-weight: 700; }
@@ -68,7 +71,12 @@
 <body>
 <div class="page">
     <section class="header">
-        {% if header.title %}<h1 class="title">{{ header.title }}</h1>{% endif %}
+        {% if header.logo %}
+        <div class="title-row">
+            {% if header.title %}<h1 class="title">{{ header.title }}</h1>{% endif %}
+            <img class="logo-img title-logo" src="{{ header.logo }}" alt="">
+        </div>
+        {% elif header.title %}<h1 class="title">{{ header.title }}</h1>{% endif %}
         <div class="header-sections{% if header.has_middle %} has-middle{% endif %}">
             {% for section in header.sections %}
             <div class="sec-{{ section.name }}">

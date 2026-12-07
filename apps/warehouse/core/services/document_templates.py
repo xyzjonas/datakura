@@ -763,6 +763,7 @@ class DocumentTemplateService:
             "font_faces": document_fonts.font_face_css(font.key),
             "header": {
                 "title": _title(header, data),
+                "logo": layout.page.logo if header.logo_top_right else None,
                 "has_middle": bool(header_sections["middle"]),
                 "sections": [
                     {"name": name, "rows": rows}
