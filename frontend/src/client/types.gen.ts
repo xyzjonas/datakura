@@ -1215,6 +1215,10 @@ export type CustomerDefaultPaymentMethodSchema = {
    * Name
    */
   name: string
+  /**
+   * Bank Account Id
+   */
+  bank_account_id?: number | null
 }
 
 /**

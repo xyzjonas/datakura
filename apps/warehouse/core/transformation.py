@@ -514,6 +514,7 @@ def customer_orm_to_base_schema(customer: Customer) -> CustomerBaseSchema:
             changed=customer.default_payment_method.changed,
             id=customer.default_payment_method.pk,
             name=customer.default_payment_method.name,
+            bank_account_id=customer.default_payment_method.bank_account_id,
         )
         if customer.default_payment_method
         else None,
@@ -596,6 +597,7 @@ def customer_orm_to_schema(customer: Customer) -> CustomerSchema:
             changed=customer.default_payment_method.changed,
             id=customer.default_payment_method.pk,
             name=customer.default_payment_method.name,
+            bank_account_id=customer.default_payment_method.bank_account_id,
         )
         if customer.default_payment_method
         else None,

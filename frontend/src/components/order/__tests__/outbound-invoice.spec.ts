@@ -108,7 +108,7 @@ describe('outbound invoice helpers', () => {
 
   it('prefills the bank account of the customer default payment method', () => {
     const order = buildOrder()
-    order.customer.default_payment_method!.bank_account = { id: 7 } as never
+    order.customer.default_payment_method!.bank_account_id = 7
 
     expect(createDefaultOutboundInvoiceForm([order]).bank_account_id).toBe(7)
   })
