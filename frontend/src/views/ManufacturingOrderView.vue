@@ -69,6 +69,8 @@
         :inboundWarehouseOrders="order.inbound_warehouse_orders"
         :outboundWarehouseOrders="order.outbound_warehouse_orders"
         :manufacturingOrder="order"
+        attachments-kind="manufacturing"
+        :attachments-order-code="order.code"
         class="flex-1"
       />
     </div>

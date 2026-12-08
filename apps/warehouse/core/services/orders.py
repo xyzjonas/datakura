@@ -538,6 +538,15 @@ class OrdersService:
 
             invoice.save()
 
+            if invoice_file is not None:
+                from apps.warehouse.core.services.order_attachments import (
+                    order_attachments_service,
+                )
+
+                order_attachments_service.set_invoice_attachment(
+                    order, invoice_file, context
+                )
+
             if order.invoice_id != invoice.pk:
                 order.invoice = invoice
                 order.save(update_fields=["invoice", "changed"])

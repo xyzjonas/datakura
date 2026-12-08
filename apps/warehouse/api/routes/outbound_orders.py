@@ -10,6 +10,7 @@ from ninja.files import UploadedFile
 from ninja.pagination import paginate
 
 from apps.warehouse.api.pagination import OutgoingOrdersPagination
+from apps.warehouse.api.routes.order_attachments import register_attachment_routes
 from apps.warehouse.core.schemas.audit import GetAuditTimelineResponse
 from apps.warehouse.core.schemas.context import RequestContext
 from apps.warehouse.core.schemas.country import OriginCountryBulkSchema
@@ -40,6 +41,7 @@ from apps.warehouse.core.services.outbound_orders import (
 from apps.warehouse.models.orders import OutboundOrder
 
 routes = Router(tags=["outbound_order"])
+register_attachment_routes(routes, "outbound")
 
 
 @routes.get("", response={200: list[OutboundOrderSchema]})

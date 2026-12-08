@@ -24,6 +24,9 @@ class VueAppView(TemplateView):
 PUBLIC_MEDIA_PREFIXES = ("avatars/",)
 
 
+SAFE_INLINE_EXTENSIONS = {".pdf", ".png", ".jpg", ".jpeg", ".gif", ".webp", ".txt"}
+
+
 def serve_media(request: HttpRequest, path: str) -> HttpResponse:
     """
     Serve uploaded media regardless of DEBUG (django's `static()` helper is a no-op
@@ -33,7 +36,13 @@ def serve_media(request: HttpRequest, path: str) -> HttpResponse:
     path = posixpath.normpath(path).lstrip("/")
     if not path.startswith(PUBLIC_MEDIA_PREFIXES) and not request.user.is_authenticated:
         raise Http404
-    return serve(request, path, document_root=settings.MEDIA_ROOT)
+    response = serve(request, path, document_root=settings.MEDIA_ROOT)
+    if not path.startswith(PUBLIC_MEDIA_PREFIXES):
+        # user uploads: never let the browser sniff/execute them (HTML/SVG XSS)
+        response["X-Content-Type-Options"] = "nosniff"
+        if posixpath.splitext(path)[1].lower() not in SAFE_INLINE_EXTENSIONS:
+            response["Content-Disposition"] = "attachment"
+    return response
 
 
 # Files emitted by vite-plugin-pwa (+ icons) that must live at the site root: a service worker

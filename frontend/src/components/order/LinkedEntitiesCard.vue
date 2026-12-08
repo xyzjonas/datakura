@@ -279,6 +279,10 @@
       </div>
       <span v-if="!creditNotesToRender.length" class="text-gray-5">Žádný Dobropis</span>
     </template>
+    <template v-if="attachmentsKind && attachmentsOrderCode">
+      <q-separator class="my-2" />
+      <OrderAttachments :kind="attachmentsKind" :order-code="attachmentsOrderCode" />
+    </template>
   </ForegroundPanel>
 </template>
 
@@ -298,6 +302,8 @@ import GenericStateBadge from '../GenericStateBadge.vue'
 import ManufacturingOrderStateBadge from '../manufacturing/ManufacturingOrderStateBadge.vue'
 import InboundWarehouseOrderStateBadge from '../putaway/InboundWarehouseOrderStateBadge.vue'
 import OutboundWarehouseOrderStateBadge from '../putaway/OutboundWarehouseOrderStateBadge.vue'
+import OrderAttachments from './OrderAttachments.vue'
+import type { OrderAttachmentKind } from './order-attachments'
 import InboundOrderStateBadge from './InboundOrderStateBadge.vue'
 import OutboundOrderStateBadge from './OutboundOrderStateBadge.vue'
 
@@ -321,6 +327,9 @@ const props = defineProps<{
   outboundOrder?: BaseOrder | null
   showInvoice?: boolean
   invoice?: InvoiceSchema | null
+  /** Shows the attachments section of the given order. */
+  attachmentsKind?: OrderAttachmentKind
+  attachmentsOrderCode?: string
   showCreditNote?: boolean
   creditNote?: Optional<CreditNoteBaseSchema>
   /** Orders can have several credit notes (one per return). */

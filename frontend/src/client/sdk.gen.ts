@@ -9,6 +9,24 @@ import {
 } from './client'
 import { client } from './client.gen'
 import type {
+  AddInboundOrderAttachmentData,
+  AddInboundOrderAttachmentResponses,
+  AddManufacturingOrderAttachmentData,
+  AddManufacturingOrderAttachmentResponses,
+  AddOutboundOrderAttachmentData,
+  AddOutboundOrderAttachmentResponses,
+  DeleteInboundOrderAttachmentData,
+  DeleteInboundOrderAttachmentResponses,
+  DeleteManufacturingOrderAttachmentData,
+  DeleteManufacturingOrderAttachmentResponses,
+  DeleteOutboundOrderAttachmentData,
+  DeleteOutboundOrderAttachmentResponses,
+  ListInboundOrderAttachmentsData,
+  ListInboundOrderAttachmentsResponses,
+  ListManufacturingOrderAttachmentsData,
+  ListManufacturingOrderAttachmentsResponses,
+  ListOutboundOrderAttachmentsData,
+  ListOutboundOrderAttachmentsResponses,
   WarehouseApiRoutesAnalyticsCreateInventorySnapshotData,
   WarehouseApiRoutesAnalyticsCreateInventorySnapshotResponses,
   WarehouseApiRoutesAnalyticsGetInventorySnapshotData,
@@ -2787,6 +2805,78 @@ export const warehouseApiRoutesCustomerGroupsUpdateCustomerGroup = <
 }
 
 /**
+ * List Attachments
+ */
+export const listInboundOrderAttachments = <ThrowOnError extends boolean = false>(
+  options: Options<ListInboundOrderAttachmentsData, ThrowOnError>,
+) => {
+  return (options.client ?? client).get<
+    ListInboundOrderAttachmentsResponses,
+    unknown,
+    ThrowOnError
+  >({
+    security: [
+      {
+        in: 'cookie',
+        name: 'sessionid',
+        type: 'apiKey',
+      },
+    ],
+    url: '/api/v1/orders/{order_code}/attachments',
+    ...options,
+  })
+}
+
+/**
+ * Add Attachment
+ */
+export const addInboundOrderAttachment = <ThrowOnError extends boolean = false>(
+  options: Options<AddInboundOrderAttachmentData, ThrowOnError>,
+) => {
+  return (options.client ?? client).post<AddInboundOrderAttachmentResponses, unknown, ThrowOnError>(
+    {
+      ...formDataBodySerializer,
+      security: [
+        {
+          in: 'cookie',
+          name: 'sessionid',
+          type: 'apiKey',
+        },
+      ],
+      url: '/api/v1/orders/{order_code}/attachments',
+      ...options,
+      headers: {
+        'Content-Type': null,
+        ...options.headers,
+      },
+    },
+  )
+}
+
+/**
+ * Delete Attachment
+ */
+export const deleteInboundOrderAttachment = <ThrowOnError extends boolean = false>(
+  options: Options<DeleteInboundOrderAttachmentData, ThrowOnError>,
+) => {
+  return (options.client ?? client).delete<
+    DeleteInboundOrderAttachmentResponses,
+    unknown,
+    ThrowOnError
+  >({
+    security: [
+      {
+        in: 'cookie',
+        name: 'sessionid',
+        type: 'apiKey',
+      },
+    ],
+    url: '/api/v1/orders/{order_code}/attachments/{attachment_id}',
+    ...options,
+  })
+}
+
+/**
  * Get Inbound Orders
  * List incoming orders, optionally filtered by code or supplier name.
  */
@@ -3268,6 +3358,80 @@ export const warehouseApiRoutesInboundOrdersReorderItemInInboundOrder = <
       'Content-Type': 'application/json',
       ...options.headers,
     },
+  })
+}
+
+/**
+ * List Attachments
+ */
+export const listOutboundOrderAttachments = <ThrowOnError extends boolean = false>(
+  options: Options<ListOutboundOrderAttachmentsData, ThrowOnError>,
+) => {
+  return (options.client ?? client).get<
+    ListOutboundOrderAttachmentsResponses,
+    unknown,
+    ThrowOnError
+  >({
+    security: [
+      {
+        in: 'cookie',
+        name: 'sessionid',
+        type: 'apiKey',
+      },
+    ],
+    url: '/api/v1/orders-outgoing/{order_code}/attachments',
+    ...options,
+  })
+}
+
+/**
+ * Add Attachment
+ */
+export const addOutboundOrderAttachment = <ThrowOnError extends boolean = false>(
+  options: Options<AddOutboundOrderAttachmentData, ThrowOnError>,
+) => {
+  return (options.client ?? client).post<
+    AddOutboundOrderAttachmentResponses,
+    unknown,
+    ThrowOnError
+  >({
+    ...formDataBodySerializer,
+    security: [
+      {
+        in: 'cookie',
+        name: 'sessionid',
+        type: 'apiKey',
+      },
+    ],
+    url: '/api/v1/orders-outgoing/{order_code}/attachments',
+    ...options,
+    headers: {
+      'Content-Type': null,
+      ...options.headers,
+    },
+  })
+}
+
+/**
+ * Delete Attachment
+ */
+export const deleteOutboundOrderAttachment = <ThrowOnError extends boolean = false>(
+  options: Options<DeleteOutboundOrderAttachmentData, ThrowOnError>,
+) => {
+  return (options.client ?? client).delete<
+    DeleteOutboundOrderAttachmentResponses,
+    unknown,
+    ThrowOnError
+  >({
+    security: [
+      {
+        in: 'cookie',
+        name: 'sessionid',
+        type: 'apiKey',
+      },
+    ],
+    url: '/api/v1/orders-outgoing/{order_code}/attachments/{attachment_id}',
+    ...options,
   })
 }
 
@@ -5675,6 +5839,80 @@ export const warehouseApiRoutesShippingTypesUpdateShippingType = <
       'Content-Type': 'application/json',
       ...options.headers,
     },
+  })
+}
+
+/**
+ * List Attachments
+ */
+export const listManufacturingOrderAttachments = <ThrowOnError extends boolean = false>(
+  options: Options<ListManufacturingOrderAttachmentsData, ThrowOnError>,
+) => {
+  return (options.client ?? client).get<
+    ListManufacturingOrderAttachmentsResponses,
+    unknown,
+    ThrowOnError
+  >({
+    security: [
+      {
+        in: 'cookie',
+        name: 'sessionid',
+        type: 'apiKey',
+      },
+    ],
+    url: '/api/v1/manufacturing-orders/{order_code}/attachments',
+    ...options,
+  })
+}
+
+/**
+ * Add Attachment
+ */
+export const addManufacturingOrderAttachment = <ThrowOnError extends boolean = false>(
+  options: Options<AddManufacturingOrderAttachmentData, ThrowOnError>,
+) => {
+  return (options.client ?? client).post<
+    AddManufacturingOrderAttachmentResponses,
+    unknown,
+    ThrowOnError
+  >({
+    ...formDataBodySerializer,
+    security: [
+      {
+        in: 'cookie',
+        name: 'sessionid',
+        type: 'apiKey',
+      },
+    ],
+    url: '/api/v1/manufacturing-orders/{order_code}/attachments',
+    ...options,
+    headers: {
+      'Content-Type': null,
+      ...options.headers,
+    },
+  })
+}
+
+/**
+ * Delete Attachment
+ */
+export const deleteManufacturingOrderAttachment = <ThrowOnError extends boolean = false>(
+  options: Options<DeleteManufacturingOrderAttachmentData, ThrowOnError>,
+) => {
+  return (options.client ?? client).delete<
+    DeleteManufacturingOrderAttachmentResponses,
+    unknown,
+    ThrowOnError
+  >({
+    security: [
+      {
+        in: 'cookie',
+        name: 'sessionid',
+        type: 'apiKey',
+      },
+    ],
+    url: '/api/v1/manufacturing-orders/{order_code}/attachments/{attachment_id}',
+    ...options,
   })
 }
 

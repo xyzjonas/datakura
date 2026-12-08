@@ -235,6 +235,18 @@ class AuditMessages:
             AuditLanguage.CS: "Objednávka byla vytvořena",
         }
     )
+    ORDER_ATTACHMENT_ADDED = LocalizedAuditMessage(
+        {
+            AuditLanguage.EN: "Attachment '{name}' added",
+            AuditLanguage.CS: "Příloha '{name}' byla přidána",
+        }
+    )
+    ORDER_ATTACHMENT_DELETED = LocalizedAuditMessage(
+        {
+            AuditLanguage.EN: "Attachment '{name}' deleted",
+            AuditLanguage.CS: "Příloha '{name}' byla smazána",
+        }
+    )
     ORDER_UPDATED = LocalizedAuditMessage(
         {
             AuditLanguage.EN: "Order updated",

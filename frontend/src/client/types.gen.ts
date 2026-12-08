@@ -3326,6 +3326,63 @@ export type CustomerGroupCreateOrUpdateSchema = {
 }
 
 /**
+ * GetOrderAttachmentsResponse
+ */
+export type GetOrderAttachmentsResponse = {
+  /**
+   * Success
+   */
+  success?: boolean
+  error?: ErrorInformation | null
+  /**
+   * Data
+   */
+  data: Array<OrderAttachmentSchema>
+}
+
+/**
+ * OrderAttachmentSchema
+ */
+export type OrderAttachmentSchema = {
+  /**
+   * Id
+   */
+  id: number
+  /**
+   * Name
+   */
+  name: string
+  /**
+   * Url
+   */
+  url: string
+  /**
+   * Type
+   */
+  type: string
+  /**
+   * Size
+   */
+  size: number
+  /**
+   * Created
+   */
+  created: string
+}
+
+/**
+ * GetOrderAttachmentResponse
+ */
+export type GetOrderAttachmentResponse = {
+  /**
+   * Success
+   */
+  success?: boolean
+  error?: ErrorInformation | null
+  data: OrderAttachmentSchema
+}
+
+/**
  * BankAccountSchema
  */
 export type BankAccountSchema = {
@@ -11087,6 +11144,84 @@ export type WarehouseApiRoutesCustomerGroupsUpdateCustomerGroupResponses = {
 export type WarehouseApiRoutesCustomerGroupsUpdateCustomerGroupResponse =
   WarehouseApiRoutesCustomerGroupsUpdateCustomerGroupResponses[keyof WarehouseApiRoutesCustomerGroupsUpdateCustomerGroupResponses]
 
+export type ListInboundOrderAttachmentsData = {
+  body?: never
+  path: {
+    /**
+     * Order Code
+     */
+    order_code: string
+  }
+  query?: never
+  url: '/api/v1/orders/{order_code}/attachments'
+}
+
+export type ListInboundOrderAttachmentsResponses = {
+  /**
+   * OK
+   */
+  200: GetOrderAttachmentsResponse
+}
+
+export type ListInboundOrderAttachmentsResponse =
+  ListInboundOrderAttachmentsResponses[keyof ListInboundOrderAttachmentsResponses]
+
+export type AddInboundOrderAttachmentData = {
+  /**
+   * FileParams
+   */
+  body: {
+    /**
+     * File
+     */
+    file: Blob | File
+  }
+  path: {
+    /**
+     * Order Code
+     */
+    order_code: string
+  }
+  query?: never
+  url: '/api/v1/orders/{order_code}/attachments'
+}
+
+export type AddInboundOrderAttachmentResponses = {
+  /**
+   * OK
+   */
+  200: GetOrderAttachmentResponse
+}
+
+export type AddInboundOrderAttachmentResponse =
+  AddInboundOrderAttachmentResponses[keyof AddInboundOrderAttachmentResponses]
+
+export type DeleteInboundOrderAttachmentData = {
+  body?: never
+  path: {
+    /**
+     * Order Code
+     */
+    order_code: string
+    /**
+     * Attachment Id
+     */
+    attachment_id: number
+  }
+  query?: never
+  url: '/api/v1/orders/{order_code}/attachments/{attachment_id}'
+}
+
+export type DeleteInboundOrderAttachmentResponses = {
+  /**
+   * OK
+   */
+  200: EmptyResponse
+}
+
+export type DeleteInboundOrderAttachmentResponse =
+  DeleteInboundOrderAttachmentResponses[keyof DeleteInboundOrderAttachmentResponses]
+
 export type WarehouseApiRoutesInboundOrdersGetInboundOrdersData = {
   body?: never
   path?: never
@@ -11605,6 +11740,84 @@ export type WarehouseApiRoutesInboundOrdersReorderItemInInboundOrderResponses = 
 
 export type WarehouseApiRoutesInboundOrdersReorderItemInInboundOrderResponse =
   WarehouseApiRoutesInboundOrdersReorderItemInInboundOrderResponses[keyof WarehouseApiRoutesInboundOrdersReorderItemInInboundOrderResponses]
+
+export type ListOutboundOrderAttachmentsData = {
+  body?: never
+  path: {
+    /**
+     * Order Code
+     */
+    order_code: string
+  }
+  query?: never
+  url: '/api/v1/orders-outgoing/{order_code}/attachments'
+}
+
+export type ListOutboundOrderAttachmentsResponses = {
+  /**
+   * OK
+   */
+  200: GetOrderAttachmentsResponse
+}
+
+export type ListOutboundOrderAttachmentsResponse =
+  ListOutboundOrderAttachmentsResponses[keyof ListOutboundOrderAttachmentsResponses]
+
+export type AddOutboundOrderAttachmentData = {
+  /**
+   * FileParams
+   */
+  body: {
+    /**
+     * File
+     */
+    file: Blob | File
+  }
+  path: {
+    /**
+     * Order Code
+     */
+    order_code: string
+  }
+  query?: never
+  url: '/api/v1/orders-outgoing/{order_code}/attachments'
+}
+
+export type AddOutboundOrderAttachmentResponses = {
+  /**
+   * OK
+   */
+  200: GetOrderAttachmentResponse
+}
+
+export type AddOutboundOrderAttachmentResponse =
+  AddOutboundOrderAttachmentResponses[keyof AddOutboundOrderAttachmentResponses]
+
+export type DeleteOutboundOrderAttachmentData = {
+  body?: never
+  path: {
+    /**
+     * Order Code
+     */
+    order_code: string
+    /**
+     * Attachment Id
+     */
+    attachment_id: number
+  }
+  query?: never
+  url: '/api/v1/orders-outgoing/{order_code}/attachments/{attachment_id}'
+}
+
+export type DeleteOutboundOrderAttachmentResponses = {
+  /**
+   * OK
+   */
+  200: EmptyResponse
+}
+
+export type DeleteOutboundOrderAttachmentResponse =
+  DeleteOutboundOrderAttachmentResponses[keyof DeleteOutboundOrderAttachmentResponses]
 
 export type WarehouseApiRoutesOutboundOrdersGetOutboundOrdersData = {
   body?: never
@@ -13898,6 +14111,84 @@ export type WarehouseApiRoutesShippingTypesUpdateShippingTypeResponses = {
 
 export type WarehouseApiRoutesShippingTypesUpdateShippingTypeResponse =
   WarehouseApiRoutesShippingTypesUpdateShippingTypeResponses[keyof WarehouseApiRoutesShippingTypesUpdateShippingTypeResponses]
+
+export type ListManufacturingOrderAttachmentsData = {
+  body?: never
+  path: {
+    /**
+     * Order Code
+     */
+    order_code: string
+  }
+  query?: never
+  url: '/api/v1/manufacturing-orders/{order_code}/attachments'
+}
+
+export type ListManufacturingOrderAttachmentsResponses = {
+  /**
+   * OK
+   */
+  200: GetOrderAttachmentsResponse
+}
+
+export type ListManufacturingOrderAttachmentsResponse =
+  ListManufacturingOrderAttachmentsResponses[keyof ListManufacturingOrderAttachmentsResponses]
+
+export type AddManufacturingOrderAttachmentData = {
+  /**
+   * FileParams
+   */
+  body: {
+    /**
+     * File
+     */
+    file: Blob | File
+  }
+  path: {
+    /**
+     * Order Code
+     */
+    order_code: string
+  }
+  query?: never
+  url: '/api/v1/manufacturing-orders/{order_code}/attachments'
+}
+
+export type AddManufacturingOrderAttachmentResponses = {
+  /**
+   * OK
+   */
+  200: GetOrderAttachmentResponse
+}
+
+export type AddManufacturingOrderAttachmentResponse =
+  AddManufacturingOrderAttachmentResponses[keyof AddManufacturingOrderAttachmentResponses]
+
+export type DeleteManufacturingOrderAttachmentData = {
+  body?: never
+  path: {
+    /**
+     * Order Code
+     */
+    order_code: string
+    /**
+     * Attachment Id
+     */
+    attachment_id: number
+  }
+  query?: never
+  url: '/api/v1/manufacturing-orders/{order_code}/attachments/{attachment_id}'
+}
+
+export type DeleteManufacturingOrderAttachmentResponses = {
+  /**
+   * OK
+   */
+  200: EmptyResponse
+}
+
+export type DeleteManufacturingOrderAttachmentResponse =
+  DeleteManufacturingOrderAttachmentResponses[keyof DeleteManufacturingOrderAttachmentResponses]
 
 export type WarehouseApiRoutesManufacturingOrdersGetManufacturingOrdersData = {
   body?: never
