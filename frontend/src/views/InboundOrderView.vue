@@ -76,6 +76,8 @@
         :credit-notes="order.credit_notes"
         show-invoice
         :invoice="order.invoice"
+        attachments-kind="inbound"
+        :attachments-order-code="order.code"
         class="flex-1"
       />
     </div>

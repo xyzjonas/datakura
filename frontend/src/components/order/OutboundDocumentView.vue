@@ -106,6 +106,8 @@
         :outbound-warehouse-orders="orderDocument.warehouse_orders"
         show-invoice
         :invoice="orderDocument.invoice"
+        :attachments-kind="kind === 'order' ? 'outbound' : undefined"
+        :attachments-order-code="orderDocument.code"
         :show-credit-note="!!orderDocument.credit_notes?.length"
         :credit-notes="orderDocument.credit_notes"
         class="flex-1"
