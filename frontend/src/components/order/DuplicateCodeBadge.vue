@@ -2,7 +2,7 @@
   <q-icon
     v-if="codes?.length"
     name="sym_o_warning"
-    color="warning"
+    color="negative"
     size="xs"
     data-test="duplicate-code-badge"
   >
