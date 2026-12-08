@@ -1,9 +1,11 @@
 import { installQuasarPlugin } from '@quasar/quasar-app-extension-testing-unit-vitest'
 import { mount } from '@vue/test-utils'
 import { describe, expect, it } from 'vitest'
+import { defineComponent, ref } from 'vue'
 import CountryBadge from '../CountryBadge.vue'
 import OriginCountryMarker from '../OriginCountryMarker.vue'
 import BulkOriginCountryButton from '../order/BulkOriginCountryButton.vue'
+import BulkOriginCountryDialog from '../order/BulkOriginCountryDialog.vue'
 import CountrySelect from '../selects/CountrySelect.vue'
 
 installQuasarPlugin()
@@ -44,6 +46,27 @@ describe('OriginCountryMarker', () => {
 })
 
 describe('BulkOriginCountryButton', () => {
+  const mountIt = (props: Record<string, unknown> = {}) => mount(BulkOriginCountryButton, { props })
+
+  it.each([
+    [true, 'true'],
+    [false, undefined],
+  ])('disabled=%s -> aria-disabled=%s', (disabled, expected) => {
+    expect(
+      mountIt({ disabled }).get('[data-test="bulk-origin-country"]').attributes('aria-disabled'),
+    ).toBe(expected)
+  })
+
+  it('emits click to the parent, which owns the dialog', async () => {
+    const wrapper = mountIt()
+
+    await wrapper.get('[data-test="bulk-origin-country"]').trigger('click')
+
+    expect(wrapper.emitted('click')).toHaveLength(1)
+  })
+})
+
+describe('BulkOriginCountryDialog', () => {
   const stubs = {
     QDialog: { template: '<div><slot /></div>' },
     QCard: { template: '<div><slot /></div>' },
@@ -52,19 +75,8 @@ describe('BulkOriginCountryButton', () => {
     CountrySelect: true,
   }
 
-  const mountIt = (props: Record<string, unknown> = {}) =>
-    mount(BulkOriginCountryButton, { props, global: { stubs } })
-
-  it('is disabled on demand', () => {
-    expect(
-      mountIt({ disabled: true })
-        .get('[data-test="bulk-origin-country"]')
-        .attributes('aria-disabled'),
-    ).toBe('true')
-    expect(
-      mountIt().get('[data-test="bulk-origin-country"]').attributes('aria-disabled'),
-    ).toBeUndefined()
-  })
+  const mountIt = (modelValue = true) =>
+    mount(BulkOriginCountryDialog, { props: { modelValue }, global: { stubs } })
 
   it('cannot apply without a chosen country', () => {
     expect(
@@ -72,7 +84,7 @@ describe('BulkOriginCountryButton', () => {
     ).toBeDefined()
   })
 
-  it('emits the chosen country', async () => {
+  it('emits the chosen country and closes', async () => {
     const wrapper = mountIt()
     wrapper.findComponent(CountrySelect).vm.$emit('update:modelValue', 'VN')
     await wrapper.vm.$nextTick()
@@ -80,14 +92,34 @@ describe('BulkOriginCountryButton', () => {
     await wrapper.get('[data-test="bulk-origin-country-apply"]').trigger('click')
 
     expect(wrapper.emitted('apply')).toEqual([['VN']])
+    expect(wrapper.emitted('update:modelValue')?.at(-1)).toEqual([false])
   })
 
-  it('emits null to clear all items', async () => {
+  it('emits null to clear all items and closes', async () => {
     const wrapper = mountIt()
 
     await wrapper.get('[data-test="bulk-origin-country-clear"]').trigger('click')
 
     expect(wrapper.emitted('apply')).toEqual([[null]])
+    expect(wrapper.emitted('update:modelValue')?.at(-1)).toEqual([false])
+  })
+
+  it('survives the menu item unmounting (regression: dialog state lives in the parent)', async () => {
+    const Host = defineComponent({
+      components: { BulkOriginCountryButton, BulkOriginCountryDialog },
+      setup: () => ({ menuOpen: ref(true), dialog: ref(false) }),
+      template: `<div>
+        <BulkOriginCountryButton v-if="menuOpen" @click="dialog = true; menuOpen = false" />
+        <BulkOriginCountryDialog v-model="dialog" />
+      </div>`,
+    })
+    const wrapper = mount(Host, { global: { stubs } })
+
+    await wrapper.get('[data-test="bulk-origin-country"]').trigger('click')
+
+    expect(wrapper.find('[data-test="bulk-origin-country"]').exists()).toBe(false)
+    expect(wrapper.find('[data-test="bulk-origin-country-apply"]').exists()).toBe(true)
+    expect(wrapper.getComponent(BulkOriginCountryDialog).props('modelValue')).toBe(true)
   })
 })
 
