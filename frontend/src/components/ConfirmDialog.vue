@@ -14,6 +14,7 @@
             @click="$emit('confirm')"
             unelevated
             color="positive"
+            :disable="confirmDisabled"
             v-close-popup
           ></q-btn>
         </div>
@@ -27,6 +28,7 @@ const showDialog = defineModel('show', { default: false })
 
 type Props = {
   title: string
+  confirmDisabled?: boolean
 }
 
 defineProps<Props>()
