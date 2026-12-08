@@ -1417,7 +1417,7 @@ def test_table_cells_centred_and_party_text_left_aligned(records) -> None:
     assert "vertical-align: middle" in html
     assert not re.search(r"\.party \{[^}]*text-align: center", html)
     assert re.search(r"\.party-rows \{[^}]*text-align: left", html)
-    assert re.search(r'<div class="party">\s*<div>\s*<h2>', html)
+    assert re.search(r'<div class="party">\s*<div>\s*<div class="party-rows">', html)
 
 
 # --- footer sticks to the bottom of the (last) page --------------------------------
@@ -1957,3 +1957,21 @@ def test_empty_row_is_not_printed_even_when_underlined(records) -> None:
     )[1]
 
     assert "underlined" not in body
+
+
+# --- party headings ---------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("target", list(DocumentTarget))
+def test_party_headings_are_printed_as_regular_rows(records, target) -> None:
+    layout = default_layout(target)
+    layout.supplier.fields[0] = layout.supplier.fields[0].model_copy(
+        update={"text": "Prodávající"}
+    )
+
+    body = service.render_record_html(target, records[target], layout).split(
+        "</style>"
+    )[1]
+
+    assert "Prodávající" in body
+    assert "<h2" not in body

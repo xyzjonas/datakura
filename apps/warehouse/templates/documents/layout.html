@@ -51,7 +51,6 @@
         .party:not(:last-child) { padding-right: 20px; }
         .party + .party { padding-left: 20px; border-left: 1px solid #d7dee7; }
         .party > div { width: fit-content; max-width: 100%; margin: 0 auto; }
-        .party h2 { margin: 0 0 6px 0; font-size: 12px; text-transform: uppercase; color: #64748b; }
         .party p { margin: 2px 0; }
         .party-rows { text-align: left; }
         table { width: 100%; border-collapse: collapse; }
@@ -94,7 +93,6 @@
         {% for party in parties %}
         <div class="party">
             <div>
-            {% if party.title %}<h2>{{ party.title }}</h2>{% endif %}
             <div class="party-rows">{% for row in party.rows %}<p {% if row.underline %}class="underlined"{% endif %}{% if row.margin_bottom %} style="margin-bottom: {{ row.margin_bottom }}px"{% endif %}>{% if row.label %}<span class="muted">{{ row.label }}</span> {% endif %}{% include "documents/_value.html" with value=row.value %}</p>{% endfor %}</div>
             </div>
         </div>

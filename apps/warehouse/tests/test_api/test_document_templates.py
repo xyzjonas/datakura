@@ -1269,3 +1269,59 @@ def test_row_underline_must_be_boolean(admin_client) -> None:
     layout["customer"]["fields"][0]["underline"] = "maybe"
 
     assert _send(admin_client, "put", f"{URL}/offer", {"layout": layout}).status_code == 422
+
+
+# --- party titles are the first row -----------------------------------------------
+
+
+def _legacy_layout(supplier_title: str, customer_title: str = "") -> dict:
+    layout = _layout("offer")
+    for block, title in (("supplier", supplier_title), ("customer", customer_title)):
+        layout[block]["fields"] = [{"key": "name", "show_label": False}]
+        layout[block]["title"] = title
+    return layout
+
+
+@pytest.mark.parametrize("target", [t.value for t in DocumentTarget])
+def test_default_party_blocks_start_with_a_heading_row(admin_client, target) -> None:
+    layout = admin_client.get(f"{URL}/{target}").json()["data"]["layout"]
+
+    for block in ("supplier", "customer"):
+        assert "title" not in layout[block]
+        first = layout[block]["fields"][0]
+        assert first["text"] and first["bold"] and first["muted"]
+        assert first["font_size"] == 12 and first["show_label"] is False
+
+
+@pytest.mark.parametrize(
+    "supplier_title, customer_title, expected_first",
+    [
+        ("Dodavatel", "Odběratel", ["Dodavatel", "Odběratel"]),
+        ("Prodávající", "", ["Prodávající", "name"]),  # empty title -> no row
+        ("   ", "", ["name", "name"]),  # blank title -> no row
+    ],
+)
+def test_legacy_saved_party_title_becomes_a_leading_row(
+    admin_client, supplier_title, customer_title, expected_first
+) -> None:
+    DocumentTemplate.objects.create(
+        target="offer", layout=_legacy_layout(supplier_title, customer_title)
+    )
+
+    layout = admin_client.get(f"{URL}/offer").json()["data"]["layout"]
+
+    firsts = [
+        layout[b]["fields"][0].get("text") or layout[b]["fields"][0]["key"]
+        for b in ("supplier", "customer")
+    ]
+    assert firsts == expected_first
+    assert "title" not in layout["supplier"]
+
+
+def test_legacy_party_title_in_an_import_archive(admin_client) -> None:
+    entry = json.dumps({"target": "offer", "layout": _legacy_layout("Dodavatel")})
+
+    assert _import(admin_client, _zip({"offer.json": entry})).status_code == 200
+
+    fields = DocumentTemplate.objects.get(target="offer").layout["supplier"]["fields"]
+    assert fields[0]["text"] == "Dodavatel" and fields[1]["key"] == "name"

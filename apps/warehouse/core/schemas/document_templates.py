@@ -113,7 +113,6 @@ class PaginationSchema(Schema):
 
 class PartyBlockSchema(Schema):
     enabled: bool = True
-    title: Label = ""
     fields: list[LayoutFieldSchema] = Field(default_factory=list, max_length=20)
 
 
