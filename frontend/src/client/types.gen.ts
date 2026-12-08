@@ -8573,6 +8573,10 @@ export type HeaderBlockSchema = {
    */
   title_multi?: string
   /**
+   * Show Code In Title
+   */
+  show_code_in_title?: boolean
+  /**
    * Logo Top Right
    */
   logo_top_right?: boolean
@@ -8588,6 +8592,10 @@ export type HeaderBlockSchema = {
    * Right
    */
   right?: Array<LayoutFieldSchema>
+  /**
+   * Page Header
+   */
+  page_header?: Array<LayoutFieldSchema>
 }
 
 /**
@@ -8667,6 +8675,14 @@ export type LayoutFieldSchema = {
    * Separator
    */
   separator?: string
+  /**
+   * Underline
+   */
+  underline?: boolean
+  /**
+   * Margin Bottom
+   */
+  margin_bottom?: number
 }
 
 /**
@@ -8735,10 +8751,6 @@ export type PartyBlockSchema = {
    * Enabled
    */
   enabled?: boolean
-  /**
-   * Title
-   */
-  title?: string
   /**
    * Fields
    */
