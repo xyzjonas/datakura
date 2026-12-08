@@ -10,6 +10,7 @@ width is estimated, see `text_width`), the preview uses a similar system font.
 from __future__ import annotations
 
 import unicodedata
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import Literal
 
@@ -56,6 +57,14 @@ class TextLine:
     kind: Literal["text", "barcode", "logo"] = "text"
     barcode_text: bool = False  # barcode only: the plain value under it
     image: Image.Image | None = field(default=None, compare=False)  # logo only
+
+
+@dataclass(frozen=True)
+class Columns:
+    """A row of two columns, each its own stack of lines (no barcode in a column)."""
+
+    left: list[TextLine]
+    right: list[TextLine]
 
 
 @dataclass(frozen=True)
@@ -195,18 +204,33 @@ def barcode_encodable(text: str) -> bool:
 # --- layout ---------------------------------------------------------------------------
 
 
-def _aligned_x(page: Page, block: int) -> int:
-    free = page.width - 2 * page.margin - block
-    return page.margin + {"left": 0, "center": free // 2, "right": free}[page.align]
+@dataclass(frozen=True)
+class Area:
+    """The horizontal strip lines are laid out in: the printable width or one column."""
+
+    x: int
+    width: int
 
 
-def _text_item(spec: Page, line: TextLine, warnings: list[str]) -> DrawText:
+def _full_area(page: Page) -> Area:
+    return Area(page.margin, page.width - 2 * page.margin)
+
+
+def _aligned_x(page: Page, block: int, area: Area | None = None) -> int:
+    area = area or _full_area(page)
+    free = area.width - block
+    return area.x + {"left": 0, "center": free // 2, "right": free}[page.align]
+
+
+def _text_item(
+    spec: Page, line: TextLine, warnings: list[str], area: Area | None = None
+) -> DrawText:
     height = pt_to_dots(line.pt, spec.dpi)
-    area = spec.width - 2 * spec.margin
-    text, cut = fit_text(sanitize(line.text), height, area)
+    area = area or _full_area(spec)
+    text, cut = fit_text(sanitize(line.text), height, area.width)
     if cut:
         warnings.append(f"Text je příliš dlouhý a byl zkrácen: {sanitize(line.text)}")
-    return DrawText(spec.margin, 0, area, height, text, spec.align, line.bold)
+    return DrawText(area.x, 0, area.width, height, text, spec.align, line.bold)
 
 
 def _barcode_items(
@@ -251,13 +275,15 @@ def logo_bitmap(image: Image.Image, width: int, height: int) -> bytes:
     return black.tobytes()  # rows padded to whole bytes, 1 = black
 
 
-def _logo_items(spec: Page, line: TextLine, warnings: list[str]) -> list[Item] | None:
+def _logo_items(
+    spec: Page, line: TextLine, warnings: list[str], area: Area | None = None
+) -> list[Item] | None:
     """The logo as a bitmap `font size` tall (shrunk to the printable area); None without one."""
     image = line.image
     if image is None or not image.width or not image.height:
         warnings.append("Logo není nahráno, na štítku se netiskne.")
         return None
-    area_w = spec.width - 2 * spec.margin
+    area_w = (area or _full_area(spec)).width
     area_h = spec.height - 2 * spec.margin
     height = pt_to_dots(line.pt, spec.dpi)
     width = max(1, round(height * image.width / image.height))
@@ -266,31 +292,60 @@ def _logo_items(spec: Page, line: TextLine, warnings: list[str]) -> list[Item] |
         height, width = max(1, int(height * scale)), max(1, int(width * scale))
         warnings.append("Logo bylo zmenšeno, aby se vešlo na štítek.")
     data = logo_bitmap(image, width, height)
-    return [DrawImage(_aligned_x(spec, width), 0, width, height, data)]
+    return [DrawImage(_aligned_x(spec, width, area), 0, width, height, data)]
 
 
 def _extent(items: list[Item]) -> int:
     return max(i.y + i.height for i in items)
 
 
-def layout(page: Page, lines: list[TextLine]) -> Label:
+def _line_items(
+    page: Page, line: TextLine, warnings: list[str], area: Area | None = None
+) -> list[Item] | None:
+    """The drawing of one line; None when there is nothing to draw (no logo)."""
+    if line.kind == "logo":
+        return _logo_items(page, line, warnings, area)
+    items: list[Item] | None = None
+    if line.kind == "barcode" and area is None:
+        items = _barcode_items(page, line, warnings)
+    return items or [_text_item(page, line, warnings, area)]
+
+
+def _column_items(page: Page, columns: Columns, warnings: list[str]) -> list[Item]:
+    """Both columns of a row: each half of the printable width, its lines stacked."""
+    full = _full_area(page)
+    half = full.width // 2
+    items: list[Item] = []
+    for lines, area in (
+        (columns.left, Area(full.x, half)),
+        (columns.right, Area(full.x + half, full.width - half)),
+    ):
+        y = 0
+        for line in lines:
+            block = _line_items(page, line, warnings, area)
+            if not block:
+                continue
+            for item in block:
+                item.y += y
+            items.extend(block)
+            y = _extent(block)
+    return items
+
+
+def layout(page: Page, lines: Sequence[TextLine | Columns]) -> Label:
     """Stacks the lines top to bottom: the first at the top margin, the last at the bottom
-    one, the free space shared evenly between them (a single line sits in the middle)."""
+    one, the free space shared evenly between them (a single line sits in the middle).
+    A `Columns` row is one block as tall as its taller column."""
     label = Label(page.width, page.height)
     blocks: list[list[Item]] = []
     for line in lines:
-        items: list[Item] | None = None
-        if line.kind == "logo":
-            items = _logo_items(page, line, label.warnings)
-            if items is None:
-                continue
-            blocks.append(items)
-            continue
-        if line.kind == "barcode":
-            items = _barcode_items(page, line, label.warnings)
-        if items is None:
-            items = [_text_item(page, line, label.warnings)]
-        blocks.append(items)
+        block = (
+            _column_items(page, line, label.warnings)
+            if isinstance(line, Columns)
+            else _line_items(page, line, label.warnings)
+        )
+        if block:
+            blocks.append(block)
 
     area = page.height - 2 * page.margin
     extents = [_extent(b) for b in blocks]
