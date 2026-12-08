@@ -3,6 +3,7 @@ from ninja import Router
 from ninja.pagination import paginate
 
 from apps.warehouse.api.pagination import ManufacturingOrdersPagination
+from apps.warehouse.api.routes.order_attachments import register_attachment_routes
 from apps.warehouse.core.schemas.audit import GetAuditTimelineResponse
 from apps.warehouse.core.schemas.base import EmptyResponse
 from apps.warehouse.core.schemas.context import RequestContext
@@ -20,6 +21,7 @@ from apps.warehouse.core.transformation import manufacturing_order_orm_to_schema
 from apps.warehouse.models.manufacturing import ManufacturingOrder
 
 routes = Router(tags=["manufacturing_order"])
+register_attachment_routes(routes, "manufacturing")
 
 
 @routes.get("", response={200: list[ManufacturingOrderSchema]})
