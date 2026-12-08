@@ -212,4 +212,38 @@ describe('InvoiceUpsertDialog', () => {
       },
     ])
   })
+  it.each([
+    [false, true, false],
+    [true, false, true],
+  ])(
+    'codeGenerated=%s -> code input %s, supplier number input %s',
+    (codeGenerated, hasCode, hasSupplierNumber) => {
+      const wrapper = mount(InvoiceUpsertDialog, {
+        props: { show: true, modelValue: { code: '', currency: 'CZK' }, codeGenerated },
+        global: { stubs },
+      })
+
+      expect(wrapper.find('[label="Číslo faktury"]').exists()).toBe(hasCode)
+      expect(wrapper.find('[data-testid="invoice-supplier-number"]').exists()).toBe(
+        hasSupplierNumber,
+      )
+    },
+  )
+
+  it('submits the supplier number and no typed code when the code is generated', async () => {
+    const wrapper = mount(InvoiceUpsertDialog, {
+      props: {
+        show: true,
+        modelValue: { code: '', currency: 'CZK', external_code: 'SUP-INV-9' },
+        codeGenerated: true,
+      },
+      global: { stubs },
+    })
+
+    await wrapper.find('form').trigger('submit')
+
+    const [payload] = wrapper.emitted('submit')!.at(-1)! as [{ body: Record<string, unknown> }]
+    expect(payload.body.code).toBe('')
+    expect(payload.body.external_code).toBe('SUP-INV-9')
+  })
 })
