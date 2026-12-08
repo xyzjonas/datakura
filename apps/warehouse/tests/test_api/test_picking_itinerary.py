@@ -9,7 +9,7 @@ from django.test import Client
 
 from apps.warehouse.core.services.outbound_orders import outbound_orders_service
 from apps.warehouse.models.audit import AuditAction, AuditLog
-from apps.warehouse.models.orders import OutboundOrderState
+from apps.warehouse.models.orders import OutboundOrder, OutboundOrderState
 from apps.warehouse.models.warehouse import (
     InboundWarehouseOrderState,
     OutboundWarehouseOrder,
@@ -17,6 +17,7 @@ from apps.warehouse.models.warehouse import (
     OutboundWarehouseOrderState,
     TrackingLevel,
     WarehouseItem,
+    WarehouseLocation,
 )
 from apps.warehouse.tests.factories.order import (
     OutboundOrderFactory,
@@ -66,7 +67,7 @@ def inbound(db):
 
 
 def stock(product, inbound, amount, **kwargs) -> WarehouseItem:
-    return WarehouseItemFactory(
+    return WarehouseItemFactory.it(
         stock_product=product,
         order_in=inbound,
         amount=amount,
@@ -184,7 +185,9 @@ def test_reserved_fields_in_item_and_location_responses(
     assert detail["reserved_amount"] == 4
     assert detail["free_amount"] == 6
 
-    location = client.get(f"/locations/{item.location.code}").json()["data"]
+    location = client.get(
+        f"/locations/{cast(WarehouseLocation, item.location).code}"
+    ).json()["data"]
     assert location["items"][0]["reserved_amount"] == 4
 
 
@@ -360,7 +363,9 @@ def test_cancelling_op_releases_reservations(product, inbound, context) -> None:
     v = make_v(product, 10, context)
 
     outbound_orders_service.transition_order(
-        v.order.code, context, target_state=OutboundOrderState.CANCELLED
+        cast(OutboundOrder, v.order).code,
+        context,
+        target_state=OutboundOrderState.CANCELLED,
     )
 
     assert item.reserved_amount == 0
@@ -391,12 +396,13 @@ def test_partial_offload_moves_reservation_with_the_amount(
 def test_lowering_op_amount_replans_reservation(product, inbound, context) -> None:
     item = stock(product, inbound, 10)
     v = make_v(product, 10, context)
-    op_item = v.order.items.get()  # type: ignore[union-attr]
+    order = cast(OutboundOrder, v.order)
+    op_item = order.items.get()
     op_item.amount = 4
     op_item.save()
 
     outbound_orders_service._sync_order_item_to_warehouse_orders(
-        order=v.order, order_item=op_item, context=context
+        order=order, order_item=op_item, context=context
     )
 
     (row,) = rows(v)
