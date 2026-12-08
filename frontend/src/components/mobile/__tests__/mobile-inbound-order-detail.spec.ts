@@ -10,12 +10,15 @@ installQuasarPlugin()
 enableAutoUnmount(afterEach)
 
 const mocks = vi.hoisted(() => ({
+  transition: vi.fn(),
+  notify: vi.fn(),
   lookup: vi.fn(),
   printBarcodes: vi.fn(),
   printBarcode: vi.fn(),
 }))
 
 vi.mock('@/client', () => ({
+  warehouseApiRoutesWarehouseTransitionInboundWarehouseOrder: mocks.transition,
   warehouseApiRoutesWarehousePutawayInboundWarehouseOrderItem: vi.fn(),
   warehouseApiRoutesProductGetProductWarehouseInfo: vi
     .fn()
@@ -39,7 +42,7 @@ vi.mock('@/composables/use-print', () => ({
 }))
 vi.mock('quasar', async (importOriginal) => ({
   ...(await importOriginal<typeof import('quasar')>()),
-  useQuasar: () => ({ notify: vi.fn() }),
+  useQuasar: () => ({ notify: mocks.notify }),
 }))
 
 const product = (code: string) => ({ code, name: `Produkt ${code}` })
@@ -96,7 +99,17 @@ const makeOrder = (state = 'pending'): InboundWarehouseOrderSchema =>
 const mountDetail = (order = makeOrder()) =>
   mount(MobileInboundOrderDetail, {
     props: { order },
-    global: { stubs: { QDialog: { template: '<div><slot /></div>' } } },
+    global: {
+      stubs: {
+        QDialog: { template: '<div><slot /></div>' },
+        ReceivingLocationSelect: {
+          props: ['modelValue'],
+          emits: ['update:modelValue'],
+          template:
+            '<select data-test="location" :value="modelValue" @change="$emit(\'update:modelValue\', $event.target.value || undefined)"><option value=""></option><option value="RECV">RECV</option></select>',
+        },
+      },
+    },
   })
 
 const scan = async (wrapper: ReturnType<typeof mountDetail>, code: string) => {
@@ -242,10 +255,67 @@ describe('MobileInboundOrderDetail', () => {
     expect(wrapper.find('[data-test="putaway-item"]').exists()).toBe(false)
   })
 
-  it.each(['draft', 'in transit'])('is read-only (office banner, no scan) in state %s', (state) => {
-    const wrapper = mountDetail(makeOrder(state))
+  it('is read-only (office banner, no scan) in state draft', () => {
+    const wrapper = mountDetail(makeOrder('draft'))
     expect(wrapper.find('[data-test="readonly-banner"]').exists()).toBe(true)
+    expect(wrapper.find('[data-test="arrival-btn"]').exists()).toBe(false)
     expect(wrapper.find('input[data-test="scan-input"]').exists()).toBe(false)
     expect(wrapper.find('[data-test="item-putaway"]').exists()).toBe(false)
+  })
+
+  it.each(['pending', 'started', 'draft', 'completed'])(
+    'has no arrival button in state %s',
+    (state) => {
+      expect(mountDetail(makeOrder(state)).find('[data-test="arrival-btn"]').exists()).toBe(false)
+    },
+  )
+
+  describe('in transit', () => {
+    const confirmBtn = (wrapper: ReturnType<typeof mountDetail>) =>
+      wrapper.findAll('button').find((b) => b.text() === 'potvrdit')!
+
+    it('offers arrival confirmation instead of the banner, without scanning', () => {
+      const wrapper = mountDetail(makeOrder('in transit'))
+      expect(wrapper.find('[data-test="arrival-btn"]').exists()).toBe(true)
+      expect(wrapper.find('[data-test="readonly-banner"]').exists()).toBe(false)
+      expect(wrapper.find('input[data-test="scan-input"]').exists()).toBe(false)
+    })
+
+    it('disables confirm until a location is chosen', async () => {
+      const wrapper = mountDetail(makeOrder('in transit'))
+      expect(confirmBtn(wrapper).attributes('disabled')).toBeDefined()
+
+      await wrapper.get('[data-test="location"]').setValue('RECV')
+      expect(confirmBtn(wrapper).attributes('disabled')).toBeUndefined()
+    })
+
+    it('confirms arrival with the chosen location and updates the order', async () => {
+      mocks.transition.mockResolvedValue({ ok: true, data: { data: makeOrder('draft') } })
+      const wrapper = mountDetail(makeOrder('in transit'))
+
+      await wrapper.get('[data-test="location"]').setValue('RECV')
+      await confirmBtn(wrapper).trigger('click')
+      await flushPromises()
+
+      expect(mocks.transition).toHaveBeenCalledWith({
+        path: { code: 'PR1' },
+        body: { location_code: 'RECV' },
+      })
+      expect(mocks.notify).toHaveBeenCalledWith(expect.objectContaining({ type: 'positive' }))
+      expect(wrapper.emitted('update:order')?.[0][0]).toMatchObject({ state: 'draft' })
+    })
+
+    it('keeps the order unchanged when the transition fails', async () => {
+      mocks.transition.mockResolvedValue({ ok: false })
+      const wrapper = mountDetail(makeOrder('in transit'))
+
+      await wrapper.get('[data-test="location"]').setValue('RECV')
+      await confirmBtn(wrapper).trigger('click')
+      await flushPromises()
+
+      expect(mocks.notify).not.toHaveBeenCalled()
+      expect(wrapper.emitted('update:order')).toBeUndefined()
+      expect(wrapper.find('[data-test="arrival-btn"]').exists()).toBe(true)
+    })
   })
 })
