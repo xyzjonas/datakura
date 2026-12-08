@@ -355,10 +355,11 @@ class InvoicesService:
         return list(dict.fromkeys(order_codes))
 
     @staticmethod
-    def generate_next_outbound_invoice_code() -> str:
+    def generate_next_invoice_code(inbound: bool = False) -> str:
+        """FV<YYYY><MM><NNNN> (outbound) or FP<YYYY><MM><NNNN> (inbound)."""
         now = timezone.now()
         dt_range = _get_month_range(now)
-        prefix = f"SINV{now.year}{now.month:02d}"
+        prefix = f"{'FP' if inbound else 'FV'}{now.year}{now.month:02d}"
         sequence = (
             Invoice.objects.filter(
                 created__range=dt_range, code__startswith=prefix
@@ -371,6 +372,10 @@ class InvoicesService:
             if not Invoice.objects.filter(code=code).exists():
                 return code
             sequence += 1
+
+    @classmethod
+    def generate_next_outbound_invoice_code(cls) -> str:
+        return cls.generate_next_invoice_code(inbound=False)
 
     @classmethod
     def get_invoice(cls, invoice_code: str) -> InvoiceDetailSchema:

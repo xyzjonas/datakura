@@ -184,7 +184,7 @@ def test_store_inbound_order_invoice(db) -> None:
 
     assert res.status_code == 200
     data = res.json()["data"]
-    assert data["invoice"]["code"] == "INV-POST-0001"
+    assert data["invoice"]["code"].startswith("FP")  # typed code is ignored
     assert data["invoice"]["customer"]["code"] == self_customer.code
     assert data["invoice"]["payment_method"]["name"] == "Bank transfer"
     assert data["invoice"]["document"] is None
@@ -221,7 +221,7 @@ def test_store_inbound_order_invoice_stores_uploaded_document(
 
     assert res.status_code == 200
     data = res.json()["data"]
-    assert data["invoice"]["code"] == "INV-POST-0002"
+    assert data["invoice"]["code"].startswith("FP")
     assert data["invoice"]["customer"]["code"] == self_customer.code
     assert data["invoice"]["document"]["name"] == "invoice.pdf"
     assert data["invoice"]["document"]["url"].endswith("invoice.pdf")

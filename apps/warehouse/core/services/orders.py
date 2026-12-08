@@ -16,7 +16,7 @@ from apps.warehouse.core.exceptions import (
 from apps.warehouse.core.query_optimization import inbound_orders_for_schema
 from apps.warehouse.core.schemas.certification import CertificationAttachSchema
 from apps.warehouse.core.schemas.context import RequestContext
-from apps.warehouse.core.schemas.invoice import InvoiceStoreSchema
+from apps.warehouse.core.schemas.invoice import InboundInvoiceStoreSchema
 from apps.warehouse.core.schemas.orders import (
     InboundOrderItemCreateSchema,
     InboundOrderItemSchema,
@@ -497,7 +497,7 @@ class OrdersService:
     def store_invoice(
         cls,
         order_code: str,
-        params: InvoiceStoreSchema,
+        params: InboundInvoiceStoreSchema,
         context: RequestContext,
         invoice_file: UploadedFile | None = None,
     ) -> InboundOrderSchema:
@@ -521,7 +521,8 @@ class OrdersService:
 
             invoice.customer = customer
             invoice.supplier = supplier
-            invoice.code = params.code
+            if not invoice.code:
+                invoice.code = invoice_service.generate_next_invoice_code(inbound=True)
             invoice.issued_date = params.issued_date
             invoice.due_date = params.due_date
             invoice.payment_method = payment_method
