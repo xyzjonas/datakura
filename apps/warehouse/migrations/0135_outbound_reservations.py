@@ -7,7 +7,7 @@ from django.db import migrations, models
 
 class Migration(migrations.Migration):
     dependencies = [
-        ("warehouse", "0132_bank_accounts"),
+        ("warehouse", "0134_move_inbound_invoice_files_to_attachments"),
     ]
 
     operations = [
