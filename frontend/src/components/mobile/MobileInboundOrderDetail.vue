@@ -33,8 +33,26 @@
       </div>
     </div>
 
+    <q-btn
+      v-if="inTransit"
+      unelevated
+      no-caps
+      color="positive"
+      size="lg"
+      icon="sym_o_delivery_truck_speed"
+      label="Potvrdit příjezd"
+      :loading="arriving"
+      data-test="arrival-btn"
+      @click="arrivalShown = true"
+    />
+    <ArrivalConfirmDialog
+      v-if="inTransit"
+      v-model:show="arrivalShown"
+      v-model:location="arrivalLocation"
+      @confirm="confirmArrival"
+    />
     <div
-      v-if="readonly"
+      v-else-if="readonly"
       class="flex items-start gap-2 rounded bg-orange-1 text-orange-9 p-3"
       data-test="readonly-banner"
     >
@@ -138,13 +156,17 @@
 </template>
 
 <script setup lang="ts">
-import type {
-  InboundWarehouseOrderItemSchema,
-  InboundWarehouseOrderSchema,
-  LabelGate,
+import {
+  type InboundWarehouseOrderItemSchema,
+  type InboundWarehouseOrderSchema,
+  type LabelGate,
+  warehouseApiRoutesWarehouseTransitionInboundWarehouseOrder,
 } from '@/client'
+import ArrivalConfirmDialog from '@/components/ArrivalConfirmDialog.vue'
+import { useApi } from '@/composables/use-api'
 import { useBarcodeLookup } from '@/composables/use-barcode-lookup'
 import { usePrint } from '@/composables/use-print'
+import { useQuasar } from 'quasar'
 import { activeBucket, emptyItemsLabel } from '@/utils/empty-items-label'
 import { parentOrderPartner, parentOrderPartnerLabel } from '@/utils/parent-order'
 import { computed, reactive, ref, watch } from 'vue'
@@ -170,6 +192,8 @@ const order = defineModel<InboundWarehouseOrderSchema>('order', { required: true
 
 const { lookup, loading: lookupLoading } = useBarcodeLookup()
 const { printBarcodes } = usePrint()
+const { onResponse } = useApi()
+const $q = useQuasar()
 
 const scanError = ref<string | null>(null)
 const scanRef = ref<{ focus: () => void } | null>(null)
@@ -181,6 +205,10 @@ const putawayItem = ref<InboundWarehouseOrderItemSchema | null>(null)
 const putawayShown = ref(false)
 
 // the office confirms the receipt first - until then the order is read-only here
+const inTransit = computed(() => order.value.state === 'in transit')
+const arrivalShown = ref(false)
+const arrivalLocation = ref<string>()
+const arriving = ref(false)
 const readonly = computed(() => ['draft', 'in transit'].includes(order.value.state))
 const allowPutaway = computed(() => ['pending', 'started'].includes(order.value.state))
 
@@ -291,6 +319,28 @@ const onScan = async (code: string) => {
     putawayItem.value = match
   } else {
     scanError.value = 'Příjemku zatím nelze naskladňovat'
+  }
+}
+
+const confirmArrival = async () => {
+  if (!arrivalLocation.value) return
+  arriving.value = true
+  try {
+    const data = onResponse(
+      await warehouseApiRoutesWarehouseTransitionInboundWarehouseOrder({
+        path: { code: order.value.code },
+        body: { location_code: arrivalLocation.value },
+      }),
+    )
+    if (!data) return
+    order.value = data.data
+    $q.notify({
+      type: 'positive',
+      message: 'Příjezd potvrzen',
+      caption: `Příjemka ${order.value.code}`,
+    })
+  } finally {
+    arriving.value = false
   }
 }
 
