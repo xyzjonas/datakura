@@ -1,10 +1,13 @@
+from decimal import Decimal
+
+from apps.warehouse.core.amounts import quantize_amount
 from apps.warehouse.models.packaging import PackageType
 from apps.warehouse.models.product import StockProduct
 
 
 def get_package_amount_in_product_uom(
     package_type: PackageType, stock_product: StockProduct
-) -> float | None:
+) -> Decimal | None:
     """
     Get amounts in the common unit (product unit).
 
@@ -19,14 +22,18 @@ def get_package_amount_in_product_uom(
         return None
 
     if product_uom.name == package_uom.name:
-        return float(package_type.amount)
+        return quantize_amount(package_type.amount)
 
     if product_uom.base_uom and product_uom.base_uom.name == package_uom.name:
         if product_uom.amount_of_base_uom is not None:
-            return float(package_type.amount / product_uom.amount_of_base_uom)
+            return quantize_amount(
+                package_type.amount / Decimal(str(product_uom.amount_of_base_uom))
+            )
 
     if package_uom.base_uom and package_uom.base_uom.name == product_uom.name:
         if package_uom.amount_of_base_uom is not None:
-            return float(package_type.amount * package_uom.amount_of_base_uom)
+            return quantize_amount(
+                package_type.amount * Decimal(str(package_uom.amount_of_base_uom))
+            )
 
     return None

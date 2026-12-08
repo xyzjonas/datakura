@@ -17,6 +17,7 @@ from apps.warehouse.core.exceptions import (
     MissingProductWeightError,
     WarehouseGenericError,
 )
+from apps.warehouse.core.amounts import quantize_amount
 from apps.warehouse.core.packaging import get_package_amount_in_product_uom
 from apps.warehouse.core.schemas.barcode import BarcodeSchema
 from apps.warehouse.core.query_optimization import (
@@ -813,8 +814,9 @@ class WarehouseService:
             )
 
         # 2. Reduce package amount
+        requested_amount = quantize_amount(requested_amount)
         old_amount = package_item.amount
-        package_item.amount -= requested_amount
+        package_item.amount = quantize_amount(package_item.amount - requested_amount)
         package_item.save(update_fields=["amount", "changed"])
 
         # 3. Determine new tracking level
@@ -876,7 +878,8 @@ class WarehouseService:
         context: RequestContext,
     ) -> OutboundWarehouseOrderItem:
         """Split order item when available < requested. Returns new fulfilled item."""
-        remaining_amount = order_item.amount - available_amount
+        available_amount = quantize_amount(available_amount)
+        remaining_amount = quantize_amount(order_item.amount - available_amount)
 
         # Update original to hold remaining unfulfilled amount
         old_amount = order_item.amount
@@ -1702,8 +1705,11 @@ class WarehouseService:
         product = StockProduct.objects.get(code=product_code)
         package = PackageType.objects.get(name=package_name)
 
+        amount_dec = quantize_amount(amount)
         if not package.unit_of_measure:
-            package_amount_in_product_uom: float | None = float(order_item.amount)
+            package_amount_in_product_uom: Decimal | None = quantize_amount(
+                order_item.amount
+            )
         else:
             package_amount_in_product_uom = get_package_amount_in_product_uom(
                 package, product
@@ -1711,7 +1717,7 @@ class WarehouseService:
 
         if package.amount == 0:
             num_of_packages = 1
-            package_amount_in_product_uom = amount
+            package_amount_in_product_uom = amount_dec
         else:
             if not package_amount_in_product_uom:
                 raise_by_code(
@@ -1722,7 +1728,7 @@ class WarehouseService:
                     f"'{package.unit_of_measure.name if package.unit_of_measure else 'None'}'",
                 )
 
-            if amount / package_amount_in_product_uom % 1 != 0:
+            if amount_dec % package_amount_in_product_uom != 0:
                 raise_by_code(
                     ErrorCode.INVALID_CONVERSION,
                     f"Product amount '{amount}' ({product.unit_of_measure.name}) doesn't "
@@ -1730,7 +1736,7 @@ class WarehouseService:
                     f"'{package.name}' ({package.unit_of_measure.name if package.unit_of_measure else 'None'})",
                 )
 
-            num_of_packages = round(amount / package_amount_in_product_uom)
+            num_of_packages = int(amount_dec / package_amount_in_product_uom)
 
         items = []
         for _ in range(num_of_packages):
