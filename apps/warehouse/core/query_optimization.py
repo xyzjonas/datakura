@@ -8,6 +8,9 @@ otherwise serializing an order costs a few queries *per item* (N+1).
 
 from django.db.models import Prefetch, QuerySet
 
+from apps.warehouse.core.services.external_code_duplicates import (
+    external_code_duplicates_service,
+)
 from apps.warehouse.models.orders import (
     CreditNoteToSupplier,
     InboundOrder,
@@ -149,6 +152,7 @@ def outbound_orders_for_schema(
 ) -> "QuerySet[OutboundOrder]":
     """Sales orders ready for `outbound_order_orm_to_schema` (+ `with_pricing_details`)."""
     qs = OutboundOrder.objects.all() if queryset is None else queryset
+    qs = external_code_duplicates_service.annotate(qs, "order")
     return qs.select_related(
         *customer_related("customer"),
         *customer_related("supplier"),
@@ -184,6 +188,7 @@ def outbound_calculations_for_schema(
 ) -> "QuerySet[OutboundCalculation]":
     """Calculations ready for `outbound_calculation_orm_to_schema`."""
     qs = OutboundCalculation.objects.all() if queryset is None else queryset
+    qs = external_code_duplicates_service.annotate(qs, "calculation")
     return qs.select_related(
         *customer_related("customer"),
         *customer_related("supplier"),
@@ -201,6 +206,7 @@ def inbound_orders_for_schema(
 ) -> "QuerySet[InboundOrder]":
     """Purchase orders ready for `inbound_order_orm_to_schema`."""
     qs = InboundOrder.objects.all() if queryset is None else queryset
+    qs = external_code_duplicates_service.annotate(qs, "inbound")
     parent_paths = ("order", "manufacturing_order")
     return qs.select_related(
         *customer_related("customer"),

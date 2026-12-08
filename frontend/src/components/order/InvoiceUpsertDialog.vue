@@ -107,9 +107,10 @@
                 type="date"
               />
 
-              <q-input
-                v-model.trim="form.external_code"
-                outlined
+              <ExternalCodeInput
+                v-model="form.external_code"
+                kind="outbound"
+                :party-code="customer?.code"
                 label="Číslo objednávky zákazníka"
                 hint="Číslo faktury v systému partnera."
               />
@@ -145,6 +146,7 @@
 </template>
 
 <script setup lang="ts">
+import ExternalCodeInput from './ExternalCodeInput.vue'
 import { useCurrencySettings } from '@/composables/use-currency-settings'
 import type { CustomerBaseSchema, InvoiceStoreSchema, MediaFileSchema } from '@/client'
 import { rules } from '@/utils/rules'

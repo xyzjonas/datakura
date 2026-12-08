@@ -16,8 +16,11 @@
       <q-item clickable>
         <q-item-section>Číslo objednávky zákazníka</q-item-section>
         <q-item-section avatar>
-          <span class="flex gap-1">
-            {{ order.external_code }}
+          <span class="flex gap-1 items-center">
+            <span :class="order.duplicate_external_codes?.length ? 'text-negative' : ''">{{
+              order.external_code
+            }}</span>
+            <DuplicateCodeBadge :codes="order.duplicate_external_codes" />
             <CopyToClipBoardButton v-if="order.external_code" :text="order.external_code" />
           </span>
         </q-item-section>
@@ -60,6 +63,7 @@
 </template>
 
 <script setup lang="ts">
+import DuplicateCodeBadge from './DuplicateCodeBadge.vue'
 import type { OutboundDocument } from '@/composables/use-outbound-document-api'
 import ForegroundPanel from '../ForegroundPanel.vue'
 import { formatDateLong } from '@/utils/date'

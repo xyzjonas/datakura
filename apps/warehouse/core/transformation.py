@@ -14,6 +14,9 @@ from apps.warehouse.core.invoice_money import (
     invoice_total,
     row_total,
 )
+from apps.warehouse.core.services.external_code_duplicates import (
+    external_code_duplicates_service,
+)
 from apps.warehouse.core.schemas.barcode import BarcodeSchema
 from apps.warehouse.core.schemas.base import MediaFileSchema
 from apps.warehouse.core.schemas.certification import CertificationSchema
@@ -999,7 +1002,20 @@ def _newest_first(rows):
     return sorted(rows, key=lambda row: row.created, reverse=True)
 
 
+def _duplicate_external_codes(record) -> list[str]:
+    """Codes of the counterparty's other records sharing `external_code` (soft warning).
+
+    Querysets from `*_for_schema` carry a `has_duplicate_external_code` annotation, so
+    only the (rare) duplicated rows cost a query; elsewhere it is computed on demand.
+    """
+    flag = getattr(record, "has_duplicate_external_code", None)
+    if flag is False:
+        return []
+    return [d.code for d in external_code_duplicates_service.for_record(record)]
+
+
 def inbound_order_orm_to_schema(order: InboundOrder) -> InboundOrderSchema:
+    duplicates = _duplicate_external_codes(order)
     warehouse_orders = [
         InboundWarehouseOrderBaseSchema(
             code=wo.code,
@@ -1040,6 +1056,8 @@ def inbound_order_orm_to_schema(order: InboundOrder) -> InboundOrderSchema:
         changed=order.changed,
         code=order.code,
         external_code=order.external_code,
+        duplicate_external_code=bool(duplicates),
+        duplicate_external_codes=duplicates,
         supplier=customer_orm_to_base_schema(order.supplier),
         customer=customer_orm_to_base_schema(order.customer),
         type=OrderType.Inbound,
@@ -1062,6 +1080,8 @@ def inbound_order_orm_to_schema(order: InboundOrder) -> InboundOrderSchema:
 
 
 def outbound_order_orm_to_schema(order: OutboundOrder) -> OutboundOrderSchema:
+    duplicates = _duplicate_external_codes(order)
+
     def to_outbound_warehouse_base(
         warehouse_order: OutboundWarehouseOrder,
         fallback_order_code: str,
@@ -1139,6 +1159,8 @@ def outbound_order_orm_to_schema(order: OutboundOrder) -> OutboundOrderSchema:
         code=order.code,
         calculation_code=calculation.code if calculation else None,
         external_code=order.external_code,
+        duplicate_external_code=bool(duplicates),
+        duplicate_external_codes=duplicates,
         customer=customer_orm_to_base_schema(order.customer),
         contact=ContactPersonSchema.from_orm(order.contact) if order.contact else None,
         supplier=customer_orm_to_base_schema(order.supplier),
@@ -1194,11 +1216,14 @@ def outbound_calculation_orm_to_schema(
 ) -> OutboundCalculationSchema:
     calculation_items = list(calculation.items.all())
     customer_codes = customer_codes_of_items(calculation.customer, calculation_items)
+    duplicates = _duplicate_external_codes(calculation)
     return OutboundCalculationSchema(
         created=calculation.created,
         changed=calculation.changed,
         code=calculation.code,
         external_code=calculation.external_code,
+        duplicate_external_code=bool(duplicates),
+        duplicate_external_codes=duplicates,
         customer=customer_orm_to_base_schema(calculation.customer),
         contact=ContactPersonSchema.from_orm(calculation.contact)
         if calculation.contact
