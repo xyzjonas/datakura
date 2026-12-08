@@ -2369,6 +2369,11 @@ class WarehouseService:
             return
 
         if current_state == InboundWarehouseOrderState.DRAFT:
+            if location_code:
+                # a stale arrival confirmation must never confirm the receipt itself
+                raise WarehouseGenericError(
+                    f"Warehouse order '{code}' arrival has already been confirmed."
+                )
             cls.confirm_draft(code, context=context)
             return
 
