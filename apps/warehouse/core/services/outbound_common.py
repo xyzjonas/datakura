@@ -14,6 +14,7 @@ from typing import Literal, TypeVar
 from pydantic import BaseModel
 
 from apps.warehouse.core.exceptions import WarehouseItemBadRequestError
+from apps.warehouse.core.amounts import quantize_amount
 from apps.warehouse.core.packaging import get_package_amount_in_product_uom
 from apps.warehouse.core.query_optimization import outbound_orders_for_schema
 from apps.warehouse.core.schemas.orders import (
@@ -107,13 +108,12 @@ def validate_desired_packaging(
             f"Package '{desired_package_type.name}' cannot be converted to product '{stock_product.code}'."
         )
 
-    normalized_package_amount = Decimal(str(package_amount))
-    if normalized_package_amount <= 0:
+    if package_amount <= 0:
         raise WarehouseItemBadRequestError(
             f"Package '{desired_package_type.name}' has invalid amount."
         )
 
-    if amount % normalized_package_amount != 0:
+    if quantize_amount(amount) % package_amount != 0:
         raise WarehouseItemBadRequestError(
             f"Requested amount '{amount}' does not fit package '{desired_package_type.name}'."
         )
