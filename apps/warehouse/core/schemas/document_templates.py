@@ -95,6 +95,8 @@ class HeaderBlockSchema(Schema):
     left: list[LayoutFieldSchema] = Field(default_factory=list, max_length=20)
     middle: list[LayoutFieldSchema] = Field(default_factory=list, max_length=20)
     right: list[LayoutFieldSchema] = Field(default_factory=list, max_length=20)
+    # one row printed at the top of every page but the first (PDF only)
+    page_header: list[LayoutFieldSchema] = Field(default_factory=list, max_length=5)
 
 
 class PaginationSchema(Schema):

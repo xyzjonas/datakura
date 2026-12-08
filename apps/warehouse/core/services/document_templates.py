@@ -691,6 +691,7 @@ class DocumentTemplateService:
             "header (left)": ("header", layout.header.left),
             "header (middle)": ("header", layout.header.middle),
             "header (right)": ("header", layout.header.right),
+            "page header": ("header", layout.header.page_header),
             "supplier": ("supplier", layout.supplier.fields),
             "customer": ("customer", layout.customer.fields),
             "items": ("items", layout.items.columns),
@@ -779,6 +780,7 @@ class DocumentTemplateService:
             )
         }
         font = document_fonts.resolve(layout.page.font)
+        page_header = _rows(header.page_header, header_defs, header_values, currency)
         return {
             "code": data.code,
             "margin": layout.page,
@@ -793,6 +795,11 @@ class DocumentTemplateService:
                     for name, rows in header_sections.items()
                 ],
             },
+            "page_header": page_header,
+            # a margin box of its own, the page number may sit in the default one
+            "page_header_box": "top-center"
+            if layout.pagination.enabled and layout.pagination.position == "top-left"
+            else "top-left",
             "parties": parties,
             "items": items,
             "footer": render_inline_markup(layout.footer.text.strip())

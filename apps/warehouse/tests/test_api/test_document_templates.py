@@ -1325,3 +1325,51 @@ def test_legacy_party_title_in_an_import_archive(admin_client) -> None:
 
     fields = DocumentTemplate.objects.get(target="offer").layout["supplier"]["fields"]
     assert fields[0]["text"] == "Dodavatel" and fields[1]["key"] == "name"
+
+
+# --- header on pages 2+ ----------------------------------------------------------------
+
+
+def test_page_header_defaults_to_empty_and_round_trips(admin_client) -> None:
+    assert _layout()["header"]["page_header"] == []
+    layout = _layout()
+    layout["header"]["page_header"] = [{"key": "code", "show_label": False}]
+
+    assert _send(admin_client, "put", f"{URL}/offer", {"layout": layout}).status_code == 200
+
+    loaded = admin_client.get(f"{URL}/offer").json()["data"]["layout"]
+    assert loaded["header"]["page_header"][0]["key"] == "code"
+
+
+@pytest.mark.parametrize(
+    "rows, status",
+    [
+        ([], 200),
+        ([{"key": "code"}] * 5, 200),
+        ([{"key": "code"}] * 6, 422),  # at most 5 rows
+        ([{"key": "nope"}], 422),  # not a header attribute of the document
+        ([{"text": ""}], 422),
+    ],
+)
+def test_page_header_validation(admin_client, rows, status) -> None:
+    layout = _layout()
+    layout["header"]["page_header"] = rows
+
+    response = _send(admin_client, "put", f"{URL}/offer", {"layout": layout})
+
+    assert response.status_code == status
+    assert (DocumentTemplate.objects.count() == 1) is (status == 200)
+
+
+def test_page_header_is_not_printed_in_the_preview(admin_client, invoice_code) -> None:
+    layout = _layout("outbound_invoice")
+    layout["header"]["page_header"] = [{"key": "code", "show_label": False}]
+
+    html = _send(
+        admin_client,
+        "post",
+        f"{URL}/outbound_invoice/preview",
+        {"record_code": invoice_code, "layout": layout},
+    ).json()["data"]
+
+    assert "@media screen { .page-header { display: none; } }" in html

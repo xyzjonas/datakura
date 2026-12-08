@@ -1975,3 +1975,69 @@ def test_party_headings_are_printed_as_regular_rows(records, target) -> None:
 
     assert "Prodávající" in body
     assert "<h2" not in body
+
+
+# --- header on pages 2+ ----------------------------------------------------------------
+
+
+def _with_page_header(target, *keys, **layout_changes) -> DocumentLayoutSchema:
+    layout = default_layout(target)
+    layout.header.page_header = [
+        LayoutFieldSchema(key=k, show_label=False) for k in keys
+    ]
+    for path, value in layout_changes.items():
+        block, attr = path.split("__")
+        setattr(getattr(layout, block), attr, value)
+    return layout
+
+
+@pytest.mark.parametrize("target", list(DocumentTarget))
+@pytest.mark.parametrize("with_header", [False, True])
+def test_page_header_is_emitted_only_when_set(records, target, with_header) -> None:
+    layout = _with_page_header(target, *(["code"] if with_header else []))
+
+    html = service.render_record_html(target, records[target], layout)
+
+    assert ('class="page-header"' in html) is with_header
+    assert ("running(page-header)" in html) is with_header
+    assert ("element(page-header)" in html) is with_header
+    assert "page-header" not in service.render_record_html(
+        target, records[target], default_layout(target)
+    )
+
+
+def test_page_header_does_not_collide_with_a_top_left_page_number(records) -> None:
+    target = DocumentTarget.OFFER
+    layout = _with_page_header(target, "code")
+    layout.pagination = PaginationSchema(enabled=True, position="top-left")
+
+    html = service.render_record_html(target, records[target], layout)
+
+    assert "@top-center { content: element(page-header)" in html
+    assert "@top-left { content: counter(page)" in html
+
+
+def test_page_header_is_hidden_on_the_first_page_and_pdf_renders(records) -> None:
+    from weasyprint import HTML
+
+    target = DocumentTarget.OFFER
+    layout = _with_page_header(target, "code")
+    layout.footer.enabled = True
+    layout.footer.text = "x\n" * 150  # forces a second page
+
+    html = service.render_record_html(target, records[target], layout)
+
+    assert len(HTML(string=html).render().pages) >= 2
+    assert "@page :first { @top-left { content: none; } }" in html
+    assert "@page { @top-left { content: element(page-header)" in html
+    assert service.render_record_pdf(target, records[target], layout).startswith(
+        b"%PDF"
+    )
+
+
+def test_page_header_rejects_unknown_attribute_and_too_many_rows() -> None:
+    layout = _with_page_header(DocumentTarget.OFFER, "nope")
+    with pytest.raises(InvalidDocumentLayoutError):
+        service.validate(DocumentTarget.OFFER, layout)
+    with pytest.raises(ValueError):
+        HeaderBlockSchema(page_header=fields(*["code"] * 6))
