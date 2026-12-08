@@ -84,6 +84,8 @@ class HeaderBlockSchema(Schema):
     title: Label = ""
     # printed instead of `title` when the document spans 2+ orders (invoice only)
     title_multi: Label = ""
+    # append the document code to the title ("Objednávka OP123456")
+    show_code_in_title: bool = False
     # print the page logo in the title row, right edge (needs an uploaded logo)
     logo_top_right: bool = False
     # three sections side by side, each a list of attributes (one per line)

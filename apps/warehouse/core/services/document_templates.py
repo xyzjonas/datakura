@@ -437,9 +437,12 @@ def _order_codes(data: DocumentData) -> list[str]:
 
 def _title(header: HeaderBlockSchema, data: DocumentData) -> str:
     """The title for several orders when the items span 2+ of them (and it is set)."""
+    title = header.title
     if header.title_multi and len(_order_codes(data)) > 1:
-        return header.title_multi
-    return header.title
+        title = header.title_multi
+    if header.show_code_in_title and data.code:
+        return f"{title} {data.code}".strip()
+    return title
 
 
 def _item_groups(

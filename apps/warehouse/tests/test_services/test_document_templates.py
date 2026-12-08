@@ -12,6 +12,7 @@ from apps.warehouse.core.exceptions import (
 from apps.warehouse.core.schemas.document_templates import (
     DocumentLayoutSchema,
     DocumentPageSettingsSchema,
+    HeaderBlockSchema,
     LayoutFieldSchema,
     LayoutPartSchema,
     PageSchema,
@@ -1887,3 +1888,34 @@ def test_long_unbroken_text_stays_inside_the_pdf_page(target) -> None:
 
     assert LONG in html
     assert _overflow(html) == []
+
+
+# --- code in title -------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("target", list(DocumentTarget))
+@pytest.mark.parametrize("flag", [False, True])
+def test_code_in_title_is_optional_for_every_target(records, target, flag) -> None:
+    layout = default_layout(target)
+    layout.header.title = "Titulek"
+    layout.header.show_code_in_title = flag
+
+    html = service.render_record_html(target, records[target], layout)
+
+    assert (f"<h1 class=\"title\">Titulek {records[target]}</h1>" in html) is flag
+    assert ('<h1 class="title">Titulek</h1>' in html) is (not flag)
+
+
+def test_code_in_title_also_follows_the_multi_order_title(records) -> None:
+    from apps.warehouse.core.services.document_templates import _title
+
+    header = HeaderBlockSchema(
+        title="Faktura", title_multi="Souhrn", show_code_in_title=True
+    )
+    one = mock.Mock(code="FV1", items=[{"order_code": "A"}])
+    many = mock.Mock(code="FV1", items=[{"order_code": "A"}, {"order_code": "B"}])
+    no_title = HeaderBlockSchema(show_code_in_title=True)
+
+    assert _title(header, one) == "Faktura FV1"
+    assert _title(header, many) == "Souhrn FV1"
+    assert _title(no_title, one) == "FV1"  # no stray leading space
