@@ -122,6 +122,13 @@
       </q-td>
     </template>
 
+    <template #body-cell-externalCode="props">
+      <q-td>
+        {{ props.row.external_code }}
+        <DuplicateCodeBadge :codes="props.row.duplicate_external_codes" />
+      </q-td>
+    </template>
+
     <template #body-cell-state="props">
       <q-td>
         <OutboundOrderStateBadge :state="props.row.state" />
@@ -170,6 +177,7 @@
 </template>
 
 <script setup lang="ts">
+import DuplicateCodeBadge from './DuplicateCodeBadge.vue'
 import { type OutboundOrderSchema } from '@/client'
 import OutboundOrderGridCard from '@/components/order/OutboundOrderGridCard.vue'
 import OutboundOrderStateBadge from '@/components/order/OutboundOrderStateBadge.vue'

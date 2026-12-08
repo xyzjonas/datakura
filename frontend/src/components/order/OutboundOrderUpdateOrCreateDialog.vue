@@ -17,9 +17,11 @@
             :customer-code="customer?.code"
             hint="Pobočka / kontakt zákazníka pro doručení a fakturaci (volitelné)"
           />
-          <q-input
-            v-model.trim="item.external_code"
-            outlined
+          <ExternalCodeInput
+            v-model="item.external_code"
+            kind="outbound"
+            :party-code="customer?.code"
+            :exclude-code="orderOut?.code"
             label="Číslo objednávky zákazníka"
             hint="Číslo objednávky jak je evidováno u zákazníka (volitelné)"
           />
@@ -59,6 +61,7 @@
 </template>
 
 <script setup lang="ts">
+import ExternalCodeInput from './ExternalCodeInput.vue'
 import type {
   ContactPersonSchema,
   CustomerBaseSchema,

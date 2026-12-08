@@ -9,16 +9,14 @@
         </div>
         <q-form class="flex flex-col gap-2" @submit="addItem">
           <CustomerSearchSelect v-model="customer" label="Vyhledat dodavatele" />
-          <q-input
-            v-model.trim="item.external_code"
-            outlined
+          <ExternalCodeInput
+            v-model="item.external_code"
+            kind="inbound"
+            :party-code="customer?.code"
+            :exclude-code="orderIn?.code"
             label="Číslo faktury"
             hint="Číslo faktury - tak je objednávka evidována u dodavatele (volitelné)"
-          >
-            <template #append>
-              <span class="text-sm">{{ productUom }}</span>
-            </template>
-          </q-input>
+          />
           <q-input
             v-model.trim="item.description"
             outlined
@@ -63,6 +61,7 @@ import type {
 import { ref, watch } from 'vue'
 import CustomerSearchSelect from '../selects/CustomerSearchSelect.vue'
 import CurrencyDropdown from './CurrencyDropdown.vue'
+import ExternalCodeInput from './ExternalCodeInput.vue'
 
 type Props = {
   title?: string
@@ -82,8 +81,6 @@ export interface NewOrderDialogExpose {
   reset: () => void
 }
 
-// just for display purposes
-const productUom = ref('')
 const customer = ref<CustomerBaseSchema>()
 
 const propToRef = (order?: InboundOrderSchema) => {
