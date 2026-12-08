@@ -1902,7 +1902,7 @@ def test_code_in_title_is_optional_for_every_target(records, target, flag) -> No
 
     html = service.render_record_html(target, records[target], layout)
 
-    assert (f"<h1 class=\"title\">Titulek {records[target]}</h1>" in html) is flag
+    assert (f'<h1 class="title">Titulek {records[target]}</h1>' in html) is flag
     assert ('<h1 class="title">Titulek</h1>' in html) is (not flag)
 
 

@@ -1268,7 +1268,10 @@ def test_row_underline_must_be_boolean(admin_client) -> None:
     layout = _layout()
     layout["customer"]["fields"][0]["underline"] = "maybe"
 
-    assert _send(admin_client, "put", f"{URL}/offer", {"layout": layout}).status_code == 422
+    assert (
+        _send(admin_client, "put", f"{URL}/offer", {"layout": layout}).status_code
+        == 422
+    )
 
 
 # --- party titles are the first row -----------------------------------------------
@@ -1335,7 +1338,10 @@ def test_page_header_defaults_to_empty_and_round_trips(admin_client) -> None:
     layout = _layout()
     layout["header"]["page_header"] = [{"key": "code", "show_label": False}]
 
-    assert _send(admin_client, "put", f"{URL}/offer", {"layout": layout}).status_code == 200
+    assert (
+        _send(admin_client, "put", f"{URL}/offer", {"layout": layout}).status_code
+        == 200
+    )
 
     loaded = admin_client.get(f"{URL}/offer").json()["data"]["layout"]
     assert loaded["header"]["page_header"][0]["key"] == "code"
