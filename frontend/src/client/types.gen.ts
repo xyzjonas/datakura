@@ -770,6 +770,14 @@ export type WarehouseItemSchema = {
    * Origin Country
    */
   origin_country?: string | null
+  /**
+   * Reserved Amount
+   */
+  reserved_amount?: number
+  /**
+   * Free Amount
+   */
+  free_amount?: number | null
 }
 
 /**
@@ -899,6 +907,14 @@ export type WarehouseItemDetailSchema = {
    * Origin Country
    */
   origin_country?: string | null
+  /**
+   * Reserved Amount
+   */
+  reserved_amount?: number
+  /**
+   * Free Amount
+   */
+  free_amount?: number | null
   /**
    * Audits
    */
@@ -1641,6 +1657,15 @@ export type OutboundWarehouseOrderItemSchema = {
    * Item Barcode
    */
   item_barcode?: string | null
+  suggested_item?: WarehouseItemSchema | null
+  /**
+   * Reserved Amount
+   */
+  reserved_amount?: string
+  /**
+   * Unavailable
+   */
+  unavailable?: boolean
 }
 
 /**
@@ -9683,6 +9708,54 @@ export type WarehouseApiRoutesWarehouseAssignOutboundWarehouseOrderItemResponses
 
 export type WarehouseApiRoutesWarehouseAssignOutboundWarehouseOrderItemResponse =
   WarehouseApiRoutesWarehouseAssignOutboundWarehouseOrderItemResponses[keyof WarehouseApiRoutesWarehouseAssignOutboundWarehouseOrderItemResponses]
+
+export type WarehouseApiRoutesWarehouseReoptimizeOutboundWarehouseOrderData = {
+  body?: never
+  path: {
+    /**
+     * Code
+     */
+    code: string
+  }
+  query?: never
+  url: '/api/v1/warehouse/orders-outgoing/{code}/reoptimize'
+}
+
+export type WarehouseApiRoutesWarehouseReoptimizeOutboundWarehouseOrderResponses = {
+  /**
+   * OK
+   */
+  200: GetOutboundWarehouseOrderResponse
+}
+
+export type WarehouseApiRoutesWarehouseReoptimizeOutboundWarehouseOrderResponse =
+  WarehouseApiRoutesWarehouseReoptimizeOutboundWarehouseOrderResponses[keyof WarehouseApiRoutesWarehouseReoptimizeOutboundWarehouseOrderResponses]
+
+export type WarehouseApiRoutesWarehouseRevokeOutboundReservationData = {
+  body?: never
+  path: {
+    /**
+     * Code
+     */
+    code: string
+    /**
+     * Item Id
+     */
+    item_id: number
+  }
+  query?: never
+  url: '/api/v1/warehouse/orders-outgoing/{code}/order-items/{item_id}/revoke-reservation'
+}
+
+export type WarehouseApiRoutesWarehouseRevokeOutboundReservationResponses = {
+  /**
+   * OK
+   */
+  200: GetOutboundWarehouseOrderResponse
+}
+
+export type WarehouseApiRoutesWarehouseRevokeOutboundReservationResponse =
+  WarehouseApiRoutesWarehouseRevokeOutboundReservationResponses[keyof WarehouseApiRoutesWarehouseRevokeOutboundReservationResponses]
 
 export type WarehouseApiRoutesWarehouseGetInboundWarehouseOrderAuditsData = {
   body?: never

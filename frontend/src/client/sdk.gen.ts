@@ -576,6 +576,10 @@ import type {
   WarehouseApiRoutesWarehousePutawayInboundWarehouseOrderItemResponses,
   WarehouseApiRoutesWarehouseRemoveFromOrderToCreditNoteData,
   WarehouseApiRoutesWarehouseRemoveFromOrderToCreditNoteResponses,
+  WarehouseApiRoutesWarehouseReoptimizeOutboundWarehouseOrderData,
+  WarehouseApiRoutesWarehouseReoptimizeOutboundWarehouseOrderResponses,
+  WarehouseApiRoutesWarehouseRevokeOutboundReservationData,
+  WarehouseApiRoutesWarehouseRevokeOutboundReservationResponses,
   WarehouseApiRoutesWarehouseTrackInboundWarehouseOrderItemData,
   WarehouseApiRoutesWarehouseTrackInboundWarehouseOrderItemResponses,
   WarehouseApiRoutesWarehouseTransitionInboundWarehouseOrderData,
@@ -1157,6 +1161,56 @@ export const warehouseApiRoutesWarehouseAssignOutboundWarehouseOrderItem = <
       'Content-Type': 'application/json',
       ...options.headers,
     },
+  })
+}
+
+/**
+ * Reoptimize Outbound Warehouse Order
+ */
+export const warehouseApiRoutesWarehouseReoptimizeOutboundWarehouseOrder = <
+  ThrowOnError extends boolean = false,
+>(
+  options: Options<WarehouseApiRoutesWarehouseReoptimizeOutboundWarehouseOrderData, ThrowOnError>,
+) => {
+  return (options.client ?? client).post<
+    WarehouseApiRoutesWarehouseReoptimizeOutboundWarehouseOrderResponses,
+    unknown,
+    ThrowOnError
+  >({
+    security: [
+      {
+        in: 'cookie',
+        name: 'sessionid',
+        type: 'apiKey',
+      },
+    ],
+    url: '/api/v1/warehouse/orders-outgoing/{code}/reoptimize',
+    ...options,
+  })
+}
+
+/**
+ * Revoke Outbound Reservation
+ */
+export const warehouseApiRoutesWarehouseRevokeOutboundReservation = <
+  ThrowOnError extends boolean = false,
+>(
+  options: Options<WarehouseApiRoutesWarehouseRevokeOutboundReservationData, ThrowOnError>,
+) => {
+  return (options.client ?? client).post<
+    WarehouseApiRoutesWarehouseRevokeOutboundReservationResponses,
+    unknown,
+    ThrowOnError
+  >({
+    security: [
+      {
+        in: 'cookie',
+        name: 'sessionid',
+        type: 'apiKey',
+      },
+    ],
+    url: '/api/v1/warehouse/orders-outgoing/{code}/order-items/{item_id}/revoke-reservation',
+    ...options,
   })
 }
 
