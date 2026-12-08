@@ -343,6 +343,18 @@ class AuditMessages:
             AuditLanguage.CS: "Položka přesunuta (množství={amount}) do podřízené objednávky '{child_code}'",
         }
     )
+    PICK_RESERVATION_REVOKED = LocalizedAuditMessage(
+        {
+            AuditLanguage.EN: "Picking suggestion revoked",
+            AuditLanguage.CS: "Návrh vychystání byl zrušen",
+        }
+    )
+    PICK_PLAN_REOPTIMIZED = LocalizedAuditMessage(
+        {
+            AuditLanguage.EN: "Picking itinerary re-optimized",
+            AuditLanguage.CS: "Itinerář vychystání byl přepočítán",
+        }
+    )
     CUSTOMER_CREATED = LocalizedAuditMessage(
         {
             AuditLanguage.EN: "Customer created",

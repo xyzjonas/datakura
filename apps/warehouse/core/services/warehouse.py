@@ -48,6 +48,9 @@ from apps.warehouse.core.services.manufacturing import manufacturing_orders_serv
 from apps.warehouse.core.services.order_returns import order_returns_service
 from apps.warehouse.core.services.orders import inbound_orders_service
 from apps.warehouse.core.services.outbound_orders import outbound_orders_service
+from apps.warehouse.core.services.picking_reservations import (
+    picking_reservations_service,
+)
 from apps.warehouse.core.services.printing.auto_print import auto_print_service
 from apps.warehouse.core.services.warehouse_order_factory import (
     WarehouseOrderKind,
@@ -702,7 +705,12 @@ class WarehouseService:
             queryset = queryset.filter(package_type=order_item.desired_package_type)
         if order_item.desired_batch is not None:
             queryset = queryset.filter(batch=order_item.desired_batch)
-        return queryset.order_by("created", "pk")
+        # picking itinerary: honour reservations (own suggestion / interchangeable
+        # sealed boxes) and hide stock reserved by other rows
+        allowed = picking_reservations_service.allowed_item_ids(
+            order_item, list(queryset.select_related("package_type"))
+        )
+        return queryset.filter(pk__in=allowed).order_by("created", "pk")
 
     @classmethod
     def get_outbound_item_candidates(
@@ -898,6 +906,8 @@ class WarehouseService:
             required_origin_country=order_item.required_origin_country,
             index=order_item.index,
         )
+        # the fulfilled part is picked right away, the remainder keeps its plan
+        picking_reservations_service.clamp(order_item)
 
         # Audit trail
         audit_service.add_entry(
@@ -1155,6 +1165,7 @@ class WarehouseService:
             warehouse_order.state = OutboundWarehouseOrderState.CANCELLED
             warehouse_order.completed_date = None
             warehouse_order.save(update_fields=["state", "completed_date", "changed"])
+            picking_reservations_service.release_order(warehouse_order)
 
             audit_service.add_entry(
                 warehouse_order,
@@ -1227,6 +1238,22 @@ class WarehouseService:
                 raise WarehouseGenericError(
                     f"Warehouse item '{warehouse_item_id}' is already assigned to order item '{warehouse_item_exists.live_outbound_assignment.pk}'."
                 )
+            # Picking itinerary: only the suggested item (or an interchangeable sealed box)
+            if (
+                order_item.reserved_item_id is not None
+                and warehouse_item_exists.stock_product == order_item.stock_product
+            ):
+                raise WarehouseGenericError(
+                    f"Warehouse item '{warehouse_item_id}' is not the suggested item "
+                    f"'{order_item.reserved_item_id}' for this row."
+                )
+            if (
+                warehouse_item_exists.stock_product == order_item.stock_product
+                and warehouse_item_exists.reserved_amount > 0
+            ):
+                raise WarehouseGenericError(
+                    f"Warehouse item '{warehouse_item_id}' is reserved for another order."
+                )
             # Check product match
             if warehouse_item_exists.stock_product != order_item.stock_product:
                 raise WarehouseGenericError(
@@ -1270,6 +1297,16 @@ class WarehouseService:
                 f"Requested amount must be positive, got {requested_amount}."
             )
 
+        # stock reserved by other rows is off limits (own reservation counts as free)
+        reserved_elsewhere = picking_reservations_service.reserved_by_others(
+            order_item
+        ).get(candidate.pk, Decimal("0"))
+        if requested_amount > Decimal(str(candidate.amount)) - reserved_elsewhere:
+            raise WarehouseGenericError(
+                f"Cannot pick {requested_amount} units - part of warehouse item "
+                f"'{warehouse_item_id}' is reserved for other orders."
+            )
+
         with transaction.atomic():
             # Re-fetch candidate with lock and re-validate after acquiring lock
             candidate = WarehouseItem.objects.select_for_update().get(pk=candidate.pk)
@@ -1277,6 +1314,14 @@ class WarehouseService:
                 raise WarehouseGenericError(
                     f"Cannot pick {requested_amount} units - only {candidate.amount} available in warehouse item '{warehouse_item_id}' (changed since initial check)."
                 )
+
+            if (
+                order_item.reserved_item_id is not None
+                and order_item.reserved_item_id != candidate.pk
+            ):
+                # interchangeable sealed box scanned: the reservation moves with it
+                order_item.reserved_item = candidate
+                order_item.save(update_fields=["reserved_item", "changed"])
 
             assigned_item, final_order_item = (
                 cls._handle_outbound_item_assignment_with_splitting(
@@ -1294,6 +1339,7 @@ class WarehouseService:
             final_order_item.save(
                 update_fields=["warehouse_item", "price_at_shipment", "changed"]
             )
+            picking_reservations_service.apply_pick(final_order_item, order_item)
 
             WarehouseMovement.objects.create(
                 location_from=assigned_item.location,
@@ -1320,6 +1366,24 @@ class WarehouseService:
             )
 
         cls._sync_outbound_warehouse_order_state(warehouse_order, context)
+        return cls.get_outbound_warehouse_order(warehouse_order_code)
+
+    @classmethod
+    def reoptimize_outbound_picking(
+        cls, warehouse_order_code: str, context: RequestContext
+    ) -> OutboundWarehouseOrderSchema:
+        warehouse_order = OutboundWarehouseOrder.objects.get(code=warehouse_order_code)
+        picking_reservations_service.reoptimize(warehouse_order, context)
+        return cls.get_outbound_warehouse_order(warehouse_order_code)
+
+    @classmethod
+    def revoke_outbound_reservation(
+        cls, warehouse_order_code: str, order_item_id: int, context: RequestContext
+    ) -> OutboundWarehouseOrderSchema:
+        order_item = OutboundWarehouseOrderItem.objects.get(
+            pk=order_item_id, warehouse_order__code=warehouse_order_code
+        )
+        picking_reservations_service.revoke(order_item, context)
         return cls.get_outbound_warehouse_order(warehouse_order_code)
 
     @classmethod
@@ -1401,6 +1465,9 @@ class WarehouseService:
                         required_origin_country=order_item.required_origin_country,
                         warehouse_item=order_item.warehouse_item,
                         index=order_item.index,
+                    )
+                    picking_reservations_service.split_off(
+                        order_item, offloaded, amount
                     )
 
                 audit_service.add_entry(

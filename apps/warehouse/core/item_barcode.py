@@ -38,7 +38,8 @@ def primary_code(barcode: Any) -> str | None:
 
 
 def issued_item_barcode(item: Any) -> str | None:
-    picked = item.warehouse_item
+    # not picked yet: the item the worker is told to scan, if any
+    picked = item.warehouse_item or getattr(item, "suggested_item", None)
     product = primary_code(item.product.primary_barcode)
     if picked is None:
         return item_barcode(

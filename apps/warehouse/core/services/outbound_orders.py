@@ -47,6 +47,7 @@ from apps.warehouse.core.services.outbound_common import (
 )
 from apps.warehouse.core.services.customer_codes import customer_product_codes_service
 from apps.warehouse.core.services.printing.auto_print import auto_print_service
+from apps.warehouse.core.services.picking_planner import plan_for_order_item
 from apps.warehouse.core.services.shipping import shipping_service
 from apps.warehouse.core.services.warehouse_order_factory import (
     WarehouseOrderKind,
@@ -197,53 +198,45 @@ class OutboundOrdersService:
             )
             .order_by("index", "created")
         ):
-            remaining_amount = Decimal(str(order_item.amount))
-            candidates = WarehouseItem.physical_stock.filter(
-                stock_product=order_item.stock_product,
-            ).order_by("created", "pk")
-
-            if order_item.desired_package_type_id:
-                candidates = candidates.filter(
-                    package_type=order_item.desired_package_type,
-                )
-
-            if order_item.desired_batch_id:
-                candidates = candidates.filter(batch=order_item.desired_batch)
-
-            created_any = False
-            for candidate in candidates:
-                if remaining_amount <= 0:
-                    break
-
-                chunk_amount = min(remaining_amount, Decimal(str(candidate.amount)))
+            for row_amount, reserved_item in cls._plan_rows(
+                order_item, Decimal(str(order_item.amount))
+            ):
                 OutboundWarehouseOrderItem.objects.create(
                     warehouse_order=warehouse_order,
                     source_order_item=order_item,
                     stock_product=order_item.stock_product,
-                    amount=chunk_amount,
+                    amount=row_amount,
                     desired_package_type=order_item.desired_package_type,
                     desired_batch=order_item.desired_batch,
                     required_origin_country=order_item.required_origin_country,
+                    reserved_item=reserved_item,
+                    reserved_amount=row_amount if reserved_item else Decimal("0"),
+                    unavailable=reserved_item is None,
                     index=next_index,
                 )
-                created_any = True
                 next_index += 1
-                remaining_amount -= chunk_amount
 
-            if remaining_amount > 0 or not created_any:
-                OutboundWarehouseOrderItem.objects.create(
-                    warehouse_order=warehouse_order,
-                    source_order_item=order_item,
-                    stock_product=order_item.stock_product,
-                    amount=remaining_amount
-                    if remaining_amount > 0
-                    else order_item.amount,
-                    desired_package_type=order_item.desired_package_type,
-                    desired_batch=order_item.desired_batch,
-                    required_origin_country=order_item.required_origin_country,
-                    index=next_index,
-                )
-                next_index += 1
+    @staticmethod
+    def _plan_rows(
+        order_item: OutboundOrderItem,
+        amount: Decimal,
+        exclude_reservations_of: Iterable[int] | None = None,
+    ) -> list[tuple[Decimal, WarehouseItem | None]]:
+        """Pick rows for `amount` of an OP item: one per proposal, orphan for the rest."""
+        picking_plan = plan_for_order_item(
+            stock_product_id=order_item.stock_product_id,
+            package_type_id=order_item.desired_package_type_id,
+            batch_id=order_item.desired_batch_id,
+            amount=amount,
+            exclude_reservations_of=exclude_reservations_of,
+        )
+        rows: list[tuple[Decimal, WarehouseItem | None]] = [
+            (proposal.amount, proposal.item) for proposal in picking_plan.proposals
+        ]
+        if picking_plan.missing > 0:
+            # not enough stock: unreserved orphan row, flagged "unavailable" in the UI
+            rows.append((picking_plan.missing, None))
+        return rows
 
     @staticmethod
     def get_outbound_order(code: str) -> OutboundOrderSchema:
@@ -498,45 +491,40 @@ class OutboundOrdersService:
         if target_order is None:
             target_order = cls._ensure_editable_warehouse_order(order, context)
 
+        # the plan is recomputed for the whole remaining amount (own old reservations
+        # do not block themselves)
+        rows = cls._plan_rows(
+            order_item,
+            remaining_amount,
+            exclude_reservations_of=[r.pk for r in pending_requirements],
+        )
         primary_requirement = pending_requirements[0] if pending_requirements else None
-        if primary_requirement is None:
-            OutboundWarehouseOrderItem.objects.create(
-                warehouse_order=target_order,
-                source_order_item=order_item,
-                stock_product=order_item.stock_product,
-                amount=remaining_amount,
-                desired_package_type=order_item.desired_package_type,
-                desired_batch=order_item.desired_batch,
-                required_origin_country=order_item.required_origin_country,
-                index=order_item.index,
-            )
-        else:
-            primary_requirement.warehouse_order = target_order
-            primary_requirement.stock_product = order_item.stock_product
-            primary_requirement.amount = remaining_amount
-            primary_requirement.desired_package_type = order_item.desired_package_type
-            primary_requirement.desired_batch = order_item.desired_batch
-            primary_requirement.required_origin_country = (
-                order_item.required_origin_country
-            )
-            primary_requirement.index = order_item.index
-            primary_requirement.save(
-                update_fields=[
-                    "warehouse_order",
-                    "stock_product",
-                    "amount",
-                    "desired_package_type",
-                    "desired_batch",
-                    "required_origin_country",
-                    "index",
-                    "changed",
-                ]
-            )
-
         if len(pending_requirements) > 1:
             OutboundWarehouseOrderItem.objects.filter(
                 pk__in=[requirement.pk for requirement in pending_requirements[1:]]
             ).delete()
+
+        for position, (row_amount, reserved_item) in enumerate(rows):
+            values = {
+                "warehouse_order": target_order,
+                "stock_product": order_item.stock_product,
+                "amount": row_amount,
+                "desired_package_type": order_item.desired_package_type,
+                "desired_batch": order_item.desired_batch,
+                "required_origin_country": order_item.required_origin_country,
+                "reserved_item": reserved_item,
+                "reserved_amount": row_amount if reserved_item else Decimal("0"),
+                "unavailable": reserved_item is None,
+                "index": order_item.index,
+            }
+            if position == 0 and primary_requirement is not None:
+                for field, value in values.items():
+                    setattr(primary_requirement, field, value)
+                primary_requirement.save(update_fields=[*values, "changed"])
+            else:
+                OutboundWarehouseOrderItem.objects.create(
+                    source_order_item=order_item, **values
+                )
 
         # requirements moved away / deduplicated may have left a V without rows
         cls._cancel_emptied_warehouse_orders(touched_warehouse_orders.values(), context)

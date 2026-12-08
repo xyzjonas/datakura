@@ -92,6 +92,12 @@ def warehouse_item_prefetch(lookup: str) -> list[Prefetch]:
                 "outbound_assignment__warehouse_order",
             ).with_barcodes(),
         ),
+        Prefetch(
+            f"{lookup}__outbound_reservations",
+            queryset=OutboundWarehouseOrderItem.objects.select_related(
+                "warehouse_order"
+            ),
+        ),
         product_prefetch(f"{lookup}__stock_product"),
         batch_prefetch(f"{lookup}__batch"),
     ]
@@ -132,6 +138,7 @@ def outbound_warehouse_orders_for_schema(
         product_prefetch("order_items__stock_product"),
         batch_prefetch("order_items__desired_batch"),
         *warehouse_item_prefetch("order_items__warehouse_item"),
+        *warehouse_item_prefetch("order_items__reserved_item"),
         Prefetch(
             "derived_orders",
             queryset=OutboundWarehouseOrder.objects.select_related("order"),

@@ -10,6 +10,7 @@ from apps.warehouse.api.pagination import (
     OutgoingWarehouseOrdersPagination,
     WarehouseLocationsPagination,
 )
+from apps.warehouse.core.auth import superuser_auth
 from apps.warehouse.core.schemas.audit import GetAuditTimelineResponse
 from apps.warehouse.core.schemas.base import EmptyResponse
 from apps.warehouse.core.schemas.code_finder import CodeFinderResponseWrapper
@@ -262,6 +263,29 @@ def assign_outbound_warehouse_order_item(
         warehouse_item_id=body.warehouse_item_id,
         context=RequestContext.from_django_request(request),
         amount=body.amount,
+    )
+    return GetOutboundWarehouseOrderResponse(data=order)
+
+
+@routes.post(
+    "orders-outgoing/{code}/reoptimize",
+    response={200: GetOutboundWarehouseOrderResponse},
+)
+def reoptimize_outbound_warehouse_order(request: HttpRequest, code: str):
+    order = warehouse_service.reoptimize_outbound_picking(
+        code, RequestContext.from_django_request(request)
+    )
+    return GetOutboundWarehouseOrderResponse(data=order)
+
+
+@routes.post(
+    "orders-outgoing/{code}/order-items/{item_id}/revoke-reservation",
+    response={200: GetOutboundWarehouseOrderResponse},
+    auth=superuser_auth,
+)
+def revoke_outbound_reservation(request: HttpRequest, code: str, item_id: int):
+    order = warehouse_service.revoke_outbound_reservation(
+        code, item_id, RequestContext.from_django_request(request)
     )
     return GetOutboundWarehouseOrderResponse(data=order)
 
