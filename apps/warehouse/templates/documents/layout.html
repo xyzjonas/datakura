@@ -38,6 +38,7 @@
         .title-row .title { margin: 0; min-width: 0; flex: 1 1 auto; }
         .title-row .title-logo { flex: 0 0 auto; margin-left: auto; }
         .title { margin: 0 0 8px 0; font-size: 24px; line-height: 1.1; }
+        .underlined { border-bottom: 1px solid #64748b !important; padding-bottom: 2px; }
         .line { margin: 2px 0; }
         .bold { font-weight: 700; }
         .muted { color: #64748b; }
@@ -81,7 +82,7 @@
             {% for section in header.sections %}
             <div class="sec-{{ section.name }}">
                 {% for row in section.rows %}
-                <div class="line">{% if row.label %}<span class="muted">{{ row.label }}</span> {% endif %}{% include "documents/_value.html" with value=row.value %}</div>
+                <div class="line{% if row.underline %} underlined{% endif %}"{% if row.margin_bottom %} style="margin-bottom: {{ row.margin_bottom }}px"{% endif %}>{% if row.label %}<span class="muted">{{ row.label }}</span> {% endif %}{% include "documents/_value.html" with value=row.value %}</div>
                 {% endfor %}
             </div>
             {% endfor %}
@@ -94,7 +95,7 @@
         <div class="party">
             <div>
             {% if party.title %}<h2>{{ party.title }}</h2>{% endif %}
-            <div class="party-rows">{% for row in party.rows %}<p>{% if row.label %}<span class="muted">{{ row.label }}</span> {% endif %}{% include "documents/_value.html" with value=row.value %}</p>{% endfor %}</div>
+            <div class="party-rows">{% for row in party.rows %}<p {% if row.underline %}class="underlined"{% endif %}{% if row.margin_bottom %} style="margin-bottom: {{ row.margin_bottom }}px"{% endif %}>{% if row.label %}<span class="muted">{{ row.label }}</span> {% endif %}{% include "documents/_value.html" with value=row.value %}</p>{% endfor %}</div>
             </div>
         </div>
         {% endfor %}
@@ -119,7 +120,7 @@
     </table>
     {% if items.summaries %}
     <div class="summaries">
-        {% for row in items.summaries %}<div><span>{{ row.label }}</span><span>{% include "documents/_value.html" with value=row.value %}</span></div>{% endfor %}
+        {% for row in items.summaries %}<div{% if row.underline %} class="underlined"{% endif %}{% if row.margin_bottom %} style="margin-bottom: {{ row.margin_bottom }}px"{% endif %}><span>{{ row.label }}</span><span>{% include "documents/_value.html" with value=row.value %}</span></div>{% endfor %}
     </div>
     {% endif %}
     {% endif %}

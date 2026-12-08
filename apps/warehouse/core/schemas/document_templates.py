@@ -59,6 +59,9 @@ class LayoutFieldSchema(_FieldBase):
     parts: list[LayoutPartSchema] = Field(default_factory=list, max_length=10)
     direction: Literal["row", "column"] = "row"
     separator: Annotated[str, Field(max_length=10)] = ", "
+    # row styling (header sections, party rows and summaries; not table columns)
+    underline: bool = False
+    margin_bottom: Annotated[int, Field(ge=0, le=100)] = 0
 
     @property
     def is_composite(self) -> bool:

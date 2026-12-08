@@ -1919,3 +1919,41 @@ def test_code_in_title_also_follows_the_multi_order_title(records) -> None:
     assert _title(header, one) == "Faktura FV1"
     assert _title(header, many) == "Souhrn FV1"
     assert _title(no_title, one) == "FV1"  # no stray leading space
+
+
+# --- row styling: underline + spacing ------------------------------------------------
+
+
+@pytest.mark.parametrize("target", list(DocumentTarget))
+@pytest.mark.parametrize("underline", [False, True])
+@pytest.mark.parametrize("margin", [0, 24])
+def test_row_underline_and_spacing_in_every_block(
+    records, target, underline, margin
+) -> None:
+    layout = default_layout(target)
+    style = {"underline": underline, "margin_bottom": margin}
+    layout.header.left[0] = layout.header.left[0].model_copy(update=style)
+    layout.customer.fields[0] = layout.customer.fields[0].model_copy(update=style)
+    layout.items.summaries[0] = layout.items.summaries[0].model_copy(update=style)
+
+    body = service.render_record_html(target, records[target], layout).split(
+        "</style>"
+    )[1]
+
+    assert body.count("underlined") == (3 if underline else 0)
+    assert body.count("margin-bottom: 24px") == (3 if margin else 0)
+    assert "margin-bottom: 0px" not in body
+
+
+def test_empty_row_is_not_printed_even_when_underlined(records) -> None:
+    target = DocumentTarget.DELIVERY_NOTE
+    layout = default_layout(target)
+    layout.customer.fields = [
+        LayoutFieldSchema(key="tax_identification", underline=True)  # empty value
+    ]
+
+    body = service.render_record_html(target, records[target], layout).split(
+        "</style>"
+    )[1]
+
+    assert "underlined" not in body

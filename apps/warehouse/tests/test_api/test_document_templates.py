@@ -1219,3 +1219,53 @@ def test_invoice_preview_reports_generation_failure(admin_client, monkeypatch) -
 
 def test_invoice_preview_unknown_invoice_is_404(admin_client) -> None:
     assert admin_client.get("/api/v1/invoices/NOPE/preview").status_code == 404
+
+
+# --- row styling: underline + spacing ----------------------------------------------
+
+
+def test_row_styling_defaults_and_round_trips(admin_client, invoice_code) -> None:
+    layout = _layout("outbound_invoice")
+    assert layout["header"]["right"][0]["underline"] is False
+    assert layout["header"]["right"][0]["margin_bottom"] == 0
+    layout["header"]["right"][0].update(underline=True, margin_bottom=40)
+    layout["items"]["summaries"][0].update(underline=True, margin_bottom=7)
+
+    assert (
+        _send(
+            admin_client, "put", f"{URL}/outbound_invoice", {"layout": layout}
+        ).status_code
+        == 200
+    )
+    loaded = admin_client.get(f"{URL}/outbound_invoice").json()["data"]["layout"]
+    assert loaded["header"]["right"][0]["underline"] is True
+    assert loaded["header"]["right"][0]["margin_bottom"] == 40
+    assert loaded["items"]["summaries"][0]["margin_bottom"] == 7
+    html = _send(
+        admin_client,
+        "post",
+        f"{URL}/outbound_invoice/preview",
+        {"record_code": invoice_code},
+    ).json()["data"]
+    assert 'class="line underlined" style="margin-bottom: 40px"' in html
+    assert 'class="underlined" style="margin-bottom: 7px"' in html
+
+
+@pytest.mark.parametrize(
+    "margin, status",
+    [(-1, 422), (0, 200), (100, 200), (101, 422), ("12px", 422)],
+)
+def test_row_margin_bottom_bounds(admin_client, margin, status) -> None:
+    layout = _layout()
+    layout["header"]["right"][0]["margin_bottom"] = margin
+
+    response = _send(admin_client, "put", f"{URL}/offer", {"layout": layout})
+
+    assert response.status_code == status
+
+
+def test_row_underline_must_be_boolean(admin_client) -> None:
+    layout = _layout()
+    layout["customer"]["fields"][0]["underline"] = "maybe"
+
+    assert _send(admin_client, "put", f"{URL}/offer", {"layout": layout}).status_code == 422

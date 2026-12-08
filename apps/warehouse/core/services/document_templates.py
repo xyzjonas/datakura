@@ -424,7 +424,14 @@ def _rows(
     for ref in refs:
         value = _value(ref, defs, values, currency)
         if value:
-            rows.append({"label": _caption_of(ref), "value": value})
+            rows.append(
+                {
+                    "label": _caption_of(ref),
+                    "value": value,
+                    "underline": ref.underline,
+                    "margin_bottom": ref.margin_bottom,
+                }
+            )
     return rows
 
 
