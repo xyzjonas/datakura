@@ -3529,6 +3529,14 @@ export type InboundOrderSchema = {
    */
   external_code?: string | null
   /**
+   * Duplicate External Code
+   */
+  duplicate_external_code?: boolean
+  /**
+   * Duplicate External Codes
+   */
+  duplicate_external_codes?: Array<string>
+  /**
    * Description
    */
   description?: string | null
@@ -3742,6 +3750,39 @@ export type InboundOrderCreateOrUpdateSchema = {
  * InboundOrderState
  */
 export type InboundOrderState = 1 | 2 | 3 | 4 | 5 | 6
+
+/**
+ * ExternalCodeDuplicateSchema
+ */
+export type ExternalCodeDuplicateSchema = {
+  /**
+   * Code
+   */
+  code: string
+  /**
+   * State
+   */
+  state: string
+  /**
+   * Type
+   */
+  type: 'inbound_order' | 'outbound_order' | 'outbound_calculation'
+}
+
+/**
+ * GetExternalCodeDuplicatesResponse
+ */
+export type GetExternalCodeDuplicatesResponse = {
+  /**
+   * Success
+   */
+  success?: boolean
+  error?: ErrorInformation | null
+  /**
+   * Data
+   */
+  data: Array<ExternalCodeDuplicateSchema>
+}
 
 /**
  * InvoiceStoreSchema
@@ -4068,6 +4109,14 @@ export type OutboundOrderSchema = {
    * External Code
    */
   external_code?: string | null
+  /**
+   * Duplicate External Code
+   */
+  duplicate_external_code?: boolean
+  /**
+   * Duplicate External Codes
+   */
+  duplicate_external_codes?: Array<string>
   /**
    * Description
    */
@@ -4576,6 +4625,14 @@ export type OutboundCalculationSchema = {
    * External Code
    */
   external_code?: string | null
+  /**
+   * Duplicate External Code
+   */
+  duplicate_external_code?: boolean
+  /**
+   * Duplicate External Codes
+   */
+  duplicate_external_codes?: Array<string>
   /**
    * Description
    */
@@ -11093,6 +11150,36 @@ export type WarehouseApiRoutesInboundOrdersCreateInboundOrderResponses = {
 export type WarehouseApiRoutesInboundOrdersCreateInboundOrderResponse =
   WarehouseApiRoutesInboundOrdersCreateInboundOrderResponses[keyof WarehouseApiRoutesInboundOrdersCreateInboundOrderResponses]
 
+export type WarehouseApiRoutesInboundOrdersGetInboundExternalCodeDuplicatesData = {
+  body?: never
+  path?: never
+  query: {
+    /**
+     * External Code
+     */
+    external_code: string
+    /**
+     * Supplier Code
+     */
+    supplier_code: string
+    /**
+     * Exclude Code
+     */
+    exclude_code?: string | null
+  }
+  url: '/api/v1/orders/external-code-duplicates'
+}
+
+export type WarehouseApiRoutesInboundOrdersGetInboundExternalCodeDuplicatesResponses = {
+  /**
+   * OK
+   */
+  200: GetExternalCodeDuplicatesResponse
+}
+
+export type WarehouseApiRoutesInboundOrdersGetInboundExternalCodeDuplicatesResponse =
+  WarehouseApiRoutesInboundOrdersGetInboundExternalCodeDuplicatesResponses[keyof WarehouseApiRoutesInboundOrdersGetInboundExternalCodeDuplicatesResponses]
+
 export type WarehouseApiRoutesInboundOrdersGetInboundOrderData = {
   body?: never
   path: {
@@ -11590,6 +11677,36 @@ export type WarehouseApiRoutesOutboundOrdersCreateOutboundOrderResponses = {
 
 export type WarehouseApiRoutesOutboundOrdersCreateOutboundOrderResponse =
   WarehouseApiRoutesOutboundOrdersCreateOutboundOrderResponses[keyof WarehouseApiRoutesOutboundOrdersCreateOutboundOrderResponses]
+
+export type WarehouseApiRoutesOutboundOrdersGetOutboundExternalCodeDuplicatesData = {
+  body?: never
+  path?: never
+  query: {
+    /**
+     * External Code
+     */
+    external_code: string
+    /**
+     * Customer Code
+     */
+    customer_code: string
+    /**
+     * Exclude Code
+     */
+    exclude_code?: string | null
+  }
+  url: '/api/v1/orders-outgoing/external-code-duplicates'
+}
+
+export type WarehouseApiRoutesOutboundOrdersGetOutboundExternalCodeDuplicatesResponses = {
+  /**
+   * OK
+   */
+  200: GetExternalCodeDuplicatesResponse
+}
+
+export type WarehouseApiRoutesOutboundOrdersGetOutboundExternalCodeDuplicatesResponse =
+  WarehouseApiRoutesOutboundOrdersGetOutboundExternalCodeDuplicatesResponses[keyof WarehouseApiRoutesOutboundOrdersGetOutboundExternalCodeDuplicatesResponses]
 
 export type WarehouseApiRoutesOutboundOrdersGetOutboundOrderData = {
   body?: never

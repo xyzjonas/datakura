@@ -182,6 +182,8 @@ import type {
   WarehouseApiRoutesInboundOrdersCreateInboundOrderResponses,
   WarehouseApiRoutesInboundOrdersDuplicateInboundOrderData,
   WarehouseApiRoutesInboundOrdersDuplicateInboundOrderResponses,
+  WarehouseApiRoutesInboundOrdersGetInboundExternalCodeDuplicatesData,
+  WarehouseApiRoutesInboundOrdersGetInboundExternalCodeDuplicatesResponses,
   WarehouseApiRoutesInboundOrdersGetInboundOrderAuditsData,
   WarehouseApiRoutesInboundOrdersGetInboundOrderAuditsResponses,
   WarehouseApiRoutesInboundOrdersGetInboundOrderData,
@@ -330,6 +332,8 @@ import type {
   WarehouseApiRoutesOutboundOrdersCreateOutboundOrderResponses,
   WarehouseApiRoutesOutboundOrdersDuplicateOutboundOrderData,
   WarehouseApiRoutesOutboundOrdersDuplicateOutboundOrderResponses,
+  WarehouseApiRoutesOutboundOrdersGetOutboundExternalCodeDuplicatesData,
+  WarehouseApiRoutesOutboundOrdersGetOutboundExternalCodeDuplicatesResponses,
   WarehouseApiRoutesOutboundOrdersGetOutboundOrderAuditsData,
   WarehouseApiRoutesOutboundOrdersGetOutboundOrderAuditsResponses,
   WarehouseApiRoutesOutboundOrdersGetOutboundOrderData,
@@ -2839,6 +2843,35 @@ export const warehouseApiRoutesInboundOrdersCreateInboundOrder = <
 }
 
 /**
+ * Get Inbound External Code Duplicates
+ * Soft warning: other purchase orders of the supplier with the same external code.
+ */
+export const warehouseApiRoutesInboundOrdersGetInboundExternalCodeDuplicates = <
+  ThrowOnError extends boolean = false,
+>(
+  options: Options<
+    WarehouseApiRoutesInboundOrdersGetInboundExternalCodeDuplicatesData,
+    ThrowOnError
+  >,
+) => {
+  return (options.client ?? client).get<
+    WarehouseApiRoutesInboundOrdersGetInboundExternalCodeDuplicatesResponses,
+    unknown,
+    ThrowOnError
+  >({
+    security: [
+      {
+        in: 'cookie',
+        name: 'sessionid',
+        type: 'apiKey',
+      },
+    ],
+    url: '/api/v1/orders/external-code-duplicates',
+    ...options,
+  })
+}
+
+/**
  * Get Inbound Order
  * Retrieve a single incoming order by code.
  */
@@ -3290,6 +3323,36 @@ export const warehouseApiRoutesOutboundOrdersCreateOutboundOrder = <
       'Content-Type': 'application/json',
       ...options.headers,
     },
+  })
+}
+
+/**
+ * Get Outbound External Code Duplicates
+ * Soft warning: other sales orders / calculations of the customer with the same
+ * external code.
+ */
+export const warehouseApiRoutesOutboundOrdersGetOutboundExternalCodeDuplicates = <
+  ThrowOnError extends boolean = false,
+>(
+  options: Options<
+    WarehouseApiRoutesOutboundOrdersGetOutboundExternalCodeDuplicatesData,
+    ThrowOnError
+  >,
+) => {
+  return (options.client ?? client).get<
+    WarehouseApiRoutesOutboundOrdersGetOutboundExternalCodeDuplicatesResponses,
+    unknown,
+    ThrowOnError
+  >({
+    security: [
+      {
+        in: 'cookie',
+        name: 'sessionid',
+        type: 'apiKey',
+      },
+    ],
+    url: '/api/v1/orders-outgoing/external-code-duplicates',
+    ...options,
   })
 }
 
