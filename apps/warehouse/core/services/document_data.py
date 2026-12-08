@@ -91,6 +91,8 @@ class DocumentData:
     supplier: dict[str, Any] | None
     items: list[dict[str, Any]]
     summaries: dict[str, Any]
+    # customer doesn't need the origin country -> templates drop that column
+    hide_origin_country: bool = False
 
     def __post_init__(self) -> None:
         add_base_units(self.items)
@@ -255,6 +257,15 @@ def _party(
         "phone": customer.phone,
         "code": customer.code,
     }
+
+
+def _hides_origin(customer_code: str | None) -> bool:
+    """Origin country is printed only for customers flagged as requiring it."""
+    if not customer_code:
+        return False
+    return Customer.objects.filter(
+        code=customer_code, requires_origin_country=False
+    ).exists()
 
 
 def _order_contact(order_code: str) -> dict[str, Any] | None:
@@ -503,6 +514,9 @@ def _build_invoice(code: str) -> DocumentData:
         supplier=_party(invoice.supplier.code if invoice.supplier else None),
         items=items,
         summaries=_priced_summaries(items),
+        hide_origin_country=_hides_origin(
+            invoice.customer.code if invoice.customer else None
+        ),
     )
 
 
@@ -564,6 +578,7 @@ def _build_credit_note(direction: CreditNoteDirection):
             supplier=_party(note.order.supplier.code),
             items=items,
             summaries=_priced_summaries(items),
+            hide_origin_country=_hides_origin(note.order.customer.code),
         )
 
     return build
@@ -641,6 +656,7 @@ def _build_outbound_document(doc: Any, extra_header: dict[str, Any]) -> Document
         supplier=_party(doc.supplier.code),
         items=items,
         summaries=_priced_summaries(items),
+        hide_origin_country=_hides_origin(doc.customer.code),
     )
 
 
@@ -760,6 +776,7 @@ def _build_issue_note(code: str, *, aggregate: bool = True) -> DocumentData:
         supplier=_party(note.order.supplier.code),
         items=rows,
         summaries=_warehouse_summaries(rows),
+        hide_origin_country=_hides_origin(note.order.customer.code),
     )
 
 
