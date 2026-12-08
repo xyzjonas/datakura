@@ -103,7 +103,10 @@
         </template>
         <template #body-cell-remaining="props">
           <q-td auto-width>
-            <WarehouseItemCountBadge :item="props.row" />
+            <div class="flex items-center gap-2">
+              <WarehouseItemCountBadge :item="props.row" />
+              <ReservedBadge :item="props.row" />
+            </div>
           </q-td>
         </template>
         <template #body-cell-actions="props">
@@ -143,6 +146,7 @@ import ForegroundPanel from '@/components/ForegroundPanel.vue'
 import MovementDialog from '@/components/movement/MovementDialog.vue'
 import PackageTypeBadge from '@/components/PackageTypeBadge.vue'
 import WarehouseItemCountBadge from '@/components/product/WarehouseItemCountBadge.vue'
+import ReservedBadge from '@/components/warehouse/ReservedBadge.vue'
 import WarehouseItemGridCard from '@/components/product/WarehouseItemGridCard.vue'
 import SearchInput from '@/components/SearchInput.vue'
 import TrackingLevelBadge from '@/components/warehouse/TrackingLevelBadge.vue'
