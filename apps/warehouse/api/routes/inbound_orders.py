@@ -1,3 +1,4 @@
+from dataclasses import asdict
 from typing import cast
 
 from django.core.files.uploadedfile import UploadedFile as DjangoUploadedFile
@@ -14,6 +15,8 @@ from apps.warehouse.core.schemas.country import OriginCountryBulkSchema
 from apps.warehouse.core.schemas.context import RequestContext
 from apps.warehouse.core.schemas.invoice import InvoiceStoreSchema
 from apps.warehouse.core.schemas.orders import (
+    ExternalCodeDuplicateSchema,
+    GetExternalCodeDuplicatesResponse,
     InboundOrderSchema,
     InboundOrderItemCreateSchema,
     CreateInboundOrderItemResponse,
@@ -23,6 +26,9 @@ from apps.warehouse.core.schemas.orders import (
     ReorderItemSchema,
 )
 from apps.warehouse.core.services.audit import audit_service
+from apps.warehouse.core.services.external_code_duplicates import (
+    external_code_duplicates_service,
+)
 from apps.warehouse.core.services.orders import inbound_orders_service
 from apps.warehouse.core.query_optimization import inbound_orders_for_schema
 from apps.warehouse.core.transformation import inbound_order_orm_to_schema
@@ -69,6 +75,26 @@ def create_inbound_order(
         context=RequestContext.from_django_request(request),
     )
     return GetInboundOrderResponse(data=new_order)
+
+
+@routes.get(
+    "/external-code-duplicates", response={200: GetExternalCodeDuplicatesResponse}
+)
+def get_inbound_external_code_duplicates(
+    request: HttpRequest,
+    external_code: str,
+    supplier_code: str,
+    exclude_code: str | None = None,
+):
+    """
+    Soft warning: other purchase orders of the supplier with the same external code.
+    """
+    found = external_code_duplicates_service.find(
+        "inbound", external_code, supplier_code, exclude_code
+    )
+    return GetExternalCodeDuplicatesResponse(
+        data=[ExternalCodeDuplicateSchema(**asdict(d)) for d in found]
+    )
 
 
 @routes.get("/{order_code}", response={200: GetInboundOrderResponse})

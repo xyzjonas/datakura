@@ -68,6 +68,9 @@ class InboundOrderTransitionSchema(Schema):
 
 class InboundOrderSchema(BaseOrder):
     external_code: str | None = None
+    # another record of the same counterparty uses this external code (soft warning)
+    duplicate_external_code: bool = False
+    duplicate_external_codes: list[str] = Field(default_factory=list)
     description: str | None = None
     note: str | None = None
     currency: str
@@ -209,6 +212,9 @@ class OutboundDocumentSchema(BaseOrder):
 
     contact: ContactPersonSchema | None = None
     external_code: str | None = None
+    # another record of the same counterparty uses this external code (soft warning)
+    duplicate_external_code: bool = False
+    duplicate_external_codes: list[str] = Field(default_factory=list)
     description: str | None = None
     note: str | None = None
     # base currency, all the calculations are made in
@@ -266,3 +272,13 @@ class GetOutboundCalculationResponse(BaseResponse):
 
 
 class GetOutboundCalculationsResponse(PaginatedResponse[OutboundCalculationSchema]): ...
+
+
+class ExternalCodeDuplicateSchema(Schema):
+    code: str
+    state: str
+    type: Literal["inbound_order", "outbound_order", "outbound_calculation"]
+
+
+class GetExternalCodeDuplicatesResponse(BaseResponse):
+    data: list[ExternalCodeDuplicateSchema]
