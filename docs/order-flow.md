@@ -50,8 +50,8 @@ Notes:
 |---|---|---|---|---|
 | 1 | Sales (optional) | Quote with a calculation, edit freely | calculation `OPEN`⇄`CLOSED` | `OutboundCalculationsService.transition` |
 | 2 | Sales | Create OP (from calculation or directly) | OP `SUBMITTED` | `OutboundCalculationsService.create_order`, `OutboundOrdersService.update_or_create_outgoing` |
-| 3 | Sales | Confirm (needs ≥1 item, origin country and customer product codes where required). V with items is created for physical items, issue note auto-printed | OP `SUBMITTED`→`PICKING`; V created | `OutboundOrdersService.transition_order`, `WarehouseOrderKind.SALES_OUTBOUND` |
-| 4 | Worker | Pick by barcode scan. Partial picks and child V possible | V `PENDING`→`STARTED`→`COMPLETED`, derived from picked rows | `WarehouseService.assign_outbound_item`, `_sync_outbound_warehouse_order_state` |
+| 3 | Sales | Confirm (needs ≥1 item, origin country and customer product codes where required). V with items is created for physical items, each row planned against free stock (picking itinerary), issue note auto-printed | OP `SUBMITTED`→`PICKING`; V created | `OutboundOrdersService.transition_order`, `WarehouseOrderKind.SALES_OUTBOUND` |
+| 4 | Worker | Pick by barcode scan - the suggested item. Partial picks and child V possible | V `PENDING`→`STARTED`→`COMPLETED`, derived from picked rows | `WarehouseService.assign_outbound_item`, `_sync_outbound_warehouse_order_state` |
 | 5 | System | All V completed | OP →`SENT` (or the invoiced state if an invoice is already attached) | `sync_state_after_warehouse_completion` |
 | 6 | Accounting | Invoice one or many OP (needs completed V) | OP `SENT`→`INVOICED`, or `WAITING_FOR_PAYMENT` if the due date has passed | `InvoicesService.create_outbound_invoice`, `sync_state_from_invoice` |
 | 7 | Accounting | Mark invoice paid | OP →`COMPLETED_PAID` | `InvoicesService.mark_invoice_paid` |
@@ -62,6 +62,16 @@ Notes:
 - `PACKING`, `SHIPPING` and `COMPLETED` still exist in the enum. `next` from `PICKING`/`PACKING`/`SHIPPING` goes to `SENT`. Nothing sets `PACKING`/`SHIPPING` in the normal flow.
 - When the last row of an open V is removed from the OP (item deleted or amount set to 0), the V is `CANCELLED` (audited). If only picked rows remain it becomes `COMPLETED`. The OP state is left unchanged. `CANCELLED` V are ignored when checking whether an OP is ready for invoicing.
 - Delivery note and delivery labels are documents/labels printed from templates, they carry no state.
+
+### Picking itinerary (reservations)
+
+- V creation plans every OP row via `picking_planner` (`OutboundOrdersService._plan_rows`): hard requirements (product, package, batch) → goods without batch → opened/partial before sealed → smaller stock first → FIFO → location code. The planner only plans: `OutboundWarehouseOrderItem.reserved_item` + `reserved_amount`; split/unpack still happens at pick time. One V row per proposal.
+- Not enough stock: V is still created, the missing amount is a row flagged `unavailable` (red, no reservation). OP confirm is never blocked.
+- A reservation blocks only other V rows (`WarehouseItem.reserved_amount` / `free_amount`); `available` / `physical_stock` are untouched. Many rows can share one item (partial reservation).
+- Pick (`assign_outbound_item`): scan must be the suggested item. Exception: a sealed box of the same package type and size, picked whole and not reserved by another row, swaps the reservation. Blank (revoked / unavailable) rows accept any item with free stock.
+- Released when the V is cancelled (also via OP cancel), the OP row is removed/zeroed or re-planned after an edit, or the row is picked. Offload to a child V moves the reservation with the amount.
+- `POST /orders-outgoing/{code}/reoptimize` re-plans all unpicked rows. `POST .../order-items/{id}/revoke-reservation` is superuser only and audited. "Print all labels" is a UI loop over the per-row label printing.
+- Manufacturing V (ZV) rows are not planned (they only respect reservations of sales V).
 
 ### State enums
 
