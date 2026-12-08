@@ -118,7 +118,13 @@ _DEFAULTS: dict[DocumentTarget, dict[str, Any]] = {
     },
     DocumentTarget.CREDIT_NOTE_ISSUED: {
         "title": "Dobropis",
-        "header": ["confirmed_date", "order_code", "reason"],
+        "header": [
+            "confirmed_date",
+            "order_code",
+            "invoice_code",
+            "external_code",
+            "reason",
+        ],
         "items": [
             "product_code",
             "product_name",
@@ -133,7 +139,13 @@ _DEFAULTS: dict[DocumentTarget, dict[str, Any]] = {
     },
     DocumentTarget.CREDIT_NOTE_RECEIVED: {
         "title": "Přijatý dobropis",
-        "header": ["confirmed_date", "order_code", "reason"],
+        "header": [
+            "confirmed_date",
+            "order_code",
+            "invoice_code",
+            "external_code",
+            "reason",
+        ],
         "items": [
             "product_code",
             "product_name",

@@ -19,6 +19,10 @@ from apps.warehouse.tests.factories.customer import CustomerFactory
 from apps.warehouse.models.orders import BankAccount
 from apps.warehouse.tests.factories.order import (
     BankAccountFactory,
+    CreditNoteCustomerFactory,
+    CreditNoteCustomerItemFactory,
+    CreditNoteSupplierFactory,
+    CreditNoteSupplierItemFactory,
     InvoicePaymentMethodFactory,
     InvoiceFactory,
     InboundOrderFactory,
@@ -1219,3 +1223,54 @@ def test_invoice_preview_reports_generation_failure(admin_client, monkeypatch) -
 
 def test_invoice_preview_unknown_invoice_is_404(admin_client) -> None:
     assert admin_client.get("/api/v1/invoices/NOPE/preview").status_code == 404
+
+
+@pytest.mark.parametrize("target", ["credit_note_issued", "credit_note_received"])
+def test_credit_note_offers_invoice_and_external_code(admin_client, target) -> None:
+    template = admin_client.get(f"{URL}/{target}").json()["data"]
+
+    fields = {f["key"]: f["label"] for f in template["catalog"]["header_fields"]}
+    assert fields["invoice_code"] == "Faktura"
+    assert fields["external_code"] == "Externí kód"
+    header = template["layout"]["header"]
+    keys = {f["key"] for block in ("left", "middle", "right") for f in header[block]}
+    assert {"invoice_code", "external_code"} <= keys
+
+
+@pytest.mark.parametrize(
+    "target, note_factory, item_factory, order_factory",
+    [
+        (
+            "credit_note_issued",
+            CreditNoteCustomerFactory,
+            CreditNoteCustomerItemFactory,
+            OutboundOrderFactory,
+        ),
+        (
+            "credit_note_received",
+            CreditNoteSupplierFactory,
+            CreditNoteSupplierItemFactory,
+            InboundOrderFactory,
+        ),
+    ],
+)
+def test_credit_note_preview_prints_references_and_negative_totals(
+    admin_client, target, note_factory, item_factory, order_factory
+) -> None:
+    invoice = InvoiceFactory.it()
+    order = order_factory.it(currency="CZK", invoice=invoice, external_code="CUST-4711")
+    note = note_factory.it(order=order)
+    item_factory.it(credit_note=note, amount=3, unit_price=100, tax_rate=21)
+
+    response = _send(
+        admin_client,
+        "post",
+        f"{URL}/{target}/preview",
+        {"record_code": note.code, "layout": _layout(target)},
+    )
+
+    assert response.status_code == 200
+    html = response.json()["data"]
+    assert invoice.code in html
+    assert "CUST-4711" in html
+    assert "-300" in html

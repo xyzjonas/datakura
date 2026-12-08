@@ -121,6 +121,7 @@ class CreditNotesService:
             *customer_related("order__customer"),
             *customer_related("order__supplier"),
             "warehouse_order",
+            "order__invoice",
         ).prefetch_related("items", product_prefetch("items__stock_product"))
 
     @classmethod
@@ -172,6 +173,14 @@ class CreditNotesService:
         cls, direction: CreditNoteDirection, code: str
     ) -> CreditNoteSchema:
         return credit_note_orm_to_schema(cls._get_model(direction, code))
+
+    @classmethod
+    def get_order_references(
+        cls, direction: CreditNoteDirection, code: str
+    ) -> tuple[str | None, str | None]:
+        """(invoice code, external code) of the credited order, for printing."""
+        order = cls._get_model(direction, code).order
+        return (order.invoice.code if order.invoice else None, order.external_code)
 
     @classmethod
     def get_audits(cls, direction: CreditNoteDirection, code: str):

@@ -329,6 +329,11 @@ def _tax_rates_by_code(codes: Iterable[str]) -> dict[str, Decimal]:
     )
 
 
+def _negate(value: Any) -> Any:
+    """Flip the sign of a number; zero stays zero (never "-0")."""
+    return -value if value else value
+
+
 def _price_item(item: dict[str, Any], *, unit_price: Any, total_price: Any) -> dict:
     """Item row of a priced document; goods taken back are subtracted."""
     returned = bool(item.get("is_returned"))
@@ -530,6 +535,9 @@ def _list_credit_notes(direction: CreditNoteDirection):
 def _build_credit_note(direction: CreditNoteDirection):
     def build(code: str) -> DocumentData:
         note = credit_notes_service.get_credit_note(direction, code)
+        invoice_code, external_code = credit_notes_service.get_order_references(
+            direction, code
+        )
         items = [
             _price_item(
                 {
@@ -548,6 +556,11 @@ def _build_credit_note(direction: CreditNoteDirection):
             )
             for position, item in enumerate(note.items)
         ]
+        # a credit note reduces the amount owed: quantities and totals print negative
+        for row in items:
+            row["amount"] = _negate(row["amount"])
+            row["total_price"] = _negate(row["total_price"])
+            row["total_price_with_tax"] = _negate(row["total_price_with_tax"])
         return DocumentData(
             code=note.code,
             currency=note.order.currency,
@@ -555,6 +568,8 @@ def _build_credit_note(direction: CreditNoteDirection):
                 "confirmed_date": note.confirmed_date,
                 "created": note.created,
                 "order_code": note.order.code,
+                "invoice_code": invoice_code,
+                "external_code": external_code,
                 "warehouse_order_code": note.warehouse_order_code,
                 "reason": note.reason,
                 "note": note.note,
@@ -573,6 +588,8 @@ _CREDIT_NOTE_HEADER = [
     F("confirmed_date", "Potvrzeno", Kind.DATE),
     F("created", "Vytvořeno", Kind.DATETIME),
     F("order_code", "Objednávka"),
+    F("invoice_code", "Faktura"),
+    F("external_code", "Externí kód"),
     F("warehouse_order_code", "Příjemka"),
     F("reason", "Důvod"),
     F("note", "Poznámka"),
