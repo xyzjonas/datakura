@@ -94,12 +94,17 @@
       <template #before-add>
         <BulkOriginCountryButton
           :disabled="!isInboundOrderEditable(order) || !order.items?.length"
-          description="Země původu zboží na všech položkách objednávky najednou."
-          @apply="setOriginCountry"
+          @click="originCountryDialog = true"
         />
       </template>
       <OrderTotalsHeader :order="order" :show-margin="false" />
     </OrderItemsHeader>
+
+    <BulkOriginCountryDialog
+      v-model="originCountryDialog"
+      description="Země původu zboží na všech položkách objednávky najednou."
+      @apply="setOriginCountry"
+    />
 
     <InboundOrderProductsList
       v-model:items="order.items"
@@ -251,6 +256,7 @@ import InvoiceUpsertDialog from '@/components/order/InvoiceUpsertDialog.vue'
 import LinkedEntitiesCard from '@/components/order/LinkedEntitiesCard.vue'
 import InboundOrderItemUpsertDialog from '@/components/order/InboundOrderItemUpsertDialog.vue'
 import BulkOriginCountryButton from '@/components/order/BulkOriginCountryButton.vue'
+import BulkOriginCountryDialog from '@/components/order/BulkOriginCountryDialog.vue'
 import OrderItemsHeader from '@/components/order/OrderItemsHeader.vue'
 import OrderTotalsHeader from '@/components/order/OrderTotalsHeader.vue'
 import AuditLogDialog from '@/components/warehouse/AuditLogDialog.vue'
@@ -353,6 +359,8 @@ const removeItem = async (item_index: number) => {
     order.value = data.data
   }
 }
+
+const originCountryDialog = ref(false)
 
 const setOriginCountry = async (country: string | null) => {
   if (!order.value) {
