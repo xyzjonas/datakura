@@ -8,6 +8,9 @@ otherwise serializing an order costs a few queries *per item* (N+1).
 
 from django.db.models import Prefetch, QuerySet
 
+from apps.warehouse.core.services.external_code_duplicates import (
+    external_code_duplicates_service,
+)
 from apps.warehouse.models.orders import (
     CreditNoteToSupplier,
     InboundOrder,
@@ -89,6 +92,12 @@ def warehouse_item_prefetch(lookup: str) -> list[Prefetch]:
                 "outbound_assignment__warehouse_order",
             ).with_barcodes(),
         ),
+        Prefetch(
+            f"{lookup}__outbound_reservations",
+            queryset=OutboundWarehouseOrderItem.objects.select_related(
+                "warehouse_order"
+            ),
+        ),
         product_prefetch(f"{lookup}__stock_product"),
         batch_prefetch(f"{lookup}__batch"),
     ]
@@ -129,6 +138,7 @@ def outbound_warehouse_orders_for_schema(
         product_prefetch("order_items__stock_product"),
         batch_prefetch("order_items__desired_batch"),
         *warehouse_item_prefetch("order_items__warehouse_item"),
+        *warehouse_item_prefetch("order_items__reserved_item"),
         Prefetch(
             "derived_orders",
             queryset=OutboundWarehouseOrder.objects.select_related("order"),
@@ -149,6 +159,7 @@ def outbound_orders_for_schema(
 ) -> "QuerySet[OutboundOrder]":
     """Sales orders ready for `outbound_order_orm_to_schema` (+ `with_pricing_details`)."""
     qs = OutboundOrder.objects.all() if queryset is None else queryset
+    qs = external_code_duplicates_service.annotate(qs, "order")
     return qs.select_related(
         *customer_related("customer"),
         *customer_related("supplier"),
@@ -184,6 +195,7 @@ def outbound_calculations_for_schema(
 ) -> "QuerySet[OutboundCalculation]":
     """Calculations ready for `outbound_calculation_orm_to_schema`."""
     qs = OutboundCalculation.objects.all() if queryset is None else queryset
+    qs = external_code_duplicates_service.annotate(qs, "calculation")
     return qs.select_related(
         *customer_related("customer"),
         *customer_related("supplier"),
@@ -201,6 +213,7 @@ def inbound_orders_for_schema(
 ) -> "QuerySet[InboundOrder]":
     """Purchase orders ready for `inbound_order_orm_to_schema`."""
     qs = InboundOrder.objects.all() if queryset is None else queryset
+    qs = external_code_duplicates_service.annotate(qs, "inbound")
     parent_paths = ("order", "manufacturing_order")
     return qs.select_related(
         *customer_related("customer"),

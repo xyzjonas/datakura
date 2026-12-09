@@ -42,12 +42,20 @@ class LabelLayoutSchema(Schema):
     a static text which may be printed as a Code 128 barcode (`barcode`), with its plain
     value under it (`barcode_text`). `font_size` is in points, `bold` is double-struck.
     Whether it all fits is not enforced - the preview / print only warns.
+
+    `top` / `bottom` may be split in two columns (`top_columns` / `bottom_columns`): then
+    `top` / `bottom` is the left column and `top_right` / `bottom_right` the right one,
+    each its own list of lines printed side by side.
     """
 
     page: LabelPageSchema = Field(default_factory=LabelPageSchema)
     top: LabelLines = Field(default_factory=list)
     middle: LabelLines = Field(default_factory=list)
     bottom: LabelLines = Field(default_factory=list)
+    top_columns: bool = False
+    top_right: LabelLines = Field(default_factory=list)
+    bottom_columns: bool = False
+    bottom_right: LabelLines = Field(default_factory=list)
 
     @field_validator("top", "middle", "bottom", mode="before")
     @classmethod
@@ -59,6 +67,9 @@ class LabelLayoutSchema(Schema):
 
     @model_validator(mode="after")
     def _line_options(self) -> "LabelLayoutSchema":
+        for name in ("top", "bottom"):
+            if getattr(self, f"{name}_right") and not getattr(self, f"{name}_columns"):
+                raise ValueError(f"'{name}_right' needs '{name}_columns' turned on")
         for name, line in self.lines:
             if name != "middle" and any(leaf.barcode for leaf in line.leaves):
                 raise ValueError(
@@ -78,13 +89,15 @@ class LabelLayoutSchema(Schema):
 
     @property
     def lines(self) -> list[tuple[str, LayoutFieldSchema]]:
-        """All the lines, top to bottom, with the name of their section."""
+        """All the lines, top to bottom (left column first), with the name of their section."""
         return [
             (name, line)
             for name, section in (
                 ("top", self.top),
+                ("top_right", self.top_right),
                 ("middle", self.middle),
                 ("bottom", self.bottom),
+                ("bottom_right", self.bottom_right),
             )
             for line in section
         ]

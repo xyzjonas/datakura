@@ -13,6 +13,7 @@ import MarginText from '../MarginText.vue'
 import MinimumProfitBanner from '../MinimumProfitBanner.vue'
 import OrderTotalsHeader from '../OrderTotalsHeader.vue'
 import OutboundOrderItemRowCompact from '../OutboundOrderItemRowCompact.vue'
+import OutboundOrderProductsList from '../OutboundOrderProductsList.vue'
 
 installQuasarPlugin()
 
@@ -144,6 +145,35 @@ describe('incognito mode', () => {
     expect(mount(BelowMinimumProfitBadge).find('[data-test="below-minimum-profit"]').exists()).toBe(
       visible,
     )
+  })
+
+  it.each([
+    ['shown when off', false, true],
+    ['hidden when on', true, false],
+  ])('outbound items list purchase price header: %s', (_, incognito, visible) => {
+    incognitoMode.value = incognito
+    const wrapper = mount(OutboundOrderProductsList, {
+      props: {
+        items: [item],
+        currency: 'CZK',
+        baseCurrency: 'CZK',
+        exchangeRate: 1,
+        orderCode: 'K1',
+        readonly: true,
+      },
+      global: {
+        stubs: {
+          RouterLink: true,
+          ProductAvailability: true,
+          OutboundOrderItemEditDialog: true,
+          QPopupProxy: true,
+        },
+      },
+    })
+    expect(wrapper.text().includes('Nákupní cena')).toBe(visible)
+    expect(wrapper.text()).toContain('Prodejní cena')
+    expect(wrapper.text()).toContain('Marže')
+    expect(wrapper.find('[data-test="item-purchase-price"]').exists()).toBe(true)
   })
 
   it('toggle button flips the flag back and forth and persists it', async () => {

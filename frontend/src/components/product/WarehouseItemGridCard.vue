@@ -61,6 +61,8 @@
         <span class="text-gray-5">Pocet celkem</span>
         <span>{{ item.amount }}</span>
       </div>
+
+      <ReservedBadge :item="item" class="justify-end" />
     </q-card-section>
   </q-card>
 </template>
@@ -73,6 +75,7 @@ import PackageTypeBadge from '../PackageTypeBadge.vue'
 import TrackingLevelBadge from '../warehouse/TrackingLevelBadge.vue'
 import ItemBatch from '../warehouse/ItemBatch.vue'
 import WarehouseItemCountBadge from './WarehouseItemCountBadge.vue'
+import ReservedBadge from '../warehouse/ReservedBadge.vue'
 
 const props = defineProps<{
   item: WarehouseItemSchema | WarehouseItemSchemaWithCount

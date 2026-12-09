@@ -235,6 +235,18 @@ class AuditMessages:
             AuditLanguage.CS: "Objednávka byla vytvořena",
         }
     )
+    ORDER_ATTACHMENT_ADDED = LocalizedAuditMessage(
+        {
+            AuditLanguage.EN: "Attachment '{name}' added",
+            AuditLanguage.CS: "Příloha '{name}' byla přidána",
+        }
+    )
+    ORDER_ATTACHMENT_DELETED = LocalizedAuditMessage(
+        {
+            AuditLanguage.EN: "Attachment '{name}' deleted",
+            AuditLanguage.CS: "Příloha '{name}' byla smazána",
+        }
+    )
     ORDER_UPDATED = LocalizedAuditMessage(
         {
             AuditLanguage.EN: "Order updated",
@@ -329,6 +341,18 @@ class AuditMessages:
         {
             AuditLanguage.EN: "Item offloaded (amount={amount}) to child order '{child_code}'",
             AuditLanguage.CS: "Položka přesunuta (množství={amount}) do podřízené objednávky '{child_code}'",
+        }
+    )
+    PICK_RESERVATION_REVOKED = LocalizedAuditMessage(
+        {
+            AuditLanguage.EN: "Picking suggestion revoked",
+            AuditLanguage.CS: "Návrh vychystání byl zrušen",
+        }
+    )
+    PICK_PLAN_REOPTIMIZED = LocalizedAuditMessage(
+        {
+            AuditLanguage.EN: "Picking itinerary re-optimized",
+            AuditLanguage.CS: "Itinerář vychystání byl přepočítán",
         }
     )
     CUSTOMER_CREATED = LocalizedAuditMessage(

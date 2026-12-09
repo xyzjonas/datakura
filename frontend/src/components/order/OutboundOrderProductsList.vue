@@ -8,7 +8,7 @@
   >
     <template #header>
       <div>Množství</div>
-      <div>Nákupní cena</div>
+      <div>{{ incognitoMode ? '' : 'Nákupní cena' }}</div>
       <div>Prodejní cena</div>
       <div>Marže</div>
       <div>Celkem</div>
@@ -32,6 +32,7 @@
 
 <script setup lang="ts">
 import type { OutboundOrderItemSchema } from '@/client'
+import { useAppSettings } from '@/composables/use-app-settings'
 import OrderItemsList from './OrderItemsList.vue'
 import OutboundOrderItemRowCompact from './OutboundOrderItemRowCompact.vue'
 
@@ -51,6 +52,8 @@ defineProps<{
   customerCode?: string
   requiresOwnCodes?: boolean
 }>()
+
+const { incognitoMode } = useAppSettings()
 
 const items = defineModel<OutboundOrderItemSchema[]>('items', { default: [] })
 </script>

@@ -1,3 +1,5 @@
+import re
+
 import pytest
 from django.core.exceptions import ObjectDoesNotExist
 from pydantic import ValidationError
@@ -654,3 +656,249 @@ def test_layout_saved_with_single_line_sections_still_loads(legacy, expected) ->
     layout = LabelLayoutSchema.model_validate({"top": legacy})
 
     assert len(layout.top) == expected
+
+
+# --- external code + certification attributes ------------------------------------
+
+
+def _label_item(target: LabelTarget, code: str) -> dict:
+    from apps.warehouse.core.services.document_data import SPECS
+    from apps.warehouse.models.document_template import DocumentTarget
+
+    spec = SPECS[DocumentTarget(target.value)]
+    (item,) = spec.build_for_labels(code).items
+    return item
+
+
+def _certified_batch(certification_code: str | None):
+    from apps.warehouse.tests.factories.certification import CertificationFactory
+    from apps.warehouse.tests.factories.packaging import BatchFactory
+
+    cert = CertificationFactory(code=certification_code) if certification_code else None
+    batch = BatchFactory.it(certification=cert)
+    batch.attach_barcode(f"BATCH-{batch.pk}", is_primary=True)
+    return batch
+
+
+@pytest.mark.parametrize("target", [LabelTarget.GOODS_RECEIPT, LabelTarget.ISSUE_NOTE])
+def test_catalog_has_external_code_and_certification(db, target) -> None:
+    keys = {
+        f.key
+        for f in service.get_template(create_label(target=target).pk).catalog.fields
+    }
+
+    assert {"external_code", "certification"} <= keys
+
+
+@pytest.mark.parametrize("external_code", ["CUST-1", None, ""])
+def test_receipt_label_carries_the_external_code_of_the_order(
+    receipt, external_code
+) -> None:
+    from apps.warehouse.models.warehouse import InboundWarehouseOrder
+
+    code, _ = receipt
+    order = InboundWarehouseOrder.objects.get(code=code).order
+    assert order
+    order.external_code = external_code
+    order.save()
+
+    item = _label_item(LabelTarget.GOODS_RECEIPT, code)
+
+    assert item["external_code"] == external_code
+
+
+@pytest.mark.parametrize("external_code", ["CUST-1", None, ""])
+def test_issue_label_carries_the_external_code_of_the_order(
+    issue_note, external_code
+) -> None:
+    from apps.warehouse.models.warehouse import OutboundWarehouseOrder
+
+    code, _ = issue_note
+    order = OutboundWarehouseOrder.objects.get(code=code).order
+    assert order
+    order.external_code = external_code
+    order.save()
+
+    item = _label_item(LabelTarget.ISSUE_NOTE, code)
+
+    assert item["external_code"] == external_code
+
+
+@pytest.mark.parametrize(
+    "certification_code, has_batch, expected",
+    [
+        ("CERT-A", True, "CERT-A"),  # batch with a certification
+        (None, True, None),  # batch without a certification
+        (None, False, None),  # no batch at all
+    ],
+)
+def test_receipt_label_carries_the_certification_of_the_batch(
+    receipt, certification_code, has_batch, expected
+) -> None:
+    from apps.warehouse.models.warehouse import InboundWarehouseOrderItem
+
+    code, _ = receipt
+    if has_batch:
+        batch = _certified_batch(certification_code)
+        InboundWarehouseOrderItem.objects.filter(warehouse_order__code=code).update(
+            batch_barcode=f"BATCH-{batch.pk}"
+        )
+
+    item = _label_item(LabelTarget.GOODS_RECEIPT, code)
+
+    assert item["certification"] == expected
+
+
+@pytest.mark.parametrize(
+    "certification_code, has_batch, expected",
+    [("CERT-B", True, "CERT-B"), (None, True, None), (None, False, None)],
+)
+def test_issue_label_carries_the_certification_of_the_batch(
+    issue_note, certification_code, has_batch, expected
+) -> None:
+    from apps.warehouse.models.warehouse import OutboundWarehouseOrderItem
+
+    code, _ = issue_note
+    if has_batch:
+        OutboundWarehouseOrderItem.objects.filter(warehouse_order__code=code).update(
+            desired_batch=_certified_batch(certification_code)
+        )
+
+    item = _label_item(LabelTarget.ISSUE_NOTE, code)
+
+    assert item["certification"] == expected
+
+
+def test_new_attributes_are_printed_and_blank_when_missing(receipt) -> None:
+    code, _ = receipt
+    layout = default_layout(LabelTarget.GOODS_RECEIPT)
+    layout.top = [
+        LayoutFieldSchema(key="external_code", label="Externí číslo", show_label=True),
+        LayoutFieldSchema(key="certification", label="Certifikace", show_label=True),
+    ]
+
+    preview = service.render_preview(LabelTarget.GOODS_RECEIPT, code, 1, layout)
+
+    assert "Externí číslo EXT-" in preview.zpl
+    assert "Certifikace" not in preview.zpl  # blank value -> the line is left out
+
+
+# --- two columns -----------------------------------------------------------------
+
+
+def _two_columns(**kwargs) -> LabelLayoutSchema:
+    layout = default_layout(LabelTarget.GOODS_RECEIPT)
+    layout.top = [LayoutFieldSchema(text="L1"), LayoutFieldSchema(text="L2")]
+    layout.top_right = [LayoutFieldSchema(text="R1")]
+    layout.top_columns = True
+    for name, value in kwargs.items():
+        setattr(layout, name, value)
+    return layout
+
+
+def _field_x(zpl: str, text: str) -> int:
+    match = re.search(rf"\^FO(\d+),\d+\^A0N[^\n]*\^FD{re.escape(text)}\^FS", zpl)
+    assert match, text
+    return int(match[1])
+
+
+def test_two_column_section_prints_the_columns_side_by_side(receipt) -> None:
+    code, _ = receipt
+
+    preview = service.render_preview(LabelTarget.GOODS_RECEIPT, code, 1, _two_columns())
+
+    assert _field_x(preview.zpl, "L1") == _field_x(preview.zpl, "L2")
+    assert _field_x(preview.zpl, "R1") > _field_x(preview.zpl, "L1")
+    assert _text_y(preview.zpl, "L1") == _text_y(preview.zpl, "R1")  # a row
+    assert _text_y(preview.zpl, "L2") > _text_y(preview.zpl, "L1")  # top-down
+    assert preview.warnings == []
+
+
+def test_two_column_bottom_section_works_too(receipt) -> None:
+    code, _ = receipt
+    layout = default_layout(LabelTarget.GOODS_RECEIPT)
+    layout.bottom = [LayoutFieldSchema(text="BL")]
+    layout.bottom_right = [LayoutFieldSchema(text="BR")]
+    layout.bottom_columns = True
+
+    zpl = service.render_preview(LabelTarget.GOODS_RECEIPT, code, 1, layout).zpl
+
+    assert _field_x(zpl, "BR") > _field_x(zpl, "BL")
+    assert _text_y(zpl, "BR") == _text_y(zpl, "BL")
+
+
+def test_empty_right_column_leaves_the_left_in_its_half(receipt) -> None:
+    code, _ = receipt
+
+    zpl = service.render_preview(
+        LabelTarget.GOODS_RECEIPT, code, 1, _two_columns(top_right=[])
+    ).zpl
+
+    assert "L1" in zpl and "R1" not in zpl
+
+
+def test_both_columns_empty_prints_no_row(receipt) -> None:
+    code, _ = receipt
+    layout = _two_columns(top=[], top_right=[])
+
+    preview = service.render_preview(LabelTarget.GOODS_RECEIPT, code, 1, layout)
+
+    assert "L1" not in preview.zpl and preview.warnings == []
+
+
+def test_long_text_is_cut_to_the_column_with_a_warning(receipt) -> None:
+    code, _ = receipt
+    layout = _two_columns(top_right=[LayoutFieldSchema(text="W" * 40)])
+
+    preview = service.render_preview(LabelTarget.GOODS_RECEIPT, code, 1, layout)
+
+    assert any("zkrácen" in w for w in preview.warnings)
+    assert "W" * 40 not in preview.zpl
+
+
+def test_right_column_needs_the_columns_switched_on() -> None:
+    with pytest.raises(ValidationError):
+        LabelLayoutSchema(top_right=[LayoutFieldSchema(text="x")])
+
+
+@pytest.mark.parametrize("section", ["top_right", "bottom_right"])
+def test_no_barcode_in_a_right_column(section) -> None:
+    flag = section.replace("_right", "_columns")
+
+    with pytest.raises(ValidationError):
+        LabelLayoutSchema.model_validate(
+            {flag: True, section: [{"key": "product_code", "barcode": True}]}
+        )
+
+
+@pytest.mark.parametrize("section", ["top_right", "bottom_right"])
+def test_right_column_has_a_limit_of_lines(section) -> None:
+    flag = section.replace("_right", "_columns")
+
+    with pytest.raises(ValidationError):
+        LabelLayoutSchema.model_validate({flag: True, section: [{"text": "x"}] * 7})
+
+
+def test_lines_include_the_right_columns() -> None:
+    layout = LabelLayoutSchema(
+        top_columns=True,
+        top_right=[LayoutFieldSchema(text="r")],
+        bottom=[LayoutFieldSchema(text="b")],
+    )
+
+    assert [name for name, _ in layout.lines] == ["top_right", "bottom"]
+
+
+def test_unknown_attribute_in_a_right_column_is_rejected(receipt) -> None:
+    code, _ = receipt
+    layout = _two_columns(top_right=[LayoutFieldSchema(key="nope")])
+
+    with pytest.raises(InvalidLabelLayoutError):
+        service.render_preview(LabelTarget.GOODS_RECEIPT, code, 1, layout)
+
+
+def test_layout_without_the_new_fields_still_loads() -> None:
+    layout = LabelLayoutSchema.model_validate({"top": [{"text": "x"}]})
+
+    assert not layout.top_columns and not layout.bottom_columns
+    assert layout.top_right == [] and layout.bottom_right == []

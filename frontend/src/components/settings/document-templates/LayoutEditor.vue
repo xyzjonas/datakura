@@ -11,6 +11,14 @@
         data-test="header-title"
       />
       <div class="flex items-center gap-2">
+        <q-toggle
+          v-model="model.header.show_code_in_title"
+          dense
+          data-test="header-code-in-title"
+          label="Zobrazit kód v nadpisu"
+        />
+      </div>
+      <div class="flex items-center gap-2">
         <q-toggle v-model="model.header.logo_top_right" dense data-test="header-logo-top-right" />
         <div class="text-sm">Logo vpravo nahoře (v řádku s nadpisem)</div>
       </div>
@@ -27,7 +35,18 @@
       />
       <div v-for="section in sections" :key="section.key" class="flex flex-col gap-1">
         <div class="text-sm font-semibold">{{ section.label }}</div>
-        <FieldListEditor v-model="model.header[section.key]" :options="catalog.header_fields" />
+        <FieldListEditor
+          v-model="model.header[section.key]"
+          :options="catalog.header_fields"
+          row-style
+        />
+      </div>
+      <div class="flex flex-col gap-1" data-test="page-header">
+        <div class="text-sm font-semibold">Záhlaví od 2. strany</div>
+        <FieldListEditor v-model="model.header.page_header" :options="catalog.header_fields" />
+        <p class="m-0 text-xs text-muted">
+          Tiskne se jen do PDF, do horního okraje stránky – potřebuje horní okraj alespoň 30 px.
+        </p>
       </div>
     </LayoutBlock>
 
@@ -46,7 +65,7 @@
       <div class="text-sm font-semibold">Sloupce</div>
       <FieldListEditor v-model="model.items.columns" :options="catalog.item_columns" />
       <div class="text-sm font-semibold">Souhrny pod tabulkou</div>
-      <FieldListEditor v-model="model.items.summaries" :options="catalog.summaries" />
+      <FieldListEditor v-model="model.items.summaries" :options="catalog.summaries" row-style />
       <OrderHeaderEditor
         v-if="hasOrderHeader"
         v-model="model.items.order_header"

@@ -9,6 +9,24 @@ import {
 } from './client'
 import { client } from './client.gen'
 import type {
+  AddInboundOrderAttachmentData,
+  AddInboundOrderAttachmentResponses,
+  AddManufacturingOrderAttachmentData,
+  AddManufacturingOrderAttachmentResponses,
+  AddOutboundOrderAttachmentData,
+  AddOutboundOrderAttachmentResponses,
+  DeleteInboundOrderAttachmentData,
+  DeleteInboundOrderAttachmentResponses,
+  DeleteManufacturingOrderAttachmentData,
+  DeleteManufacturingOrderAttachmentResponses,
+  DeleteOutboundOrderAttachmentData,
+  DeleteOutboundOrderAttachmentResponses,
+  ListInboundOrderAttachmentsData,
+  ListInboundOrderAttachmentsResponses,
+  ListManufacturingOrderAttachmentsData,
+  ListManufacturingOrderAttachmentsResponses,
+  ListOutboundOrderAttachmentsData,
+  ListOutboundOrderAttachmentsResponses,
   WarehouseApiRoutesAnalyticsCreateInventorySnapshotData,
   WarehouseApiRoutesAnalyticsCreateInventorySnapshotResponses,
   WarehouseApiRoutesAnalyticsGetInventorySnapshotData,
@@ -182,6 +200,8 @@ import type {
   WarehouseApiRoutesInboundOrdersCreateInboundOrderResponses,
   WarehouseApiRoutesInboundOrdersDuplicateInboundOrderData,
   WarehouseApiRoutesInboundOrdersDuplicateInboundOrderResponses,
+  WarehouseApiRoutesInboundOrdersGetInboundExternalCodeDuplicatesData,
+  WarehouseApiRoutesInboundOrdersGetInboundExternalCodeDuplicatesResponses,
   WarehouseApiRoutesInboundOrdersGetInboundOrderAuditsData,
   WarehouseApiRoutesInboundOrdersGetInboundOrderAuditsResponses,
   WarehouseApiRoutesInboundOrdersGetInboundOrderData,
@@ -330,6 +350,8 @@ import type {
   WarehouseApiRoutesOutboundOrdersCreateOutboundOrderResponses,
   WarehouseApiRoutesOutboundOrdersDuplicateOutboundOrderData,
   WarehouseApiRoutesOutboundOrdersDuplicateOutboundOrderResponses,
+  WarehouseApiRoutesOutboundOrdersGetOutboundExternalCodeDuplicatesData,
+  WarehouseApiRoutesOutboundOrdersGetOutboundExternalCodeDuplicatesResponses,
   WarehouseApiRoutesOutboundOrdersGetOutboundOrderAuditsData,
   WarehouseApiRoutesOutboundOrdersGetOutboundOrderAuditsResponses,
   WarehouseApiRoutesOutboundOrdersGetOutboundOrderData,
@@ -554,6 +576,10 @@ import type {
   WarehouseApiRoutesWarehousePutawayInboundWarehouseOrderItemResponses,
   WarehouseApiRoutesWarehouseRemoveFromOrderToCreditNoteData,
   WarehouseApiRoutesWarehouseRemoveFromOrderToCreditNoteResponses,
+  WarehouseApiRoutesWarehouseReoptimizeOutboundWarehouseOrderData,
+  WarehouseApiRoutesWarehouseReoptimizeOutboundWarehouseOrderResponses,
+  WarehouseApiRoutesWarehouseRevokeOutboundReservationData,
+  WarehouseApiRoutesWarehouseRevokeOutboundReservationResponses,
   WarehouseApiRoutesWarehouseTrackInboundWarehouseOrderItemData,
   WarehouseApiRoutesWarehouseTrackInboundWarehouseOrderItemResponses,
   WarehouseApiRoutesWarehouseTransitionInboundWarehouseOrderData,
@@ -1135,6 +1161,56 @@ export const warehouseApiRoutesWarehouseAssignOutboundWarehouseOrderItem = <
       'Content-Type': 'application/json',
       ...options.headers,
     },
+  })
+}
+
+/**
+ * Reoptimize Outbound Warehouse Order
+ */
+export const warehouseApiRoutesWarehouseReoptimizeOutboundWarehouseOrder = <
+  ThrowOnError extends boolean = false,
+>(
+  options: Options<WarehouseApiRoutesWarehouseReoptimizeOutboundWarehouseOrderData, ThrowOnError>,
+) => {
+  return (options.client ?? client).post<
+    WarehouseApiRoutesWarehouseReoptimizeOutboundWarehouseOrderResponses,
+    unknown,
+    ThrowOnError
+  >({
+    security: [
+      {
+        in: 'cookie',
+        name: 'sessionid',
+        type: 'apiKey',
+      },
+    ],
+    url: '/api/v1/warehouse/orders-outgoing/{code}/reoptimize',
+    ...options,
+  })
+}
+
+/**
+ * Revoke Outbound Reservation
+ */
+export const warehouseApiRoutesWarehouseRevokeOutboundReservation = <
+  ThrowOnError extends boolean = false,
+>(
+  options: Options<WarehouseApiRoutesWarehouseRevokeOutboundReservationData, ThrowOnError>,
+) => {
+  return (options.client ?? client).post<
+    WarehouseApiRoutesWarehouseRevokeOutboundReservationResponses,
+    unknown,
+    ThrowOnError
+  >({
+    security: [
+      {
+        in: 'cookie',
+        name: 'sessionid',
+        type: 'apiKey',
+      },
+    ],
+    url: '/api/v1/warehouse/orders-outgoing/{code}/order-items/{item_id}/revoke-reservation',
+    ...options,
   })
 }
 
@@ -2783,6 +2859,78 @@ export const warehouseApiRoutesCustomerGroupsUpdateCustomerGroup = <
 }
 
 /**
+ * List Attachments
+ */
+export const listInboundOrderAttachments = <ThrowOnError extends boolean = false>(
+  options: Options<ListInboundOrderAttachmentsData, ThrowOnError>,
+) => {
+  return (options.client ?? client).get<
+    ListInboundOrderAttachmentsResponses,
+    unknown,
+    ThrowOnError
+  >({
+    security: [
+      {
+        in: 'cookie',
+        name: 'sessionid',
+        type: 'apiKey',
+      },
+    ],
+    url: '/api/v1/orders/{order_code}/attachments',
+    ...options,
+  })
+}
+
+/**
+ * Add Attachment
+ */
+export const addInboundOrderAttachment = <ThrowOnError extends boolean = false>(
+  options: Options<AddInboundOrderAttachmentData, ThrowOnError>,
+) => {
+  return (options.client ?? client).post<AddInboundOrderAttachmentResponses, unknown, ThrowOnError>(
+    {
+      ...formDataBodySerializer,
+      security: [
+        {
+          in: 'cookie',
+          name: 'sessionid',
+          type: 'apiKey',
+        },
+      ],
+      url: '/api/v1/orders/{order_code}/attachments',
+      ...options,
+      headers: {
+        'Content-Type': null,
+        ...options.headers,
+      },
+    },
+  )
+}
+
+/**
+ * Delete Attachment
+ */
+export const deleteInboundOrderAttachment = <ThrowOnError extends boolean = false>(
+  options: Options<DeleteInboundOrderAttachmentData, ThrowOnError>,
+) => {
+  return (options.client ?? client).delete<
+    DeleteInboundOrderAttachmentResponses,
+    unknown,
+    ThrowOnError
+  >({
+    security: [
+      {
+        in: 'cookie',
+        name: 'sessionid',
+        type: 'apiKey',
+      },
+    ],
+    url: '/api/v1/orders/{order_code}/attachments/{attachment_id}',
+    ...options,
+  })
+}
+
+/**
  * Get Inbound Orders
  * List incoming orders, optionally filtered by code or supplier name.
  */
@@ -2835,6 +2983,35 @@ export const warehouseApiRoutesInboundOrdersCreateInboundOrder = <
       'Content-Type': 'application/json',
       ...options.headers,
     },
+  })
+}
+
+/**
+ * Get Inbound External Code Duplicates
+ * Soft warning: other purchase orders of the supplier with the same external code.
+ */
+export const warehouseApiRoutesInboundOrdersGetInboundExternalCodeDuplicates = <
+  ThrowOnError extends boolean = false,
+>(
+  options: Options<
+    WarehouseApiRoutesInboundOrdersGetInboundExternalCodeDuplicatesData,
+    ThrowOnError
+  >,
+) => {
+  return (options.client ?? client).get<
+    WarehouseApiRoutesInboundOrdersGetInboundExternalCodeDuplicatesResponses,
+    unknown,
+    ThrowOnError
+  >({
+    security: [
+      {
+        in: 'cookie',
+        name: 'sessionid',
+        type: 'apiKey',
+      },
+    ],
+    url: '/api/v1/orders/external-code-duplicates',
+    ...options,
   })
 }
 
@@ -3239,6 +3416,80 @@ export const warehouseApiRoutesInboundOrdersReorderItemInInboundOrder = <
 }
 
 /**
+ * List Attachments
+ */
+export const listOutboundOrderAttachments = <ThrowOnError extends boolean = false>(
+  options: Options<ListOutboundOrderAttachmentsData, ThrowOnError>,
+) => {
+  return (options.client ?? client).get<
+    ListOutboundOrderAttachmentsResponses,
+    unknown,
+    ThrowOnError
+  >({
+    security: [
+      {
+        in: 'cookie',
+        name: 'sessionid',
+        type: 'apiKey',
+      },
+    ],
+    url: '/api/v1/orders-outgoing/{order_code}/attachments',
+    ...options,
+  })
+}
+
+/**
+ * Add Attachment
+ */
+export const addOutboundOrderAttachment = <ThrowOnError extends boolean = false>(
+  options: Options<AddOutboundOrderAttachmentData, ThrowOnError>,
+) => {
+  return (options.client ?? client).post<
+    AddOutboundOrderAttachmentResponses,
+    unknown,
+    ThrowOnError
+  >({
+    ...formDataBodySerializer,
+    security: [
+      {
+        in: 'cookie',
+        name: 'sessionid',
+        type: 'apiKey',
+      },
+    ],
+    url: '/api/v1/orders-outgoing/{order_code}/attachments',
+    ...options,
+    headers: {
+      'Content-Type': null,
+      ...options.headers,
+    },
+  })
+}
+
+/**
+ * Delete Attachment
+ */
+export const deleteOutboundOrderAttachment = <ThrowOnError extends boolean = false>(
+  options: Options<DeleteOutboundOrderAttachmentData, ThrowOnError>,
+) => {
+  return (options.client ?? client).delete<
+    DeleteOutboundOrderAttachmentResponses,
+    unknown,
+    ThrowOnError
+  >({
+    security: [
+      {
+        in: 'cookie',
+        name: 'sessionid',
+        type: 'apiKey',
+      },
+    ],
+    url: '/api/v1/orders-outgoing/{order_code}/attachments/{attachment_id}',
+    ...options,
+  })
+}
+
+/**
  * Get Outbound Orders
  * List sales orders (calculations have their own endpoints).
  */
@@ -3290,6 +3541,36 @@ export const warehouseApiRoutesOutboundOrdersCreateOutboundOrder = <
       'Content-Type': 'application/json',
       ...options.headers,
     },
+  })
+}
+
+/**
+ * Get Outbound External Code Duplicates
+ * Soft warning: other sales orders / calculations of the customer with the same
+ * external code.
+ */
+export const warehouseApiRoutesOutboundOrdersGetOutboundExternalCodeDuplicates = <
+  ThrowOnError extends boolean = false,
+>(
+  options: Options<
+    WarehouseApiRoutesOutboundOrdersGetOutboundExternalCodeDuplicatesData,
+    ThrowOnError
+  >,
+) => {
+  return (options.client ?? client).get<
+    WarehouseApiRoutesOutboundOrdersGetOutboundExternalCodeDuplicatesResponses,
+    unknown,
+    ThrowOnError
+  >({
+    security: [
+      {
+        in: 'cookie',
+        name: 'sessionid',
+        type: 'apiKey',
+      },
+    ],
+    url: '/api/v1/orders-outgoing/external-code-duplicates',
+    ...options,
   })
 }
 
@@ -5612,6 +5893,80 @@ export const warehouseApiRoutesShippingTypesUpdateShippingType = <
       'Content-Type': 'application/json',
       ...options.headers,
     },
+  })
+}
+
+/**
+ * List Attachments
+ */
+export const listManufacturingOrderAttachments = <ThrowOnError extends boolean = false>(
+  options: Options<ListManufacturingOrderAttachmentsData, ThrowOnError>,
+) => {
+  return (options.client ?? client).get<
+    ListManufacturingOrderAttachmentsResponses,
+    unknown,
+    ThrowOnError
+  >({
+    security: [
+      {
+        in: 'cookie',
+        name: 'sessionid',
+        type: 'apiKey',
+      },
+    ],
+    url: '/api/v1/manufacturing-orders/{order_code}/attachments',
+    ...options,
+  })
+}
+
+/**
+ * Add Attachment
+ */
+export const addManufacturingOrderAttachment = <ThrowOnError extends boolean = false>(
+  options: Options<AddManufacturingOrderAttachmentData, ThrowOnError>,
+) => {
+  return (options.client ?? client).post<
+    AddManufacturingOrderAttachmentResponses,
+    unknown,
+    ThrowOnError
+  >({
+    ...formDataBodySerializer,
+    security: [
+      {
+        in: 'cookie',
+        name: 'sessionid',
+        type: 'apiKey',
+      },
+    ],
+    url: '/api/v1/manufacturing-orders/{order_code}/attachments',
+    ...options,
+    headers: {
+      'Content-Type': null,
+      ...options.headers,
+    },
+  })
+}
+
+/**
+ * Delete Attachment
+ */
+export const deleteManufacturingOrderAttachment = <ThrowOnError extends boolean = false>(
+  options: Options<DeleteManufacturingOrderAttachmentData, ThrowOnError>,
+) => {
+  return (options.client ?? client).delete<
+    DeleteManufacturingOrderAttachmentResponses,
+    unknown,
+    ThrowOnError
+  >({
+    security: [
+      {
+        in: 'cookie',
+        name: 'sessionid',
+        type: 'apiKey',
+      },
+    ],
+    url: '/api/v1/manufacturing-orders/{order_code}/attachments/{attachment_id}',
+    ...options,
   })
 }
 

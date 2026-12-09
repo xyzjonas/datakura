@@ -1,3 +1,4 @@
+from dataclasses import asdict
 import datetime
 from typing import cast
 
@@ -9,11 +10,14 @@ from ninja.files import UploadedFile
 from ninja.pagination import paginate
 
 from apps.warehouse.api.pagination import OutgoingOrdersPagination
+from apps.warehouse.api.routes.order_attachments import register_attachment_routes
 from apps.warehouse.core.schemas.audit import GetAuditTimelineResponse
 from apps.warehouse.core.schemas.context import RequestContext
 from apps.warehouse.core.schemas.country import OriginCountryBulkSchema
 from apps.warehouse.core.schemas.invoice import InvoiceStoreSchema
 from apps.warehouse.core.schemas.orders import (
+    ExternalCodeDuplicateSchema,
+    GetExternalCodeDuplicatesResponse,
     CreateOutboundOrderItemResponse,
     GetOutboundOrderResponse,
     OutboundOrderCreateOrUpdateSchema,
@@ -25,6 +29,9 @@ from apps.warehouse.core.schemas.orders import (
 )
 from apps.warehouse.core.schemas.shipping import OutboundOrderShippingUpsertSchema
 from apps.warehouse.core.services.audit import audit_service
+from apps.warehouse.core.services.external_code_duplicates import (
+    external_code_duplicates_service,
+)
 from apps.warehouse.core.services.order_returns import order_returns_service
 from apps.warehouse.core.services.shipping import shipping_service
 from apps.warehouse.core.services.outbound_orders import (
@@ -34,6 +41,7 @@ from apps.warehouse.core.services.outbound_orders import (
 from apps.warehouse.models.orders import OutboundOrder
 
 routes = Router(tags=["outbound_order"])
+register_attachment_routes(routes, "outbound")
 
 
 @routes.get("", response={200: list[OutboundOrderSchema]})
@@ -75,6 +83,27 @@ def create_outbound_order(
         context=RequestContext.from_django_request(request),
     )
     return GetOutboundOrderResponse(data=new_order)
+
+
+@routes.get(
+    "/external-code-duplicates", response={200: GetExternalCodeDuplicatesResponse}
+)
+def get_outbound_external_code_duplicates(
+    request: HttpRequest,
+    external_code: str,
+    customer_code: str,
+    exclude_code: str | None = None,
+):
+    """
+    Soft warning: other sales orders / calculations of the customer with the same
+    external code.
+    """
+    found = external_code_duplicates_service.find(
+        "outbound", external_code, customer_code, exclude_code
+    )
+    return GetExternalCodeDuplicatesResponse(
+        data=[ExternalCodeDuplicateSchema(**asdict(d)) for d in found]
+    )
 
 
 @routes.get("/{order_code}", response={200: GetOutboundOrderResponse})

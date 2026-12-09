@@ -1225,6 +1225,213 @@ def test_invoice_preview_unknown_invoice_is_404(admin_client) -> None:
     assert admin_client.get("/api/v1/invoices/NOPE/preview").status_code == 404
 
 
+# --- row styling: underline + spacing ----------------------------------------------
+
+
+def test_row_styling_defaults_and_round_trips(admin_client, invoice_code) -> None:
+    layout = _layout("outbound_invoice")
+    assert layout["header"]["right"][0]["underline"] is False
+    assert layout["header"]["right"][0]["margin_bottom"] == 0
+    layout["header"]["right"][0].update(underline=True, margin_bottom=40)
+    layout["items"]["summaries"][0].update(underline=True, margin_bottom=7)
+
+    assert (
+        _send(
+            admin_client, "put", f"{URL}/outbound_invoice", {"layout": layout}
+        ).status_code
+        == 200
+    )
+    loaded = admin_client.get(f"{URL}/outbound_invoice").json()["data"]["layout"]
+    assert loaded["header"]["right"][0]["underline"] is True
+    assert loaded["header"]["right"][0]["margin_bottom"] == 40
+    assert loaded["items"]["summaries"][0]["margin_bottom"] == 7
+    html = _send(
+        admin_client,
+        "post",
+        f"{URL}/outbound_invoice/preview",
+        {"record_code": invoice_code},
+    ).json()["data"]
+    assert 'class="line underlined" style="margin-bottom: 40px"' in html
+    assert 'class="underlined" style="margin-bottom: 7px"' in html
+
+
+@pytest.mark.parametrize(
+    "margin, status",
+    [(-1, 422), (0, 200), (100, 200), (101, 422), ("12px", 422)],
+)
+def test_row_margin_bottom_bounds(admin_client, margin, status) -> None:
+    layout = _layout()
+    layout["header"]["right"][0]["margin_bottom"] = margin
+
+    response = _send(admin_client, "put", f"{URL}/offer", {"layout": layout})
+
+    assert response.status_code == status
+
+
+def test_row_underline_must_be_boolean(admin_client) -> None:
+    layout = _layout()
+    layout["customer"]["fields"][0]["underline"] = "maybe"
+
+    assert (
+        _send(admin_client, "put", f"{URL}/offer", {"layout": layout}).status_code
+        == 422
+    )
+
+
+# --- party titles are the first row -----------------------------------------------
+
+
+def _legacy_layout(supplier_title: str, customer_title: str = "") -> dict:
+    layout = _layout("offer")
+    for block, title in (("supplier", supplier_title), ("customer", customer_title)):
+        layout[block]["fields"] = [{"key": "name", "show_label": False}]
+        layout[block]["title"] = title
+    return layout
+
+
+@pytest.mark.parametrize("target", [t.value for t in DocumentTarget])
+def test_default_party_blocks_start_with_a_heading_row(admin_client, target) -> None:
+    layout = admin_client.get(f"{URL}/{target}").json()["data"]["layout"]
+
+    for block in ("supplier", "customer"):
+        assert "title" not in layout[block]
+        first = layout[block]["fields"][0]
+        assert first["text"] and first["bold"] and first["muted"]
+        assert first["font_size"] == 12 and first["show_label"] is False
+
+
+@pytest.mark.parametrize(
+    "supplier_title, customer_title, expected_first",
+    [
+        ("Dodavatel", "Odběratel", ["Dodavatel", "Odběratel"]),
+        ("Prodávající", "", ["Prodávající", "name"]),  # empty title -> no row
+        ("   ", "", ["name", "name"]),  # blank title -> no row
+    ],
+)
+def test_legacy_saved_party_title_becomes_a_leading_row(
+    admin_client, supplier_title, customer_title, expected_first
+) -> None:
+    DocumentTemplate.objects.create(
+        target="offer", layout=_legacy_layout(supplier_title, customer_title)
+    )
+
+    layout = admin_client.get(f"{URL}/offer").json()["data"]["layout"]
+
+    firsts = [
+        layout[b]["fields"][0].get("text") or layout[b]["fields"][0]["key"]
+        for b in ("supplier", "customer")
+    ]
+    assert firsts == expected_first
+    assert "title" not in layout["supplier"]
+
+
+def test_legacy_party_title_in_an_import_archive(admin_client) -> None:
+    entry = json.dumps({"target": "offer", "layout": _legacy_layout("Dodavatel")})
+
+    assert _import(admin_client, _zip({"offer.json": entry})).status_code == 200
+
+    fields = DocumentTemplate.objects.get(target="offer").layout["supplier"]["fields"]
+    assert fields[0]["text"] == "Dodavatel" and fields[1]["key"] == "name"
+
+
+# --- header on pages 2+ ----------------------------------------------------------------
+
+
+def test_page_header_defaults_to_empty_and_round_trips(admin_client) -> None:
+    assert _layout()["header"]["page_header"] == []
+    layout = _layout()
+    layout["header"]["page_header"] = [{"key": "code", "show_label": False}]
+
+    assert (
+        _send(admin_client, "put", f"{URL}/offer", {"layout": layout}).status_code
+        == 200
+    )
+
+    loaded = admin_client.get(f"{URL}/offer").json()["data"]["layout"]
+    assert loaded["header"]["page_header"][0]["key"] == "code"
+
+
+@pytest.mark.parametrize(
+    "rows, status",
+    [
+        ([], 200),
+        ([{"key": "code"}] * 5, 200),
+        ([{"key": "code"}] * 6, 422),  # at most 5 rows
+        ([{"key": "nope"}], 422),  # not a header attribute of the document
+        ([{"text": ""}], 422),
+    ],
+)
+def test_page_header_validation(admin_client, rows, status) -> None:
+    layout = _layout()
+    layout["header"]["page_header"] = rows
+
+    response = _send(admin_client, "put", f"{URL}/offer", {"layout": layout})
+
+    assert response.status_code == status
+    assert (DocumentTemplate.objects.count() == 1) is (status == 200)
+
+
+def test_page_header_is_not_printed_in_the_preview(admin_client, invoice_code) -> None:
+    layout = _layout("outbound_invoice")
+    layout["header"]["page_header"] = [{"key": "code", "show_label": False}]
+
+    html = _send(
+        admin_client,
+        "post",
+        f"{URL}/outbound_invoice/preview",
+        {"record_code": invoice_code, "layout": layout},
+    ).json()["data"]
+
+    assert "@media screen { .page-header { display: none; } }" in html
+
+
+@pytest.mark.parametrize("requires, printed", [(True, True), (False, False)])
+def test_preview_prints_origin_country_only_for_customers_requiring_it(
+    admin_client, requires, printed
+) -> None:
+    customer = CustomerFactory(requires_origin_country=requires)
+    invoice = InvoiceFactory.it(customer=customer, currency="CZK")
+    InvoiceItemFactory.it(invoice=invoice)
+    layout = _layout("outbound_invoice")
+    layout["items"]["columns"] = [
+        {"key": "product_name", "label": "PRODCOL"},
+        {"key": "origin_country", "label": "ORIGINCOL"},
+    ]
+
+    response = _send(
+        admin_client,
+        "post",
+        f"{URL}/outbound_invoice/preview",
+        {"record_code": invoice.code, "layout": layout},
+    )
+
+    assert response.status_code == 200
+    html = response.json()["data"]
+    assert "PRODCOL" in html
+    assert ("ORIGINCOL" in html) is printed
+
+
+@pytest.mark.parametrize("requires", [True, False])
+def test_pdf_renders_with_origin_column_for_any_customer_flag(
+    admin_client, requires
+) -> None:
+    order = OutboundOrderFactory.it(
+        customer=CustomerFactory(requires_origin_country=requires), currency="CZK"
+    )
+    layout = _layout("outbound_order")
+    layout["items"]["columns"] = [{"key": "origin_country", "label": "ORIGINCOL"}]
+
+    response = _send(
+        admin_client,
+        "post",
+        f"{URL}/outbound_order/pdf",
+        {"record_code": order.code, "layout": layout},
+    )
+
+    assert response.status_code == 200
+    assert response.content.startswith(b"%PDF")
+
+
 @pytest.mark.parametrize("target", ["credit_note_issued", "credit_note_received"])
 def test_credit_note_offers_invoice_and_external_code(admin_client, target) -> None:
     template = admin_client.get(f"{URL}/{target}").json()["data"]

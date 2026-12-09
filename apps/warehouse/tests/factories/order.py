@@ -3,6 +3,7 @@ from decimal import Decimal
 import factory
 from factory.django import DjangoModelFactory
 
+from apps.warehouse.models.attachments import OrderAttachment, OrderAttachmentType
 from apps.warehouse.models.currency import CURRENCY_CHOICES
 from apps.warehouse.models.orders import (
     InboundOrder,
@@ -336,3 +337,20 @@ class OutboundOrderShippingFactory(DjangoModelFactory):
     postal_code = "78401"
     email = factory.Faker("email")
     phone = "+420 770 181 044"
+
+
+class OrderAttachmentFactory(DjangoModelFactory):
+    """Factory for OrderAttachment - attached to an inbound order by default"""
+
+    class Meta:
+        model = OrderAttachment
+
+    @classmethod
+    def it(cls, **kwargs) -> OrderAttachment:
+        return cls(**kwargs)  # type: ignore
+
+    name = factory.Sequence(lambda n: f"file-{n}.pdf")
+    file = factory.django.FileField(filename="file.pdf", data=b"%PDF-1.4 test")
+    size = 13
+    type = OrderAttachmentType.OTHER
+    inbound_order = factory.SubFactory(InboundOrderFactory)

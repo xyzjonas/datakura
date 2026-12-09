@@ -395,38 +395,49 @@ class LabelTemplateService:
             "printed_at": timezone.now(),
         }
         defs = _defs(spec)
-        lines = []
         logo = None
-        for name, line in layout.lines:
+
+        def text_line(name: str, line: LayoutFieldSchema) -> TextLine | None:
+            nonlocal logo
+            pt = line.font_size or DEFAULT_PT[name.split("_")[0]]
             if _is_logo(line):
                 logo = logo or settings_service.get_logo_image()
-                lines.append(
-                    TextLine(
-                        text="",
-                        pt=line.font_size or DEFAULT_PT[name],
-                        kind="logo",
-                        image=logo,
-                    )
-                )
-                continue
+                return TextLine(text="", pt=pt, kind="logo", image=logo)
             text = _line_text(line, values, defs, data.currency)
             if not text:
-                continue
+                return None
             is_barcode = name == "middle" and line.barcode
             if is_barcode:
                 # the barcode carries the bare value, never a caption
                 text = _line_text(
                     line.model_copy(update={"show_label": False}), values, defs, None
                 )
-            lines.append(
-                TextLine(
-                    text=text,
-                    pt=line.font_size or DEFAULT_PT[name],
-                    bold=line.bold,
-                    kind="barcode" if is_barcode else "text",
-                    barcode_text=line.barcode_text,
-                )
+            return TextLine(
+                text=text,
+                pt=pt,
+                bold=line.bold,
+                kind="barcode" if is_barcode else "text",
+                barcode_text=line.barcode_text,
             )
+
+        def section(name: str, source: list[LayoutFieldSchema]) -> list[TextLine]:
+            found = (text_line(name, line) for line in source)
+            return [line for line in found if line]
+
+        lines: list[TextLine | label_renderer.Columns] = []
+        for name, columns, left, right in (
+            ("top", layout.top_columns, layout.top, layout.top_right),
+            ("middle", False, layout.middle, []),
+            ("bottom", layout.bottom_columns, layout.bottom, layout.bottom_right),
+        ):
+            if columns:
+                row = label_renderer.Columns(
+                    section(name, left), section(f"{name}_right", right)
+                )
+                if row.left or row.right:
+                    lines.append(row)
+            else:
+                lines.extend(section(name, left))
         label = label_renderer.layout(_page(layout.page), lines)
         if not lines:
             label.warnings.append("Štítek je prázdný.")

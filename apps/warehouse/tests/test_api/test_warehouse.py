@@ -23,6 +23,7 @@ from apps.warehouse.models.warehouse import (
     OutboundWarehouseOrderState,
     TrackingLevel,
     WarehouseItem,
+    WarehouseLocation,
     WarehouseMovement,
 )
 from apps.warehouse.tests.factories.order import (
@@ -700,6 +701,47 @@ def test_transition_inbound_order_from_in_transit_to_draft_requires_location(
             f"orders-incoming/{warehouse_order.code}/transition",
             json={},
         )
+
+
+def test_transition_inbound_order_arrival_with_unknown_location_changes_nothing(
+    db, client
+):
+    inbound_order = InboundOrderFactory()
+    InboundOrderItemFactory.create_batch(1, order=inbound_order)
+    warehouse_order = InboundWarehouseOrderFactory(
+        order=inbound_order,
+        state=InboundWarehouseOrderState.IN_TRANSIT,
+    )
+
+    with pytest.raises(WarehouseLocation.DoesNotExist):
+        client.post(
+            f"orders-incoming/{warehouse_order.code}/transition",
+            json={"location_code": "NOPE"},
+        )
+
+    warehouse_order.refresh_from_db()
+    assert warehouse_order.state == InboundWarehouseOrderState.IN_TRANSIT
+    assert warehouse_order.order_items.count() == 0
+
+
+def test_transition_inbound_order_arrival_cannot_be_confirmed_twice(db, client):
+    receiving_location = WarehouseLocationFactory(is_putaway=True)
+    inbound_order = InboundOrderFactory()
+    InboundOrderItemFactory.create_batch(1, order=inbound_order)
+    warehouse_order = InboundWarehouseOrderFactory(
+        order=inbound_order,
+        state=InboundWarehouseOrderState.IN_TRANSIT,
+    )
+    url = f"orders-incoming/{warehouse_order.code}/transition"
+    client.post(url, json={"location_code": receiving_location.code})
+
+    # the order is already a draft now - a second tap on a stale screen is rejected
+    with pytest.raises(WarehouseGenericError, match="already been confirmed"):
+        client.post(url, json={"location_code": receiving_location.code})
+
+    warehouse_order.refresh_from_db()
+    assert warehouse_order.state == InboundWarehouseOrderState.DRAFT
+    assert warehouse_order.order_items.count() == 1
 
 
 def test_transition_inbound_order_from_pending_is_disallowed(db, client):

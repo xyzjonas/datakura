@@ -7,6 +7,7 @@ from apps.warehouse.core.services import barcode_svg
 from apps.warehouse.core.services.label_renderer import (
     DrawBarcode,
     DrawImage,
+    Columns,
     DrawText,
     Page,
     TextLine,
@@ -471,3 +472,79 @@ def test_logo_stacks_with_the_text_lines() -> None:
     assert isinstance(logo, DrawImage)
     assert top.y < logo.y
     assert logo.y + logo.height == label.height - page().margin
+
+
+# --- two columns -----------------------------------------------------------------
+
+
+def _texts(label) -> dict[str, DrawText]:
+    return {i.text: i for i in label.items if isinstance(i, DrawText)}
+
+
+def test_columns_split_the_printable_width_in_half() -> None:
+    p = page(align="left")
+    label = layout(p, [Columns([TextLine("L", 10)], [TextLine("R", 10)])])
+
+    texts = _texts(label)
+    area = p.width - 2 * p.margin
+    assert texts["L"].x == p.margin and texts["L"].width == area // 2
+    assert texts["R"].x == p.margin + area // 2
+    assert texts["R"].x + texts["R"].width == p.margin + area
+    assert texts["L"].y == texts["R"].y
+
+
+@pytest.mark.parametrize("align", ["left", "center", "right"])
+def test_column_text_is_aligned_inside_its_column(align) -> None:
+    label = layout(page(align=align), [Columns([TextLine("L", 10)], [])])
+
+    item = _texts(label)["L"]
+
+    assert item.align == align and item.width < page().width // 2
+
+
+def test_column_lines_stack_and_the_row_is_as_tall_as_the_taller_column() -> None:
+    p = page(height_mm=30)
+    row = Columns(
+        [TextLine("A", 10), TextLine("B", 10), TextLine("C", 10)], [TextLine("D", 10)]
+    )
+    label = layout(p, [row, TextLine("below", 10)])
+
+    texts = _texts(label)
+    height = pt_to_dots(10, p.dpi)
+    assert texts["B"].y - texts["A"].y == height
+    assert texts["C"].y - texts["B"].y == height
+    assert texts["D"].y == texts["A"].y
+    # the next line starts under the taller (left) column
+    assert texts["below"].y >= texts["C"].y + height
+
+
+def test_overflowing_column_text_is_cut_with_a_warning() -> None:
+    label = layout(page(), [Columns([TextLine("W" * 60, 10)], [])])
+
+    (item,) = _texts(label).values()
+    assert label.warnings and item.text.endswith("...")
+
+
+def test_empty_columns_row_draws_nothing() -> None:
+    label = layout(page(), [Columns([], [])])
+
+    assert label.items == [] and label.warnings == []
+
+
+def test_column_logo_is_scaled_into_the_column() -> None:
+    image = Image.new("RGB", (400, 100), "black")
+    p = page()
+
+    label = layout(p, [Columns([], [TextLine("", 40, kind="logo", image=image)])])
+
+    (logo,) = [i for i in label.items if isinstance(i, DrawImage)]
+    area = p.width - 2 * p.margin
+    assert logo.x >= p.margin + area // 2
+    assert logo.x + logo.width <= p.margin + area
+
+
+def test_column_barcode_falls_back_to_text() -> None:
+    label = layout(page(), [Columns([TextLine("12345", 10, kind="barcode")], [])])
+
+    assert not any(isinstance(i, DrawBarcode) for i in label.items)
+    assert "12345" in _texts(label)

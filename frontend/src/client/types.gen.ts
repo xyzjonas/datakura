@@ -770,6 +770,14 @@ export type WarehouseItemSchema = {
    * Origin Country
    */
   origin_country?: string | null
+  /**
+   * Reserved Amount
+   */
+  reserved_amount?: number
+  /**
+   * Free Amount
+   */
+  free_amount?: number | null
 }
 
 /**
@@ -899,6 +907,14 @@ export type WarehouseItemDetailSchema = {
    * Origin Country
    */
   origin_country?: string | null
+  /**
+   * Reserved Amount
+   */
+  reserved_amount?: number
+  /**
+   * Free Amount
+   */
+  free_amount?: number | null
   /**
    * Audits
    */
@@ -1641,6 +1657,15 @@ export type OutboundWarehouseOrderItemSchema = {
    * Item Barcode
    */
   item_barcode?: string | null
+  suggested_item?: WarehouseItemSchema | null
+  /**
+   * Reserved Amount
+   */
+  reserved_amount?: string
+  /**
+   * Unavailable
+   */
+  unavailable?: boolean
 }
 
 /**
@@ -3326,6 +3351,63 @@ export type CustomerGroupCreateOrUpdateSchema = {
 }
 
 /**
+ * GetOrderAttachmentsResponse
+ */
+export type GetOrderAttachmentsResponse = {
+  /**
+   * Success
+   */
+  success?: boolean
+  error?: ErrorInformation | null
+  /**
+   * Data
+   */
+  data: Array<OrderAttachmentSchema>
+}
+
+/**
+ * OrderAttachmentSchema
+ */
+export type OrderAttachmentSchema = {
+  /**
+   * Id
+   */
+  id: number
+  /**
+   * Name
+   */
+  name: string
+  /**
+   * Url
+   */
+  url: string
+  /**
+   * Type
+   */
+  type: string
+  /**
+   * Size
+   */
+  size: number
+  /**
+   * Created
+   */
+  created: string
+}
+
+/**
+ * GetOrderAttachmentResponse
+ */
+export type GetOrderAttachmentResponse = {
+  /**
+   * Success
+   */
+  success?: boolean
+  error?: ErrorInformation | null
+  data: OrderAttachmentSchema
+}
+
+/**
  * BankAccountSchema
  */
 export type BankAccountSchema = {
@@ -3528,6 +3610,14 @@ export type InboundOrderSchema = {
    * External Code
    */
   external_code?: string | null
+  /**
+   * Duplicate External Code
+   */
+  duplicate_external_code?: boolean
+  /**
+   * Duplicate External Codes
+   */
+  duplicate_external_codes?: Array<string>
   /**
    * Description
    */
@@ -3744,9 +3834,42 @@ export type InboundOrderCreateOrUpdateSchema = {
 export type InboundOrderState = 1 | 2 | 3 | 4 | 5 | 6
 
 /**
- * InvoiceStoreSchema
+ * ExternalCodeDuplicateSchema
  */
-export type InvoiceStoreSchema = {
+export type ExternalCodeDuplicateSchema = {
+  /**
+   * Code
+   */
+  code: string
+  /**
+   * State
+   */
+  state: string
+  /**
+   * Type
+   */
+  type: 'inbound_order' | 'outbound_order' | 'outbound_calculation'
+}
+
+/**
+ * GetExternalCodeDuplicatesResponse
+ */
+export type GetExternalCodeDuplicatesResponse = {
+  /**
+   * Success
+   */
+  success?: boolean
+  error?: ErrorInformation | null
+  /**
+   * Data
+   */
+  data: Array<ExternalCodeDuplicateSchema>
+}
+
+/**
+ * InboundInvoiceStoreSchema
+ */
+export type InboundInvoiceStoreSchema = {
   /**
    * Customer Code
    */
@@ -3755,10 +3878,6 @@ export type InvoiceStoreSchema = {
    * Supplier Code
    */
   supplier_code?: string | null
-  /**
-   * Code
-   */
-  code: string
   /**
    * Issued Date
    */
@@ -3799,6 +3918,10 @@ export type InvoiceStoreSchema = {
    * Codes
    */
   codes?: string | null
+  /**
+   * Code
+   */
+  code?: string | null
 }
 
 /**
@@ -4068,6 +4191,14 @@ export type OutboundOrderSchema = {
    * External Code
    */
   external_code?: string | null
+  /**
+   * Duplicate External Code
+   */
+  duplicate_external_code?: boolean
+  /**
+   * Duplicate External Codes
+   */
+  duplicate_external_codes?: Array<string>
   /**
    * Description
    */
@@ -4440,6 +4571,64 @@ export type OutboundOrderShippingUpsertSchema = {
 }
 
 /**
+ * InvoiceStoreSchema
+ */
+export type InvoiceStoreSchema = {
+  /**
+   * Customer Code
+   */
+  customer_code?: string | null
+  /**
+   * Supplier Code
+   */
+  supplier_code?: string | null
+  /**
+   * Issued Date
+   */
+  issued_date?: string | null
+  /**
+   * Due Date
+   */
+  due_date?: string | null
+  /**
+   * Payment Method Name
+   */
+  payment_method_name?: string | null
+  /**
+   * Bank Account Id
+   */
+  bank_account_id?: number | null
+  /**
+   * External Code
+   */
+  external_code?: string | null
+  /**
+   * Taxable Supply Date
+   */
+  taxable_supply_date?: string | null
+  /**
+   * Paid Date
+   */
+  paid_date?: string | null
+  /**
+   * Currency
+   */
+  currency?: string | null
+  /**
+   * Note
+   */
+  note?: string | null
+  /**
+   * Codes
+   */
+  codes?: string | null
+  /**
+   * Code
+   */
+  code: string
+}
+
+/**
  * CreateOutboundOrderItemResponse
  */
 export type CreateOutboundOrderItemResponse = {
@@ -4576,6 +4765,14 @@ export type OutboundCalculationSchema = {
    * External Code
    */
   external_code?: string | null
+  /**
+   * Duplicate External Code
+   */
+  duplicate_external_code?: boolean
+  /**
+   * Duplicate External Codes
+   */
+  duplicate_external_codes?: Array<string>
   /**
    * Description
    */
@@ -8459,6 +8656,10 @@ export type HeaderBlockSchema = {
    */
   title_multi?: string
   /**
+   * Show Code In Title
+   */
+  show_code_in_title?: boolean
+  /**
    * Logo Top Right
    */
   logo_top_right?: boolean
@@ -8474,6 +8675,10 @@ export type HeaderBlockSchema = {
    * Right
    */
   right?: Array<LayoutFieldSchema>
+  /**
+   * Page Header
+   */
+  page_header?: Array<LayoutFieldSchema>
 }
 
 /**
@@ -8553,6 +8758,14 @@ export type LayoutFieldSchema = {
    * Separator
    */
   separator?: string
+  /**
+   * Underline
+   */
+  underline?: boolean
+  /**
+   * Margin Bottom
+   */
+  margin_bottom?: number
 }
 
 /**
@@ -8621,10 +8834,6 @@ export type PartyBlockSchema = {
    * Enabled
    */
   enabled?: boolean
-  /**
-   * Title
-   */
-  title?: string
   /**
    * Fields
    */
@@ -8774,6 +8983,10 @@ export type LabelCatalogSchema = {
  * a static text which may be printed as a Code 128 barcode (`barcode`), with its plain
  * value under it (`barcode_text`). `font_size` is in points, `bold` is double-struck.
  * Whether it all fits is not enforced - the preview / print only warns.
+ *
+ * `top` / `bottom` may be split in two columns (`top_columns` / `bottom_columns`): then
+ * `top` / `bottom` is the left column and `top_right` / `bottom_right` the right one,
+ * each its own list of lines printed side by side.
  */
 export type LabelLayoutSchema = {
   page?: LabelPageSchema
@@ -8789,6 +9002,22 @@ export type LabelLayoutSchema = {
    * Bottom
    */
   bottom?: Array<LayoutFieldSchema>
+  /**
+   * Top Columns
+   */
+  top_columns?: boolean
+  /**
+   * Top Right
+   */
+  top_right?: Array<LayoutFieldSchema>
+  /**
+   * Bottom Columns
+   */
+  bottom_columns?: boolean
+  /**
+   * Bottom Right
+   */
+  bottom_right?: Array<LayoutFieldSchema>
 }
 
 /**
@@ -9569,6 +9798,54 @@ export type WarehouseApiRoutesWarehouseAssignOutboundWarehouseOrderItemResponses
 
 export type WarehouseApiRoutesWarehouseAssignOutboundWarehouseOrderItemResponse =
   WarehouseApiRoutesWarehouseAssignOutboundWarehouseOrderItemResponses[keyof WarehouseApiRoutesWarehouseAssignOutboundWarehouseOrderItemResponses]
+
+export type WarehouseApiRoutesWarehouseReoptimizeOutboundWarehouseOrderData = {
+  body?: never
+  path: {
+    /**
+     * Code
+     */
+    code: string
+  }
+  query?: never
+  url: '/api/v1/warehouse/orders-outgoing/{code}/reoptimize'
+}
+
+export type WarehouseApiRoutesWarehouseReoptimizeOutboundWarehouseOrderResponses = {
+  /**
+   * OK
+   */
+  200: GetOutboundWarehouseOrderResponse
+}
+
+export type WarehouseApiRoutesWarehouseReoptimizeOutboundWarehouseOrderResponse =
+  WarehouseApiRoutesWarehouseReoptimizeOutboundWarehouseOrderResponses[keyof WarehouseApiRoutesWarehouseReoptimizeOutboundWarehouseOrderResponses]
+
+export type WarehouseApiRoutesWarehouseRevokeOutboundReservationData = {
+  body?: never
+  path: {
+    /**
+     * Code
+     */
+    code: string
+    /**
+     * Item Id
+     */
+    item_id: number
+  }
+  query?: never
+  url: '/api/v1/warehouse/orders-outgoing/{code}/order-items/{item_id}/revoke-reservation'
+}
+
+export type WarehouseApiRoutesWarehouseRevokeOutboundReservationResponses = {
+  /**
+   * OK
+   */
+  200: GetOutboundWarehouseOrderResponse
+}
+
+export type WarehouseApiRoutesWarehouseRevokeOutboundReservationResponse =
+  WarehouseApiRoutesWarehouseRevokeOutboundReservationResponses[keyof WarehouseApiRoutesWarehouseRevokeOutboundReservationResponses]
 
 export type WarehouseApiRoutesWarehouseGetInboundWarehouseOrderAuditsData = {
   body?: never
@@ -11030,6 +11307,84 @@ export type WarehouseApiRoutesCustomerGroupsUpdateCustomerGroupResponses = {
 export type WarehouseApiRoutesCustomerGroupsUpdateCustomerGroupResponse =
   WarehouseApiRoutesCustomerGroupsUpdateCustomerGroupResponses[keyof WarehouseApiRoutesCustomerGroupsUpdateCustomerGroupResponses]
 
+export type ListInboundOrderAttachmentsData = {
+  body?: never
+  path: {
+    /**
+     * Order Code
+     */
+    order_code: string
+  }
+  query?: never
+  url: '/api/v1/orders/{order_code}/attachments'
+}
+
+export type ListInboundOrderAttachmentsResponses = {
+  /**
+   * OK
+   */
+  200: GetOrderAttachmentsResponse
+}
+
+export type ListInboundOrderAttachmentsResponse =
+  ListInboundOrderAttachmentsResponses[keyof ListInboundOrderAttachmentsResponses]
+
+export type AddInboundOrderAttachmentData = {
+  /**
+   * FileParams
+   */
+  body: {
+    /**
+     * File
+     */
+    file: Blob | File
+  }
+  path: {
+    /**
+     * Order Code
+     */
+    order_code: string
+  }
+  query?: never
+  url: '/api/v1/orders/{order_code}/attachments'
+}
+
+export type AddInboundOrderAttachmentResponses = {
+  /**
+   * OK
+   */
+  200: GetOrderAttachmentResponse
+}
+
+export type AddInboundOrderAttachmentResponse =
+  AddInboundOrderAttachmentResponses[keyof AddInboundOrderAttachmentResponses]
+
+export type DeleteInboundOrderAttachmentData = {
+  body?: never
+  path: {
+    /**
+     * Order Code
+     */
+    order_code: string
+    /**
+     * Attachment Id
+     */
+    attachment_id: number
+  }
+  query?: never
+  url: '/api/v1/orders/{order_code}/attachments/{attachment_id}'
+}
+
+export type DeleteInboundOrderAttachmentResponses = {
+  /**
+   * OK
+   */
+  200: EmptyResponse
+}
+
+export type DeleteInboundOrderAttachmentResponse =
+  DeleteInboundOrderAttachmentResponses[keyof DeleteInboundOrderAttachmentResponses]
+
 export type WarehouseApiRoutesInboundOrdersGetInboundOrdersData = {
   body?: never
   path?: never
@@ -11092,6 +11447,36 @@ export type WarehouseApiRoutesInboundOrdersCreateInboundOrderResponses = {
 
 export type WarehouseApiRoutesInboundOrdersCreateInboundOrderResponse =
   WarehouseApiRoutesInboundOrdersCreateInboundOrderResponses[keyof WarehouseApiRoutesInboundOrdersCreateInboundOrderResponses]
+
+export type WarehouseApiRoutesInboundOrdersGetInboundExternalCodeDuplicatesData = {
+  body?: never
+  path?: never
+  query: {
+    /**
+     * External Code
+     */
+    external_code: string
+    /**
+     * Supplier Code
+     */
+    supplier_code: string
+    /**
+     * Exclude Code
+     */
+    exclude_code?: string | null
+  }
+  url: '/api/v1/orders/external-code-duplicates'
+}
+
+export type WarehouseApiRoutesInboundOrdersGetInboundExternalCodeDuplicatesResponses = {
+  /**
+   * OK
+   */
+  200: GetExternalCodeDuplicatesResponse
+}
+
+export type WarehouseApiRoutesInboundOrdersGetInboundExternalCodeDuplicatesResponse =
+  WarehouseApiRoutesInboundOrdersGetInboundExternalCodeDuplicatesResponses[keyof WarehouseApiRoutesInboundOrdersGetInboundExternalCodeDuplicatesResponses]
 
 export type WarehouseApiRoutesInboundOrdersGetInboundOrderData = {
   body?: never
@@ -11173,10 +11558,6 @@ export type WarehouseApiRoutesInboundOrdersStoreInboundOrderInvoiceData = {
      */
     supplier_code?: string | null
     /**
-     * Code
-     */
-    code: string
-    /**
      * Issued Date
      */
     issued_date?: string | null
@@ -11216,6 +11597,10 @@ export type WarehouseApiRoutesInboundOrdersStoreInboundOrderInvoiceData = {
      * Codes
      */
     codes?: string | null
+    /**
+     * Code
+     */
+    code?: string | null
   }
   path: {
     /**
@@ -11519,6 +11904,84 @@ export type WarehouseApiRoutesInboundOrdersReorderItemInInboundOrderResponses = 
 export type WarehouseApiRoutesInboundOrdersReorderItemInInboundOrderResponse =
   WarehouseApiRoutesInboundOrdersReorderItemInInboundOrderResponses[keyof WarehouseApiRoutesInboundOrdersReorderItemInInboundOrderResponses]
 
+export type ListOutboundOrderAttachmentsData = {
+  body?: never
+  path: {
+    /**
+     * Order Code
+     */
+    order_code: string
+  }
+  query?: never
+  url: '/api/v1/orders-outgoing/{order_code}/attachments'
+}
+
+export type ListOutboundOrderAttachmentsResponses = {
+  /**
+   * OK
+   */
+  200: GetOrderAttachmentsResponse
+}
+
+export type ListOutboundOrderAttachmentsResponse =
+  ListOutboundOrderAttachmentsResponses[keyof ListOutboundOrderAttachmentsResponses]
+
+export type AddOutboundOrderAttachmentData = {
+  /**
+   * FileParams
+   */
+  body: {
+    /**
+     * File
+     */
+    file: Blob | File
+  }
+  path: {
+    /**
+     * Order Code
+     */
+    order_code: string
+  }
+  query?: never
+  url: '/api/v1/orders-outgoing/{order_code}/attachments'
+}
+
+export type AddOutboundOrderAttachmentResponses = {
+  /**
+   * OK
+   */
+  200: GetOrderAttachmentResponse
+}
+
+export type AddOutboundOrderAttachmentResponse =
+  AddOutboundOrderAttachmentResponses[keyof AddOutboundOrderAttachmentResponses]
+
+export type DeleteOutboundOrderAttachmentData = {
+  body?: never
+  path: {
+    /**
+     * Order Code
+     */
+    order_code: string
+    /**
+     * Attachment Id
+     */
+    attachment_id: number
+  }
+  query?: never
+  url: '/api/v1/orders-outgoing/{order_code}/attachments/{attachment_id}'
+}
+
+export type DeleteOutboundOrderAttachmentResponses = {
+  /**
+   * OK
+   */
+  200: EmptyResponse
+}
+
+export type DeleteOutboundOrderAttachmentResponse =
+  DeleteOutboundOrderAttachmentResponses[keyof DeleteOutboundOrderAttachmentResponses]
+
 export type WarehouseApiRoutesOutboundOrdersGetOutboundOrdersData = {
   body?: never
   path?: never
@@ -11590,6 +12053,36 @@ export type WarehouseApiRoutesOutboundOrdersCreateOutboundOrderResponses = {
 
 export type WarehouseApiRoutesOutboundOrdersCreateOutboundOrderResponse =
   WarehouseApiRoutesOutboundOrdersCreateOutboundOrderResponses[keyof WarehouseApiRoutesOutboundOrdersCreateOutboundOrderResponses]
+
+export type WarehouseApiRoutesOutboundOrdersGetOutboundExternalCodeDuplicatesData = {
+  body?: never
+  path?: never
+  query: {
+    /**
+     * External Code
+     */
+    external_code: string
+    /**
+     * Customer Code
+     */
+    customer_code: string
+    /**
+     * Exclude Code
+     */
+    exclude_code?: string | null
+  }
+  url: '/api/v1/orders-outgoing/external-code-duplicates'
+}
+
+export type WarehouseApiRoutesOutboundOrdersGetOutboundExternalCodeDuplicatesResponses = {
+  /**
+   * OK
+   */
+  200: GetExternalCodeDuplicatesResponse
+}
+
+export type WarehouseApiRoutesOutboundOrdersGetOutboundExternalCodeDuplicatesResponse =
+  WarehouseApiRoutesOutboundOrdersGetOutboundExternalCodeDuplicatesResponses[keyof WarehouseApiRoutesOutboundOrdersGetOutboundExternalCodeDuplicatesResponses]
 
 export type WarehouseApiRoutesOutboundOrdersGetOutboundOrderData = {
   body?: never
@@ -11693,10 +12186,6 @@ export type WarehouseApiRoutesOutboundOrdersStoreOutboundOrderInvoiceData = {
      */
     supplier_code?: string | null
     /**
-     * Code
-     */
-    code: string
-    /**
      * Issued Date
      */
     issued_date?: string | null
@@ -11736,6 +12225,10 @@ export type WarehouseApiRoutesOutboundOrdersStoreOutboundOrderInvoiceData = {
      * Codes
      */
     codes?: string | null
+    /**
+     * Code
+     */
+    code: string
   }
   path: {
     /**
@@ -13290,10 +13783,6 @@ export type WarehouseApiRoutesInvoicesUpdateInvoiceData = {
      */
     supplier_code?: string | null
     /**
-     * Code
-     */
-    code: string
-    /**
      * Issued Date
      */
     issued_date?: string | null
@@ -13333,6 +13822,10 @@ export type WarehouseApiRoutesInvoicesUpdateInvoiceData = {
      * Codes
      */
     codes?: string | null
+    /**
+     * Code
+     */
+    code: string
   }
   path: {
     /**
@@ -13781,6 +14274,84 @@ export type WarehouseApiRoutesShippingTypesUpdateShippingTypeResponses = {
 
 export type WarehouseApiRoutesShippingTypesUpdateShippingTypeResponse =
   WarehouseApiRoutesShippingTypesUpdateShippingTypeResponses[keyof WarehouseApiRoutesShippingTypesUpdateShippingTypeResponses]
+
+export type ListManufacturingOrderAttachmentsData = {
+  body?: never
+  path: {
+    /**
+     * Order Code
+     */
+    order_code: string
+  }
+  query?: never
+  url: '/api/v1/manufacturing-orders/{order_code}/attachments'
+}
+
+export type ListManufacturingOrderAttachmentsResponses = {
+  /**
+   * OK
+   */
+  200: GetOrderAttachmentsResponse
+}
+
+export type ListManufacturingOrderAttachmentsResponse =
+  ListManufacturingOrderAttachmentsResponses[keyof ListManufacturingOrderAttachmentsResponses]
+
+export type AddManufacturingOrderAttachmentData = {
+  /**
+   * FileParams
+   */
+  body: {
+    /**
+     * File
+     */
+    file: Blob | File
+  }
+  path: {
+    /**
+     * Order Code
+     */
+    order_code: string
+  }
+  query?: never
+  url: '/api/v1/manufacturing-orders/{order_code}/attachments'
+}
+
+export type AddManufacturingOrderAttachmentResponses = {
+  /**
+   * OK
+   */
+  200: GetOrderAttachmentResponse
+}
+
+export type AddManufacturingOrderAttachmentResponse =
+  AddManufacturingOrderAttachmentResponses[keyof AddManufacturingOrderAttachmentResponses]
+
+export type DeleteManufacturingOrderAttachmentData = {
+  body?: never
+  path: {
+    /**
+     * Order Code
+     */
+    order_code: string
+    /**
+     * Attachment Id
+     */
+    attachment_id: number
+  }
+  query?: never
+  url: '/api/v1/manufacturing-orders/{order_code}/attachments/{attachment_id}'
+}
+
+export type DeleteManufacturingOrderAttachmentResponses = {
+  /**
+   * OK
+   */
+  200: EmptyResponse
+}
+
+export type DeleteManufacturingOrderAttachmentResponse =
+  DeleteManufacturingOrderAttachmentResponses[keyof DeleteManufacturingOrderAttachmentResponses]
 
 export type WarehouseApiRoutesManufacturingOrdersGetManufacturingOrdersData = {
   body?: never

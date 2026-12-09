@@ -91,6 +91,8 @@
       </div>
     </div>
 
+    <OutboundPickingActions v-model:order="order" />
+
     <div class="flex gap-2 my-1">
       <q-btn
         :outline="!showPending"
@@ -151,6 +153,7 @@ import CustomerCard from '@/components/customer/CustomerCard.vue'
 import ForegroundPanel from '@/components/ForegroundPanel.vue'
 import LinkedEntitiesCard from '@/components/order/LinkedEntitiesCard.vue'
 import OrderProgress from '@/components/OrderProgress.vue'
+import OutboundPickingActions from '@/components/putaway/OutboundPickingActions.vue'
 import OutboundWarehouseOrderItemsList from '@/components/putaway/OutboundWarehouseOrderItemsList.vue'
 import OutboundWarehouseOrderStateBadge from '@/components/putaway/OutboundWarehouseOrderStateBadge.vue'
 import AuditLogDialog from '@/components/warehouse/AuditLogDialog.vue'

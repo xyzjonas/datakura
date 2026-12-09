@@ -2,14 +2,30 @@
   <div
     :class="[
       'flex flex-col lg:flex-row lg:items-center lg:justify-between flex-1 py-1 border border-l-5 rounded-sm px-5 py-4 min-h-30',
-      item.pending ? 'border-l-orange' : 'border-l-positive',
+      item.unavailable
+        ? 'border-l-negative'
+        : item.pending
+          ? 'border-l-orange'
+          : 'border-l-positive',
     ]"
   >
     <div class="flex gap-4 items-start lg:items-center">
       <IndexRectangle :index="index + 1" />
       <div class="flex flex-col gap-1">
-        <span :class="['text-xs font-bold', item.pending ? 'text-orange' : 'text-positive']">
-          {{ item.pending ? 'K VYCHYSTÁNÍ' : 'PŘIŘAZENO' }}
+        <span
+          :class="[
+            'text-xs font-bold',
+            item.unavailable ? 'text-negative' : item.pending ? 'text-orange' : 'text-positive',
+          ]"
+          :data-test="item.unavailable ? 'unavailable' : undefined"
+        >
+          {{
+            item.unavailable
+              ? 'NEDOSTUPNÉ - NENÍ NA SKLADĚ'
+              : item.pending
+                ? 'K VYCHYSTÁNÍ'
+                : 'PŘIŘAZENO'
+          }}
         </span>
         <router-link :to="{ name: 'productDetail', params: { productCode: item.product.code } }">
           <h5 class="link text-lg">{{ item.product.name }}</h5>
@@ -43,6 +59,8 @@
           </q-badge>
         </div>
 
+        <PickSuggestion v-if="item.pending && item.suggested_item" :item="item.suggested_item" />
+
         <div v-if="item.warehouse_item" class="text-sm text-gray-6 flex flex-wrap gap-3">
           <span v-if="item.warehouse_item.location">
             {{ item.warehouse_item.location.warehouse_name }} /
@@ -59,8 +77,17 @@
     </div>
 
     <div class="flex gap-2 items-center self-end lg:self-auto">
+      <q-btn
+        v-if="item.pending && item.suggested_item && user?.is_superuser"
+        flat
+        color="negative"
+        icon="sym_o_block"
+        label="zrušit návrh"
+        data-test="revoke-reservation"
+        @click="revoke"
+      />
       <PrintItemLabelButton
-        v-if="!item.pending"
+        v-if="!item.pending || item.suggested_item"
         gate="issue_note"
         :record-code="warehouseOrderCode"
         :item-id="item.id"
@@ -104,6 +131,7 @@
 <script setup lang="ts">
 import {
   warehouseApiRoutesWarehouseOffloadOutboundItemsToChildOrder,
+  warehouseApiRoutesWarehouseRevokeOutboundReservation,
   type OutboundWarehouseOrderItemSchema,
   type OutboundWarehouseOrderSchema,
   type WarehouseItemSchema,
@@ -120,6 +148,8 @@ import OutboundWarehousePickDialog from './OutboundWarehousePickDialog.vue'
 import WarehouseItemLink from '../links/WarehouseItemLink.vue'
 import PrintItemLabelButton from '../PrintItemLabelButton.vue'
 import IndexRectangle from '../IndexRectangle.vue'
+import PickSuggestion from './PickSuggestion.vue'
+import { useAuth } from '@/composables/use-auth'
 
 const props = defineProps<{
   index: number
@@ -132,6 +162,7 @@ const emit = defineEmits<{
 }>()
 
 const { onResponse } = useApi()
+const { user } = useAuth()
 
 const pickDialog = ref(false)
 const offloadDialog = ref(false)
@@ -167,6 +198,16 @@ const reloadOrder = async () => {
   const { warehouseApiRoutesWarehouseGetOutboundWarehouseOrder } = await import('@/client')
   const response = await warehouseApiRoutesWarehouseGetOutboundWarehouseOrder({
     path: { code: props.warehouseOrderCode },
+  })
+  const data = onResponse(response)
+  if (data?.data) {
+    emit('updated', data.data)
+  }
+}
+
+const revoke = async () => {
+  const response = await warehouseApiRoutesWarehouseRevokeOutboundReservation({
+    path: { code: props.warehouseOrderCode, item_id: props.item.id },
   })
   const data = onResponse(response)
   if (data?.data) {

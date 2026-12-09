@@ -82,9 +82,10 @@
             hint="Naše firma, doplněno automaticky."
             readonly
           />
-          <q-input
+          <ExternalCodeInput
             v-model="form.external_code"
-            outlined
+            kind="outbound"
+            :party-code="props.selectedOrders[0]?.customer.code"
             label="Číslo objednávky zákazníka"
             hint="Číslo objednávky jak je evidováno u zákazníka (volitelné)"
           />
@@ -123,6 +124,7 @@
 </template>
 
 <script setup lang="ts">
+import ExternalCodeInput from './ExternalCodeInput.vue'
 import type {
   CustomerSchema,
   InvoicePaymentMethodSchema,

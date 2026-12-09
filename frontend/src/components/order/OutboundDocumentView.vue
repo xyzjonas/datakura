@@ -106,6 +106,8 @@
         :outbound-warehouse-orders="orderDocument.warehouse_orders"
         show-invoice
         :invoice="orderDocument.invoice"
+        :attachments-kind="kind === 'order' ? 'outbound' : undefined"
+        :attachments-order-code="orderDocument.code"
         :show-credit-note="!!orderDocument.credit_notes?.length"
         :credit-notes="orderDocument.credit_notes"
         class="flex-1"
@@ -132,8 +134,7 @@
       <template #before-add>
         <BulkOriginCountryButton
           :disabled="!isEditable || !order.items?.length"
-          description="Požadovaná země původu zboží na všech položkách najednou."
-          @apply="setOriginCountry"
+          @click="originCountryDialog = true"
         />
         <OutboundReturnToggleButton v-if="!isCalculation" :disabled="!canReturn" />
       </template>
@@ -146,6 +147,12 @@
         @apply="applyReturn"
       />
     </OrderItemsHeader>
+
+    <BulkOriginCountryDialog
+      v-model="originCountryDialog"
+      description="Požadovaná země původu zboží na všech položkách najednou."
+      @apply="setOriginCountry"
+    />
 
     <q-banner
       v-if="missingOwnCodeCount"
@@ -254,6 +261,7 @@ import ForegroundPanel from '@/components/ForegroundPanel.vue'
 import LinkedEntitiesCard from '@/components/order/LinkedEntitiesCard.vue'
 import NewOutboundOrderItemDialog from '@/components/order/NewOutboundOrderItemDialog.vue'
 import BulkOriginCountryButton from '@/components/order/BulkOriginCountryButton.vue'
+import BulkOriginCountryDialog from '@/components/order/BulkOriginCountryDialog.vue'
 import OrderItemsHeader from '@/components/order/OrderItemsHeader.vue'
 import OrderTotalsHeader from '@/components/order/OrderTotalsHeader.vue'
 import OutboundReturnBar from '@/components/order/OutboundReturnBar.vue'
@@ -449,6 +457,8 @@ const removeItem = async (item_index: number) => {
     order.value = data.data
   }
 }
+
+const originCountryDialog = ref(false)
 
 const setOriginCountry = async (country: string | null) => {
   if (!order.value) {

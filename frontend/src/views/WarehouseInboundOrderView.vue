@@ -147,19 +147,19 @@
       :print-gate="printGate"
     />
 
-    <ConfirmDialog
+    <ArrivalConfirmDialog
+      v-if="order.state === 'in transit'"
       v-model:show="confirmDialog"
-      :title="order.state === 'in transit' ? 'Potvrdit příjezd zboží' : 'Potvrdit příjemku'"
+      v-model:location="arrivalLocationCode"
+      @confirm="onConfirmDialog"
+    />
+    <ConfirmDialog
+      v-else
+      v-model:show="confirmDialog"
+      title="Potvrdit příjemku"
       @confirm="onConfirmDialog"
     >
-      <div v-if="order.state === 'in transit'" class="flex flex-col gap-4">
-        <span>
-          Příjemka bude označena jako <InboundWarehouseOrderStateBadge state="draft" /> a vytvoří se
-          položky na zvoleném příjmovém místě.
-        </span>
-        <ReceivingLocationSelect v-model="arrivalLocationCode" />
-      </div>
-      <span v-else>
+      <span>
         Příjemka bude označena jako <InboundWarehouseOrderStateBadge state="pending" /> a pracovník
         na příjmu může začít s přesunem zboží. Po tomto kroku již nebude možné příjemku upravovat.
       </span>
@@ -217,6 +217,7 @@ import {
   type WarehouseItemSchema,
   type WarehouseLocationSchema,
 } from '@/client'
+import ArrivalConfirmDialog from '@/components/ArrivalConfirmDialog.vue'
 import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import CopyToClipBoardButton from '@/components/CopyToClipBoardButton.vue'
 import CustomerCard from '@/components/customer/CustomerCard.vue'
@@ -228,7 +229,6 @@ import InboundWarehouseOrderItemsList from '@/components/putaway/InboundWarehous
 import InboundWarehouseOrderStateBadge from '@/components/putaway/InboundWarehouseOrderStateBadge.vue'
 import InboundWarehouseOrderTimeline from '@/components/putaway/InboundWarehouseOrderTimeline.vue'
 import type { TrackingType } from '@/components/putaway/InboundWarehouseOrderTrackDialog.vue'
-import ReceivingLocationSelect from '@/components/selects/ReceivingLocationSelect.vue'
 import AuditLogDialog from '@/components/warehouse/AuditLogDialog.vue'
 import MobileInboundOrderDetail from '@/components/mobile/MobileInboundOrderDetail.vue'
 import { emptyItemsLabel } from '@/utils/empty-items-label'

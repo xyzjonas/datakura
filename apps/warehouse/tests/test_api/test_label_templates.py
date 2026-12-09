@@ -732,3 +732,106 @@ def test_test_print_sends_the_logo(admin_client, receipt_code, logo) -> None:
 
     assert response.status_code == 200, response.json()
     assert "^GFA," in send.call_args.args[0]
+
+
+# --- two columns + new attributes --------------------------------------------
+
+
+def _columns_layout() -> dict:
+    layout = _layout()
+    layout.update(
+        top_columns=True,
+        top_right=[{"text": "R1"}, {"key": "product_code"}],
+        bottom_columns=True,
+        bottom_right=[{"key": "external_code"}],
+    )
+    return layout
+
+
+def test_two_column_layout_round_trips(admin_client, label_id) -> None:
+    layout = _columns_layout()
+
+    saved = _save(admin_client, label_id, layout)
+
+    assert saved.status_code == 200, saved.json()
+    loaded = admin_client.get(f"{URL}/{label_id}").json()["data"]["layout"]
+    assert loaded["top_columns"] is True and loaded["bottom_columns"] is True
+    assert [line["text"] for line in loaded["top_right"]][0] == "R1"
+    assert loaded["bottom_right"][0]["key"] == "external_code"
+
+
+def test_legacy_layout_without_the_new_fields_is_saved_with_defaults(
+    admin_client, label_id
+) -> None:
+    legacy = {
+        k: v for k, v in _layout().items() if k in ("page", "top", "middle", "bottom")
+    }
+
+    assert _save(admin_client, label_id, legacy).status_code == 200
+
+    loaded = admin_client.get(f"{URL}/{label_id}").json()["data"]["layout"]
+    assert loaded["top_columns"] is False and loaded["top_right"] == []
+    assert loaded["bottom_columns"] is False and loaded["bottom_right"] == []
+
+
+@pytest.mark.parametrize(
+    "mutate",
+    [
+        # a right column while the columns are off
+        lambda lay: lay.update(top_columns=False),
+        lambda lay: lay.update(bottom_columns=False),
+        # barcode in a right column
+        lambda lay: lay["top_right"].append({"key": "product_code", "barcode": True}),
+        lambda lay: lay["bottom_right"].append(
+            {"key": "product_code", "barcode": True}
+        ),
+        # more lines than a column may have
+        lambda lay: lay.update(top_right=[{"text": "x"}] * 7),
+        lambda lay: lay.update(bottom_right=[{"text": "x"}] * 7),
+        # unknown attribute
+        lambda lay: lay.update(top_right=[{"key": "nope"}]),
+        # logo inside a composite of a right column
+        lambda lay: lay.update(
+            top_right=[{"key": "", "parts": [{"key": "logo"}, {"key": "norm"}]}]
+        ),
+    ],
+)
+def test_invalid_two_column_layouts_are_rejected(
+    admin_client, label_id, mutate
+) -> None:
+    layout = _columns_layout()
+    mutate(layout)
+
+    response = _save(admin_client, label_id, layout)
+
+    assert response.status_code in (400, 422)
+    assert LabelTemplate.objects.get(pk=label_id).layout == _layout()
+
+
+def test_a_full_right_column_is_accepted(admin_client, label_id) -> None:
+    layout = _columns_layout()
+    layout["top_right"] = [{"text": "x"}] * 6
+
+    assert _save(admin_client, label_id, layout).status_code == 200
+
+
+def test_preview_of_a_two_column_draft(admin_client, receipt_code) -> None:
+    response = _send(
+        admin_client,
+        "post",
+        f"{URL}/goods_receipt/preview",
+        {"record_code": receipt_code, "item_index": 1, "layout": _columns_layout()},
+    )
+
+    assert response.status_code == 200, response.json()
+    data = response.json()["data"]
+    assert "R1" in data["zpl"] and "R1" in data["svg"]
+
+
+@pytest.mark.parametrize("target", ["goods_receipt", "issue_note"])
+def test_catalog_offers_external_code_and_certification(admin_client, target) -> None:
+    created = _create(admin_client, name="Cat", target=target)
+
+    keys = {f["key"] for f in created.json()["data"]["catalog"]["fields"]}
+
+    assert {"external_code", "certification"} <= keys
