@@ -39,7 +39,16 @@
         >
           <q-icon name="sym_o_shelves" color="primary" size="28px" class="flex-none" />
           <div class="min-w-0 flex-1">
-            <div class="text-base font-bold truncate">{{ group.code }}</div>
+            <div class="text-base font-bold truncate">
+              {{ group.code }}
+              <q-icon
+                v-if="group.isPutaway"
+                name="sym_o_crop_free"
+                size="16px"
+                class="text-muted"
+                data-test="putaway-receiving-marker"
+              />
+            </div>
             <div class="text-xs text-muted truncate">{{ group.warehouseName }}</div>
           </div>
           <div class="text-base font-semibold flex-none">
@@ -149,7 +158,7 @@ const loadExisting = async () => {
       }),
     )
     const items = (data?.data ?? []).flatMap((wh) => wh.locations.flatMap((loc) => loc.items))
-    existing.value = groupByLocation(items.filter((i) => i.location && !i.location.is_putaway))
+    existing.value = groupByLocation(items)
   } finally {
     loadingLocations.value = false
   }

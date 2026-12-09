@@ -110,12 +110,40 @@ beforeEach(() => {
 })
 
 describe('MobilePutawayFlow', () => {
-  it('lists existing locations grouped, without receiving locations', async () => {
+  it('lists existing locations grouped, receiving locations included and marked', async () => {
     const wrapper = await mountFlow()
     const text = wrapper.get('[data-test="putaway-locations"]').text()
     expect(text).toContain('A1')
     expect(text).toContain('12 KS')
-    expect(text).not.toContain('RECV')
+    expect(text).toContain('RECV')
+    expect(text).toContain('3 KS')
+    expect(wrapper.findAll('[data-test="putaway-receiving-marker"]')).toHaveLength(1)
+  })
+
+  it('lists stock that sits only on a receiving location', async () => {
+    mocks.info.mockResolvedValue({
+      ok: true,
+      data: {
+        data: [
+          {
+            locations: [
+              {
+                items: [
+                  {
+                    amount: 4,
+                    unit_of_measure: 'KS',
+                    location: { code: 'RECV', warehouse_name: 'W', is_putaway: true },
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+    })
+    const wrapper = await mountFlow()
+    expect(wrapper.find('[data-test="putaway-no-locations"]').exists()).toBe(false)
+    expect(wrapper.get('[data-test="putaway-locations"]').text()).toContain('RECV')
   })
 
   it('confirms serialized putaway right after the location scan', async () => {
