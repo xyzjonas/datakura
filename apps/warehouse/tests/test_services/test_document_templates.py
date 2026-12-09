@@ -2176,6 +2176,99 @@ def test_invoice_without_a_customer_prints_the_origin_country(db) -> None:
     assert "ORIGINCOL" in service.render_record_html(target, code, layout)
 
 
+CREDIT_NOTE_TARGETS = [
+    (
+        DocumentTarget.CREDIT_NOTE_ISSUED,
+        CreditNoteCustomerFactory,
+        CreditNoteCustomerItemFactory,
+        OutboundOrderFactory,
+    ),
+    (
+        DocumentTarget.CREDIT_NOTE_RECEIVED,
+        CreditNoteSupplierFactory,
+        CreditNoteSupplierItemFactory,
+        InboundOrderFactory,
+    ),
+]
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "target, note_factory, item_factory, order_factory", CREDIT_NOTE_TARGETS
+)
+@pytest.mark.parametrize("with_invoice", [True, False])
+@pytest.mark.parametrize("external_code", ["CUST-1", None])
+def test_credit_note_header_has_invoice_and_external_code(
+    target, note_factory, item_factory, order_factory, with_invoice, external_code
+) -> None:
+    invoice = InvoiceFactory.it() if with_invoice else None
+    order = order_factory.it(invoice=invoice, external_code=external_code)
+    note = note_factory.it(order=order)
+    item_factory.it(credit_note=note)
+
+    data = SPECS[target].build(note.code)
+
+    assert data.header["invoice_code"] == (invoice.code if invoice else None)
+    assert data.header["external_code"] == external_code
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "target, note_factory, item_factory, order_factory", CREDIT_NOTE_TARGETS
+)
+def test_credit_note_prints_quantities_and_totals_negative(
+    target, note_factory, item_factory, order_factory
+) -> None:
+    note = note_factory.it(order=order_factory.it())
+    item_factory.it(
+        credit_note=note, amount=Decimal("2"), unit_price=Decimal("100"), tax_rate=21
+    )
+    item_factory.it(
+        credit_note=note, amount=Decimal("3"), unit_price=Decimal("50"), tax_rate=12
+    )
+
+    data = SPECS[target].build(note.code)
+
+    assert [i["amount"] for i in data.items] == [-2, -3]
+    assert [i["total_price"] for i in data.items] == [Decimal("-200"), Decimal("-150")]
+    assert [i["total_price_with_tax"] for i in data.items] == [
+        Decimal("-242.00"),
+        Decimal("-168.00"),
+    ]
+    # unit prices and rates stay positive
+    assert [i["unit_price"] for i in data.items] == [Decimal("100"), Decimal("50")]
+    assert [i["tax_rate"] for i in data.items] == [Decimal("21"), Decimal("12")]
+    assert data.summaries["total_quantity"] == Decimal("-5")
+    assert data.summaries["total_amount"] == Decimal("-350")
+    assert data.summaries["total_amount_with_tax"] == Decimal("-410.00")
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "target, note_factory, item_factory, order_factory", CREDIT_NOTE_TARGETS
+)
+def test_credit_note_zero_amounts_do_not_print_negative_zero(
+    target, note_factory, item_factory, order_factory
+) -> None:
+    note = note_factory.it(order=order_factory.it())
+    item_factory.it(
+        credit_note=note, amount=Decimal("0"), unit_price=Decimal("100"), tax_rate=21
+    )
+
+    data = SPECS[target].build(note.code)
+
+    row = data.items[0]
+    for value in (
+        row["amount"],
+        row["total_price"],
+        row["total_price_with_tax"],
+        data.summaries["total_quantity"],
+        data.summaries["total_amount"],
+        data.summaries["total_amount_with_tax"],
+    ):
+        assert not str(value).startswith("-")
+
+
 @pytest.mark.parametrize("direction", ["row", "column"])
 @pytest.mark.parametrize(
     ("show_label", "label", "printed"),
