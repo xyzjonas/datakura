@@ -7,9 +7,18 @@ import type { DocumentLayout } from '../types'
 
 const layout = (): DocumentLayout =>
   ({
-    header: { title: 'Doklad', title_multi: '', logo_top_right: false, left: [], middle: [], right: [] },
-    supplier: { enabled: true, title: '', fields: [] },
-    customer: { enabled: true, title: '', fields: [] },
+    header: {
+      title: 'Doklad',
+      title_multi: '',
+      show_code_in_title: false,
+      logo_top_right: false,
+      left: [],
+      middle: [],
+      right: [],
+      page_header: [],
+    },
+    supplier: { enabled: true, fields: [] },
+    customer: { enabled: true, fields: [] },
     items: {
       enabled: true,
       columns: [],
@@ -71,5 +80,19 @@ describe('LayoutEditor', () => {
     await toggle.trigger('click')
 
     expect(wrapper.props('modelValue').header.logo_top_right).toBe(true)
+  })
+
+  it('code in title toggle writes into the layout', async () => {
+    const wrapper = mountEditor(false)
+
+    await wrapper.find('[data-test="header-code-in-title"]').trigger('click')
+
+    expect(wrapper.props('modelValue').header.show_code_in_title).toBe(true)
+  })
+
+  it('offers the page header (pages 2+) as a field list', () => {
+    const wrapper = mountEditor(false)
+
+    expect(wrapper.find('[data-test="page-header"]').exists()).toBe(true)
   })
 })

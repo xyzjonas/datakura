@@ -1,15 +1,6 @@
 <template>
   <LayoutBlock v-model:enabled="model.enabled" :title="heading" toggleable>
-    <q-input
-      v-model="model.title"
-      outlined
-      dense
-      hide-bottom-space
-      label="Nadpis bloku"
-      maxlength="100"
-      data-test="party-title"
-    />
-    <FieldListEditor v-model="model.fields" :options="options" />
+    <FieldListEditor v-model="model.fields" :options="options" row-style />
   </LayoutBlock>
 </template>
 

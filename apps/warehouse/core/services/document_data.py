@@ -48,6 +48,7 @@ from apps.warehouse.models.warehouse import WarehouseItem
 from apps.warehouse.models.orders import (
     CreditNoteToCustomer,
     CreditNoteToSupplier,
+    InboundOrder,
     Invoice,
     OutboundCalculation,
     OutboundOrder,
@@ -150,6 +151,10 @@ NORM = F("norm", "Norma")
 DELIVERY_CODE = F("delivery_code", "Dodací kód")
 # the warehouse item's scannable code - see `_item_barcode`
 ITEM_BARCODE = F("item_barcode", "Čárový kód položky")
+# the customer's / supplier's own code of the related order
+ORDER_EXTERNAL_CODE = F("external_code", "Externí číslo")
+# code of the certification attached to the item's batch
+CERTIFICATION = F("certification", "Certifikace")
 
 ITEMS_COUNT = F("items_count", "Počet položek", Kind.QUANTITY)
 TOTAL_QUANTITY = F("total_quantity", "Celkové množství", Kind.QUANTITY)
@@ -746,8 +751,22 @@ def _parent_customer_codes(order_code: str) -> dict[str, str]:
     }
 
 
+def _external_code(model: Any, code: str) -> str | None:
+    return (
+        model.objects.filter(code=code).values_list("external_code", flat=True).first()
+    )
+
+
+def _issued_certification(item: Any) -> str | None:
+    """Certification of the picked item's batch, else of the batch the order asks for."""
+    batch = item.warehouse_item.batch if item.warehouse_item else None
+    cert = (batch and batch.certification) or item.desired_batch_certification
+    return cert.code if cert else None
+
+
 def _build_issue_note(code: str, *, aggregate: bool = True) -> DocumentData:
     note = warehouse_service.get_outbound_warehouse_order(code)
+    external_code = _external_code(OutboundOrder, note.order.code)
     customer_codes = _parent_customer_codes(note.order.code)
     items = [
         _stock_item(
@@ -758,6 +777,8 @@ def _build_issue_note(code: str, *, aggregate: bool = True) -> DocumentData:
             origin_country=item.required_origin_country,
             item_barcode=_issued_item_barcode(item),
             package_type=item.desired_package_type_name,
+            external_code=external_code,
+            certification=_issued_certification(item),
         )
         for position, item in enumerate(
             sorted(note.order_items, key=lambda i: i.index), 1
@@ -789,6 +810,7 @@ def _own_item_barcodes(item_ids: list[int]) -> dict[int, str | None]:
 
 def _build_goods_receipt(code: str, *, aggregate: bool = True) -> DocumentData:
     receipt = warehouse_service.get_inbound_warehouse_order(code)
+    external_code = _external_code(InboundOrder, receipt.order.code)
     own_barcodes = _own_item_barcodes(
         [i.warehouse_item_id for i in receipt.order_items if i.warehouse_item_id]
     )
@@ -806,6 +828,8 @@ def _build_goods_receipt(code: str, *, aggregate: bool = True) -> DocumentData:
             ),
             batch=item.batch_barcode,
             origin_country=item.origin_country,
+            external_code=external_code,
+            certification=item.certification.code if item.certification else None,
             item_barcode=_item_barcode(
                 item.tracking_level,
                 own=own_barcodes.get(item.warehouse_item_id),
@@ -988,7 +1012,7 @@ SPECS: dict[DocumentTarget, DocumentSpec] = {
         build=_build_issue_note,
         get_record=_record_getter(OutboundWarehouseOrder),
         has_contact=True,
-        label_columns=[ITEM_BARCODE],
+        label_columns=[ITEM_BARCODE, ORDER_EXTERNAL_CODE, CERTIFICATION],
         build_items=partial(_build_issue_note, aggregate=False),
     ),
     DocumentTarget.GOODS_RECEIPT: DocumentSpec(
@@ -1020,7 +1044,7 @@ SPECS: dict[DocumentTarget, DocumentSpec] = {
         list_records=_list_goods_receipts,
         build=_build_goods_receipt,
         get_record=_record_getter(InboundWarehouseOrder),
-        label_columns=[ITEM_BARCODE],
+        label_columns=[ITEM_BARCODE, ORDER_EXTERNAL_CODE, CERTIFICATION],
         build_items=partial(_build_goods_receipt, aggregate=False),
     ),
 }

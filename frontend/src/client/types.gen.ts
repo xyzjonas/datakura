@@ -8573,6 +8573,10 @@ export type HeaderBlockSchema = {
    */
   title_multi?: string
   /**
+   * Show Code In Title
+   */
+  show_code_in_title?: boolean
+  /**
    * Logo Top Right
    */
   logo_top_right?: boolean
@@ -8588,6 +8592,10 @@ export type HeaderBlockSchema = {
    * Right
    */
   right?: Array<LayoutFieldSchema>
+  /**
+   * Page Header
+   */
+  page_header?: Array<LayoutFieldSchema>
 }
 
 /**
@@ -8667,6 +8675,14 @@ export type LayoutFieldSchema = {
    * Separator
    */
   separator?: string
+  /**
+   * Underline
+   */
+  underline?: boolean
+  /**
+   * Margin Bottom
+   */
+  margin_bottom?: number
 }
 
 /**
@@ -8735,10 +8751,6 @@ export type PartyBlockSchema = {
    * Enabled
    */
   enabled?: boolean
-  /**
-   * Title
-   */
-  title?: string
   /**
    * Fields
    */
@@ -8888,6 +8900,10 @@ export type LabelCatalogSchema = {
  * a static text which may be printed as a Code 128 barcode (`barcode`), with its plain
  * value under it (`barcode_text`). `font_size` is in points, `bold` is double-struck.
  * Whether it all fits is not enforced - the preview / print only warns.
+ *
+ * `top` / `bottom` may be split in two columns (`top_columns` / `bottom_columns`): then
+ * `top` / `bottom` is the left column and `top_right` / `bottom_right` the right one,
+ * each its own list of lines printed side by side.
  */
 export type LabelLayoutSchema = {
   page?: LabelPageSchema
@@ -8903,6 +8919,22 @@ export type LabelLayoutSchema = {
    * Bottom
    */
   bottom?: Array<LayoutFieldSchema>
+  /**
+   * Top Columns
+   */
+  top_columns?: boolean
+  /**
+   * Top Right
+   */
+  top_right?: Array<LayoutFieldSchema>
+  /**
+   * Bottom Columns
+   */
+  bottom_columns?: boolean
+  /**
+   * Bottom Right
+   */
+  bottom_right?: Array<LayoutFieldSchema>
 }
 
 /**

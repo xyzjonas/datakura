@@ -12,6 +12,7 @@ from apps.warehouse.core.exceptions import (
 from apps.warehouse.core.schemas.document_templates import (
     DocumentLayoutSchema,
     DocumentPageSettingsSchema,
+    HeaderBlockSchema,
     LayoutFieldSchema,
     LayoutPartSchema,
     PageSchema,
@@ -1416,7 +1417,7 @@ def test_table_cells_centred_and_party_text_left_aligned(records) -> None:
     assert "vertical-align: middle" in html
     assert not re.search(r"\.party \{[^}]*text-align: center", html)
     assert re.search(r"\.party-rows \{[^}]*text-align: left", html)
-    assert re.search(r'<div class="party">\s*<div>\s*<h2>', html)
+    assert re.search(r'<div class="party">\s*<div>\s*<div class="party-rows">', html)
 
 
 # --- footer sticks to the bottom of the (last) page --------------------------------
@@ -1888,6 +1889,158 @@ def test_long_unbroken_text_stays_inside_the_pdf_page(target) -> None:
     assert LONG in html
     assert _overflow(html) == []
 
+
+# --- code in title -------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("target", list(DocumentTarget))
+@pytest.mark.parametrize("flag", [False, True])
+def test_code_in_title_is_optional_for_every_target(records, target, flag) -> None:
+    layout = default_layout(target)
+    layout.header.title = "Titulek"
+    layout.header.show_code_in_title = flag
+
+    html = service.render_record_html(target, records[target], layout)
+
+    assert (f'<h1 class="title">Titulek {records[target]}</h1>' in html) is flag
+    assert ('<h1 class="title">Titulek</h1>' in html) is (not flag)
+
+
+def test_code_in_title_also_follows_the_multi_order_title(records) -> None:
+    from apps.warehouse.core.services.document_templates import _title
+
+    header = HeaderBlockSchema(
+        title="Faktura", title_multi="Souhrn", show_code_in_title=True
+    )
+    one = mock.Mock(code="FV1", items=[{"order_code": "A"}])
+    many = mock.Mock(code="FV1", items=[{"order_code": "A"}, {"order_code": "B"}])
+    no_title = HeaderBlockSchema(show_code_in_title=True)
+
+    assert _title(header, one) == "Faktura FV1"
+    assert _title(header, many) == "Souhrn FV1"
+    assert _title(no_title, one) == "FV1"  # no stray leading space
+
+
+# --- row styling: underline + spacing ------------------------------------------------
+
+
+@pytest.mark.parametrize("target", list(DocumentTarget))
+@pytest.mark.parametrize("underline", [False, True])
+@pytest.mark.parametrize("margin", [0, 24])
+def test_row_underline_and_spacing_in_every_block(
+    records, target, underline, margin
+) -> None:
+    layout = default_layout(target)
+    style = {"underline": underline, "margin_bottom": margin}
+    layout.header.left[0] = layout.header.left[0].model_copy(update=style)
+    layout.customer.fields[0] = layout.customer.fields[0].model_copy(update=style)
+    layout.items.summaries[0] = layout.items.summaries[0].model_copy(update=style)
+
+    body = service.render_record_html(target, records[target], layout).split(
+        "</style>"
+    )[1]
+
+    assert body.count("underlined") == (3 if underline else 0)
+    assert body.count("margin-bottom: 24px") == (3 if margin else 0)
+    assert "margin-bottom: 0px" not in body
+
+
+def test_empty_row_is_not_printed_even_when_underlined(records) -> None:
+    target = DocumentTarget.DELIVERY_NOTE
+    layout = default_layout(target)
+    layout.customer.fields = [
+        LayoutFieldSchema(key="tax_identification", underline=True)  # empty value
+    ]
+
+    body = service.render_record_html(target, records[target], layout).split(
+        "</style>"
+    )[1]
+
+    assert "underlined" not in body
+
+
+# --- party headings ---------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("target", list(DocumentTarget))
+def test_party_headings_are_printed_as_regular_rows(records, target) -> None:
+    layout = default_layout(target)
+    layout.supplier.fields[0] = layout.supplier.fields[0].model_copy(
+        update={"text": "Prodávající"}
+    )
+
+    body = service.render_record_html(target, records[target], layout).split(
+        "</style>"
+    )[1]
+
+    assert "Prodávající" in body
+    assert "<h2" not in body
+
+
+# --- header on pages 2+ ----------------------------------------------------------------
+
+
+def _with_page_header(target, *keys, **layout_changes) -> DocumentLayoutSchema:
+    layout = default_layout(target)
+    layout.header.page_header = [
+        LayoutFieldSchema(key=k, show_label=False) for k in keys
+    ]
+    for path, value in layout_changes.items():
+        block, attr = path.split("__")
+        setattr(getattr(layout, block), attr, value)
+    return layout
+
+
+@pytest.mark.parametrize("target", list(DocumentTarget))
+@pytest.mark.parametrize("with_header", [False, True])
+def test_page_header_is_emitted_only_when_set(records, target, with_header) -> None:
+    layout = _with_page_header(target, *(["code"] if with_header else []))
+
+    html = service.render_record_html(target, records[target], layout)
+
+    assert ('class="page-header"' in html) is with_header
+    assert ("running(page-header)" in html) is with_header
+    assert ("element(page-header)" in html) is with_header
+    assert "page-header" not in service.render_record_html(
+        target, records[target], default_layout(target)
+    )
+
+
+def test_page_header_does_not_collide_with_a_top_left_page_number(records) -> None:
+    target = DocumentTarget.OFFER
+    layout = _with_page_header(target, "code")
+    layout.pagination = PaginationSchema(enabled=True, position="top-left")
+
+    html = service.render_record_html(target, records[target], layout)
+
+    assert "@top-center { content: element(page-header)" in html
+    assert "@top-left { content: counter(page)" in html
+
+
+def test_page_header_is_hidden_on_the_first_page_and_pdf_renders(records) -> None:
+    from weasyprint import HTML
+
+    target = DocumentTarget.OFFER
+    layout = _with_page_header(target, "code")
+    layout.footer.enabled = True
+    layout.footer.text = "x\n" * 150  # forces a second page
+
+    html = service.render_record_html(target, records[target], layout)
+
+    assert len(HTML(string=html).render().pages) >= 2
+    assert "@page :first { @top-left { content: none; } }" in html
+    assert "@page { @top-left { content: element(page-header)" in html
+    assert service.render_record_pdf(target, records[target], layout).startswith(
+        b"%PDF"
+    )
+
+
+def test_page_header_rejects_unknown_attribute_and_too_many_rows() -> None:
+    layout = _with_page_header(DocumentTarget.OFFER, "nope")
+    with pytest.raises(InvalidDocumentLayoutError):
+        service.validate(DocumentTarget.OFFER, layout)
+    with pytest.raises(ValueError):
+        HeaderBlockSchema(page_header=fields(*["code"] * 6))
 
 # --- origin country is printed only for customers that require it ------------------
 
