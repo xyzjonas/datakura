@@ -100,13 +100,13 @@ import {
   type InboundWarehouseOrderItemSchema,
   type InboundWarehouseOrderSchema,
   type WarehouseLocationSchema,
-  warehouseApiRoutesProductGetProductWarehouseInfo,
+  type WarehouseLocationStockSchema,
   warehouseApiRoutesWarehouseGetWarehouseLocations,
   warehouseApiRoutesWarehousePutawayInboundWarehouseOrderItem,
 } from '@/client'
 import { useApi } from '@/composables/use-api'
 import { useBarcodeLookup } from '@/composables/use-barcode-lookup'
-import { groupByLocation, isSerialized, sameCode } from '@/utils/scan-classifier'
+import { isSerialized, sameCode } from '@/utils/scan-classifier'
 import { useQuasar } from 'quasar'
 import { computed, nextTick, ref, watch } from 'vue'
 import TrackingLevelBadge from '../warehouse/TrackingLevelBadge.vue'
@@ -138,12 +138,23 @@ const target = ref<string | null>(null)
 const amount = ref<number | null>(null)
 const amountError = ref<string | null>(null)
 const loadingLocations = ref(false)
-const existing = ref<ReturnType<typeof groupByLocation>>([])
+const existing = ref<WarehouseLocationStockSchema[]>([])
 
 const itemAmount = computed(() => Number(props.item.amount))
 const serialized = computed(() => isSerialized(props.item.tracking_level))
 const amountStep = computed(() => (props.item.unit_of_measure === 'KS' ? 1 : 0.1))
-const groups = computed(() => existing.value)
+// same source as the desktop dialog: ALL locations holding the product (incl. receiving ones)
+const groups = computed(() =>
+  existing.value
+    .map((loc) => ({
+      code: loc.code,
+      warehouseName: loc.warehouse_name,
+      isPutaway: loc.is_putaway,
+      totalAmount: loc.stock_amount ?? 0,
+      unit: loc.unit_of_measure ?? props.item.unit_of_measure,
+    }))
+    .sort((a, b) => b.totalAmount - a.totalAmount),
+)
 
 const isAmountValid = computed(
   () => amount.value !== null && amount.value > 0 && amount.value <= itemAmount.value,
@@ -153,12 +164,11 @@ const loadExisting = async () => {
   loadingLocations.value = true
   try {
     const data = onResponse(
-      await warehouseApiRoutesProductGetProductWarehouseInfo({
-        path: { product_code: props.item.product.code },
+      await warehouseApiRoutesWarehouseGetWarehouseLocations({
+        query: { stock_product_code: props.item.product.code, page_size: 200 },
       }),
     )
-    const items = (data?.data ?? []).flatMap((wh) => wh.locations.flatMap((loc) => loc.items))
-    existing.value = groupByLocation(items)
+    existing.value = data?.data ?? []
   } finally {
     loadingLocations.value = false
   }

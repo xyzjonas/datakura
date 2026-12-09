@@ -368,9 +368,9 @@ export type Input = {
 }
 
 /**
- * PagedWarehouseLocationSchema
+ * PagedWarehouseLocationStockSchema
  */
-export type PagedWarehouseLocationSchema = {
+export type PagedWarehouseLocationStockSchema = {
   /**
    * Success
    */
@@ -379,7 +379,7 @@ export type PagedWarehouseLocationSchema = {
   /**
    * Data
    */
-  data: Array<WarehouseLocationSchema>
+  data: Array<WarehouseLocationStockSchema>
   /**
    * Count
    */
@@ -395,9 +395,9 @@ export type PagedWarehouseLocationSchema = {
 }
 
 /**
- * WarehouseLocationSchema
+ * WarehouseLocationStockSchema
  */
-export type WarehouseLocationSchema = {
+export type WarehouseLocationStockSchema = {
   /**
    * Created
    */
@@ -418,6 +418,14 @@ export type WarehouseLocationSchema = {
    * Is Putaway
    */
   is_putaway: boolean
+  /**
+   * Stock Amount
+   */
+  stock_amount?: number | null
+  /**
+   * Unit Of Measure
+   */
+  unit_of_measure?: string | null
 }
 
 /**
@@ -808,6 +816,32 @@ export type WarehouseLocationDetailSchema = {
    * Items
    */
   items: Array<WarehouseItemSchema>
+}
+
+/**
+ * WarehouseLocationSchema
+ */
+export type WarehouseLocationSchema = {
+  /**
+   * Created
+   */
+  created: string
+  /**
+   * Changed
+   */
+  changed: string
+  /**
+   * Warehouse Name
+   */
+  warehouse_name: string
+  /**
+   * Code
+   */
+  code: string
+  /**
+   * Is Putaway
+   */
+  is_putaway: boolean
 }
 
 /**
@@ -9481,7 +9515,7 @@ export type WarehouseApiRoutesWarehouseGetWarehouseLocationsResponses = {
   /**
    * OK
    */
-  200: PagedWarehouseLocationSchema
+  200: PagedWarehouseLocationStockSchema
 }
 
 export type WarehouseApiRoutesWarehouseGetWarehouseLocationsResponse =

@@ -120,11 +120,7 @@
 import type { OutboundWarehouseOrderSchema } from '@/client'
 import { formatDateTimeLong } from '@/utils/date'
 import { activeBucket, emptyItemsLabel } from '@/utils/empty-items-label'
-import {
-  hideUnavailableRows,
-  sortItinerary,
-  type ItinerarySort,
-} from '@/utils/picking-itinerary'
+import { hideUnavailableRows, sortItinerary, type ItinerarySort } from '@/utils/picking-itinerary'
 import { computed, ref } from 'vue'
 import OrderProgress from '../OrderProgress.vue'
 import OutboundWarehouseOrderStateBadge from '../putaway/OutboundWarehouseOrderStateBadge.vue'
