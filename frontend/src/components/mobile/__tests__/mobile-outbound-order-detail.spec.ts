@@ -8,6 +8,7 @@ installQuasarPlugin()
 vi.mock('@/client', () => ({
   warehouseApiRoutesWarehouseGetOutboundWarehouseOrder: vi.fn(),
   warehouseApiRoutesWarehouseOffloadOutboundItemsToChildOrder: vi.fn(),
+  warehouseApiRoutesWarehouseReoptimizeOutboundWarehouseOrder: vi.fn(),
 }))
 
 import MobileOutboundOrderDetail from '../MobileOutboundOrderDetail.vue'
@@ -37,7 +38,17 @@ const mountIt = (o: OutboundWarehouseOrderSchema = order) =>
     props: { order: o },
     global: {
       stubs: {
-        MobileOutboundItemCard: { props: ['item'], template: '<div data-test="card" />' },
+        MobileOutboundItemCard: {
+          props: ['item'],
+          template: '<div data-test="card" :data-id="item.id" />',
+        },
+        MobileOutboundItineraryBar: {
+          props: ['sort', 'hideUnavailable'],
+          template: `<div data-test="bar">
+            <button data-test="sort" @click="$emit('update:sort', 'location')" />
+            <button data-test="hide" @click="$emit('update:hideUnavailable', true)" />
+          </div>`,
+        },
         OutboundWarehouseOrderStateBadge: true,
         OrderProgress: true,
         AuditLogDialog: true,
@@ -89,5 +100,40 @@ describe('MobileOutboundOrderDetail', () => {
   it('keeps the generic label for an order without items', () => {
     const w = mountIt({ ...order, order_items: [] } as unknown as OutboundWarehouseOrderSchema)
     expect(w.get('[data-test="empty-label"]').text()).toBe('Žádné položky')
+  })
+
+  describe('itinerary', () => {
+    const rowOf = (id: number, index: number, extra: object = {}) => ({
+      ...item(id, true),
+      index,
+      suggested_item: null,
+      ...extra,
+    })
+    const itinerary = {
+      ...order,
+      order_items: [
+        rowOf(1, 0, { suggested_item: { location: { code: 'B' } } }),
+        rowOf(2, 1, { unavailable: true }),
+        rowOf(3, 2, { suggested_item: { location: { code: 'A' } } }),
+      ],
+    } as unknown as OutboundWarehouseOrderSchema
+    const ids = (w: ReturnType<typeof mountIt>) =>
+      w.findAll('[data-test="card"]').map((c) => c.attributes('data-id'))
+
+    it('keeps line order by default', () => {
+      expect(ids(mountIt(itinerary))).toEqual(['1', '2', '3'])
+    })
+
+    it('sorts by location with location-less rows last', async () => {
+      const w = mountIt(itinerary)
+      await w.get('[data-test="sort"]').trigger('click')
+      expect(ids(w)).toEqual(['3', '1', '2'])
+    })
+
+    it('hides unavailable rows', async () => {
+      const w = mountIt(itinerary)
+      await w.get('[data-test="hide"]').trigger('click')
+      expect(ids(w)).toEqual(['1', '3'])
+    })
   })
 })

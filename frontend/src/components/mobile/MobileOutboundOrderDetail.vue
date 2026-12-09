@@ -64,6 +64,12 @@
       @click="printMode = true"
     />
 
+    <MobileOutboundItineraryBar
+      v-model:order="order"
+      v-model:sort="sort"
+      v-model:hide-unavailable="hideUnavailable"
+    />
+
     <div class="grid grid-cols-2 gap-2">
       <q-btn
         :outline="!showPending"
@@ -114,10 +120,16 @@
 import type { OutboundWarehouseOrderSchema } from '@/client'
 import { formatDateTimeLong } from '@/utils/date'
 import { activeBucket, emptyItemsLabel } from '@/utils/empty-items-label'
+import {
+  hideUnavailableRows,
+  sortItinerary,
+  type ItinerarySort,
+} from '@/utils/picking-itinerary'
 import { computed, ref } from 'vue'
 import OrderProgress from '../OrderProgress.vue'
 import OutboundWarehouseOrderStateBadge from '../putaway/OutboundWarehouseOrderStateBadge.vue'
 import AuditLogDialog from '../warehouse/AuditLogDialog.vue'
+import MobileOutboundItineraryBar from './MobileOutboundItineraryBar.vue'
 import MobileOutboundPrintMode from './MobileOutboundPrintMode.vue'
 import MobileOutboundItemCard from './MobileOutboundItemCard.vue'
 
@@ -127,8 +139,16 @@ const showPending = ref(true)
 const showDone = ref(true)
 const auditDialog = ref(false)
 const printMode = ref(false)
+const sort = ref<ItinerarySort>('line')
+const hideUnavailable = ref(false)
 
-const todoItems = computed(() => order.value.order_items.filter((i) => i.pending))
+const todoItems = computed(() => {
+  const pending = sortItinerary(
+    order.value.order_items.filter((i) => i.pending),
+    sort.value,
+  )
+  return hideUnavailable.value ? hideUnavailableRows(pending) : pending
+})
 const doneItems = computed(() =>
   order.value.order_items
     .filter((i) => !i.pending)

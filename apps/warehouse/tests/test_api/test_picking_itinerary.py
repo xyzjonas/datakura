@@ -393,6 +393,93 @@ def test_partial_offload_moves_reservation_with_the_amount(
     assert item.reserved_amount == 10
 
 
+def unavailable_rows(v: OutboundWarehouseOrder) -> list[OutboundWarehouseOrderItem]:
+    return [r for r in rows(v) if r.unavailable]
+
+
+@pytest.mark.parametrize(
+    ("stocked", "wanted", "moved"),
+    [(0, 5, 5), (5, 8, 3), (2, 20, 18)],
+)
+def test_unavailable_rows_are_offloaded_whole_to_a_new_child(
+    product, inbound, client, context, stocked, wanted, moved
+) -> None:
+    if stocked:
+        stock(product, inbound, stocked)
+    v = make_v(product, wanted, context)
+    (gap,) = unavailable_rows(v)
+    assert gap.amount == moved
+
+    res = client.post(
+        f"/orders-outgoing/{v.code}/offload",
+        json={"items": [{"item_id": gap.pk, "amount": float(gap.amount)}]},
+    )
+
+    assert res.status_code == 200
+    gap.refresh_from_db()
+    child = v.derived_orders.get()
+    assert gap.warehouse_order_id == child.pk
+    assert gap.unavailable
+    assert unavailable_rows(v) == []
+    assert sum(r.amount for r in rows(v)) == wanted - moved
+
+
+def test_offloading_unavailable_rows_reuses_the_open_child(
+    product, inbound, client, context
+) -> None:
+    stock(product, inbound, 5)
+    v = make_v(product, 8, context)
+    (gap,) = unavailable_rows(v)
+    first_pick = next(r for r in rows(v) if not r.unavailable)
+    post = lambda row: client.post(  # noqa: E731
+        f"/orders-outgoing/{v.code}/offload",
+        json={"items": [{"item_id": row.pk, "amount": float(row.amount)}]},
+    )
+    # an open child already exists (a reserved row moved there first)
+    assert post(first_pick).status_code == 200
+    child = v.derived_orders.get()
+
+    assert post(gap).status_code == 200
+
+    assert v.derived_orders.count() == 1
+    gap.refresh_from_db()
+    assert gap.warehouse_order_id == child.pk
+
+
+def test_offloading_part_of_unavailable_row_splits_it(
+    product, inbound, client, context
+) -> None:
+    v = make_v(product, 6, context)
+    (gap,) = unavailable_rows(v)
+
+    res = client.post(
+        f"/orders-outgoing/{v.code}/offload",
+        json={"items": [{"item_id": gap.pk, "amount": 2}]},
+    )
+
+    assert res.status_code == 200
+    gap.refresh_from_db()
+    assert gap.amount == 4
+    child_row = v.derived_orders.get().order_items.get()
+    assert (child_row.amount, child_row.unavailable) == (2, True)
+
+
+def test_offloading_more_than_the_row_amount_is_rejected(
+    product, inbound, client, context
+) -> None:
+    v = make_v(product, 3, context)
+    (gap,) = unavailable_rows(v)
+
+    res = client.post(
+        f"/orders-outgoing/{v.code}/offload",
+        json={"items": [{"item_id": gap.pk, "amount": 4}]},
+    )
+
+    assert res.status_code == 400
+    gap.refresh_from_db()
+    assert gap.warehouse_order_id == v.pk
+
+
 def test_lowering_op_amount_replans_reservation(product, inbound, context) -> None:
     item = stock(product, inbound, 10)
     v = make_v(product, 10, context)
