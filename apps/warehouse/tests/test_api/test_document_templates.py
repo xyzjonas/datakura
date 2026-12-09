@@ -1481,3 +1481,108 @@ def test_credit_note_preview_prints_references_and_negative_totals(
     assert invoice.code in html
     assert "CUST-4711" in html
     assert "-300" in html
+
+
+@pytest.mark.parametrize("direction", ["row", "column"])
+@pytest.mark.parametrize(
+    ("show_label", "label", "printed"),
+    [(True, "PARTLBL", True), (True, "", False), (False, "PARTLBL", False)],
+)
+def test_preview_prints_composite_part_labels(
+    admin_client, invoice_code, direction, show_label, label, printed
+) -> None:
+    layout = _layout("outbound_invoice")
+    layout["header"]["middle"] = [
+        {
+            "direction": direction,
+            "show_label": False,
+            "parts": [
+                {"key": "issued_date", "label": label, "show_label": show_label},
+                {"key": "due_date", "show_label": False},
+            ],
+        }
+    ]
+
+    response = _send(
+        admin_client,
+        "post",
+        f"{URL}/outbound_invoice/preview",
+        {"record_code": invoice_code, "layout": layout},
+    )
+
+    assert response.status_code == 200
+    assert ("PARTLBL" in response.json()["data"]) is printed
+
+
+@pytest.mark.parametrize(
+    "target",
+    [
+        t
+        for t, spec in SPECS.items()
+        if "origin_country" in {c.key for c in spec.item_columns}
+    ],
+)
+def test_catalog_offers_origin_iso_and_name(admin_client, target) -> None:
+    columns = {
+        f["key"]: f["label"]
+        for f in admin_client.get(f"{URL}/{target}").json()["data"]["catalog"][
+            "item_columns"
+        ]
+    }
+
+    assert columns["origin_country"] == "Země původu - ISO"
+    assert columns["origin_country_name"] == "Země původu"
+
+
+@pytest.mark.parametrize(
+    "country, printed",
+    [("CZ", "Česko"), ("DE", "Německo"), (None, None)],
+)
+def test_preview_prints_origin_country_name(admin_client, country, printed) -> None:
+    order = OutboundOrderFactory.it(
+        customer=CustomerFactory(requires_origin_country=True), currency="CZK"
+    )
+    OutboundOrderItemFactory.it(order=order, required_origin_country=country)
+    layout = _layout("outbound_order")
+    layout["items"]["columns"] = [
+        {"key": "origin_country_name", "label": "ORIGINCOL"},
+        {"key": "origin_country", "label": "ISOCOL"},
+    ]
+
+    response = _send(
+        admin_client,
+        "post",
+        f"{URL}/outbound_order/preview",
+        {"record_code": order.code, "layout": layout},
+    )
+
+    assert response.status_code == 200
+    html = response.json()["data"]
+    assert "ORIGINCOL" in html
+    for name in ("Česko", "Německo"):
+        assert (name in html) is (name == printed)
+
+
+def test_preview_hides_origin_name_for_customers_not_requiring_it(
+    admin_client,
+) -> None:
+    order = OutboundOrderFactory.it(
+        customer=CustomerFactory(requires_origin_country=False), currency="CZK"
+    )
+    OutboundOrderItemFactory.it(order=order, required_origin_country="CZ")
+    layout = _layout("outbound_order")
+    layout["items"]["columns"] = [
+        {"key": "product_name", "label": "PRODCOL"},
+        {"key": "origin_country_name", "label": "ORIGINCOL"},
+    ]
+
+    response = _send(
+        admin_client,
+        "post",
+        f"{URL}/outbound_order/preview",
+        {"record_code": order.code, "layout": layout},
+    )
+
+    html = response.json()["data"]
+    assert "PRODCOL" in html
+    assert "ORIGINCOL" not in html

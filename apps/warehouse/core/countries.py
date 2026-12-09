@@ -1,5 +1,7 @@
 """ISO 3166-1 alpha-2 country codes (origin country tracking)."""
 
+from babel import Locale
+
 COUNTRY_CODES: frozenset[str] = frozenset(
     """
     AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM
@@ -26,3 +28,14 @@ def normalize_country_code(value: str | None) -> str | None:
     if code not in COUNTRY_CODES:
         raise ValueError(f"'{value}' is not a valid ISO 3166-1 alpha-2 country code.")
     return code
+
+
+_CS_TERRITORIES = Locale("cs").territories
+
+
+def country_name_cs(code: str | None) -> str | None:
+    """Czech country name of an ISO code (CLDR); empty -> None, unknown -> the code."""
+    if not code or not code.strip():
+        return None
+    code = code.strip().upper()
+    return _CS_TERRITORIES.get(code, code)

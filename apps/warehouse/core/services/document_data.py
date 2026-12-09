@@ -20,6 +20,7 @@ from django.core.exceptions import ObjectDoesNotExist
 from django.db.models import Model, Q
 from django.forms.models import model_to_dict
 
+from apps.warehouse.core.countries import country_name_cs
 from apps.warehouse.core.exceptions import NotFoundException
 from apps.warehouse.core.item_barcode import (
     issued_item_barcode as _issued_item_barcode,
@@ -97,6 +98,7 @@ class DocumentData:
 
     def __post_init__(self) -> None:
         add_base_units(self.items)
+        add_origin_names(self.items)
 
 
 F = FieldDef
@@ -145,7 +147,8 @@ TOTAL_PRICE = F("total_price", "Celkem", Kind.MONEY)
 UNIT_PRICE_WITH_TAX = F("unit_price_with_tax", "Cena s DPH", Kind.MONEY)
 TOTAL_PRICE_WITH_TAX = F("total_price_with_tax", "Cena celkem s DPH", Kind.MONEY)
 TAX_RATE = F("tax_rate", "Sazba DPH", Kind.PERCENT)
-ORIGIN = F("origin_country", "Země původu")
+ORIGIN = F("origin_country", "Země původu - ISO")
+ORIGIN_NAME = F("origin_country_name", "Země původu")
 BATCH = F("batch", "Šarže")
 NORM = F("norm", "Norma")
 DELIVERY_CODE = F("delivery_code", "Dodací kód")
@@ -309,6 +312,12 @@ def add_base_units(items: list[dict[str, Any]]) -> None:
             item["base_unit"] = uom.base_uom.name
         else:
             item["base_amount"], item["base_unit"] = amount, unit
+
+
+def add_origin_names(items: list[dict[str, Any]]) -> None:
+    """Gives every item `origin_country_name`: the Czech name of its origin country."""
+    for item in items:
+        item["origin_country_name"] = country_name_cs(item.get("origin_country"))
 
 
 def _dec(value: Any) -> Decimal:
@@ -894,6 +903,7 @@ _PRICED_ITEMS = [
     TOTAL_PRICE,
     TOTAL_PRICE_WITH_TAX,
     ORIGIN,
+    ORIGIN_NAME,
     F("note", "Poznámka"),
 ]
 _PRICED_SUMMARIES = [
@@ -1023,6 +1033,7 @@ SPECS: dict[DocumentTarget, DocumentSpec] = {
             BASE_UNIT,
             BATCH,
             ORIGIN,
+            ORIGIN_NAME,
         ],
         summaries=[ITEMS_COUNT, TOTAL_QUANTITY],
         list_records=_list_issue_notes,
@@ -1056,6 +1067,7 @@ SPECS: dict[DocumentTarget, DocumentSpec] = {
             TOTAL_PRICE_WITH_TAX,
             BATCH,
             ORIGIN,
+            ORIGIN_NAME,
         ],
         summaries=[TOTAL_AMOUNT, TOTAL_AMOUNT_WITH_TAX, ITEMS_COUNT, TOTAL_QUANTITY],
         list_records=_list_goods_receipts,
