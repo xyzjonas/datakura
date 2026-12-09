@@ -27,6 +27,7 @@
       :hide-barcode="hideBarcode || model.key === 'logo'"
       :hide-muted="hideMuted"
       :hide-style="hideStyle"
+      :qr="isQr"
     />
   </div>
 </template>
@@ -46,5 +47,8 @@ const props = defineProps<{
 const model = defineModel<LayoutPartSchema>({ required: true })
 
 const isStatic = computed(() => !model.value.key)
+const isQr = computed(
+  () => !isStatic.value && !!props.options.find((o) => o.key === model.value.key)?.is_qr,
+)
 const labelOf = (key?: string) => props.options.find((o) => o.key === key)?.label
 </script>

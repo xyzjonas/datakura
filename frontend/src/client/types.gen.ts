@@ -8548,6 +8548,10 @@ export type CatalogFieldSchema = {
    * Label
    */
   label: string
+  /**
+   * Is Qr
+   */
+  is_qr?: boolean
 }
 
 /**
@@ -8739,6 +8743,10 @@ export type LayoutFieldSchema = {
    */
   font_size?: number | null
   /**
+   * Qr Size
+   */
+  qr_size?: number | null
+  /**
    * Bold
    */
   bold?: boolean
@@ -8801,6 +8809,10 @@ export type LayoutPartSchema = {
    * Font Size
    */
   font_size?: number | null
+  /**
+   * Qr Size
+   */
+  qr_size?: number | null
   /**
    * Bold
    */

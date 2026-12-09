@@ -619,7 +619,7 @@ def test_label_catalog_offers_the_logo(admin_client, target) -> None:
         "fields"
     ]
 
-    assert {"key": "logo", "label": "Logo"} in fields
+    assert {"key": "logo", "label": "Logo", "is_qr": False} in fields
 
 
 @pytest.mark.parametrize("section", ["top", "middle", "bottom"])
