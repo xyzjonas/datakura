@@ -7,6 +7,18 @@ export const isSerialized = (level: TrackingLevel | string | undefined | null): 
 export const sameCode = (a: string | null | undefined, b: string | null | undefined): boolean =>
   !!a && !!b && a.trim().toLowerCase() === b.trim().toLowerCase()
 
+/** Alternative (legacy) codes of a location - `code_alias` is comma / space separated. */
+export const locationAliases = (alias: string | null | undefined): string[] =>
+  (alias ?? '').split(/[,\s]+/).filter(Boolean)
+
+/** Does the scanned / typed text identify the location - by its code or any of its aliases. */
+export const locationMatchesCode = (
+  location: { code: string; code_alias?: string | null },
+  scanned: string | null | undefined,
+): boolean =>
+  sameCode(location.code, scanned) ||
+  locationAliases(location.code_alias).some((alias) => sameCode(alias, scanned))
+
 /**
  * What a barcode scanned while picking for ONE specific product means.
  *

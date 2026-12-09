@@ -42,6 +42,9 @@ from apps.warehouse.core.schemas.warehouse import (
 )
 from apps.warehouse.core.services.ordering import OrderingMap, ordering_service
 from apps.warehouse.core.services.audit import audit_service
+from apps.warehouse.core.services.warehouse_locations import (
+    warehouse_location_service,
+)
 from apps.warehouse.core.schemas.base_orders import CreditNoteDirection
 from apps.warehouse.core.services.credit_notes import credit_notes_service
 from apps.warehouse.core.services.manufacturing import manufacturing_orders_service
@@ -139,7 +142,7 @@ class MovementService:
             location_from = item.location
             amount = amount or item.amount
             if isinstance(new_location_or_code, str):
-                new_location = WarehouseLocation.objects.get(code=new_location_or_code)
+                new_location = warehouse_location_service.resolve(new_location_or_code)
             else:
                 new_location = new_location_or_code
 
@@ -330,8 +333,7 @@ class WarehouseService:
         annotated with `stock_amount` (sum over ALL its items) and `stock_unit`."""
         qs = WarehouseLocation.objects.select_related("warehouse")
         if search_term:
-            search_term = search_term.lower()
-            qs = qs.filter(Q(code__iexact=search_term) | Q(code__icontains=search_term))
+            qs = warehouse_location_service.search(search_term, qs)
         if stock_product_code:
             qs = qs.filter(items__stock_product__code=stock_product_code).annotate(
                 stock_amount=Sum("items__amount"),
@@ -564,7 +566,7 @@ class WarehouseService:
     ) -> None:
         warehouse_order = InboundWarehouseOrder.objects.get(code=warehouse_order_code)
         item = warehouse_order.items.get(pk=item_id)
-        new_location = WarehouseLocation.objects.get(code=new_location_code)
+        new_location = warehouse_location_service.resolve(new_location_code)
 
         movement_data: dict[str, object] = dict(
             location_from=item.location,
@@ -1596,7 +1598,7 @@ class WarehouseService:
                     f"Warehouse order '{code}' arrival has already been confirmed."
                 )
 
-            location = WarehouseLocation.objects.get(code=location_code)
+            location = warehouse_location_service.resolve(location_code)
 
             w_order.pickup_location = location
             w_order.save(update_fields=["pickup_location"])
@@ -2639,7 +2641,7 @@ class WarehouseService:
             )
 
         item = warehouse_order.items.get(pk=item_id)
-        new_location = WarehouseLocation.objects.get(code=new_location_code)
+        new_location = warehouse_location_service.resolve(new_location_code)
 
         if amount is not None:
             if amount <= 0:
@@ -2714,10 +2716,9 @@ class WarehouseService:
 
         # captured up-front: a merged move may delete the source item row
         order_in = item.order_in
+        target_location = warehouse_location_service.find(request.location_to_code)
         left_putaway = item.location.is_putaway and not (
-            WarehouseLocation.objects.filter(
-                code=request.location_to_code, is_putaway=True
-            ).exists()
+            target_location is not None and target_location.is_putaway
         )
 
         with transaction.atomic():

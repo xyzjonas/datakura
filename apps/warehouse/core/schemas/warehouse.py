@@ -30,6 +30,8 @@ if TYPE_CHECKING:
 class WarehouseLocationSchema(BaseSchema):
     warehouse_name: str
     code: str
+    #: comma / space separated alternative (legacy) codes the location can be found by
+    code_alias: str = ""
     #: mark a location as temporary for receiving or putaway
     is_putaway: bool
 

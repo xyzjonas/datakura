@@ -7,6 +7,9 @@ from apps.warehouse.core.schemas.code_finder import (
     CodeFinderResponse,
     CodeMatchSchema,
 )
+from apps.warehouse.core.services.warehouse_locations import (
+    warehouse_location_service,
+)
 from apps.warehouse.models.barcode import Barcode
 from apps.warehouse.models.customer import Customer
 from apps.warehouse.models.manufacturing import ManufacturingOrder
@@ -89,15 +92,17 @@ def _barcode_match(barcode: Barcode) -> CodeMatchSchema | None:
 
 
 def _location(code: str) -> list[CodeMatchSchema]:
+    loc = warehouse_location_service.find(
+        code, WarehouseLocation.objects.select_related("warehouse")
+    )
+    if loc is None:
+        return []
     return [
         CodeMatchSchema(
             entity_type=CodeEntityType.LOCATION,
             code=loc.code,
             title=loc.warehouse.name,
         )
-        for loc in WarehouseLocation.objects.select_related("warehouse").filter(
-            code__iexact=code
-        )[:5]
     ]
 
 

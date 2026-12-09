@@ -19,7 +19,10 @@
             hint="Volitelné"
           />
 
+          <q-toggle v-model="unlimited" label="Neznámé maximální množství" />
+
           <q-input
+            v-if="!unlimited"
             v-model.number="form.amount"
             outlined
             type="number"
@@ -49,6 +52,7 @@
 </template>
 
 <script setup lang="ts">
+import { computed } from 'vue'
 import type { PackageTypeCreateOrUpdateSchema } from '@/client'
 import UnitOfMeasureSelect from '@/components/selects/UnitOfMeasureSelect.vue'
 import { rules } from '@/utils/rules'
@@ -68,6 +72,14 @@ withDefaults(
     loading: false,
   },
 )
+
+// amount = 0 means an "endless" package (unknown maximum capacity)
+const unlimited = computed({
+  get: () => form.value.amount === 0,
+  set: (value: boolean) => {
+    form.value = { ...form.value, amount: value ? 0 : (null as unknown as number) }
+  },
+})
 
 const emit = defineEmits<{
   (e: 'submit', body: PackageTypeCreateOrUpdateSchema): void

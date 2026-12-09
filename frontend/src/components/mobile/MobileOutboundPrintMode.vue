@@ -5,6 +5,17 @@
     :subtitle="order.code"
     :loading="printing"
   >
+    <q-btn
+      color="primary"
+      icon="sym_o_print"
+      :label="`Vytisknout vše (${printable.length})`"
+      :disable="printable.length === 0"
+      :loading="printing"
+      class="w-full"
+      data-test="print-all"
+      @click="onPrintAll"
+    />
+
     <ScanInput
       v-model:error="error"
       label="Naskenujte položku"
@@ -33,7 +44,7 @@
 <script setup lang="ts">
 import type { OutboundWarehouseOrderItemSchema, OutboundWarehouseOrderSchema } from '@/client'
 import { usePrint } from '@/composables/use-print'
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import MobileFlowDialog from './MobileFlowDialog.vue'
 import ScanInput from './ScanInput.vue'
 
@@ -44,12 +55,37 @@ import ScanInput from './ScanInput.vue'
 const props = defineProps<{ order: OutboundWarehouseOrderSchema }>()
 const show = defineModel<boolean>('show', { default: false })
 
-const { printBarcode } = usePrint()
+const { printBarcode, printBarcodes } = usePrint()
 
 const error = ref<string | null>(null)
 const printing = ref(false)
 const lastPrinted = ref<OutboundWarehouseOrderItemSchema | null>(null)
 const printedCount = ref(0)
+
+/** Rows with a known item barcode that are available (one label per row). */
+const printable = computed(() =>
+  props.order.order_items.filter((i) => !i.unavailable && i.item_barcode),
+)
+
+const onPrintAll = async () => {
+  if (printable.value.length === 0) return
+  printing.value = true
+  try {
+    const rows = printable.value
+    const sent = await printBarcodes(
+      rows.map((i) => ({
+        barcode: i.item_barcode as string,
+        text: i.product.name,
+        context: { gate: 'issue_note', recordCode: props.order.code, itemId: i.id },
+      })),
+    )
+    if (sent < rows.length) {
+      error.value = `Vytištěno ${sent} z ${rows.length} štítků`
+    }
+  } finally {
+    printing.value = false
+  }
+}
 
 const onScan = async (code: string) => {
   const item = props.order.order_items.find((i) => !i.pending && i.item_barcode === code)

@@ -14,7 +14,7 @@ installQuasarPlugin()
 const locations = [
   { code: 'A1-01', warehouse_name: 'Main' },
   { code: 'A1-010', warehouse_name: 'Main' },
-  { code: 'B2-02', warehouse_name: 'Main' },
+  { code: 'B2-02', code_alias: 'M-B2-02 legacy-b2', warehouse_name: 'Main' },
 ]
 
 const mountSelect = async (props: Record<string, unknown> = {}) => {
@@ -48,7 +48,17 @@ describe('WarehouseLocationSearchSelect', () => {
     expect(wrapper.emitted('update:modelValue')?.at(-1)).toEqual([expected])
   })
 
-  it.each([['A1'], ['nope'], ['']])('Enter on %j does not select', async (typed) => {
+  it.each([
+    ['M-B2-02', 'B2-02'],
+    ['m-b2-02', 'B2-02'],
+    ['LEGACY-B2', 'B2-02'],
+  ])('Enter on alias %j selects %s', async (typed, expected) => {
+    const wrapper = await mountSelect()
+    await scan(wrapper, typed)
+    expect(wrapper.emitted('update:modelValue')?.at(-1)).toEqual([expected])
+  })
+
+  it.each([['A1'], ['nope'], ['M-B2'], ['']])('Enter on %j does not select', async (typed) => {
     const wrapper = await mountSelect()
     await scan(wrapper, typed)
     expect(wrapper.emitted('update:modelValue')).toBeUndefined()

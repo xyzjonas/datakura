@@ -88,6 +88,7 @@ import {
   type WarehouseLocationSchema,
 } from '@/client'
 import { useApi } from '@/composables/use-api'
+import { locationMatchesCode } from '@/utils/scan-classifier'
 import { ref, watch } from 'vue'
 import EmptyPanel from '../EmptyPanel.vue'
 
@@ -163,7 +164,7 @@ const onScanEnter = async () => {
     query: { search_term: code, page_size: 50 },
   })
   const data = onResponse(result)
-  const match = data?.data.find((l) => l.code.toLowerCase() === code)
+  const match = data?.data.find((l) => locationMatchesCode(l, code))
   if (!match) return
   selectedLocation.value = match
   onConfirm()

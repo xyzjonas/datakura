@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import type { BarcodeLookupResponse, TrackingLevel, WarehouseItemSchema } from '@/client'
-import { classifyPickScan, groupByLocation, isSerialized, sameCode } from '../scan-classifier'
+import {
+  classifyPickScan,
+  groupByLocation,
+  isSerialized,
+  sameCode,
+  locationMatchesCode,
+} from '../scan-classifier'
 
 const item = (
   overrides: Partial<{
@@ -106,6 +112,25 @@ describe('helpers', () => {
     [null, 'A-1', false],
   ])('sameCode(%s, %s) = %s', (a, b, expected) => {
     expect(sameCode(a, b)).toBe(expected)
+  })
+
+  it.each([
+    ['AA-00-01', 'AA-00-01', true],
+    ['C-AA-00-01', 'AA-00-01', true],
+    [' c-aa-00-01 ', 'AA-00-01', true],
+    ['LEGACY-1', 'AA-00-01', true],
+    ['C-AA-00-02', 'AA-00-01', false],
+    ['C-AA', 'AA-00-01', false], // whole token only
+    ['', 'AA-00-01', false],
+    [null, 'AA-00-01', false],
+  ])('locationMatchesCode(%s) with alias list = %s', (scanned, code, expected) => {
+    const location = { code, code_alias: 'C-AA-00-01, LEGACY-1' }
+    expect(locationMatchesCode(location, scanned)).toBe(expected)
+  })
+
+  it('locationMatchesCode works without any alias', () => {
+    expect(locationMatchesCode({ code: 'A-1' }, 'a-1')).toBe(true)
+    expect(locationMatchesCode({ code: 'A-1', code_alias: '' }, 'C-A-1')).toBe(false)
   })
 
   it('groups stock by location, largest first, skipping items without a location', () => {
