@@ -1,9 +1,10 @@
-"""Resolving scanned location codes, incl. the legacy `<warehouse>-<code>` label form."""
+"""Resolving scanned location codes by primary code or `code_alias`."""
 
 from decimal import Decimal
 from urllib.parse import quote, urlencode
 
 import pytest
+from django.db import IntegrityError, transaction
 from ninja.testing import TestClient
 
 from apps.warehouse.api.routes.warehouse import routes
@@ -58,12 +59,46 @@ def test_unknown_codes_not_found(location, scanned) -> None:
         warehouse_location_service.resolve(scanned)
 
 
-def test_prefix_of_other_warehouse_is_rejected(location) -> None:
-    WarehouseFactory(name="D")
-    assert warehouse_location_service.find("D-AA-00-01") is None
+def test_alias_autopopulated_on_create() -> None:
+    loc = WarehouseLocationFactory.it(
+        code="XY-12-99", warehouse=WarehouseFactory(name="foobar")
+    )
+    assert loc.code_alias == "F-XY-12-99"
 
 
-def test_exact_code_wins_over_prefix(location) -> None:
+def test_explicit_alias_not_overwritten() -> None:
+    loc = WarehouseLocationFactory.it(code="A-1", code_alias="old-1 legacy_1")
+    assert loc.code_alias == "old-1 legacy_1"
+
+
+@pytest.mark.parametrize("scanned", ["old-1", "OLD-1", "legacy_1", " legacy_1 "])
+@pytest.mark.parametrize("separator", [",", " ", ", "])
+def test_alias_list_resolves_each_alias(separator, scanned) -> None:
+    loc = WarehouseLocationFactory.it(
+        code="A-1", code_alias=f"old-1{separator}legacy_1"
+    )
+    assert warehouse_location_service.resolve(scanned) == loc
+
+
+@pytest.mark.parametrize("scanned", ["old", "-1", "old-1x", "legacy"])
+def test_alias_requires_whole_token(scanned) -> None:
+    WarehouseLocationFactory.it(code="A-1", code_alias="old-1 legacy_1")
+    assert warehouse_location_service.find(scanned) is None
+
+
+def test_alias_unique_within_warehouse() -> None:
+    warehouse = WarehouseFactory(name="C")
+    WarehouseLocationFactory.it(code="A-1", code_alias="X", warehouse=warehouse)
+    with pytest.raises(IntegrityError), transaction.atomic():
+        WarehouseLocationFactory.it(code="A-2", code_alias="X", warehouse=warehouse)
+
+
+def test_same_alias_allowed_in_other_warehouse() -> None:
+    WarehouseLocationFactory.it(code="A-1", code_alias="X")
+    WarehouseLocationFactory.it(code="A-2", code_alias="X")
+
+
+def test_exact_code_wins_over_alias(location) -> None:
     other = WarehouseLocationFactory.it(
         code="C-AA-00-01", warehouse=WarehouseFactory(name="D")
     )

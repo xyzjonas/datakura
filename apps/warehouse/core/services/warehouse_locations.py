@@ -1,10 +1,12 @@
 """Resolve a scanned / typed location code into a `WarehouseLocation`."""
 
+import re
+
 from django.db.models import QuerySet
 
 from apps.warehouse.models.warehouse import WarehouseLocation
 
-PREFIX_SEPARATOR = "-"
+_ALIAS_SPLIT = re.compile(r"[,\s]+")
 
 
 class WarehouseLocationService:
@@ -13,11 +15,10 @@ class WarehouseLocationService:
         code: str, queryset: QuerySet[WarehouseLocation] | None = None
     ) -> WarehouseLocation | None:
         """
-        Look a location up by its code. Returns None if unknown.
+        Look a location up by its code or alias. Returns None if unknown.
 
-        Order: (1) exact code, (2) case-insensitive code, (3) legacy label form
-        `<warehouse name>-<code>` (e.g. `C-AA-00-01`), where the location must really
-        belong to the named warehouse. A direct code match always wins over the prefix form.
+        Order: (1) exact code, (2) case-insensitive code, (3) one of the
+        `code_alias` values (case-insensitive). A real code always wins over an alias.
         """
         code = code.strip()
         if not code:
@@ -28,13 +29,12 @@ class WarehouseLocationService:
         if location is not None:
             return location
 
-        warehouse_name, separator, rest = code.partition(PREFIX_SEPARATOR)
-        rest = rest.strip()
-        if not separator or not warehouse_name.strip() or not rest:
-            return None
-        return qs.filter(
-            warehouse__name__iexact=warehouse_name.strip(), code__iexact=rest
-        ).first()
+        wanted = code.casefold()
+        for candidate in qs.filter(code_alias__icontains=code).order_by("pk"):
+            aliases = _ALIAS_SPLIT.split(candidate.code_alias)
+            if wanted in (alias.casefold() for alias in aliases):
+                return candidate
+        return None
 
     @classmethod
     def resolve(
