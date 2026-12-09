@@ -318,6 +318,10 @@ export type WarehouseLocationWithCountSchema = {
    */
   code: string
   /**
+   * Code Alias
+   */
+  code_alias?: string
+  /**
    * Is Putaway
    */
   is_putaway: boolean
@@ -414,6 +418,10 @@ export type WarehouseLocationSchema = {
    * Code
    */
   code: string
+  /**
+   * Code Alias
+   */
+  code_alias?: string
   /**
    * Is Putaway
    */
@@ -800,6 +808,10 @@ export type WarehouseLocationDetailSchema = {
    * Code
    */
   code: string
+  /**
+   * Code Alias
+   */
+  code_alias?: string
   /**
    * Is Putaway
    */

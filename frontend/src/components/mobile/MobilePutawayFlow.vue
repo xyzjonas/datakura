@@ -97,7 +97,7 @@ import {
 } from '@/client'
 import { useApi } from '@/composables/use-api'
 import { useBarcodeLookup } from '@/composables/use-barcode-lookup'
-import { groupByLocation, isSerialized, sameCode } from '@/utils/scan-classifier'
+import { groupByLocation, isSerialized, locationMatchesCode } from '@/utils/scan-classifier'
 import { useQuasar } from 'quasar'
 import { computed, nextTick, ref, watch } from 'vue'
 import TrackingLevelBadge from '../warehouse/TrackingLevelBadge.vue'
@@ -185,7 +185,7 @@ const resolveLocation = async (code: string): Promise<WarehouseLocationSchema | 
   const res = await warehouseApiRoutesWarehouseGetWarehouseLocations({
     query: { search_term: code, page_size: 10 },
   })
-  return (res.data?.data ?? []).find((l) => sameCode(l.code, code)) ?? null
+  return (res.data?.data ?? []).find((l) => locationMatchesCode(l, code)) ?? null
 }
 
 const onLocationScan = async (code: string) => {
