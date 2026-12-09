@@ -398,6 +398,8 @@ def _value(
             )
             parts.append(
                 {
+                    # a single item's caption is printed by the row, not by the part
+                    "label": leaf.label if ref.is_composite and leaf.show_label else "",
                     "text": "" if is_logo else text,
                     "image": text if is_logo else None,
                     "qr": is_logo and defs[leaf.key].kind is Kind.QR,
