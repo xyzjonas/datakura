@@ -14,7 +14,7 @@ from apps.warehouse.core.schemas.audit import GetAuditTimelineResponse
 from apps.warehouse.core.schemas.certification import CertificationAttachSchema
 from apps.warehouse.core.schemas.country import OriginCountryBulkSchema
 from apps.warehouse.core.schemas.context import RequestContext
-from apps.warehouse.core.schemas.invoice import InvoiceStoreSchema
+from apps.warehouse.core.schemas.invoice import InboundInvoiceStoreSchema
 from apps.warehouse.core.schemas.orders import (
     ExternalCodeDuplicateSchema,
     GetExternalCodeDuplicatesResponse,
@@ -134,7 +134,7 @@ def update_inbound_order(
 def store_inbound_order_invoice(
     request: HttpRequest,
     order_code: str,
-    body: Form[InvoiceStoreSchema],
+    body: Form[InboundInvoiceStoreSchema],
     invoice_file: File[UploadedFile] | None = None,
 ):
     resolved_invoice_file = invoice_file or cast(

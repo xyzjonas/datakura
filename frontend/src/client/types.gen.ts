@@ -3867,9 +3867,9 @@ export type GetExternalCodeDuplicatesResponse = {
 }
 
 /**
- * InvoiceStoreSchema
+ * InboundInvoiceStoreSchema
  */
-export type InvoiceStoreSchema = {
+export type InboundInvoiceStoreSchema = {
   /**
    * Customer Code
    */
@@ -3878,10 +3878,6 @@ export type InvoiceStoreSchema = {
    * Supplier Code
    */
   supplier_code?: string | null
-  /**
-   * Code
-   */
-  code: string
   /**
    * Issued Date
    */
@@ -3922,6 +3918,10 @@ export type InvoiceStoreSchema = {
    * Codes
    */
   codes?: string | null
+  /**
+   * Code
+   */
+  code?: string | null
 }
 
 /**
@@ -4568,6 +4568,64 @@ export type OutboundOrderShippingUpsertSchema = {
    * Price With Vat
    */
   price_with_vat?: number | null
+}
+
+/**
+ * InvoiceStoreSchema
+ */
+export type InvoiceStoreSchema = {
+  /**
+   * Customer Code
+   */
+  customer_code?: string | null
+  /**
+   * Supplier Code
+   */
+  supplier_code?: string | null
+  /**
+   * Issued Date
+   */
+  issued_date?: string | null
+  /**
+   * Due Date
+   */
+  due_date?: string | null
+  /**
+   * Payment Method Name
+   */
+  payment_method_name?: string | null
+  /**
+   * Bank Account Id
+   */
+  bank_account_id?: number | null
+  /**
+   * External Code
+   */
+  external_code?: string | null
+  /**
+   * Taxable Supply Date
+   */
+  taxable_supply_date?: string | null
+  /**
+   * Paid Date
+   */
+  paid_date?: string | null
+  /**
+   * Currency
+   */
+  currency?: string | null
+  /**
+   * Note
+   */
+  note?: string | null
+  /**
+   * Codes
+   */
+  codes?: string | null
+  /**
+   * Code
+   */
+  code: string
 }
 
 /**
@@ -11500,10 +11558,6 @@ export type WarehouseApiRoutesInboundOrdersStoreInboundOrderInvoiceData = {
      */
     supplier_code?: string | null
     /**
-     * Code
-     */
-    code: string
-    /**
      * Issued Date
      */
     issued_date?: string | null
@@ -11543,6 +11597,10 @@ export type WarehouseApiRoutesInboundOrdersStoreInboundOrderInvoiceData = {
      * Codes
      */
     codes?: string | null
+    /**
+     * Code
+     */
+    code?: string | null
   }
   path: {
     /**
@@ -12128,10 +12186,6 @@ export type WarehouseApiRoutesOutboundOrdersStoreOutboundOrderInvoiceData = {
      */
     supplier_code?: string | null
     /**
-     * Code
-     */
-    code: string
-    /**
      * Issued Date
      */
     issued_date?: string | null
@@ -12171,6 +12225,10 @@ export type WarehouseApiRoutesOutboundOrdersStoreOutboundOrderInvoiceData = {
      * Codes
      */
     codes?: string | null
+    /**
+     * Code
+     */
+    code: string
   }
   path: {
     /**
@@ -13725,10 +13783,6 @@ export type WarehouseApiRoutesInvoicesUpdateInvoiceData = {
      */
     supplier_code?: string | null
     /**
-     * Code
-     */
-    code: string
-    /**
      * Issued Date
      */
     issued_date?: string | null
@@ -13768,6 +13822,10 @@ export type WarehouseApiRoutesInvoicesUpdateInvoiceData = {
      * Codes
      */
     codes?: string | null
+    /**
+     * Code
+     */
+    code: string
   }
   path: {
     /**

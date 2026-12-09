@@ -89,7 +89,6 @@ def test_storing_an_invoice_for_an_inbound_order_is_logged(db) -> None:
     CustomerFactory(is_self=True)
     order = InboundOrderFactory.it(invoice=None)
     data = {
-        "code": "IN-1",
         "issued_date": "2026-04-01",
         "due_date": "2026-04-15",
         "payment_method_name": "Bank transfer",
@@ -102,7 +101,7 @@ def test_storing_an_invoice_for_an_inbound_order_is_logged(db) -> None:
         f"/{order.code}/invoice", data={**data, "due_date": "2026-05-01"}
     )
 
-    invoice = Invoice.objects.get(code="IN-1")
+    invoice = Invoice.objects.get(inbound_orders=order)
     logs = list(_logs(invoice))
     assert [log.action for log in logs] == [AuditAction.CREATE, AuditAction.UPDATE]
     assert logs[1].changes == {"due_date": {"old": "2026-04-15", "new": "2026-05-01"}}

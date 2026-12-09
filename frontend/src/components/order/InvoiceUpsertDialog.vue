@@ -9,11 +9,20 @@
 
         <q-form class="flex flex-col gap-3" @submit="onSubmit">
           <q-input
+            v-if="!codeGenerated"
             v-model.trim="form.code"
             outlined
             label="Číslo faktury"
             hint="Interní číslo faktury podle dokladu od dodavatele."
             :rules="[rules.notEmpty]"
+          />
+          <q-input
+            v-else
+            v-model.trim="form.external_code"
+            outlined
+            label="Číslo faktury dodavatele"
+            hint="Číslo faktury podle dokladu od dodavatele. Interní číslo (FP...) přidělí systém."
+            data-testid="invoice-supplier-number"
           />
 
           <q-file
@@ -108,6 +117,7 @@
               />
 
               <ExternalCodeInput
+                v-if="!codeGenerated"
                 v-model="form.external_code"
                 kind="outbound"
                 :party-code="customer?.code"
@@ -167,6 +177,8 @@ const props = withDefaults(
     defaultCustomer?: CustomerBaseSchema | null
     defaultSupplier?: CustomerBaseSchema | null
     lockCustomer?: boolean
+    /** code is assigned by the system (inbound create): hide it, ask for the supplier's number */
+    codeGenerated?: boolean
     requireInvoiceFile?: boolean
     existingDocument?: MediaFileSchema | null
   }>(),
@@ -177,6 +189,7 @@ const props = withDefaults(
     defaultCustomer: null,
     defaultSupplier: null,
     lockCustomer: false,
+    codeGenerated: false,
     requireInvoiceFile: true,
   },
 )

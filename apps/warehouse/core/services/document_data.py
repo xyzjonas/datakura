@@ -20,6 +20,7 @@ from django.core.exceptions import ObjectDoesNotExist
 from django.db.models import Model, Q
 from django.forms.models import model_to_dict
 
+from apps.warehouse.core.countries import country_name_cs
 from apps.warehouse.core.exceptions import NotFoundException
 from apps.warehouse.core.item_barcode import (
     issued_item_barcode as _issued_item_barcode,
@@ -92,9 +93,12 @@ class DocumentData:
     supplier: dict[str, Any] | None
     items: list[dict[str, Any]]
     summaries: dict[str, Any]
+    # customer doesn't need the origin country -> templates drop that column
+    hide_origin_country: bool = False
 
     def __post_init__(self) -> None:
         add_base_units(self.items)
+        add_origin_names(self.items)
 
 
 F = FieldDef
@@ -143,7 +147,8 @@ TOTAL_PRICE = F("total_price", "Celkem", Kind.MONEY)
 UNIT_PRICE_WITH_TAX = F("unit_price_with_tax", "Cena s DPH", Kind.MONEY)
 TOTAL_PRICE_WITH_TAX = F("total_price_with_tax", "Cena celkem s DPH", Kind.MONEY)
 TAX_RATE = F("tax_rate", "Sazba DPH", Kind.PERCENT)
-ORIGIN = F("origin_country", "Země původu")
+ORIGIN = F("origin_country", "Země původu - ISO")
+ORIGIN_NAME = F("origin_country_name", "Země původu")
 BATCH = F("batch", "Šarže")
 NORM = F("norm", "Norma")
 DELIVERY_CODE = F("delivery_code", "Dodací kód")
@@ -264,6 +269,15 @@ def _party(
     }
 
 
+def _hides_origin(customer_code: str | None) -> bool:
+    """Origin country is printed only for customers flagged as requiring it."""
+    if not customer_code:
+        return False
+    return Customer.objects.filter(
+        code=customer_code, requires_origin_country=False
+    ).exists()
+
+
 def _order_contact(order_code: str) -> dict[str, Any] | None:
     """Contact person of an outbound order (the warehouse order only references it)."""
     contact = ContactPerson.objects.filter(outbound_orders__code=order_code).first()
@@ -300,6 +314,12 @@ def add_base_units(items: list[dict[str, Any]]) -> None:
             item["base_unit"] = uom.base_uom.name
         else:
             item["base_amount"], item["base_unit"] = amount, unit
+
+
+def add_origin_names(items: list[dict[str, Any]]) -> None:
+    """Gives every item `origin_country_name`: the Czech name of its origin country."""
+    for item in items:
+        item["origin_country_name"] = country_name_cs(item.get("origin_country"))
 
 
 def _dec(value: Any) -> Decimal:
@@ -510,6 +530,9 @@ def _build_invoice(code: str) -> DocumentData:
         supplier=_party(invoice.supplier.code if invoice.supplier else None),
         items=items,
         summaries=_priced_summaries(items),
+        hide_origin_country=_hides_origin(
+            invoice.customer.code if invoice.customer else None
+        ),
     )
 
 
@@ -571,6 +594,7 @@ def _build_credit_note(direction: CreditNoteDirection):
             supplier=_party(note.order.supplier.code),
             items=items,
             summaries=_priced_summaries(items),
+            hide_origin_country=_hides_origin(note.order.customer.code),
         )
 
     return build
@@ -648,6 +672,7 @@ def _build_outbound_document(doc: Any, extra_header: dict[str, Any]) -> Document
         supplier=_party(doc.supplier.code),
         items=items,
         summaries=_priced_summaries(items),
+        hide_origin_country=_hides_origin(doc.customer.code),
     )
 
 
@@ -785,6 +810,7 @@ def _build_issue_note(code: str, *, aggregate: bool = True) -> DocumentData:
         supplier=_party(note.order.supplier.code),
         items=rows,
         summaries=_warehouse_summaries(rows),
+        hide_origin_country=_hides_origin(note.order.customer.code),
     )
 
 
@@ -864,6 +890,7 @@ _PRICED_ITEMS = [
     TOTAL_PRICE,
     TOTAL_PRICE_WITH_TAX,
     ORIGIN,
+    ORIGIN_NAME,
     F("note", "Poznámka"),
 ]
 _PRICED_SUMMARIES = [
@@ -995,6 +1022,7 @@ SPECS: dict[DocumentTarget, DocumentSpec] = {
             ORIGIN,
             CERTIFICATION,
             PACKAGE_TYPE,
+            ORIGIN_NAME,
         ],
         summaries=[ITEMS_COUNT, TOTAL_QUANTITY],
         list_records=_list_issue_notes,
@@ -1028,6 +1056,7 @@ SPECS: dict[DocumentTarget, DocumentSpec] = {
             TOTAL_PRICE_WITH_TAX,
             BATCH,
             ORIGIN,
+            ORIGIN_NAME,
         ],
         summaries=[TOTAL_AMOUNT, TOTAL_AMOUNT_WITH_TAX, ITEMS_COUNT, TOTAL_QUANTITY],
         list_records=_list_goods_receipts,

@@ -398,6 +398,8 @@ def _value(
             )
             parts.append(
                 {
+                    # a single item's caption is printed by the row, not by the part
+                    "label": leaf.label if ref.is_composite and leaf.show_label else "",
                     "text": "" if is_logo else text,
                     "image": text if is_logo else None,
                     "qr": is_logo and defs[leaf.key].kind is Kind.QR,
@@ -421,6 +423,27 @@ def _is_right_aligned(ref: LayoutFieldSchema, defs: dict[str, FieldDef]) -> bool
     return all(
         not leaf.text and defs[leaf.key].kind in RIGHT_ALIGNED for leaf in ref.leaves
     )
+
+
+_ORIGIN_KEYS = {"origin_country", "origin_country_name"}
+
+
+def _without_origin(
+    columns: list[LayoutFieldSchema],
+) -> list[LayoutFieldSchema]:
+    """Columns without the origin country (composites lose just that part).
+
+    The table needs 1+ column: when nothing else is left, the columns stay as they are.
+    """
+    kept = []
+    for column in columns:
+        if column.parts:
+            parts = [p for p in column.parts if p.key not in _ORIGIN_KEYS]
+            if parts:
+                kept.append(column.model_copy(update={"parts": parts}))
+        elif column.key not in _ORIGIN_KEYS:
+            kept.append(column)
+    return kept or columns
 
 
 def _caption_of(ref: LayoutFieldSchema) -> str:
@@ -744,19 +767,22 @@ class DocumentTemplateService:
 
         items = None
         if layout.items.enabled:
+            layout_columns = layout.items.columns
+            if data.hide_origin_country:
+                layout_columns = _without_origin(layout_columns)
             columns = [
                 {
                     "label": _caption_of(c),
                     "right": _is_right_aligned(c, item_defs),
                 }
-                for c in layout.items.columns
+                for c in layout_columns
             ]
 
             def item_row(item: dict[str, Any]) -> list[dict[str, Any]]:
                 return [
                     _value(c, item_defs, {**item, **printed}, currency)
                     or {"parts": [], "right": column["right"]}
-                    for c, column in zip(layout.items.columns, columns, strict=True)
+                    for c, column in zip(layout_columns, columns, strict=True)
                 ]
 
             items = {

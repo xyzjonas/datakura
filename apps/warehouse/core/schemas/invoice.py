@@ -78,10 +78,9 @@ class InvoiceSchema(BaseSchema):
     is_manually_edited: bool = False
 
 
-class InvoiceStoreSchema(Schema):
+class InvoiceStoreBaseSchema(Schema):
     customer_code: str | None = None
     supplier_code: str | None = None
-    code: str
     issued_date: date | None = None
     due_date: date | None = None
     payment_method_name: str | None = None
@@ -93,6 +92,15 @@ class InvoiceStoreSchema(Schema):
     currency: str | None = None
     note: str | None = None
     codes: str | None = None
+
+
+class InvoiceStoreSchema(InvoiceStoreBaseSchema):
+    code: str
+
+
+class InboundInvoiceStoreSchema(InvoiceStoreBaseSchema):
+    # ignored: the system generates the code (FP...) once, re-saving keeps it
+    code: str | None = None
 
 
 class OutboundInvoiceCreateSchema(Schema):

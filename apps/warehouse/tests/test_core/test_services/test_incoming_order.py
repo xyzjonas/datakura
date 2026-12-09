@@ -6,7 +6,7 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from apps.warehouse.core.exceptions import (
     WarehouseOrderNotEditableError,
 )
-from apps.warehouse.core.schemas.invoice import InvoiceStoreSchema
+from apps.warehouse.core.schemas.invoice import InboundInvoiceStoreSchema
 from apps.warehouse.core.schemas.orders import (
     InboundOrderItemCreateSchema,
     InboundOrderCreateOrUpdateSchema,
@@ -322,7 +322,7 @@ def test_incoming_order_mutations_blocked_after_warehouse_order_created(
         elif operation == "store_invoice":
             inbound_orders_service.store_invoice(
                 order.code,
-                InvoiceStoreSchema(
+                InboundInvoiceStoreSchema(
                     customer_code=None,
                     supplier_code=order.supplier.code,
                     code="INV-BLOCKED-0001",
@@ -373,10 +373,9 @@ def test_store_invoice_creates_and_attaches_to_inbound_order(
 
     result = inbound_orders_service.store_invoice(
         order.code,
-        InvoiceStoreSchema(
+        InboundInvoiceStoreSchema(
             customer_code=customer.code,
             supplier_code=supplier.code,
-            code="INV-STORE-0001",
             issued_date=datetime(2026, 3, 10).date(),
             due_date=datetime(2026, 3, 31).date(),
             payment_method_name="Bank transfer",
@@ -397,7 +396,7 @@ def test_store_invoice_creates_and_attaches_to_inbound_order(
     order.refresh_from_db()
 
     assert order.invoice is not None
-    assert order.invoice.code == "INV-STORE-0001"
+    assert order.invoice.code.startswith("FP")
     assert order.invoice.customer == customer
     assert order.invoice.supplier == supplier
     assert order.invoice.payment_method.name == "Bank transfer"
@@ -418,7 +417,7 @@ def test_store_invoice_updates_existing_invoice(db, context, settings, tmp_path)
 
     result = inbound_orders_service.store_invoice(
         order.code,
-        InvoiceStoreSchema(
+        InboundInvoiceStoreSchema(
             customer_code=None,
             supplier_code=None,
             code="INV-EXISTING-0001",
@@ -460,7 +459,7 @@ def test_store_invoice_ignores_provided_customer_and_uses_self_customer(
 
     inbound_orders_service.store_invoice(
         order.code,
-        InvoiceStoreSchema(
+        InboundInvoiceStoreSchema(
             customer_code=provided_customer.code,
             supplier_code=supplier.code,
             code="INV-STORE-0002",

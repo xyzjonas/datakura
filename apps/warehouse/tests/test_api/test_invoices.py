@@ -148,7 +148,7 @@ def test_create_outbound_invoice_links_selected_orders(db) -> None:
 
     assert response.status_code == 200
     data = response.json()["data"]
-    assert data["code"].startswith("SINV")
+    assert data["code"].startswith("FV")
     assert data["customer"]["code"] == customer.code
     assert data["supplier"]["code"] == supplier.code
     assert data["currency"] == "CZK"

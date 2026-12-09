@@ -2041,3 +2041,218 @@ def test_page_header_rejects_unknown_attribute_and_too_many_rows() -> None:
         service.validate(DocumentTarget.OFFER, layout)
     with pytest.raises(ValueError):
         HeaderBlockSchema(page_header=fields(*["code"] * 6))
+
+
+# --- origin country is printed only for customers that require it ------------------
+
+
+def _origin_layout(target: DocumentTarget, *columns: LayoutFieldSchema):
+    layout = default_layout(target)
+    layout.items.columns = list(columns)
+    return layout
+
+
+def _origin_records(requires: bool | None) -> dict[DocumentTarget, str]:
+    """Outbound-side records of one customer (None = documents without customer)."""
+    customer = CustomerFactory(requires_origin_country=bool(requires))
+    invoice = InvoiceFactory.it(
+        customer=customer if requires is not None else None, currency="CZK"
+    )
+    order = OutboundOrderFactory.it(customer=customer, currency="CZK", invoice=invoice)
+    OutboundOrderItemFactory(order=order, total_price=100, unit_price=100)
+    InvoiceItemFactory.it(invoice=invoice)
+    calculation = OutboundCalculationFactory.it(customer=customer, currency="CZK")
+    OutboundCalculationItemFactory(calculation=calculation)
+    note = CreditNoteCustomerFactory.it(order=order)
+    CreditNoteCustomerItemFactory.it(credit_note=note)
+    return {
+        DocumentTarget.OUTBOUND_INVOICE: invoice.code,
+        DocumentTarget.OUTBOUND_ORDER: order.code,
+        DocumentTarget.DELIVERY_NOTE: order.code,
+        DocumentTarget.OFFER: calculation.code,
+        DocumentTarget.CREDIT_NOTE_ISSUED: note.code,
+        DocumentTarget.ISSUE_NOTE: WarehouseOrderOutFactory.it(order=order).code,
+    }
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "target",
+    [
+        DocumentTarget.OUTBOUND_INVOICE,
+        DocumentTarget.OUTBOUND_ORDER,
+        DocumentTarget.DELIVERY_NOTE,
+        DocumentTarget.OFFER,
+        DocumentTarget.CREDIT_NOTE_ISSUED,
+        DocumentTarget.ISSUE_NOTE,
+    ],
+)
+@pytest.mark.parametrize("requires, printed", [(True, True), (False, False)])
+def test_origin_country_column_follows_the_customer_flag(
+    target, requires, printed
+) -> None:
+    code = _origin_records(requires)[target]
+    layout = _origin_layout(
+        target,
+        LayoutFieldSchema(key="product_name", label="PRODCOL"),
+        LayoutFieldSchema(key="origin_country", label="ORIGINCOL"),
+    )
+
+    html = service.render_record_html(target, code, layout)
+
+    assert "PRODCOL" in html
+    assert ("ORIGINCOL" in html) is printed
+
+
+def test_goods_receipt_always_prints_the_origin_country(db) -> None:
+    target = DocumentTarget.GOODS_RECEIPT
+    code = InboundWarehouseOrderFactory.it(order=InboundOrderFactory.it()).code
+    layout = _origin_layout(
+        target,
+        LayoutFieldSchema(key="origin_country", label="ORIGINCOL"),
+        LayoutFieldSchema(key="amount", label="AMOUNTCOL"),
+    )
+
+    assert "ORIGINCOL" in service.render_record_html(target, code, layout)
+
+
+def test_hidden_origin_column_removes_header_and_cells_together(db) -> None:
+    target = DocumentTarget.OUTBOUND_ORDER
+    code = _origin_records(False)[target]
+    layout = _origin_layout(
+        target,
+        LayoutFieldSchema(key="origin_country", label="ORIGINCOL"),
+        LayoutFieldSchema(key="total_price", label="PRICECOL"),
+    )
+
+    html = service.render_record_html(target, code, layout)
+
+    assert "ORIGINCOL" not in html
+    assert len(re.findall(r"<th[ >]", html)) == 1
+    assert "100.00 CZK" in html
+
+
+def test_origin_column_stays_when_it_is_the_only_one(db) -> None:
+    target = DocumentTarget.OUTBOUND_ORDER
+    code = _origin_records(False)[target]
+    layout = _origin_layout(
+        target, LayoutFieldSchema(key="origin_country", label="ORIGINCOL")
+    )
+
+    assert "ORIGINCOL" in service.render_record_html(target, code, layout)
+
+
+def test_composite_column_loses_only_the_origin_part(db) -> None:
+    target = DocumentTarget.OUTBOUND_ORDER
+    code = _origin_records(False)[target]
+    composite = LayoutFieldSchema(
+        label="COMPCOL", parts=parts("product_name", "origin_country")
+    )
+    only_origin = LayoutFieldSchema(
+        label="ONLYORIGIN", parts=parts("origin_country", "origin_country")
+    )
+    layout = _origin_layout(
+        target, composite, only_origin, LayoutFieldSchema(key="amount", label="AMT")
+    )
+    stored = layout.model_copy(deep=True)
+
+    html = service.render_record_html(target, code, layout)
+
+    assert "COMPCOL" in html and "AMT" in html
+    assert "ONLYORIGIN" not in html
+    assert len(re.findall(r"<th[ >]", html)) == 2
+    assert layout == stored  # the layout itself is never changed
+
+
+def test_invoice_without_a_customer_prints_the_origin_country(db) -> None:
+    target = DocumentTarget.OUTBOUND_INVOICE
+    code = _origin_records(None)[target]
+    layout = _origin_layout(
+        target,
+        LayoutFieldSchema(key="product_name", label="PRODCOL"),
+        LayoutFieldSchema(key="origin_country", label="ORIGINCOL"),
+    )
+
+    assert "ORIGINCOL" in service.render_record_html(target, code, layout)
+
+
+@pytest.mark.parametrize("direction", ["row", "column"])
+@pytest.mark.parametrize(
+    ("show_label", "label", "printed"),
+    [
+        (True, "PARTLBL", True),
+        (True, "", False),  # empty label -> nothing
+        (False, "PARTLBL", False),  # hidden -> as before
+    ],
+)
+def test_composite_part_labels_are_printed(
+    records, direction, show_label, label, printed
+) -> None:
+    target = DocumentTarget.DELIVERY_NOTE
+    layout = default_layout(target)
+    layout.supplier.enabled = False
+    layout.customer.fields = [
+        LayoutFieldSchema(
+            direction=direction,
+            show_label=False,
+            parts=[
+                LayoutPartSchema(key="name", label=label, show_label=show_label),
+                LayoutPartSchema(key="address", show_label=False),
+            ],
+        )
+    ]
+
+    html = service.render_record_html(target, records[target], layout)
+
+    assert ("PARTLBL" in html) is printed
+    assert "ACME" in html and "Hlavní 1, 11000 Praha" in html
+    if printed:
+        assert html.index("PARTLBL") < html.index("ACME")
+
+
+def test_composite_part_labels_are_per_part_and_static_text_can_have_one(
+    records,
+) -> None:
+    target = DocumentTarget.DELIVERY_NOTE
+    layout = default_layout(target)
+    layout.supplier.enabled = False
+    layout.customer.fields = [
+        LayoutFieldSchema(
+            parts=[
+                LayoutPartSchema(key="name", label="FIRSTLBL"),
+                LayoutPartSchema(key="address", label="SECONDLBL", show_label=False),
+                LayoutPartSchema(text="static", label="TEXTLBL"),
+            ],
+        )
+    ]
+
+    html = service.render_record_html(target, records[target], layout)
+
+    assert "FIRSTLBL" in html and "TEXTLBL" in html
+    assert "SECONDLBL" not in html
+    assert html.index("TEXTLBL") < html.index("static")
+
+
+def test_single_item_caption_is_not_printed_twice(records) -> None:
+    target = DocumentTarget.DELIVERY_NOTE
+    layout = default_layout(target)
+    layout.supplier.enabled = False
+    layout.customer.fields = [LayoutFieldSchema(key="name", label="ONLYONCE")]
+
+    html = service.render_record_html(target, records[target], layout)
+
+    assert html.count("ONLYONCE") == 1
+
+
+def test_composite_part_with_barcode_keeps_its_label(records) -> None:
+    target = DocumentTarget.OFFER
+    layout = default_layout(target)
+    layout.header.middle = [
+        LayoutFieldSchema(
+            parts=[LayoutPartSchema(key="code", label="CODELBL", barcode=True)]
+        )
+    ]
+
+    html = service.render_record_html(target, records[target], layout)
+
+    assert "CODELBL" in html and 'class="barcode"' in html
