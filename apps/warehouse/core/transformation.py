@@ -96,6 +96,7 @@ from apps.warehouse.core.schemas.warehouse import (
     OutboundWarehouseOrderItemSchema,
     WarehouseMovementSchema,
     WarehouseLocationSchema,
+    WarehouseLocationStockSchema,
     WarehouseLocationDetailSchema,
     WarehouseLocationWithCountSchema,
     BatchSchema,
@@ -474,6 +475,18 @@ def location_orm_to_schema(location: WarehouseLocation) -> WarehouseLocationSche
         changed=location.changed,
         created=location.created,
         is_putaway=location.is_putaway,
+    )
+
+
+def location_orm_to_stock_schema(
+    location: WarehouseLocation,
+) -> WarehouseLocationStockSchema:
+    """Location with the optional `stock_amount` / `stock_unit` annotations."""
+    amount = getattr(location, "stock_amount", None)
+    return WarehouseLocationStockSchema(
+        **location_orm_to_schema(location).model_dump(),
+        stock_amount=float(amount) if amount is not None else None,
+        unit_of_measure=getattr(location, "stock_unit", None),
     )
 
 

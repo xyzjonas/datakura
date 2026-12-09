@@ -2,7 +2,11 @@
   <div
     :class="[
       'rounded border border-l-8 p-3 flex flex-col gap-2 min-w-0',
-      item.unavailable ? 'border-l-negative' : item.pending ? 'border-l-orange' : 'border-l-positive',
+      item.unavailable
+        ? 'border-l-negative'
+        : item.pending
+          ? 'border-l-orange'
+          : 'border-l-positive',
     ]"
     data-test="item-card"
   >

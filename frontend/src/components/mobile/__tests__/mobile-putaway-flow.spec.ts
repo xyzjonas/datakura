@@ -11,7 +11,6 @@ enableAutoUnmount(afterEach)
 
 const mocks = vi.hoisted(() => ({
   putaway: vi.fn(),
-  info: vi.fn(),
   locations: vi.fn(),
   lookup: vi.fn(),
   notify: vi.fn(),
@@ -19,7 +18,6 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('@/client', () => ({
   warehouseApiRoutesWarehousePutawayInboundWarehouseOrderItem: mocks.putaway,
-  warehouseApiRoutesProductGetProductWarehouseInfo: mocks.info,
   warehouseApiRoutesWarehouseGetWarehouseLocations: mocks.locations,
 }))
 vi.mock('@/composables/use-api', () => ({
@@ -57,12 +55,32 @@ const location = (code: string, is_putaway = false) => ({
   location: { code, is_putaway, warehouse_name: 'W' },
 })
 
+const stockLocations = (rows: { code: string; stock_amount: number; is_putaway: boolean }[]) =>
+  mocks.locations.mockImplementation(async (opts: { query: { stock_product_code?: string } }) => ({
+    ok: true,
+    data: {
+      data: opts.query.stock_product_code
+        ? rows.map((r) => ({ ...r, warehouse_name: 'W', unit_of_measure: 'KS' }))
+        : [],
+    },
+  }))
+
 const mountFlow = async (item = makeItem()) => {
   const wrapper = mount(MobilePutawayFlow, {
     props: { show: false, warehouseOrderCode: 'PR1', item },
     global: { stubs: { QDialog: { template: '<div><slot /></div>' } } },
   })
   await wrapper.setProps({ show: true })
+  await flushPromises()
+  return wrapper
+}
+
+// real usage: the parent mounts the flow (v-if) with `show` already true
+const mountOpened = async (item = makeItem()) => {
+  const wrapper = mount(MobilePutawayFlow, {
+    props: { show: true, warehouseOrderCode: 'PR1', item },
+    global: { stubs: { QDialog: { template: '<div><slot /></div>' } } },
+  })
   await flushPromises()
   return wrapper
 }
@@ -76,46 +94,66 @@ const scan = async (wrapper: Awaited<ReturnType<typeof mountFlow>>, code: string
 
 beforeEach(() => {
   vi.clearAllMocks()
-  mocks.info.mockResolvedValue({
-    ok: true,
-    data: {
-      data: [
-        {
-          locations: [
-            {
-              items: [
-                {
-                  amount: 5,
-                  unit_of_measure: 'KS',
-                  location: { code: 'A1', warehouse_name: 'W', is_putaway: false },
-                },
-                {
-                  amount: 7,
-                  unit_of_measure: 'KS',
-                  location: { code: 'A1', warehouse_name: 'W', is_putaway: false },
-                },
-                {
-                  amount: 3,
-                  unit_of_measure: 'KS',
-                  location: { code: 'RECV', warehouse_name: 'W', is_putaway: true },
-                },
-              ],
-            },
-          ],
-        },
-      ],
-    },
-  })
+  stockLocations([
+    { code: 'A1', stock_amount: 12, is_putaway: false },
+    { code: 'RECV', stock_amount: 3, is_putaway: true },
+  ])
   mocks.putaway.mockResolvedValue({ ok: true, data: { data: { code: 'PR1' } } })
 })
 
 describe('MobilePutawayFlow', () => {
-  it('lists existing locations grouped, without receiving locations', async () => {
+  it('lists existing locations grouped, receiving locations included and marked', async () => {
     const wrapper = await mountFlow()
     const text = wrapper.get('[data-test="putaway-locations"]').text()
     expect(text).toContain('A1')
     expect(text).toContain('12 KS')
-    expect(text).not.toContain('RECV')
+    expect(text).toContain('RECV')
+    expect(text).toContain('3 KS')
+    expect(wrapper.findAll('[data-test="putaway-receiving-marker"]')).toHaveLength(1)
+  })
+
+  it('loads existing locations when mounted already open', async () => {
+    const wrapper = await mountOpened()
+    expect(mocks.locations).toHaveBeenCalledTimes(1)
+    expect(wrapper.get('[data-test="putaway-locations"]').text()).toContain('A1')
+  })
+
+  it('shows the empty message when mounted already open and not stocked', async () => {
+    stockLocations([])
+    const wrapper = await mountOpened()
+    expect(wrapper.find('[data-test="putaway-no-locations"]').exists()).toBe(true)
+  })
+
+  it('queries the same source as the desktop dialog', async () => {
+    await mountFlow()
+    expect(mocks.locations).toHaveBeenCalledWith({
+      query: { stock_product_code: 'P1', page_size: 200 },
+    })
+  })
+
+  it.each([
+    ['only a receiving location', [{ code: 'RECV', stock_amount: 4, is_putaway: true }]],
+    ['a single normal location', [{ code: 'A1', stock_amount: 4, is_putaway: false }]],
+    [
+      'several locations, largest first',
+      [
+        { code: 'SMALL', stock_amount: 1, is_putaway: false },
+        { code: 'BIG', stock_amount: 9, is_putaway: false },
+      ],
+    ],
+  ])('lists stock on %s', async (_name, rows) => {
+    stockLocations(rows)
+    const wrapper = await mountFlow()
+    expect(wrapper.find('[data-test="putaway-no-locations"]').exists()).toBe(false)
+    const text = wrapper.get('[data-test="putaway-locations"]').text()
+    for (const row of rows) expect(text).toContain(row.code)
+    if (rows.length > 1) expect(text.indexOf('BIG')).toBeLessThan(text.indexOf('SMALL'))
+  })
+
+  it('shows the empty message when the product is not stocked anywhere', async () => {
+    stockLocations([])
+    const wrapper = await mountFlow()
+    expect(wrapper.find('[data-test="putaway-no-locations"]').exists()).toBe(true)
   })
 
   it('confirms serialized putaway right after the location scan', async () => {

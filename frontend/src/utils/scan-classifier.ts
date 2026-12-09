@@ -66,6 +66,7 @@ export const classifyPickScan = (
 export type LocationGroup = {
   code: string
   warehouseName: string
+  isPutaway: boolean
   totalAmount: number
   unit: string
   items: WarehouseItemSchema[]
@@ -79,6 +80,7 @@ export const groupByLocation = (items: WarehouseItemSchema[]): LocationGroup[] =
     const group = map.get(item.location.code) ?? {
       code: item.location.code,
       warehouseName: item.location.warehouse_name,
+      isPutaway: item.location.is_putaway,
       totalAmount: 0,
       unit: item.unit_of_measure,
       items: [],

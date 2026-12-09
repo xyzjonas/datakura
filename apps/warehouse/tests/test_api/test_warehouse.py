@@ -349,6 +349,55 @@ def test_get_locations_filter_by_stock_product(db, client) -> None:
     assert data[0]["code"] == location_with_item.code
 
 
+def test_get_locations_stock_amount_sums_only_filtered_product(db, client) -> None:
+    location = WarehouseLocationFactory()
+    other_location = WarehouseLocationFactory()
+    item = WarehouseItemFactory(location=location, amount=Decimal("3"))
+    stock_product = cast(StockProduct, item.stock_product)
+    WarehouseItemFactory(
+        location=location, stock_product=stock_product, amount=Decimal("4")
+    )
+    WarehouseItemFactory(location=location, amount=Decimal("100"))  # other product
+    WarehouseItemFactory(location=other_location, amount=Decimal("100"))
+
+    res = client.get(f"/locations?stock_product_code={stock_product.code}")
+
+    assert res.status_code == 200
+    data = res.json()["data"]
+    assert [d["code"] for d in data] == [location.code]
+    assert data[0]["stock_amount"] == 7
+    assert data[0]["unit_of_measure"] == stock_product.unit_of_measure.name
+
+
+@pytest.mark.parametrize("is_putaway", [True, False])
+def test_get_locations_stock_includes_putaway_locations(db, client, is_putaway) -> None:
+    location = WarehouseLocationFactory(is_putaway=is_putaway)
+    item = WarehouseItemFactory(location=location)
+    stock_product = cast(StockProduct, item.stock_product)
+
+    res = client.get(f"/locations?stock_product_code={stock_product.code}")
+
+    data = res.json()["data"]
+    assert [(d["code"], d["is_putaway"]) for d in data] == [(location.code, is_putaway)]
+
+
+def test_get_locations_without_stock_filter_has_no_amount(db, client) -> None:
+    location = WarehouseLocationFactory()
+    WarehouseItemFactory(location=location)
+
+    data = client.get("/locations").json()["data"]
+
+    assert data[0]["stock_amount"] is None
+
+
+def test_get_locations_unknown_stock_product_is_empty(db, client) -> None:
+    WarehouseItemFactory()
+
+    res = client.get("/locations?stock_product_code=nope")
+
+    assert res.json()["data"] == []
+
+
 def test_get_warehouse_item_detail(db, client) -> None:
     item = WarehouseItemFactory.it()
     destination = WarehouseLocationFactory.it()

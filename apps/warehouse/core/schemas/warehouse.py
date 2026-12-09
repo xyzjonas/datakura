@@ -36,6 +36,12 @@ class WarehouseLocationSchema(BaseSchema):
     is_putaway: bool
 
 
+class WarehouseLocationStockSchema(WarehouseLocationSchema):
+    #: total amount of the filtered stock product on the location (only with `stock_product_code`)
+    stock_amount: float | None = None
+    unit_of_measure: str | None = None
+
+
 class WarehouseLocationWithCountSchema(WarehouseLocationSchema):
     count: float
 
@@ -234,7 +240,9 @@ class GetWarehousesWithCountsResponse(BaseResponse):
     data: list[WarehouseWithCountsSchema]
 
 
-class GetWarehouseLocationsResponse(PaginatedResponse[WarehouseLocationSchema]): ...
+class GetWarehouseLocationsResponse(
+    PaginatedResponse[WarehouseLocationStockSchema]
+): ...
 
 
 class GetWarehouseLocationResponse(BaseResponse):
