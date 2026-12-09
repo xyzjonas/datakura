@@ -787,7 +787,9 @@ def test_transition_inbound_order_from_draft_without_weight_returns_400(db, clie
         ("", ["AA-00-01", "BB-00-02"]),
     ],
 )
-def test_get_locations_search_matches_code_and_alias(db, client, term, expected) -> None:
+def test_get_locations_search_matches_code_and_alias(
+    db, client, term, expected
+) -> None:
     WarehouseLocationFactory.it(code="AA-00-01", code_alias="C-AA-00-01")
     WarehouseLocationFactory.it(code="BB-00-02", code_alias="legacy-BB-00-02")
 
@@ -817,9 +819,7 @@ def test_get_location_detail_by_code_or_alias(db, client, scanned) -> None:
 
 @pytest.mark.parametrize("scanned", ["C-RCV-01", "c-rcv-01", " C-RCV-01 "])
 def test_transition_inbound_order_arrival_by_location_alias(db, client, scanned):
-    receiving_location = WarehouseLocationFactory.it(
-        code="RCV-01", code_alias="C-RCV-01", is_putaway=True
-    )
+    WarehouseLocationFactory.it(code="RCV-01", code_alias="C-RCV-01", is_putaway=True)
     inbound_order = InboundOrderFactory()
     InboundOrderItemFactory.create_batch(1, order=inbound_order)
     warehouse_order = InboundWarehouseOrderFactory(
