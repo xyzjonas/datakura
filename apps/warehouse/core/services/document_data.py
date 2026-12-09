@@ -586,11 +586,9 @@ def _build_credit_note(direction: CreditNoteDirection):
             )
             for position, item in enumerate(note.items)
         ]
-        # a credit note reduces the amount owed: quantities and totals print negative
+        # a credit note prints negative quantities only; all prices stay positive
         for row in items:
             row["amount"] = _negate(row["amount"])
-            row["total_price"] = _negate(row["total_price"])
-            row["total_price_with_tax"] = _negate(row["total_price_with_tax"])
         return DocumentData(
             code=note.code,
             currency=note.order.currency,

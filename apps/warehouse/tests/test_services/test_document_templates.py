@@ -2216,7 +2216,7 @@ def test_credit_note_header_has_invoice_and_external_code(
 @pytest.mark.parametrize(
     "target, note_factory, item_factory, order_factory", CREDIT_NOTE_TARGETS
 )
-def test_credit_note_prints_quantities_and_totals_negative(
+def test_credit_note_prints_negative_quantities_and_positive_prices(
     target, note_factory, item_factory, order_factory
 ) -> None:
     note = note_factory.it(order=order_factory.it())
@@ -2230,17 +2230,17 @@ def test_credit_note_prints_quantities_and_totals_negative(
     data = SPECS[target].build(note.code)
 
     assert [i["amount"] for i in data.items] == [-2, -3]
-    assert [i["total_price"] for i in data.items] == [Decimal("-200"), Decimal("-150")]
+    assert [i["total_price"] for i in data.items] == [Decimal("200"), Decimal("150")]
     assert [i["total_price_with_tax"] for i in data.items] == [
-        Decimal("-242.00"),
-        Decimal("-168.00"),
+        Decimal("242.00"),
+        Decimal("168.00"),
     ]
     # unit prices and rates stay positive
     assert [i["unit_price"] for i in data.items] == [Decimal("100"), Decimal("50")]
     assert [i["tax_rate"] for i in data.items] == [Decimal("21"), Decimal("12")]
     assert data.summaries["total_quantity"] == Decimal("-5")
-    assert data.summaries["total_amount"] == Decimal("-350")
-    assert data.summaries["total_amount_with_tax"] == Decimal("-410.00")
+    assert data.summaries["total_amount"] == Decimal("350")
+    assert data.summaries["total_amount_with_tax"] == Decimal("410.00")
 
 
 @pytest.mark.django_db

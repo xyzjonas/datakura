@@ -1503,7 +1503,7 @@ def test_credit_note_offers_invoice_and_external_code(admin_client, target) -> N
         ),
     ],
 )
-def test_credit_note_preview_prints_references_and_negative_totals(
+def test_credit_note_preview_prints_references_and_negative_quantity_only(
     admin_client, target, note_factory, item_factory, order_factory
 ) -> None:
     invoice = InvoiceFactory.it()
@@ -1522,7 +1522,9 @@ def test_credit_note_preview_prints_references_and_negative_totals(
     html = response.json()["data"]
     assert invoice.code in html
     assert "CUST-4711" in html
-    assert "-300" in html
+    assert "300" in html
+    assert "-300" not in html  # prices stay positive
+    assert "-3" in html  # quantity prints negative
 
 
 @pytest.mark.parametrize("direction", ["row", "column"])
