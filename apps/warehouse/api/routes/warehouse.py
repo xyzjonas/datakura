@@ -1,6 +1,6 @@
 from typing import cast
 
-from django.db.models import QuerySet, Q
+from django.db.models import QuerySet
 from django.http import HttpRequest
 from ninja import Router
 from ninja.pagination import paginate
@@ -46,6 +46,9 @@ from apps.warehouse.core.services.audit import audit_service
 from apps.warehouse.core.services.code_finder import code_finder_service
 from apps.warehouse.core.services.order_returns import order_returns_service
 from apps.warehouse.core.services.warehouse import warehouse_service
+from apps.warehouse.core.services.warehouse_locations import (
+    warehouse_location_service,
+)
 from apps.warehouse.core.transformation import (
     location_orm_to_detail_schema,
     location_orm_to_schema_with_count,
@@ -95,8 +98,7 @@ def get_warehouse_locations(
         WarehouseLocation.objects.select_related("warehouse").all(),
     )
     if search_term:
-        search_term = search_term.lower()
-        qs = qs.filter(Q(code__iexact=search_term) | Q(code__icontains=search_term))
+        qs = warehouse_location_service.search(search_term, qs)
     if stock_product_code:
         qs = qs.filter(items__stock_product__code=stock_product_code).distinct()
     return qs.all()
@@ -110,14 +112,16 @@ def get_warehouse_location(request: HttpRequest, warehouse_location_code: str):
     # user = authenticate(
     #     request, username=credentials.username, password=credentials.password
     # )
-    location = WarehouseLocation.objects.prefetch_related(
-        "items",
-        "items__stock_product",
-        "items__stock_product__unit_of_measure",
-        "items__package_type",
-        "items__package_type__unit_of_measure",
-        # "items__order_in",
-    ).get(code=warehouse_location_code)
+    location = warehouse_location_service.resolve(
+        warehouse_location_code,
+        WarehouseLocation.objects.prefetch_related(
+            "items",
+            "items__stock_product",
+            "items__stock_product__unit_of_measure",
+            "items__package_type",
+            "items__package_type__unit_of_measure",
+        ),
+    )
     return GetWarehouseLocationResponse(data=location_orm_to_detail_schema(location))
 
 

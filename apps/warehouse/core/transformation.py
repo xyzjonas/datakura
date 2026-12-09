@@ -470,6 +470,7 @@ def location_orm_to_schema(location: WarehouseLocation) -> WarehouseLocationSche
     return WarehouseLocationSchema(
         warehouse_name=location.warehouse.name,
         code=location.code,
+        code_alias=location.code_alias,
         changed=location.changed,
         created=location.created,
         is_putaway=location.is_putaway,

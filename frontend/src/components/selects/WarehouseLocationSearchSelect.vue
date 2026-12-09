@@ -33,6 +33,7 @@ import {
   warehouseApiRoutesWarehouseGetWarehouseLocations,
   type WarehouseLocationSchema,
 } from '@/client'
+import { locationMatchesCode } from '@/utils/scan-classifier'
 import { ref, useTemplateRef } from 'vue'
 
 withDefaults(
@@ -76,7 +77,7 @@ defineExpose({ focus })
 const onEnter = (e: KeyboardEvent) => {
   const q = (e.target as HTMLInputElement).value.trim().toLowerCase()
   if (!q) return
-  const match = allLocations.find((l) => l.code.toLowerCase() === q)
+  const match = allLocations.find((l) => locationMatchesCode(l, q))
   if (!match) return
   modelValue.value = match.code
   selectRef.value?.hidePopup()
@@ -86,7 +87,7 @@ const filterFn = (value: string, update: (fn: () => void) => void) => {
   const q = value.toLowerCase()
   update(() => {
     options.value = allLocations
-      .filter((l) => l.code.toLowerCase().includes(q))
+      .filter((l) => l.code.toLowerCase().includes(q) || l.code_alias?.toLowerCase().includes(q))
       .map((l) => ({ code: l.code, label: `${l.code} (${l.warehouse_name})` }))
   })
 }

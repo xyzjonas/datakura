@@ -1,6 +1,7 @@
 from datetime import timedelta
 from decimal import Decimal
 from typing import cast
+from urllib.parse import quote
 
 import pytest
 from django.utils import timezone
@@ -771,3 +772,67 @@ def test_transition_inbound_order_from_draft_without_weight_returns_400(db, clie
 
     warehouse_order.refresh_from_db()
     assert warehouse_order.state == InboundWarehouseOrderState.DRAFT
+
+
+@pytest.mark.parametrize(
+    ("term", "expected"),
+    [
+        ("AA-00", ["AA-00-01"]),  # code
+        ("aa-00-01", ["AA-00-01"]),  # case-insensitive code
+        ("C-AA", ["AA-00-01"]),  # alias prefix
+        ("c-aa-00-01", ["AA-00-01"]),  # case-insensitive full alias
+        ("  C-AA-00-01 ", ["AA-00-01"]),  # whitespace
+        ("-00-", ["AA-00-01", "BB-00-02"]),  # matches both codes and aliases
+        ("ZZ", []),
+        ("", ["AA-00-01", "BB-00-02"]),
+    ],
+)
+def test_get_locations_search_matches_code_and_alias(
+    db, client, term, expected
+) -> None:
+    WarehouseLocationFactory.it(code="AA-00-01", code_alias="C-AA-00-01")
+    WarehouseLocationFactory.it(code="BB-00-02", code_alias="legacy-BB-00-02")
+
+    res = client.get(f"/locations?search_term={quote(term)}")
+
+    assert res.status_code == 200
+    assert sorted(loc["code"] for loc in res.json()["data"]) == expected
+
+
+def test_get_locations_exposes_code_alias(db, client) -> None:
+    WarehouseLocationFactory.it(code="AA-00-01", code_alias="C-AA-00-01 old")
+
+    res = client.get("/locations")
+
+    assert res.json()["data"][0]["code_alias"] == "C-AA-00-01 old"
+
+
+@pytest.mark.parametrize("scanned", ["AA-00-01", "C-AA-00-01", "c-aa-00-01"])
+def test_get_location_detail_by_code_or_alias(db, client, scanned) -> None:
+    WarehouseLocationFactory.it(code="AA-00-01", code_alias="C-AA-00-01")
+
+    res = client.get(f"/locations/{scanned}")
+
+    assert res.status_code == 200
+    assert res.json()["data"]["code"] == "AA-00-01"
+
+
+@pytest.mark.parametrize("scanned", ["C-RCV-01", "c-rcv-01", " C-RCV-01 "])
+def test_transition_inbound_order_arrival_by_location_alias(db, client, scanned):
+    WarehouseLocationFactory.it(code="RCV-01", code_alias="C-RCV-01", is_putaway=True)
+    inbound_order = InboundOrderFactory()
+    InboundOrderItemFactory.create_batch(1, order=inbound_order)
+    warehouse_order = InboundWarehouseOrderFactory(
+        order=inbound_order,
+        state=InboundWarehouseOrderState.IN_TRANSIT,
+    )
+
+    res = client.post(
+        f"orders-incoming/{warehouse_order.code}/transition",
+        json={"location_code": scanned},
+    )
+
+    assert res.status_code == 200
+    warehouse_order.refresh_from_db()
+    assert warehouse_order.state == InboundWarehouseOrderState.DRAFT
+    assert warehouse_order.order_items.count() == 1

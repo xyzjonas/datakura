@@ -114,7 +114,7 @@ import {
   warehouseApiRoutesWarehouseGetWarehouseLocations,
 } from '@/client'
 import { useBarcodeLookup } from '@/composables/use-barcode-lookup'
-import { sameCode } from '@/utils/scan-classifier'
+import { locationMatchesCode, sameCode } from '@/utils/scan-classifier'
 import {
   classifyTransferScan,
   itemsAtLocation,
@@ -280,7 +280,7 @@ const resolveLocation = async (code: string): Promise<string | null> => {
   const res = await warehouseApiRoutesWarehouseGetWarehouseLocations({
     query: { search_term: code, page_size: 10 },
   })
-  return (res.data?.data ?? []).find((l) => sameCode(l.code, code))?.code ?? null
+  return (res.data?.data ?? []).find((l) => locationMatchesCode(l, code))?.code ?? null
 }
 
 const onDestinationScan = async (code: string) => {

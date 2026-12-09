@@ -40,12 +40,39 @@ class WarehouseLocation(BaseModel):
     )
     items: QuerySet["WarehouseItem"]
     is_putaway = models.BooleanField(default=False)
+    code_alias = models.CharField(
+        max_length=255,
+        blank=True,
+        default="",
+        help_text=(
+            "Alternative codes (comma or space separated) this location can be "
+            "found by, e.g. legacy label codes."
+        ),
+    )
 
     class Meta:
         ordering = ["code"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["warehouse", "code_alias"],
+                condition=~models.Q(code_alias=""),
+                name="unique_warehouse_location_code_alias",
+            )
+        ]
 
     def __str__(self) -> str:
         return f"{self.warehouse.name} - {self.code}"
+
+    @staticmethod
+    def default_alias(warehouse_name: str, code: str) -> str:
+        """`<first capital letter of warehouse name>-<code>`, e.g. `C-AA-00-01`."""
+        name = warehouse_name.strip()
+        return f"{name[0].upper()}-{code}" if name else ""
+
+    def save(self, *args, **kwargs) -> None:
+        if self._state.adding and not self.code_alias:
+            self.code_alias = self.default_alias(self.warehouse.name, self.code)
+        super().save(*args, **kwargs)
 
 
 class TrackingLevel(models.TextChoices):

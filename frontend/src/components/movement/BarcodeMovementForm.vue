@@ -139,6 +139,7 @@ import {
   warehouseApiRoutesWarehouseGetWarehouseLocations,
 } from '@/client'
 import { useBarcodeLookup } from '@/composables/use-barcode-lookup'
+import { locationMatchesCode } from '@/utils/scan-classifier'
 import { computed, nextTick, onUnmounted, ref, watch } from 'vue'
 import StockProductLink from '../links/StockProductLink.vue'
 
@@ -292,7 +293,7 @@ const onSourceLocationScan = async () => {
       query: { search_term: sourceLocationCode.value, page_size: 10 },
     })
     const locations = locResult.data?.data ?? []
-    const exactMatch = locations.find((l) => l.code === sourceLocationCode.value)
+    const exactMatch = locations.find((l) => locationMatchesCode(l, sourceLocationCode.value))
     const match = exactMatch ?? (locations.length === 1 ? locations[0] : null)
 
     if (!match) {
@@ -355,7 +356,7 @@ const onLocationScan = async () => {
       query: { search_term: locationCode.value, page_size: 10 },
     })
     const locations = locResult.data?.data ?? []
-    const exactMatch = locations.find((l) => l.code === locationCode.value)
+    const exactMatch = locations.find((l) => locationMatchesCode(l, locationCode.value))
     const match = exactMatch ?? (locations.length === 1 ? locations[0] : null)
 
     if (!match) {
