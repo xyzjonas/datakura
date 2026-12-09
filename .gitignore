@@ -214,3 +214,5 @@ media/
 .claude
 
 development-docs/
+
+staticfiles
