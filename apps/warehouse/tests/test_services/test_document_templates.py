@@ -2042,6 +2042,7 @@ def test_page_header_rejects_unknown_attribute_and_too_many_rows() -> None:
     with pytest.raises(ValueError):
         HeaderBlockSchema(page_header=fields(*["code"] * 6))
 
+
 # --- origin country is printed only for customers that require it ------------------
 
 

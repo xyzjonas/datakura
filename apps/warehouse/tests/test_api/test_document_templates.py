@@ -1380,6 +1380,7 @@ def test_page_header_is_not_printed_in_the_preview(admin_client, invoice_code) -
 
     assert "@media screen { .page-header { display: none; } }" in html
 
+
 @pytest.mark.parametrize("requires, printed", [(True, True), (False, False)])
 def test_preview_prints_origin_country_only_for_customers_requiring_it(
     admin_client, requires, printed
