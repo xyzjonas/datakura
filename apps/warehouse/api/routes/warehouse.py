@@ -33,7 +33,7 @@ from apps.warehouse.core.schemas.warehouse import (
     ReturnedItemClaimRequest,
     ReturnedItemMatchRequest,
     InboundWarehouseOrderSetStateSchema,
-    WarehouseLocationSchema,
+    WarehouseLocationStockSchema,
     PutawayItemRequest,
     GetWarehousesWithCountsResponse,
     WarehouseWithCountsSchema,
@@ -82,7 +82,7 @@ def get_warehouses(request: HttpRequest):
 
 @routes.get(
     "locations",
-    response={200: list[WarehouseLocationSchema]},
+    response={200: list[WarehouseLocationStockSchema]},
 )
 @paginate(WarehouseLocationsPagination)
 def get_warehouse_locations(
@@ -90,16 +90,9 @@ def get_warehouse_locations(
     search_term: str | None = None,
     stock_product_code: str | None = None,
 ):
-    qs = cast(
-        QuerySet[WarehouseLocation],
-        WarehouseLocation.objects.select_related("warehouse").all(),
+    return warehouse_service.search_locations(
+        search_term=search_term, stock_product_code=stock_product_code
     )
-    if search_term:
-        search_term = search_term.lower()
-        qs = qs.filter(Q(code__iexact=search_term) | Q(code__icontains=search_term))
-    if stock_product_code:
-        qs = qs.filter(items__stock_product__code=stock_product_code).distinct()
-    return qs.all()
 
 
 @routes.get(

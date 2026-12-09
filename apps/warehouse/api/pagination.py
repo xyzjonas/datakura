@@ -59,7 +59,7 @@ from apps.warehouse.core.transformation import (
     warehouse_inbound_order_orm_to_schema,
     warehouse_outbound_order_orm_to_schema,
     credit_note_orm_to_schema,
-    location_orm_to_schema,
+    location_orm_to_stock_schema,
     bank_account_orm_to_schema,
     invoice_payment_method_orm_to_schema,
     shipping_type_orm_to_schema,
@@ -479,7 +479,7 @@ class WarehouseLocationsPagination(PaginationBase):
         count = queryset.count()
 
         return {
-            "data": [location_orm_to_schema(location) for location in items],
+            "data": [location_orm_to_stock_schema(location) for location in items],
             "count": count,
             "next": pagination.page + 1
             if offset + pagination.page_size < count

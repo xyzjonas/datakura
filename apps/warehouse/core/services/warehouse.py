@@ -5,7 +5,7 @@ from typing import cast
 from django.contrib.auth.models import User
 from django.core.exceptions import ObjectDoesNotExist
 from django.db import transaction
-from django.db.models import Q, QuerySet, Sum
+from django.db.models import Max, Q, QuerySet, Sum
 from django.utils import timezone
 
 from apps.warehouse.core.exceptions import (
@@ -322,6 +322,23 @@ WAREHOUSE_ORDERS_ORDERING: OrderingMap = {
 
 
 class WarehouseService:
+    @staticmethod
+    def search_locations(
+        search_term: str | None = None, stock_product_code: str | None = None
+    ) -> QuerySet[WarehouseLocation]:
+        """Locations by code; with `stock_product_code` only those holding the product,
+        annotated with `stock_amount` (sum over ALL its items) and `stock_unit`."""
+        qs = WarehouseLocation.objects.select_related("warehouse")
+        if search_term:
+            search_term = search_term.lower()
+            qs = qs.filter(Q(code__iexact=search_term) | Q(code__icontains=search_term))
+        if stock_product_code:
+            qs = qs.filter(items__stock_product__code=stock_product_code).annotate(
+                stock_amount=Sum("items__amount"),
+                stock_unit=Max("items__stock_product__unit_of_measure__name"),
+            )
+        return qs
+
     @staticmethod
     def get_warehouse_item(item_id: int) -> WarehouseItemSchema:
         try:
