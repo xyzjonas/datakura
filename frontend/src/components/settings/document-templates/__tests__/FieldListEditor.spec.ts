@@ -8,6 +8,7 @@ const OPTIONS: CatalogFieldSchema[] = [
   { key: 'name', label: 'Název' },
   { key: 'address', label: 'Adresa' },
   { key: 'phone', label: 'Telefon' },
+  { key: 'payment_qr', label: 'QR', is_qr: true },
 ]
 
 const mountEditor = (modelValue: LayoutFieldSchema[]) => {
@@ -232,5 +233,34 @@ describe('FieldListEditor', () => {
     await wrapper.find('[data-test="font-size"]').setValue(input)
 
     expect(value(wrapper)[0]!.font_size).toBe(expected)
+  })
+
+  it('offers the QR size for QR attributes only', () => {
+    const wrapper = mountEditor([name(), { key: 'payment_qr' }])
+    const sizes = wrapper.findAll('[data-test="qr-size"]')
+
+    expect(sizes).toHaveLength(1)
+    expect(wrapper.findAll('[data-test="field"]')[1]?.find('[data-test="qr-size"]').exists()).toBe(
+      true,
+    )
+  })
+
+  it.each([
+    ['200', 200],
+    ['', null],
+    ['abc', null],
+    ['0', null],
+  ])('QR size input "%s" -> %s', async (input, expected) => {
+    const wrapper = mountEditor([{ key: 'payment_qr' }])
+
+    await wrapper.find('[data-test="qr-size"]').setValue(input)
+
+    expect(value(wrapper)[0]!.qr_size).toBe(expected)
+  })
+
+  it('offers the QR size for a QR part of a composite', () => {
+    const wrapper = mountEditor([{ parts: [{ key: 'payment_qr' }, { key: 'name' }] }])
+
+    expect(wrapper.findAll('[data-test="qr-size"]')).toHaveLength(1)
   })
 })

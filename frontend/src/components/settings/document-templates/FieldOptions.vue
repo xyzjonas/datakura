@@ -13,6 +13,21 @@
       data-test="font-size"
       @update:model-value="setSize"
     />
+    <q-input
+      v-if="qr"
+      :model-value="model.qr_size ?? ''"
+      type="number"
+      min="40"
+      max="400"
+      outlined
+      dense
+      hide-bottom-space
+      label="QR (px)"
+      placeholder="110"
+      class="w-25 mr-2"
+      data-test="qr-size"
+      @update:model-value="setQrSize"
+    />
     <q-btn
       flat
       dense
@@ -87,7 +102,13 @@
 import type { LayoutPartSchema } from '@/client'
 
 // the label editor has no gray, no per-part weight / size and the barcode on one line only
-defineProps<{ hideBarcode?: boolean; hideMuted?: boolean; hideStyle?: boolean }>()
+// `qr` shows the QR size input (QR attributes only)
+defineProps<{
+  hideBarcode?: boolean
+  hideMuted?: boolean
+  hideStyle?: boolean
+  qr?: boolean
+}>()
 // a single value or a composite - both carry the same options
 const model = defineModel<LayoutPartSchema>({ required: true })
 
@@ -95,5 +116,11 @@ const model = defineModel<LayoutPartSchema>({ required: true })
 const setSize = (value: string | number | null) => {
   const size = Number(value)
   model.value.font_size = value === '' || value === null || !size ? null : size
+}
+
+// empty = default size, the API accepts 40-400 px
+const setQrSize = (value: string | number | null) => {
+  const size = Number(value)
+  model.value.qr_size = value === '' || value === null || !size ? null : size
 }
 </script>

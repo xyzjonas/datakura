@@ -336,7 +336,10 @@ def _spec(target: DocumentTarget | str) -> DocumentSpec:
 
 
 def _catalog(fields: list[FieldDef]) -> list[CatalogFieldSchema]:
-    return [CatalogFieldSchema(key=f.key, label=f.label) for f in fields]
+    return [
+        CatalogFieldSchema(key=f.key, label=f.label, is_qr=f.kind is Kind.QR)
+        for f in fields
+    ]
 
 
 # --- value formatting --------------------------------------------------------------
@@ -392,6 +395,7 @@ def _value(
             is_logo = not leaf.text and (
                 leaf.key == LOGO_KEY or defs[leaf.key].kind is Kind.QR
             )
+            is_qr = is_logo and defs[leaf.key].kind is Kind.QR
             # a text that cannot be a barcode is printed as text (never a logo)
             barcode = (
                 barcode_svg.to_data_uri(text) if leaf.barcode and not is_logo else None
@@ -402,7 +406,8 @@ def _value(
                     "label": leaf.label if ref.is_composite and leaf.show_label else "",
                     "text": "" if is_logo else text,
                     "image": text if is_logo else None,
-                    "qr": is_logo and defs[leaf.key].kind is Kind.QR,
+                    "qr": is_qr,
+                    "qr_size": leaf.qr_size if is_qr else None,
                     "barcode": barcode,
                     "barcode_text": barcode is not None and leaf.barcode_text,
                     **_style(leaf),

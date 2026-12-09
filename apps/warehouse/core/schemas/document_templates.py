@@ -15,6 +15,7 @@ Label = Annotated[str, Field(max_length=100)]
 
 
 FontSize = Annotated[int, Field(ge=6, le=72)]
+QrSize = Annotated[int, Field(ge=40, le=400)]
 
 
 class _FieldBase(Schema):
@@ -33,6 +34,7 @@ class _FieldBase(Schema):
     barcode: bool = False
     barcode_text: bool = False
     font_size: FontSize | None = None
+    qr_size: QrSize | None = None  # px, QR attributes only; empty = default
     bold: bool = False
     muted: bool = False
 
@@ -189,6 +191,7 @@ class CatalogFieldSchema(Schema):
 
     key: str
     label: str
+    is_qr: bool = False
 
 
 class DocumentCatalogSchema(Schema):

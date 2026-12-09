@@ -1531,3 +1531,95 @@ def test_preview_hides_origin_name_for_customers_not_requiring_it(
     html = response.json()["data"]
     assert "PRODCOL" in html
     assert "ORIGINCOL" not in html
+
+
+# --- QR size -----------------------------------------------------------------------
+
+
+def _qr_layout(qr_size: int | None, key: str = "payment_qr") -> dict:
+    layout = _layout("outbound_invoice")
+    layout["header"]["left"].append({"key": key, "qr_size": qr_size})
+    return layout
+
+
+def test_catalog_flags_qr_attributes(admin_client) -> None:
+    template = admin_client.get(f"{URL}/outbound_invoice").json()["data"]
+
+    flags = {f["key"]: f["is_qr"] for f in template["catalog"]["header_fields"]}
+
+    assert flags["payment_qr"] is True
+    assert flags["code"] is False
+
+
+@pytest.mark.parametrize(
+    "size, status",
+    [(39, 422), (40, 200), (110, 200), (400, 200), (401, 422), (0, 422), (-5, 422)],
+)
+def test_qr_size_bounds(admin_client, size, status) -> None:
+    response = _send(
+        admin_client, "put", f"{URL}/outbound_invoice", {"layout": _qr_layout(size)}
+    )
+
+    assert response.status_code == status
+
+
+def test_qr_size_is_saved_and_reloaded(admin_client) -> None:
+    _send(admin_client, "put", f"{URL}/outbound_invoice", {"layout": _qr_layout(150)})
+
+    left = admin_client.get(f"{URL}/outbound_invoice").json()["data"]["layout"][
+        "header"
+    ]["left"]
+
+    assert left[-1]["qr_size"] == 150
+
+
+@pytest.mark.parametrize(
+    "size, style",
+    [
+        (200, 'style="width: 200px; height: 200px"'),
+        (None, None),
+    ],
+)
+def test_invoice_renders_qr_with_the_chosen_size(admin_client, size, style) -> None:
+    invoice = _invoice_with_account(paid_date=None)
+
+    html = _preview(
+        admin_client, "outbound_invoice", invoice.code, _qr_layout(size)
+    ).split("</style>")[-1]
+
+    assert 'class="qr-img"' in html
+    assert ("width: 200px" in html) is (style is not None)
+    if style:
+        assert style in html
+    # the default size stays in the stylesheet
+    assert "width: 110px; height: 110px" not in html
+
+
+def test_qr_size_is_ignored_for_a_non_qr_attribute(admin_client) -> None:
+    invoice = _invoice_with_account(paid_date=None)
+
+    html = _preview(
+        admin_client, "outbound_invoice", invoice.code, _qr_layout(200, key="iban")
+    ).split("</style>")[-1]
+
+    assert "width: 200px" not in html
+
+
+def test_qr_size_applies_to_a_qr_part_of_a_composite(admin_client) -> None:
+    invoice = _invoice_with_account(paid_date=None)
+    layout = _layout("outbound_invoice")
+    layout["header"]["left"].append(
+        {
+            "parts": [
+                {"key": "iban", "qr_size": 300},
+                {"key": "payment_qr", "qr_size": 90},
+            ]
+        }
+    )
+
+    html = _preview(admin_client, "outbound_invoice", invoice.code, layout).split(
+        "</style>"
+    )[-1]
+
+    assert 'style="width: 90px; height: 90px"' in html
+    assert "300px" not in html
