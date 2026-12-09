@@ -1,6 +1,10 @@
 import pytest
 
-from apps.warehouse.core.countries import COUNTRY_CODES, normalize_country_code
+from apps.warehouse.core.countries import (
+    COUNTRY_CODES,
+    country_name_cs,
+    normalize_country_code,
+)
 
 
 def test_all_iso_3166_alpha2_codes_are_known() -> None:
@@ -33,3 +37,19 @@ def test_normalize_country_code(value, expected) -> None:
 def test_normalize_country_code_rejects_unknown(value) -> None:
     with pytest.raises(ValueError):
         normalize_country_code(value)
+
+
+@pytest.mark.parametrize(
+    "value, expected",
+    [
+        (None, None),
+        ("", None),
+        ("  ", None),
+        ("CZ", "Česko"),
+        ("de", "Německo"),
+        (" SK ", "Slovensko"),
+        ("XX", "XX"),
+    ],
+)
+def test_country_name_cs(value, expected) -> None:
+    assert country_name_cs(value) == expected

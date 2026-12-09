@@ -425,6 +425,9 @@ def _is_right_aligned(ref: LayoutFieldSchema, defs: dict[str, FieldDef]) -> bool
     )
 
 
+_ORIGIN_KEYS = {"origin_country", "origin_country_name"}
+
+
 def _without_origin(
     columns: list[LayoutFieldSchema],
 ) -> list[LayoutFieldSchema]:
@@ -435,10 +438,10 @@ def _without_origin(
     kept = []
     for column in columns:
         if column.parts:
-            parts = [p for p in column.parts if p.key != "origin_country"]
+            parts = [p for p in column.parts if p.key not in _ORIGIN_KEYS]
             if parts:
                 kept.append(column.model_copy(update={"parts": parts}))
-        elif column.key != "origin_country":
+        elif column.key not in _ORIGIN_KEYS:
             kept.append(column)
     return kept or columns
 
