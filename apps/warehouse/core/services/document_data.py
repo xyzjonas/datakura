@@ -158,6 +158,8 @@ ITEM_BARCODE = F("item_barcode", "Čárový kód položky")
 ORDER_EXTERNAL_CODE = F("external_code", "Externí číslo")
 # code of the certification attached to the item's batch
 CERTIFICATION = F("certification", "Certifikace")
+# name of the package type the order item asks for
+PACKAGE_TYPE = F("package_type", "Typ balení")
 
 ITEMS_COUNT = F("items_count", "Počet položek", Kind.QUANTITY)
 TOTAL_QUANTITY = F("total_quantity", "Celkové množství", Kind.QUANTITY)
@@ -793,7 +795,9 @@ def _build_issue_note(code: str, *, aggregate: bool = True) -> DocumentData:
             sorted(note.order_items, key=lambda i: i.index), 1
         )
     ]
-    rows = _aggregate_if(aggregate, items, "batch", "origin_country", "package_type")
+    rows = _aggregate_if(
+        aggregate, items, "batch", "origin_country", "package_type", "certification"
+    )
     return DocumentData(
         code=note.code,
         currency=None,
@@ -1016,6 +1020,8 @@ SPECS: dict[DocumentTarget, DocumentSpec] = {
             BASE_UNIT,
             BATCH,
             ORIGIN,
+            CERTIFICATION,
+            PACKAGE_TYPE,
             ORIGIN_NAME,
         ],
         summaries=[ITEMS_COUNT, TOTAL_QUANTITY],

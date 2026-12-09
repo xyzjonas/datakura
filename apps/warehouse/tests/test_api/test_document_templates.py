@@ -15,7 +15,9 @@ from apps.warehouse.core.services import payment_qr
 from apps.warehouse.core.services.document_data import SPECS
 from apps.warehouse.core.services.document_templates import default_layout
 from apps.warehouse.models.document_template import DocumentTarget, DocumentTemplate
+from apps.warehouse.tests.factories.certification import CertificationFactory
 from apps.warehouse.tests.factories.customer import CustomerFactory
+from apps.warehouse.tests.factories.packaging import BatchFactory, PackageTypeFactory
 from apps.warehouse.models.orders import BankAccount
 from apps.warehouse.tests.factories.order import (
     BankAccountFactory,
@@ -31,6 +33,7 @@ from apps.warehouse.tests.factories.order import (
 from apps.warehouse.tests.factories.user import UserFactory
 from apps.warehouse.tests.factories.warehouse import (
     InboundWarehouseOrderFactory,
+    OutboundWarehouseOrderItemFactory,
     WarehouseOrderOutFactory,
 )
 
@@ -302,6 +305,45 @@ def test_tax_rate_is_selectable_item_column(admin_client, target, offered) -> No
     if offered:
         assert columns["tax_rate"] == "Sazba DPH"
     assert "tax_rate" not in {c["key"] for c in template["layout"]["items"]["columns"]}
+
+
+@pytest.mark.parametrize(
+    "target, offered",
+    [("issue_note", True), ("goods_receipt", False), ("offer", False)],
+)
+def test_issue_note_requirement_columns_are_offered(
+    admin_client, target, offered
+) -> None:
+    template = admin_client.get(f"{URL}/{target}").json()["data"]
+
+    keys = {f["key"] for f in template["catalog"]["item_columns"]}
+    assert ({"certification", "package_type"} <= keys) is offered
+
+
+def test_issue_note_with_requirement_columns_renders(admin_client) -> None:
+    note = WarehouseOrderOutFactory.it()
+    OutboundWarehouseOrderItemFactory(
+        warehouse_order=note,
+        source_order_item=OutboundOrderItemFactory(order=note.order),
+        desired_package_type=PackageTypeFactory(name="B0100"),
+        desired_batch=BatchFactory(certification=CertificationFactory(code="ISO-9001")),
+    )
+    layout = _layout("issue_note")
+    layout["items"]["columns"] += [
+        {"key": "certification", "show_label": True},
+        {"key": "package_type", "show_label": True},
+    ]
+
+    response = _send(
+        admin_client,
+        "post",
+        f"{URL}/issue_note/preview",
+        {"record_code": note.code, "layout": layout},
+    )
+
+    assert response.status_code == 200
+    html = response.json()["data"]
+    assert "ISO-9001" in html and "B0100" in html
 
 
 @pytest.mark.parametrize("block", ["item_columns", "summaries"])
