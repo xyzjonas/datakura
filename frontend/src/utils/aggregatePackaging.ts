@@ -19,6 +19,10 @@ export const aggregatePackaging = (locationItems: WarehouseItemSchema[]) => {
         } else {
           acc[key].itemsCount += 1
           acc[key].amount = round(acc[key].amount + item.amount)
+          acc[key].reserved_amount = round(
+            (acc[key].reserved_amount ?? 0) + (item.reserved_amount ?? 0),
+          )
+          acc[key].free_amount = round((acc[key].free_amount ?? 0) + (item.free_amount ?? 0))
         }
 
         return acc

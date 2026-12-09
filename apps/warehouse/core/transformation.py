@@ -785,6 +785,8 @@ def warehouse_item_orm_to_schema(item: WarehouseItem) -> WarehouseItemSchema:
         batch=batch_orm_to_schema(item.batch) if getattr(item, "batch") else None,  # type: ignore
         tracking_level=item.tracking_level,  # type: ignore
         origin_country=item.origin_country,
+        reserved_amount=float(item.reserved_amount),
+        free_amount=float(item.free_amount),
     )
 
 
@@ -1563,6 +1565,13 @@ def warehouse_outbound_order_orm_to_schema(
             pending=item.warehouse_item is None,
             index=item.index,
             price_at_shipment=item.price_at_shipment,
+            suggested_item=warehouse_item_orm_to_schema(item.reserved_item)
+            if item.reserved_item and not item.warehouse_item
+            else None,
+            reserved_amount=item.reserved_amount
+            if not item.warehouse_item
+            else Decimal("0"),
+            unavailable=item.unavailable and not item.warehouse_item,
             created=item.created,
             changed=item.changed,
         )

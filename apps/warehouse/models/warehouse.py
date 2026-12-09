@@ -102,6 +102,13 @@ LIVE_OUTBOUND_ASSIGNMENT = models.Q(
 )
 
 
+def live_reservations(queryset: Any) -> Any:
+    """Reservations that still block stock: not picked, V not cancelled."""
+    return queryset.filter(warehouse_item__isnull=True, reserved_amount__gt=0).exclude(
+        warehouse_order__state=OutboundWarehouseOrderState.CANCELLED
+    )
+
+
 class AvailableWarehouseItemQuerySet(models.QuerySet["WarehouseItem"]):
     def total_amount(self, product_code: str | None = None) -> Decimal:
         queryset = self
@@ -230,6 +237,24 @@ class WarehouseItem(BaseModel, BarcodeMixin):
         related_name="unpacked_items",
         help_text="Source package if created by unpacking",
     )
+
+    @property
+    def reserved_amount(self) -> Decimal:
+        """Amount planned for not yet picked rows of live (not cancelled) V."""
+        # python-side so a prefetched `outbound_reservations` is used (list views)
+        return sum(
+            (
+                Decimal(str(row.reserved_amount))
+                for row in self.outbound_reservations.all()
+                if row.warehouse_item_id is None
+                and row.warehouse_order.state != OutboundWarehouseOrderState.CANCELLED
+            ),
+            Decimal("0"),
+        )
+
+    @property
+    def free_amount(self) -> Decimal:
+        return max(Decimal(str(self.amount)) - self.reserved_amount, Decimal("0"))
 
     @property
     def live_outbound_assignment(self) -> "OutboundWarehouseOrderItem | None":
@@ -497,6 +522,22 @@ class OutboundWarehouseOrderItem(BaseModel):
         null=True,
         blank=True,
         help_text="The picked item came back with a return receipt (vratka) - it is in stock again",
+    )
+    # Picking plan: the item (and amount) the worker is expected to scan. Non-unique -
+    # an item can serve many rows. Cleared when picked (then `warehouse_item` is set).
+    reserved_item = models.ForeignKey(
+        WarehouseItem,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="outbound_reservations",
+    )
+    reserved_amount = models.DecimalField(
+        max_digits=10, decimal_places=4, default=Decimal("0")
+    )
+    unavailable = models.BooleanField(
+        default=False,
+        help_text="Stock could not cover this row when planned - nothing is reserved for it",
     )
     index = models.PositiveIntegerField(default=0)
 

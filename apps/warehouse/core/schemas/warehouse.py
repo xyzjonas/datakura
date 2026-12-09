@@ -68,6 +68,9 @@ class WarehouseItemSchema(BaseSchema):
     primary_barcode: str | None = None
     # ISO alpha-2, deduced from the inbound order line the item came in with
     origin_country: str | None = None
+    # planned for not yet picked V rows (picking itinerary)
+    reserved_amount: float = 0
+    free_amount: float | None = None
 
 
 class WarehouseItemDetailSchema(WarehouseItemSchema):
@@ -183,6 +186,11 @@ class OutboundWarehouseOrderItemSchema(BaseSchema):
     price_at_shipment: Decimal | None = None
     # code scanned to find the item (see `issued_item_barcode`); drives label printing
     item_barcode: str | None = None
+    # picking itinerary: the item the worker is expected to scan
+    suggested_item: WarehouseItemSchema | None = None
+    reserved_amount: Decimal = Decimal("0")
+    # stock could not cover the row when planned (no suggestion)
+    unavailable: bool = False
 
 
 class InboundWarehouseOrderUpdateSchema(Schema):

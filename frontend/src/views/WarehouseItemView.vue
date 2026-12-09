@@ -76,6 +76,12 @@
               </div>
             </q-item-section>
           </q-item>
+          <q-item v-if="(item.reserved_amount ?? 0) > 0">
+            <q-item-section>Rezervace</q-item-section>
+            <q-item-section avatar>
+              <ReservedBadge :item="item" />
+            </q-item-section>
+          </q-item>
           <q-item>
             <q-item-section>Aktuální lokace</q-item-section>
             <q-item-section avatar>
@@ -158,6 +164,7 @@ import ForegroundPanel from '@/components/ForegroundPanel.vue'
 import RightSideDialog from '@/components/layout/RightSideDialog.vue'
 import MovementDialog from '@/components/movement/MovementDialog.vue'
 import WarehouseItemAmountBadge from '@/components/warehouse/WarehouseItemAmountBadge.vue'
+import ReservedBadge from '@/components/warehouse/ReservedBadge.vue'
 import WarehouseItemAuditTimeline from '@/components/warehouse/WarehouseItemAuditTimeline.vue'
 import WarehouseItemTypeBadgeGroup from '@/components/warehouse/WarehouseItemTypeBadgeGroup.vue'
 import { useApi } from '@/composables/use-api'
