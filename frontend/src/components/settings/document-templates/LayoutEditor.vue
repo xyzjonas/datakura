@@ -15,8 +15,8 @@
           v-model="model.header.show_code_in_title"
           dense
           data-test="header-code-in-title"
+          label="Zobrazit kód v nadpisu"
         />
-        <div class="text-sm">Kód dokladu v nadpisu (např. „Objednávka OP123456“)</div>
       </div>
       <div class="flex items-center gap-2">
         <q-toggle v-model="model.header.logo_top_right" dense data-test="header-logo-top-right" />
