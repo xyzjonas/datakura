@@ -851,6 +851,10 @@ export type WarehouseLocationSchema = {
    */
   code: string
   /**
+   * Code Alias
+   */
+  code_alias?: string
+  /**
    * Is Putaway
    */
   is_putaway: boolean
