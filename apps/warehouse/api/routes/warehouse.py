@@ -1,6 +1,6 @@
 from typing import cast
 
-from django.db.models import QuerySet, Q
+from django.db.models import QuerySet
 from django.http import HttpRequest
 from ninja import Router
 from ninja.pagination import paginate
@@ -98,8 +98,7 @@ def get_warehouse_locations(
         WarehouseLocation.objects.select_related("warehouse").all(),
     )
     if search_term:
-        search_term = search_term.lower()
-        qs = qs.filter(Q(code__iexact=search_term) | Q(code__icontains=search_term))
+        qs = warehouse_location_service.search(search_term, qs)
     if stock_product_code:
         qs = qs.filter(items__stock_product__code=stock_product_code).distinct()
     return qs.all()

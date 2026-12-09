@@ -361,3 +361,34 @@ def test_transfer_item_without_order_in(db, client) -> None:
     )
 
     assert res.status_code == 200, res.json()
+
+
+@pytest.mark.parametrize("scanned", ["C-ZZ-00-01", "c-zz-00-01"])
+def test_move_to_location_by_alias(db, client, scanned) -> None:
+    location_from: WarehouseLocation = WarehouseLocationFactory()  # type: ignore
+    location_to = WarehouseLocationFactory.it(
+        code="ZZ-00-01", code_alias="C-ZZ-00-01"
+    )
+    item: WarehouseItem = WarehouseItemFactory(  # type: ignore
+        location=location_from,
+        tracking_level=TrackingLevel.SERIALIZED_PIECE,
+    )
+
+    res = client.post("movement", json={"item_id": item.pk, "location_to_code": scanned})
+
+    assert res.status_code == 200
+    item.refresh_from_db()
+    assert item.location_id == location_to.pk
+
+
+def test_move_to_unknown_alias_fails(db, client) -> None:
+    item: WarehouseItem = WarehouseItemFactory(  # type: ignore
+        tracking_level=TrackingLevel.SERIALIZED_PIECE,
+    )
+    location_before = item.location_id
+
+    with pytest.raises(WarehouseLocation.DoesNotExist):
+        client.post("movement", json={"item_id": item.pk, "location_to_code": "C-NOPE"})
+
+    item.refresh_from_db()
+    assert item.location_id == location_before

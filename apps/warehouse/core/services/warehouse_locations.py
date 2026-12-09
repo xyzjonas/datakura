@@ -2,7 +2,7 @@
 
 import re
 
-from django.db.models import QuerySet
+from django.db.models import Q, QuerySet
 
 from apps.warehouse.models.warehouse import WarehouseLocation
 
@@ -35,6 +35,17 @@ class WarehouseLocationService:
             if wanted in (alias.casefold() for alias in aliases):
                 return candidate
         return None
+
+    @staticmethod
+    def search(
+        term: str, queryset: QuerySet[WarehouseLocation] | None = None
+    ) -> QuerySet[WarehouseLocation]:
+        """Filter locations whose code or alias contains `term` (case-insensitive)."""
+        qs = queryset if queryset is not None else WarehouseLocation.objects.all()
+        term = term.strip()
+        if not term:
+            return qs
+        return qs.filter(Q(code__icontains=term) | Q(code_alias__icontains=term))
 
     @classmethod
     def resolve(
