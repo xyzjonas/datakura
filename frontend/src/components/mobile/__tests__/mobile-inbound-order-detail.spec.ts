@@ -23,7 +23,9 @@ vi.mock('@/client', () => ({
   warehouseApiRoutesProductGetProductWarehouseInfo: vi
     .fn()
     .mockResolvedValue({ ok: true, data: { data: [] } }),
-  warehouseApiRoutesWarehouseGetWarehouseLocations: vi.fn(),
+  warehouseApiRoutesWarehouseGetWarehouseLocations: vi
+    .fn()
+    .mockResolvedValue({ ok: true, data: { data: [] } }),
 }))
 vi.mock('@/composables/use-api', () => ({
   useApi: () => ({

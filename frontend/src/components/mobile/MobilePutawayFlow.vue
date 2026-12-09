@@ -182,13 +182,18 @@ const reset = () => {
   amountError.value = null
 }
 
-watch(show, (opened) => {
-  if (!opened) return
-  reset()
-  void loadExisting()
-  // the location scan is the first step: ready for the beep without touching the screen
-  setTimeout(() => scanRef.value?.focus(), 350)
-})
+// immediate: the parent mounts this flow (v-if) with `show` already true, so a plain watch never fires
+watch(
+  show,
+  (opened) => {
+    if (!opened) return
+    reset()
+    void loadExisting()
+    // the location scan is the first step: ready for the beep without touching the screen
+    setTimeout(() => scanRef.value?.focus(), 350)
+  },
+  { immediate: true },
+)
 
 const backToScan = () => {
   reset()

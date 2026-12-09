@@ -75,6 +75,16 @@ const mountFlow = async (item = makeItem()) => {
   return wrapper
 }
 
+// real usage: the parent mounts the flow (v-if) with `show` already true
+const mountOpened = async (item = makeItem()) => {
+  const wrapper = mount(MobilePutawayFlow, {
+    props: { show: true, warehouseOrderCode: 'PR1', item },
+    global: { stubs: { QDialog: { template: '<div><slot /></div>' } } },
+  })
+  await flushPromises()
+  return wrapper
+}
+
 const scan = async (wrapper: Awaited<ReturnType<typeof mountFlow>>, code: string) => {
   const input = wrapper.get('input[data-test="scan-input"]')
   await input.setValue(code)
@@ -100,6 +110,18 @@ describe('MobilePutawayFlow', () => {
     expect(text).toContain('RECV')
     expect(text).toContain('3 KS')
     expect(wrapper.findAll('[data-test="putaway-receiving-marker"]')).toHaveLength(1)
+  })
+
+  it('loads existing locations when mounted already open', async () => {
+    const wrapper = await mountOpened()
+    expect(mocks.locations).toHaveBeenCalledTimes(1)
+    expect(wrapper.get('[data-test="putaway-locations"]').text()).toContain('A1')
+  })
+
+  it('shows the empty message when mounted already open and not stocked', async () => {
+    stockLocations([])
+    const wrapper = await mountOpened()
+    expect(wrapper.find('[data-test="putaway-no-locations"]').exists()).toBe(true)
   })
 
   it('queries the same source as the desktop dialog', async () => {
