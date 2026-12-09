@@ -6,7 +6,9 @@ import pytest
 
 from apps.warehouse.core.services.document_data import SPECS
 from apps.warehouse.models.document_template import DocumentTarget
+from apps.warehouse.tests.factories.certification import CertificationFactory
 from apps.warehouse.tests.factories.order import OutboundOrderItemFactory
+from apps.warehouse.tests.factories.packaging import BatchFactory, PackageTypeFactory
 from apps.warehouse.tests.factories.product import StockProductFactory
 from apps.warehouse.tests.factories.warehouse import (
     InboundWarehouseOrderFactory,
@@ -128,3 +130,76 @@ def test_summaries_count_aggregated_rows(a, b) -> None:
 
     assert summaries["items_count"] == 2
     assert summaries["total_quantity"] == Decimal("6")
+
+
+def _requirement_note(product, *lines):
+    """lines: (amount, index, package_type_name | None, certification_code | None)"""
+    note = WarehouseOrderOutFactory.it()
+    for amount, index, package_type, cert in lines:
+        OutboundWarehouseOrderItemFactory(
+            warehouse_order=note,
+            stock_product=product,
+            source_order_item=OutboundOrderItemFactory(
+                order=note.order, stock_product=product
+            ),
+            amount=amount,
+            index=index,
+            desired_package_type=(
+                PackageTypeFactory(name=package_type) if package_type else None
+            ),
+            desired_batch=(
+                BatchFactory(certification=CertificationFactory(code=cert))
+                if cert
+                else None
+            ),
+        )
+    return SPECS[DocumentTarget.ISSUE_NOTE].build(note.code).items
+
+
+def test_issue_note_exposes_certification_and_package_type_columns() -> None:
+    keys = {f.key: f.label for f in SPECS[DocumentTarget.ISSUE_NOTE].item_columns}
+
+    assert keys["certification"] == "Certifikace"
+    assert keys["package_type"] == "Typ balení"
+    assert "certification" not in {
+        f.key for f in SPECS[DocumentTarget.GOODS_RECEIPT].item_columns
+    }
+
+
+@pytest.mark.parametrize(
+    "package_type, cert, expected",
+    [
+        ("B0100", "ISO-9001", ("B0100", "ISO-9001")),
+        (None, "ISO-9001", (None, "ISO-9001")),
+        ("B0200", None, ("B0200", None)),
+        (None, None, (None, None)),
+    ],
+)
+def test_issue_note_carries_package_type_and_certification(
+    a, package_type, cert, expected
+) -> None:
+    rows = _requirement_note(a, (1, 0, package_type, cert))
+
+    assert (rows[0]["package_type"], rows[0]["certification"]) == expected
+
+
+def test_issue_note_keeps_lines_with_different_certifications_apart(a) -> None:
+    rows = _requirement_note(
+        a, (1, 0, None, "ISO-1"), (2, 1, None, "ISO-2"), (4, 2, None, "ISO-1")
+    )
+
+    assert [(r["certification"], r["amount"]) for r in rows] == [
+        ("ISO-1", Decimal("5")),
+        ("ISO-2", Decimal("2")),
+    ]
+
+
+def test_issue_note_keeps_lines_with_different_package_types_apart(a) -> None:
+    rows = _requirement_note(
+        a, (1, 0, "B0100", None), (2, 1, "B0200", None), (4, 2, "B0100", None)
+    )
+
+    assert [(r["package_type"], r["amount"]) for r in rows] == [
+        ("B0100", Decimal("5")),
+        ("B0200", Decimal("2")),
+    ]
