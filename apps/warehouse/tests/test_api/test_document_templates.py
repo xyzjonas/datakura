@@ -1379,3 +1379,50 @@ def test_page_header_is_not_printed_in_the_preview(admin_client, invoice_code) -
     ).json()["data"]
 
     assert "@media screen { .page-header { display: none; } }" in html
+
+
+@pytest.mark.parametrize("requires, printed", [(True, True), (False, False)])
+def test_preview_prints_origin_country_only_for_customers_requiring_it(
+    admin_client, requires, printed
+) -> None:
+    customer = CustomerFactory(requires_origin_country=requires)
+    invoice = InvoiceFactory.it(customer=customer, currency="CZK")
+    InvoiceItemFactory.it(invoice=invoice)
+    layout = _layout("outbound_invoice")
+    layout["items"]["columns"] = [
+        {"key": "product_name", "label": "PRODCOL"},
+        {"key": "origin_country", "label": "ORIGINCOL"},
+    ]
+
+    response = _send(
+        admin_client,
+        "post",
+        f"{URL}/outbound_invoice/preview",
+        {"record_code": invoice.code, "layout": layout},
+    )
+
+    assert response.status_code == 200
+    html = response.json()["data"]
+    assert "PRODCOL" in html
+    assert ("ORIGINCOL" in html) is printed
+
+
+@pytest.mark.parametrize("requires", [True, False])
+def test_pdf_renders_with_origin_column_for_any_customer_flag(
+    admin_client, requires
+) -> None:
+    order = OutboundOrderFactory.it(
+        customer=CustomerFactory(requires_origin_country=requires), currency="CZK"
+    )
+    layout = _layout("outbound_order")
+    layout["items"]["columns"] = [{"key": "origin_country", "label": "ORIGINCOL"}]
+
+    response = _send(
+        admin_client,
+        "post",
+        f"{URL}/outbound_order/pdf",
+        {"record_code": order.code, "layout": layout},
+    )
+
+    assert response.status_code == 200
+    assert response.content.startswith(b"%PDF")
