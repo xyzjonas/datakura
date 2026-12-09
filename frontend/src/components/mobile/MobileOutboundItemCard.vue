@@ -2,7 +2,7 @@
   <div
     :class="[
       'rounded border border-l-8 p-3 flex flex-col gap-2 min-w-0',
-      item.pending ? 'border-l-orange' : 'border-l-positive',
+      item.unavailable ? 'border-l-negative' : item.pending ? 'border-l-orange' : 'border-l-positive',
     ]"
     data-test="item-card"
   >
@@ -19,8 +19,20 @@
     </div>
 
     <div class="flex flex-wrap gap-2 items-center">
-      <span :class="['text-xs font-bold', item.pending ? 'text-orange' : 'text-positive']">
-        {{ item.pending ? 'K VYCHYSTÁNÍ' : 'PŘIŘAZENO' }}
+      <span
+        :class="[
+          'text-xs font-bold',
+          item.unavailable ? 'text-negative' : item.pending ? 'text-orange' : 'text-positive',
+        ]"
+        :data-test="item.unavailable ? 'unavailable' : undefined"
+      >
+        {{
+          item.unavailable
+            ? 'NEDOSTUPNÉ - NENÍ NA SKLADĚ'
+            : item.pending
+              ? 'K VYCHYSTÁNÍ'
+              : 'PŘIŘAZENO'
+        }}
       </span>
       <PackageTypeBadge
         v-if="item.desired_package_type_name"
@@ -44,8 +56,16 @@
       </span>
     </div>
 
+    <div v-if="item.pending && item.suggested_item" class="flex flex-col gap-1">
+      <PickSuggestion :item="item.suggested_item" />
+      <span v-if="Number(item.reserved_amount) > 0" class="text-xs text-muted" data-test="reserved">
+        Rezervováno: {{ Number(item.reserved_amount) }} {{ item.unit_of_measure }}
+      </span>
+    </div>
+
     <template v-if="item.pending">
       <q-btn
+        v-if="!item.unavailable"
         unelevated
         color="primary"
         icon="sym_o_playlist_add_check"
@@ -105,6 +125,7 @@ import CountryBadge from '../CountryBadge.vue'
 import PackageTypeBadge from '../PackageTypeBadge.vue'
 import OffloadItemToChildOrderDialog from '../putaway/OffloadItemToChildOrderDialog.vue'
 import BatchCertificationBadges from '../warehouse/BatchCertificationBadges.vue'
+import PickSuggestion from '../putaway/PickSuggestion.vue'
 import MobilePickFlow from './MobilePickFlow.vue'
 
 const props = defineProps<{
