@@ -11,6 +11,7 @@
     >
       <CompositeFieldEditor v-if="isComposite(field)" :model-value="field" :options="options" />
       <FieldPartEditor v-else :model-value="field" :options="options" />
+      <RowStyleOptions v-if="rowStyle" :model-value="field" class="mt-1" />
     </ListRow>
     <p v-if="!model.length" class="m-0 text-sm text-muted">Nic není vybráno.</p>
     <AddValueBar
@@ -29,8 +30,10 @@ import AddValueBar from './AddValueBar.vue'
 import CompositeFieldEditor from './CompositeFieldEditor.vue'
 import FieldPartEditor from './FieldPartEditor.vue'
 import ListRow from './ListRow.vue'
+import RowStyleOptions from './RowStyleOptions.vue'
 
-const props = defineProps<{ options: CatalogFieldSchema[] }>()
+// rowStyle: rows can be underlined and spaced (not table columns)
+const props = defineProps<{ options: CatalogFieldSchema[]; rowStyle?: boolean }>()
 const model = defineModel<LayoutFieldSchema[]>({ required: true })
 
 // an empty composite stays one, so parts can be added to it

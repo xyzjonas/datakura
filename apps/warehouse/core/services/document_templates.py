@@ -80,8 +80,20 @@ def render_inline_markup(text: str) -> SafeString:
     return mark_safe(html)  # noqa: S308 - escaped above, only our own tags are added
 
 
-def _party_fields() -> list[LayoutFieldSchema]:
+def _party_heading(text: str) -> dict[str, Any]:
+    """The heading of a party block is its first row: a muted bold static text."""
+    return {
+        "text": text,
+        "show_label": False,
+        "muted": True,
+        "bold": True,
+        "font_size": 12,
+    }
+
+
+def _party_fields(title: str) -> list[LayoutFieldSchema]:
     return [
+        LayoutFieldSchema.model_validate(_party_heading(title)),
         LayoutFieldSchema(key="name", show_label=False, bold=True, font_size=13),
         LayoutFieldSchema(key="address", show_label=False),
         LayoutFieldSchema(key="identification", label="IČO:"),
@@ -220,8 +232,8 @@ def default_layout(target: DocumentTarget) -> DocumentLayoutSchema:
                 for ref in _with_default_labels(spec, "header", d["header"])
             ],
         ),
-        supplier=PartyBlockSchema(title=d["supplier"], fields=_party_fields()),
-        customer=PartyBlockSchema(title=d["customer"], fields=_party_fields()),
+        supplier=PartyBlockSchema(fields=_party_fields(d["supplier"])),
+        customer=PartyBlockSchema(fields=_party_fields(d["customer"])),
         items=ItemsBlockSchema(
             columns=_with_default_labels(spec, "items", d["items"]),
             summaries=_with_default_labels(spec, "summaries", d["summaries"]),
@@ -298,10 +310,12 @@ def _migrate_saved_layout(raw: dict[str, Any]) -> dict[str, Any]:
         raw["header"] = header
     for block in ("supplier", "customer"):
         if isinstance(raw.get(block), dict):
-            raw[block] = {
-                **raw[block],
-                "fields": [_migrate_field(f) for f in raw[block].get("fields", [])],
-            }
+            party = dict(raw[block])
+            title = party.pop("title", "")  # became the first row
+            fields = [_migrate_field(f) for f in party.get("fields", [])]
+            if isinstance(title, str) and title.strip():
+                fields = [_party_heading(title), *fields]
+            raw[block] = {**party, "fields": fields}
     items = raw.get("items")
     if isinstance(items, dict):
         raw["items"] = {
@@ -424,7 +438,14 @@ def _rows(
     for ref in refs:
         value = _value(ref, defs, values, currency)
         if value:
-            rows.append({"label": _caption_of(ref), "value": value})
+            rows.append(
+                {
+                    "label": _caption_of(ref),
+                    "value": value,
+                    "underline": ref.underline,
+                    "margin_bottom": ref.margin_bottom,
+                }
+            )
     return rows
 
 
@@ -437,9 +458,12 @@ def _order_codes(data: DocumentData) -> list[str]:
 
 def _title(header: HeaderBlockSchema, data: DocumentData) -> str:
     """The title for several orders when the items span 2+ of them (and it is set)."""
+    title = header.title
     if header.title_multi and len(_order_codes(data)) > 1:
-        return header.title_multi
-    return header.title
+        title = header.title_multi
+    if header.show_code_in_title and data.code:
+        return f"{title} {data.code}".strip()
+    return title
 
 
 def _item_groups(
@@ -667,6 +691,7 @@ class DocumentTemplateService:
             "header (left)": ("header", layout.header.left),
             "header (middle)": ("header", layout.header.middle),
             "header (right)": ("header", layout.header.right),
+            "page header": ("header", layout.header.page_header),
             "supplier": ("supplier", layout.supplier.fields),
             "customer": ("customer", layout.customer.fields),
             "items": ("items", layout.items.columns),
@@ -711,7 +736,6 @@ class DocumentTemplateService:
             if block.enabled:
                 parties.append(
                     {
-                        "title": block.title,
                         "rows": _rows(
                             block.fields, defs, {**(values or {}), **printed}, None
                         ),
@@ -756,6 +780,7 @@ class DocumentTemplateService:
             )
         }
         font = document_fonts.resolve(layout.page.font)
+        page_header = _rows(header.page_header, header_defs, header_values, currency)
         return {
             "code": data.code,
             "margin": layout.page,
@@ -770,6 +795,11 @@ class DocumentTemplateService:
                     for name, rows in header_sections.items()
                 ],
             },
+            "page_header": page_header,
+            # a margin box of its own, the page number may sit in the default one
+            "page_header_box": "top-center"
+            if layout.pagination.enabled and layout.pagination.position == "top-left"
+            else "top-left",
             "parties": parties,
             "items": items,
             "footer": render_inline_markup(layout.footer.text.strip())
