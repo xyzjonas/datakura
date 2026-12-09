@@ -1,3 +1,5 @@
+from typing import cast
+
 import pytest
 from ninja.testing import TestClient
 
@@ -96,6 +98,33 @@ def test_update_package_type(db, client) -> None:
     assert package_type.unit_of_measure.name == "BAL"
     assert res.json()["data"]["name"] == "BOX-NEW"
     assert res.json()["data"]["unit"] == "BAL"
+
+
+@pytest.mark.parametrize("amount", [0, 0.0001, 10])
+def test_create_package_type_with_zero_or_positive_amount(db, client, amount) -> None:
+    res = client.post("/", json={"name": "BARREL", "amount": amount})
+
+    assert res.status_code == 200
+    assert res.json()["data"]["amount"] == amount
+    assert float(PackageType.objects.get(name="BARREL").amount) == amount
+
+
+@pytest.mark.parametrize(("old_amount", "new_amount"), [(10, 0), (0, 10), (0, 0)])
+def test_update_package_type_amount_zero_roundtrip(
+    db, client, old_amount, new_amount
+) -> None:
+    package_type = cast(
+        PackageType, PackageTypeFactory(name="BARREL", amount=old_amount)
+    )
+
+    res = client.put(
+        f"/{package_type.name}", json={"name": "BARREL", "amount": new_amount}
+    )
+
+    assert res.status_code == 200
+    package_type.refresh_from_db()
+    assert float(package_type.amount) == new_amount
+    assert res.json()["data"]["amount"] == new_amount
 
 
 def test_delete_package_type(db, client) -> None:
