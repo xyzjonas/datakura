@@ -30,21 +30,16 @@
 </template>
 
 <script setup lang="ts">
-import {
-  warehouseApiRoutesWarehouseReoptimizeOutboundWarehouseOrder,
-  type OutboundWarehouseOrderSchema,
-} from '@/client'
-import { useApi } from '@/composables/use-api'
+import type { OutboundWarehouseOrderSchema } from '@/client'
+import { usePickingItinerary } from '@/composables/use-picking-itinerary'
 import { usePrint } from '@/composables/use-print'
 import { computed, ref } from 'vue'
 
 /** Picking itinerary actions of a výdejka: re-run the planner, print one label per row. */
 const order = defineModel<OutboundWarehouseOrderSchema>('order', { required: true })
 
-const { onResponse } = useApi()
 const { printBarcodes } = usePrint()
-
-const editable = computed(() => ['pending', 'started'].includes(order.value.state))
+const { editable, reoptimizing, reoptimize } = usePickingItinerary(order)
 
 // every row that points at a concrete item (picked or suggested)
 const labels = computed(() =>
@@ -56,20 +51,6 @@ const labels = computed(() =>
       context: { gate: 'issue_note' as const, recordCode: order.value.code, itemId: row.id },
     })),
 )
-
-const reoptimizing = ref(false)
-const reoptimize = async () => {
-  reoptimizing.value = true
-  try {
-    const response = await warehouseApiRoutesWarehouseReoptimizeOutboundWarehouseOrder({
-      path: { code: order.value.code },
-    })
-    const data = onResponse(response)
-    if (data?.data) order.value = data.data
-  } finally {
-    reoptimizing.value = false
-  }
-}
 
 const printing = ref(false)
 const printAll = async () => {
