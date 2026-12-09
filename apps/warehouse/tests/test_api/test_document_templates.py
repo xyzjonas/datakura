@@ -1426,3 +1426,34 @@ def test_pdf_renders_with_origin_column_for_any_customer_flag(
 
     assert response.status_code == 200
     assert response.content.startswith(b"%PDF")
+
+
+@pytest.mark.parametrize("direction", ["row", "column"])
+@pytest.mark.parametrize(
+    ("show_label", "label", "printed"),
+    [(True, "PARTLBL", True), (True, "", False), (False, "PARTLBL", False)],
+)
+def test_preview_prints_composite_part_labels(
+    admin_client, invoice_code, direction, show_label, label, printed
+) -> None:
+    layout = _layout("outbound_invoice")
+    layout["header"]["middle"] = [
+        {
+            "direction": direction,
+            "show_label": False,
+            "parts": [
+                {"key": "issued_date", "label": label, "show_label": show_label},
+                {"key": "due_date", "show_label": False},
+            ],
+        }
+    ]
+
+    response = _send(
+        admin_client,
+        "post",
+        f"{URL}/outbound_invoice/preview",
+        {"record_code": invoice_code, "layout": layout},
+    )
+
+    assert response.status_code == 200
+    assert ("PARTLBL" in response.json()["data"]) is printed

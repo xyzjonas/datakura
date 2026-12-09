@@ -2174,3 +2174,85 @@ def test_invoice_without_a_customer_prints_the_origin_country(db) -> None:
     )
 
     assert "ORIGINCOL" in service.render_record_html(target, code, layout)
+
+
+@pytest.mark.parametrize("direction", ["row", "column"])
+@pytest.mark.parametrize(
+    ("show_label", "label", "printed"),
+    [
+        (True, "PARTLBL", True),
+        (True, "", False),  # empty label -> nothing
+        (False, "PARTLBL", False),  # hidden -> as before
+    ],
+)
+def test_composite_part_labels_are_printed(
+    records, direction, show_label, label, printed
+) -> None:
+    target = DocumentTarget.DELIVERY_NOTE
+    layout = default_layout(target)
+    layout.supplier.enabled = False
+    layout.customer.fields = [
+        LayoutFieldSchema(
+            direction=direction,
+            show_label=False,
+            parts=[
+                LayoutPartSchema(key="name", label=label, show_label=show_label),
+                LayoutPartSchema(key="address", show_label=False),
+            ],
+        )
+    ]
+
+    html = service.render_record_html(target, records[target], layout)
+
+    assert ("PARTLBL" in html) is printed
+    assert "ACME" in html and "Hlavní 1, 11000 Praha" in html
+    if printed:
+        assert html.index("PARTLBL") < html.index("ACME")
+
+
+def test_composite_part_labels_are_per_part_and_static_text_can_have_one(
+    records,
+) -> None:
+    target = DocumentTarget.DELIVERY_NOTE
+    layout = default_layout(target)
+    layout.supplier.enabled = False
+    layout.customer.fields = [
+        LayoutFieldSchema(
+            parts=[
+                LayoutPartSchema(key="name", label="FIRSTLBL"),
+                LayoutPartSchema(key="address", label="SECONDLBL", show_label=False),
+                LayoutPartSchema(text="static", label="TEXTLBL"),
+            ],
+        )
+    ]
+
+    html = service.render_record_html(target, records[target], layout)
+
+    assert "FIRSTLBL" in html and "TEXTLBL" in html
+    assert "SECONDLBL" not in html
+    assert html.index("TEXTLBL") < html.index("static")
+
+
+def test_single_item_caption_is_not_printed_twice(records) -> None:
+    target = DocumentTarget.DELIVERY_NOTE
+    layout = default_layout(target)
+    layout.supplier.enabled = False
+    layout.customer.fields = [LayoutFieldSchema(key="name", label="ONLYONCE")]
+
+    html = service.render_record_html(target, records[target], layout)
+
+    assert html.count("ONLYONCE") == 1
+
+
+def test_composite_part_with_barcode_keeps_its_label(records) -> None:
+    target = DocumentTarget.OFFER
+    layout = default_layout(target)
+    layout.header.middle = [
+        LayoutFieldSchema(
+            parts=[LayoutPartSchema(key="code", label="CODELBL", barcode=True)]
+        )
+    ]
+
+    html = service.render_record_html(target, records[target], layout)
+
+    assert "CODELBL" in html and 'class="barcode"' in html
