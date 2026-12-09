@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Requires KAN_API_KEY in the environment.
 BOARD_URL="https://kan.bn/api/v1/boards/sfdg3cn2qa85"
-IDLE_SLEEP=900  # 15 minutes
+IDLE_SLEEP=60  # 1 minute
 
 # Number of workable cards (not labeled `needs input`) in the "Dev items" + "refined" queues.
 # Prints nothing on failure, so callers can tell "empty" from "unknown".
