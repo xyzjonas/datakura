@@ -238,7 +238,9 @@ class GetWarehousesWithCountsResponse(BaseResponse):
     data: list[WarehouseWithCountsSchema]
 
 
-class GetWarehouseLocationsResponse(PaginatedResponse[WarehouseLocationStockSchema]): ...
+class GetWarehouseLocationsResponse(
+    PaginatedResponse[WarehouseLocationStockSchema]
+): ...
 
 
 class GetWarehouseLocationResponse(BaseResponse):

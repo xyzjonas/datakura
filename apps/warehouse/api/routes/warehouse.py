@@ -1,6 +1,3 @@
-from typing import cast
-
-from django.db.models import QuerySet, Q
 from django.http import HttpRequest
 from ninja import Router
 from ninja.pagination import paginate

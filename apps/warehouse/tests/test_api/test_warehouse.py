@@ -369,9 +369,7 @@ def test_get_locations_stock_amount_sums_only_filtered_product(db, client) -> No
 
 
 @pytest.mark.parametrize("is_putaway", [True, False])
-def test_get_locations_stock_includes_putaway_locations(
-    db, client, is_putaway
-) -> None:
+def test_get_locations_stock_includes_putaway_locations(db, client, is_putaway) -> None:
     location = WarehouseLocationFactory(is_putaway=is_putaway)
     item = WarehouseItemFactory(location=location)
     stock_product = cast(StockProduct, item.stock_product)
