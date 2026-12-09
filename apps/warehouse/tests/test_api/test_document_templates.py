@@ -1446,6 +1446,19 @@ def test_preview_prints_composite_part_labels(
                 {"key": "due_date", "show_label": False},
             ],
         }
+    ]
+
+    response = _send(
+        admin_client,
+        "post",
+        f"{URL}/outbound_invoice/preview",
+        {"record_code": invoice_code, "layout": layout},
+    )
+
+    assert response.status_code == 200
+    assert ("PARTLBL" in response.json()["data"]) is printed
+
+
 @pytest.mark.parametrize(
     "target",
     [
@@ -1484,12 +1497,6 @@ def test_preview_prints_origin_country_name(admin_client, country, printed) -> N
     response = _send(
         admin_client,
         "post",
-        f"{URL}/outbound_invoice/preview",
-        {"record_code": invoice_code, "layout": layout},
-    )
-
-    assert response.status_code == 200
-    assert ("PARTLBL" in response.json()["data"]) is printed
         f"{URL}/outbound_order/preview",
         {"record_code": order.code, "layout": layout},
     )
