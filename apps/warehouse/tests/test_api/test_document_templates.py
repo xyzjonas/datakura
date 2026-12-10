@@ -901,6 +901,7 @@ def test_order_header_is_offered_for_invoices_only(admin_client, target) -> None
     if target == "outbound_invoice":
         assert keys == [
             "order_code",
+            "external_code",
             "items_count",
             "total_amount",
             "total_amount_with_tax",
@@ -920,7 +921,11 @@ def test_legacy_saved_layout_without_new_keys_loads(admin_client) -> None:
     saved = admin_client.get(f"{URL}/outbound_invoice").json()["data"]["layout"]
 
     assert saved["header"]["title_multi"] == ""
-    assert saved["items"]["order_header"] == {"enabled": False, "fields": []}
+    assert saved["items"]["order_header"] == {
+        "enabled": False,
+        "fields": [],
+        "align": "left",
+    }
     code = _invoice_with_orders("ORD-1", "ORD-2")
     html = _preview(admin_client, "outbound_invoice", code, saved)
     assert "order-row" not in html.split("<body>")[1]
@@ -952,6 +957,80 @@ def test_order_header_groups_items_by_order(admin_client) -> None:
     assert body.count('class="order-row"') == 2
     assert body.index("Manual") < body.index('class="order-row"')
     assert "Položek:" in body
+
+
+def test_default_invoice_order_header_is_spread_and_not_bold(admin_client) -> None:
+    template = admin_client.get(f"{URL}/outbound_invoice").json()["data"]
+    assert template["layout"]["items"]["order_header"]["align"] == "between"
+
+    html = _preview(
+        admin_client,
+        "outbound_invoice",
+        _invoice_with_orders("ORD-1"),
+        template["layout"],
+    )
+
+    assert 'class="order-fields between"' in html
+    assert ".order-row td { padding: 6px 10px; background" in html
+
+
+@pytest.mark.parametrize("align", ["left", "right", "between"])
+def test_order_header_align_is_rendered_and_saved(admin_client, align) -> None:
+    layout = _layout("outbound_invoice")
+    layout["items"]["order_header"]["align"] = align
+    html = _preview(
+        admin_client, "outbound_invoice", _invoice_with_orders("ORD-1"), layout
+    )
+    assert f'class="order-fields {align}"' in html
+
+    response = _send(admin_client, "put", f"{URL}/outbound_invoice", {"layout": layout})
+    assert response.status_code == 200
+    saved = admin_client.get(f"{URL}/outbound_invoice").json()["data"]["layout"]
+    assert saved["items"]["order_header"]["align"] == align
+
+
+def test_order_header_invalid_align_is_rejected(admin_client) -> None:
+    layout = _layout("outbound_invoice")
+    layout["items"]["order_header"]["align"] = "center"
+
+    response = _send(admin_client, "put", f"{URL}/outbound_invoice", {"layout": layout})
+
+    assert response.status_code == 422
+
+
+def test_legacy_layout_without_align_renders_left(admin_client) -> None:
+    layout = _layout("outbound_invoice")
+    del layout["items"]["order_header"]["align"]
+
+    html = _preview(
+        admin_client, "outbound_invoice", _invoice_with_orders("ORD-1"), layout
+    )
+
+    assert 'class="order-fields left"' in html
+
+
+def test_order_header_external_code_per_order(admin_client) -> None:
+    OutboundOrderFactory.it(code="ORD-1", external_code="EXT-AAA")
+    OutboundOrderFactory.it(code="ORD-2", external_code="EXT-BBB")
+    OutboundOrderFactory.it(code="ORD-3", external_code=None)
+    layout = _layout("outbound_invoice")
+    layout["items"]["order_header"]["fields"].append(
+        {"key": "external_code", "label": "Externí:"}
+    )
+
+    html = _preview(
+        admin_client,
+        "outbound_invoice",
+        _invoice_with_orders("ORD-1", "ORD-2", "ORD-3", "ORD-MISSING"),
+        layout,
+    )
+
+    body = html.split("<tbody>")[1]
+    rows = body.split('class="order-row"')[1:]
+    assert len(rows) == 4
+    assert "EXT-AAA" in rows[0] and "EXT-BBB" not in rows[0]
+    assert "EXT-BBB" in rows[1]
+    assert "EXT-" not in rows[2] and "EXT-" not in rows[3]
 
 
 def test_order_header_summary_is_computed_from_the_invoice_rows(admin_client) -> None:

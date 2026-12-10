@@ -8886,6 +8886,10 @@ export type OrderHeaderBlockSchema = {
    * Fields
    */
   fields?: Array<LayoutFieldSchema>
+  /**
+   * Align
+   */
+  align?: 'left' | 'right' | 'between'
 }
 
 /**

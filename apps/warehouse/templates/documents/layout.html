@@ -65,8 +65,11 @@
         td { padding: 8px 10px; border-bottom: 1px solid #e5eaf0; vertical-align: middle; }
         tr { page-break-inside: avoid; }
         .order-row { page-break-after: avoid; }
-        .order-row td { padding: 6px 10px; font-weight: 700; background: #f1f5f9; }
-        .order-field + .order-field { margin-left: 16px; }
+        .order-row td { padding: 6px 10px; background: #f1f5f9; }
+        .order-fields { display: flex; gap: 16px; }
+        .order-fields.left { justify-content: flex-start; }
+        .order-fields.right { justify-content: flex-end; }
+        .order-fields.between { justify-content: space-between; }
         .right { text-align: right; white-space: nowrap; }
         .summaries { align-self: flex-end; min-width: 240px; }
         .summaries div span { min-width: 0; }
@@ -116,7 +119,7 @@
         <tbody>
             {% for group in items.groups %}
             {% if group.header %}
-            <tr class="order-row"><td colspan="{{ items.columns|length }}">{% for row in group.header %}<span class="order-field">{% if row.label %}<span class="muted">{{ row.label }}</span> {% endif %}{% include "documents/_value.html" with value=row.value %}</span>{% endfor %}</td></tr>
+            <tr class="order-row"><td colspan="{{ items.columns|length }}"><div class="order-fields {{ items.order_align }}">{% for row in group.header %}<span class="order-field">{% if row.label %}<span class="muted">{{ row.label }}</span> {% endif %}{% include "documents/_value.html" with value=row.value %}</span>{% endfor %}</div></td></tr>
             {% endif %}
             {% for row in group.rows %}
             <tr>{% for cell in row %}<td{% if cell.right %} class="right"{% endif %}>{% include "documents/_value.html" with value=cell %}</td>{% endfor %}</tr>

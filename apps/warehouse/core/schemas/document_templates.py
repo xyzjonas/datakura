@@ -125,6 +125,7 @@ class OrderHeaderBlockSchema(Schema):
 
     enabled: bool = False
     fields: list[LayoutFieldSchema] = Field(default_factory=list, max_length=10)
+    align: Literal["left", "right", "between"] = "left"
 
 
 class ItemsBlockSchema(Schema):
