@@ -3,8 +3,9 @@ from __future__ import annotations
 from typing import cast
 
 from django.db.models import QuerySet
-from django.http import HttpRequest
-from ninja import Router
+from django.http import HttpRequest, HttpResponse
+from ninja import File, Router, Status
+from ninja.files import UploadedFile
 from ninja.pagination import paginate
 
 from apps.warehouse.api.pagination import ProductTypePagination, StockProductPagination
@@ -37,6 +38,17 @@ from apps.warehouse.core.schemas.product import (
     DiscountGroupCreateOrUpdateSchema,
     DynamicProductPriceCreateSchema,
     DynamicProductPriceUpdateSchema,
+)
+from apps.warehouse.core.schemas.product_spreadsheet import (
+    ProductSpreadsheetJobStartedResponse,
+    ProductSpreadsheetJobStatusResponse,
+)
+from apps.warehouse.core.services.product_spreadsheet import (
+    XLSX_CONTENT_TYPE,
+    ProductExportService,
+)
+from apps.warehouse.core.services.product_spreadsheet_jobs import (
+    ProductSpreadsheetJobService,
 )
 from apps.warehouse.core.services.batches import batches_service
 from apps.warehouse.core.services.audit import audit_service
@@ -100,24 +112,51 @@ def get_products(
     product_group: str | None = None,
     ordering: str | None = None,
 ):
-    qs = cast(
-        QuerySet[StockProduct],
-        StockProduct.objects.select_related(
-            "type", "unit_of_measure__base_uom", "group", "norm"
-        )
-        .prefetch_related("dynamic_prices__customer", "norm__equivalents")
-        .with_barcodes(),
+    return stock_product_service.filtered(
+        search_term, product_type, product_group, ordering
     )
-    if search_term:
-        qs = stock_product_service.search(qs, search_term)
 
-    if product_type:
-        qs = qs.filter(type__name=product_type)
 
-    if product_group:
-        qs = qs.filter(group__name=product_group)
+@routes.get("/export", response={200: bytes})
+def export_products(
+    request: HttpRequest,
+    search_term: str | None = None,
+    product_type: str | None = None,
+    product_group: str | None = None,
+    ordering: str | None = None,
+):
+    """All products matching the list filters (not just one page) as an .xlsx file."""
+    content = ProductExportService.build(
+        stock_product_service.filtered(
+            search_term, product_type, product_group, ordering
+        )
+    )
+    response = HttpResponse(content, content_type=XLSX_CONTENT_TYPE)
+    response["Content-Disposition"] = 'attachment; filename="products.xlsx"'
+    return response
 
-    return stock_product_service.order(qs, ordering).all()
+
+@routes.post("/import", response={202: ProductSpreadsheetJobStartedResponse})
+def start_products_import(request: HttpRequest, file: UploadedFile = File(...)):
+    """
+    Queues the import of an .xlsx exported by `GET /export`: products are matched by
+    code, updated or created, never deleted. Poll `GET /import/jobs/{job_id}`.
+    """
+    return Status(
+        202,
+        ProductSpreadsheetJobStartedResponse(
+            data=ProductSpreadsheetJobService().start(file)
+        ),
+    )
+
+
+@routes.get(
+    "/import/jobs/{job_id}", response={200: ProductSpreadsheetJobStatusResponse}
+)
+def get_products_import_job(request: HttpRequest, job_id: str):
+    return ProductSpreadsheetJobStatusResponse(
+        data=ProductSpreadsheetJobService().get_status(job_id)
+    )
 
 
 @routes.post("", response={200: GetProductResponse})

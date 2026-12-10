@@ -7,9 +7,9 @@ from loguru import logger
 STAGING_DIR = "data-import"
 
 
-def stage_upload(job_id: str, label: str, file: File) -> str:
+def stage_upload(job_id: str, label: str, file: File, suffix: str = "json") -> str:
     """Streams the upload to storage shared with the worker, returns its path"""
-    path = default_storage.save(f"{STAGING_DIR}/{job_id}/{label}.json", file)
+    path = default_storage.save(f"{STAGING_DIR}/{job_id}/{label}.{suffix}", file)
     logger.debug("Staged '{}' for job {}", path, job_id)
     return path
 
