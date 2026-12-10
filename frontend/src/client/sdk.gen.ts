@@ -456,6 +456,8 @@ import type {
   WarehouseApiRoutesProductDeleteProductDynamicPriceResponses,
   WarehouseApiRoutesProductDuplicateProductData,
   WarehouseApiRoutesProductDuplicateProductResponses,
+  WarehouseApiRoutesProductExportProductsData,
+  WarehouseApiRoutesProductExportProductsResponses,
   WarehouseApiRoutesProductGenerateBarcodeData,
   WarehouseApiRoutesProductGenerateBarcodeResponses,
   WarehouseApiRoutesProductGetDiscountGroupsData,
@@ -469,6 +471,8 @@ import type {
   WarehouseApiRoutesProductGetProductsData,
   WarehouseApiRoutesProductGetProductSellingPriceData,
   WarehouseApiRoutesProductGetProductSellingPriceResponses,
+  WarehouseApiRoutesProductGetProductsImportJobData,
+  WarehouseApiRoutesProductGetProductsImportJobResponses,
   WarehouseApiRoutesProductGetProductsResponses,
   WarehouseApiRoutesProductGetProductWarehouseAvailabilityData,
   WarehouseApiRoutesProductGetProductWarehouseAvailabilityResponses,
@@ -478,6 +482,8 @@ import type {
   WarehouseApiRoutesProductGetTypesResponses,
   WarehouseApiRoutesProductSetPrimaryBarcodeData,
   WarehouseApiRoutesProductSetPrimaryBarcodeResponses,
+  WarehouseApiRoutesProductStartProductsImportData,
+  WarehouseApiRoutesProductStartProductsImportResponses,
   WarehouseApiRoutesProductUpdateDiscountGroupData,
   WarehouseApiRoutesProductUpdateDiscountGroupResponses,
   WarehouseApiRoutesProductUpdateProductBarcodeData,
@@ -1674,6 +1680,83 @@ export const warehouseApiRoutesProductCreateProduct = <ThrowOnError extends bool
       'Content-Type': 'application/json',
       ...options.headers,
     },
+  })
+}
+
+/**
+ * Export Products
+ * All products matching the list filters (not just one page) as an .xlsx file.
+ */
+export const warehouseApiRoutesProductExportProducts = <ThrowOnError extends boolean = false>(
+  options?: Options<WarehouseApiRoutesProductExportProductsData, ThrowOnError>,
+) => {
+  return (options?.client ?? client).get<
+    WarehouseApiRoutesProductExportProductsResponses,
+    unknown,
+    ThrowOnError
+  >({
+    security: [
+      {
+        in: 'cookie',
+        name: 'sessionid',
+        type: 'apiKey',
+      },
+    ],
+    url: '/api/v1/products/export',
+    ...options,
+  })
+}
+
+/**
+ * Start Products Import
+ * Queues the import of an .xlsx exported by `GET /export`: products are matched by
+ * code, updated or created, never deleted. Poll `GET /import/jobs/{job_id}`.
+ */
+export const warehouseApiRoutesProductStartProductsImport = <ThrowOnError extends boolean = false>(
+  options: Options<WarehouseApiRoutesProductStartProductsImportData, ThrowOnError>,
+) => {
+  return (options.client ?? client).post<
+    WarehouseApiRoutesProductStartProductsImportResponses,
+    unknown,
+    ThrowOnError
+  >({
+    ...formDataBodySerializer,
+    security: [
+      {
+        in: 'cookie',
+        name: 'sessionid',
+        type: 'apiKey',
+      },
+    ],
+    url: '/api/v1/products/import',
+    ...options,
+    headers: {
+      'Content-Type': null,
+      ...options.headers,
+    },
+  })
+}
+
+/**
+ * Get Products Import Job
+ */
+export const warehouseApiRoutesProductGetProductsImportJob = <ThrowOnError extends boolean = false>(
+  options: Options<WarehouseApiRoutesProductGetProductsImportJobData, ThrowOnError>,
+) => {
+  return (options.client ?? client).get<
+    WarehouseApiRoutesProductGetProductsImportJobResponses,
+    unknown,
+    ThrowOnError
+  >({
+    security: [
+      {
+        in: 'cookie',
+        name: 'sessionid',
+        type: 'apiKey',
+      },
+    ],
+    url: '/api/v1/products/import/jobs/{job_id}',
+    ...options,
   })
 }
 

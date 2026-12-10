@@ -5,14 +5,16 @@
         <h1>Přehled Produktů</h1>
         <h5 class="text-gray-5 mt-2">Správa evidovaných produktů</h5>
       </div>
-      <q-btn
-        color="primary"
-        unelevated
-        label="vytvořit"
-        icon="sym_o_add"
-        @click="openCreateForm"
-        class="mt-5 mx-4 xs:mx-0 xs:mt-0"
-      />
+      <div class="flex items-center gap-2 mt-5 mx-4 xs:mx-0 xs:mt-0">
+        <ProductSpreadsheetMenu :filters="exportFilters" @imported="fetchProducts" />
+        <q-btn
+          color="primary"
+          unelevated
+          label="vytvořit"
+          icon="sym_o_add"
+          @click="openCreateForm"
+        />
+      </div>
     </div>
     <q-table
       :rows="products"
@@ -99,6 +101,7 @@ import {
   type ProductSchema,
 } from '@/client'
 import ProductUpsertDialog from '@/components/product/ProductUpsertDialog.vue'
+import ProductSpreadsheetMenu from '@/components/product/ProductSpreadsheetMenu.vue'
 import ProductGridCard from '@/components/product/ProductGridCard.vue'
 import NormLabel from '@/components/norm/NormLabel.vue'
 import ProductTypeIcon from '@/components/product/ProductTypeIcon.vue'
@@ -109,7 +112,7 @@ import { useQueryProducts } from '@/composables/query/use-products-query'
 import { useTableSort } from '@/composables/use-table-sort'
 import { useApi } from '@/composables/use-api'
 import { type QTableColumn, type QTableProps } from 'quasar'
-import { onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 
 const { page, pageSize, search, productType, productGroup } = useQueryProducts()
@@ -125,6 +128,13 @@ const { ordering, onRequest, withSortable } = useTableSort(
   { name: 'name', code: 'code', group: 'group', type: 'type' },
   pagination,
 )
+
+const exportFilters = computed(() => ({
+  search_term: search.value,
+  product_type: productType.value ?? undefined,
+  product_group: productGroup.value ?? undefined,
+  ordering: ordering.value,
+}))
 
 const products = ref<ProductSchema[]>([])
 const creating = ref(false)
