@@ -7,10 +7,34 @@ export type ChangelogEntry = {
   rows: string[]
 }
 
-export const APP_VERSION = '0.0.6'
+export const APP_VERSION = '0.0.7'
 export const STORAGE_KEY = 'app-last-acknowledged-version'
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
+  {
+    version: '0.0.7',
+    releaseDate: '2026-12-10',
+    rows: [
+      '( ! ) Chytrý itinerář vyskladění - optimalizace tras a pořadí vyskladnění',
+      'Tlačítko „tisknout vše“ pro štítky na výdejce na čtečce',
+      'Rozpoznávání kódů umístění s prefixem skladu, např.: C-AA-01-01',
+      'Skrytí hlavičky nákupní ceny v inkognito režimu',
+      'Dvousloupcové sekce štítků + atributy externího kódu / certifikace',
+      'Sjednocení příloh objednávek',
+      'Upozornění na duplicitní externí kódy objednávek',
+      'Potvrzení příjezdu příjemky ve čtečce',
+      'Šablony dokumentů: u dobropisu se záporně tisknou pouze množství',
+      'Šablony dokumentů: faktura a externí kód na dobropisu, záporná množství/součty',
+      'Šablony dokumentů: zpřístupnění certifikace a typu balení v položkách výdejky',
+      'Šablony dokumentů: nastavitelná velikost QR kódu',
+      'Šablony dokumentů: volitelný sloupec země původu',
+      'Šablony dokumentů: drobná vylepšení / rozšíření',
+      'Oprava: čtečka při naskladnění ukazuje, kde už položka je',
+      'Oprava: množství balení jako Decimal/4 desetinná místa, žádné zbytky float při dělení',
+      'Oprava: neomezené typy balení s nulovým množstvím možné přidávat v aplikaci',
+      'Oprava: dialog hromadné země původu zůstane otevřený po zavření menu',
+    ],
+  },
   {
     version: '0.0.6',
     releaseDate: '2026-12-07',
