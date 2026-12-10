@@ -59,10 +59,16 @@ def celery_inline(settings, tmp_path, monkeypatch):
     from apps.warehouse.tasks import (
         run_data_import,
         run_norm_backfill,
+        run_product_spreadsheet_import,
         send_email_task,
     )
 
-    for task in (run_data_import, run_norm_backfill, send_email_task):
+    for task in (
+        run_data_import,
+        run_norm_backfill,
+        run_product_spreadsheet_import,
+        send_email_task,
+    ):
         monkeypatch.setattr(task, "store_eager_result", True)
 
     def reset_backend():
