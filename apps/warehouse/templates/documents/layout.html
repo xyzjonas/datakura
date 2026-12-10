@@ -17,6 +17,7 @@
         @page :first { @{{ page_header_box }} { content: none; } }
         {% endif %}
         * { box-sizing: border-box; }
+        :root { --separator-colour: #d7dee7; }
         body {
             margin: 0;
             color: #132238;
@@ -45,7 +46,7 @@
         .title-row .title { margin: 0; min-width: 0; flex: 1 1 auto; }
         .title-row .title-logo { flex: 0 0 auto; margin-left: auto; }
         .title { margin: 0 0 8px 0; font-size: 24px; line-height: 1.1; }
-        .underlined { border-bottom: 1px solid #64748b !important; padding-bottom: 2px; }
+        .underlined { border-bottom: 1px solid var(--separator-colour) !important; padding-bottom: 2px; }
         .line { margin: 2px 0; }
         .bold { font-weight: 700; }
         .muted { color: #64748b; }
@@ -56,7 +57,7 @@
         .parties { display: flex; }
         .party { flex: 1; min-width: 0; }  /* block, not a centering flex column: WeasyPrint lets such a child grow past the page */
         .party:not(:last-child) { padding-right: 20px; }
-        .party + .party { padding-left: 20px; border-left: 1px solid #d7dee7; }
+        .party + .party { padding-left: 20px; border-left: 1px solid var(--separator-colour); }
         .party > div { width: fit-content; max-width: 100%; margin: 0 auto; }
         .party p { margin: 2px 0; }
         .party-rows { text-align: left; }
