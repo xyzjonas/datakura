@@ -4,7 +4,11 @@
       <q-list dense class="min-w-[200px]">
         <q-item v-close-popup clickable :disable="exporting" data-test="export" @click="exportXlsx">
           <q-item-section avatar><q-icon name="sym_o_download" /></q-item-section>
-          <q-item-section>Export do Excelu</q-item-section>
+          <q-item-section>
+            Export do Excelu<span v-if="total !== undefined" data-test="export-total">
+              ({{ total }})</span
+            >
+          </q-item-section>
         </q-item>
         <q-item v-close-popup clickable data-test="import" @click="importOpen = true">
           <q-item-section avatar><q-icon name="sym_o_upload" /></q-item-section>
@@ -28,6 +32,8 @@ import { ref } from 'vue'
 const props = defineProps<{
   // the active list filters - the export respects them
   filters: NonNullable<WarehouseApiRoutesProductExportProductsData['query']>
+  // number of products matching the filters (= rows that will be exported)
+  total?: number
 }>()
 const emit = defineEmits<{ imported: [] }>()
 

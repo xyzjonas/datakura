@@ -6,7 +6,11 @@
         <h5 class="text-gray-5 mt-2">Správa evidovaných produktů</h5>
       </div>
       <div class="flex items-center gap-2 mt-5 mx-4 xs:mx-0 xs:mt-0">
-        <ProductSpreadsheetMenu :filters="exportFilters" @imported="fetchProducts" />
+        <ProductSpreadsheetMenu
+          :filters="exportFilters"
+          :total="pagination.rowsNumber"
+          @imported="fetchProducts"
+        />
         <q-btn
           color="primary"
           unelevated
