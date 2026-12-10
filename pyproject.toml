@@ -13,6 +13,7 @@ dependencies = [
     "django-ninja>=1.4.3",
     "gunicorn>=25.0.3",
     "loguru>=0.7.3",
+    "openpyxl>=3.1.5",
     "pillow>=12.2.0",
     "pyjwt>=2.10.1",
     "python-decouple>=3.8",
@@ -30,6 +31,7 @@ dev = [
     "mypy>=1.18.2",
     "pytest-django>=4.11.1",
     "ruff>=0.14.1",
+    "types-openpyxl>=3.1.5.20261204",
 ]
 
 [tool.pytest.ini_options]
