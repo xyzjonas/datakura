@@ -54,6 +54,29 @@ def _blank_to_none(value: str | None) -> str | None:
 
 class StockProductsService:
     @staticmethod
+    def filtered(
+        search_term: str | None = None,
+        product_type: str | None = None,
+        product_group: str | None = None,
+        ordering: str | None = None,
+    ) -> QuerySet[StockProduct]:
+        """Products matching the list filters - shared by the list and the export."""
+        qs = (
+            StockProduct.objects.select_related(
+                "type", "unit_of_measure__base_uom", "group", "norm"
+            )
+            .prefetch_related("dynamic_prices__customer", "norm__equivalents")
+            .with_barcodes()
+        )
+        if search_term:
+            qs = StockProductsService.search(qs, search_term)
+        if product_type:
+            qs = qs.filter(type__name=product_type)
+        if product_group:
+            qs = qs.filter(group__name=product_group)
+        return StockProductsService.order(qs, ordering).all()
+
+    @staticmethod
     def search(qs: QuerySet[StockProduct], term: str) -> QuerySet[StockProduct]:
         """Substring search on code/name, best matches first.
 
@@ -226,6 +249,7 @@ class StockProductsService:
             "purchase_price": Decimal(str(params.purchase_price or 0)),
             "base_price": Decimal(str(params.base_price or 0)),
             "no_discount": params.no_discount,
+            "disallow_unpacking": params.disallow_unpacking,
             "customs_declaration_group": params.customs_declaration_group,
             "norm": StockProductsService._resolve_norm(
                 params.norm_type, params.norm_code

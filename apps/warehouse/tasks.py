@@ -8,6 +8,14 @@ from apps.warehouse.core.services.data_import.progress import (
     ImportProgress,
     ProgressSnapshot,
 )
+from apps.warehouse.core.services.data_import.staging import (
+    discard_staged,
+    read_staged,
+)
+from apps.warehouse.core.services.product_spreadsheet import (
+    ProductSpreadsheetError,
+    ProductSpreadsheetImportService,
+)
 from apps.warehouse.core.services.norm_backfill import norm_backfill_service
 from apps.warehouse.core.services.inventory_snapshots import inventory_snapshot_service
 from apps.warehouse.core.services.printing.service import (
@@ -46,6 +54,23 @@ def run_data_import(
         self.update_state(state=PROGRESS_STATE, meta=asdict(snapshot))
 
     return run_staged_import(products, customers, warehouses, sink=publish)
+
+
+@shared_task(bind=True, name="products.spreadsheet_import", time_limit=60 * 60)
+def run_product_spreadsheet_import(self, path: str) -> dict[str, Any]:
+    """Row by row import of a staged product spreadsheet (see `ProductSpreadsheetImportService`)"""
+
+    def publish(snapshot: ProgressSnapshot) -> None:
+        self.update_state(state=PROGRESS_STATE, meta=asdict(snapshot))
+
+    try:
+        service = ProductSpreadsheetImportService(read_staged(path))
+        result = service.run(ImportProgress(publish))
+        return {"status": "succeeded", "result": result.model_dump()}
+    except ProductSpreadsheetError as exc:
+        return {"status": "failed", "error": str(exc)}
+    finally:
+        discard_staged([path])
 
 
 @shared_task(bind=True, name="norms.backfill", time_limit=60 * 60)

@@ -2266,6 +2266,119 @@ export type ProductCreateOrUpdateSchema = {
 }
 
 /**
+ * ProductSpreadsheetJobStartedResponse
+ */
+export type ProductSpreadsheetJobStartedResponse = {
+  /**
+   * Success
+   */
+  success?: boolean
+  error?: ErrorInformation | null
+  data: ProductSpreadsheetJobStartedSchema
+}
+
+/**
+ * ProductSpreadsheetJobStartedSchema
+ */
+export type ProductSpreadsheetJobStartedSchema = {
+  /**
+   * Job Id
+   */
+  job_id: string
+}
+
+/**
+ * ProductSpreadsheetErrorSchema
+ */
+export type ProductSpreadsheetErrorSchema = {
+  /**
+   * Row
+   */
+  row: number
+  /**
+   * Code
+   */
+  code: string
+  /**
+   * Message
+   */
+  message: string
+}
+
+/**
+ * ProductSpreadsheetJobStatusResponse
+ */
+export type ProductSpreadsheetJobStatusResponse = {
+  /**
+   * Success
+   */
+  success?: boolean
+  error?: ErrorInformation | null
+  data: ProductSpreadsheetJobStatusSchema
+}
+
+/**
+ * ProductSpreadsheetJobStatusSchema
+ */
+export type ProductSpreadsheetJobStatusSchema = {
+  /**
+   * Job Id
+   */
+  job_id: string
+  /**
+   * State
+   */
+  state: 'pending' | 'running' | 'succeeded' | 'failed'
+  /**
+   * Phase
+   */
+  phase?: string | null
+  /**
+   * Stage Done
+   */
+  stage_done?: number
+  /**
+   * Stage Total
+   */
+  stage_total?: number
+  /**
+   * Percent
+   */
+  percent?: number
+  result?: ProductSpreadsheetResultSchema | null
+  /**
+   * Error
+   */
+  error?: string | null
+}
+
+/**
+ * ProductSpreadsheetResultSchema
+ */
+export type ProductSpreadsheetResultSchema = {
+  /**
+   * Created
+   */
+  created: number
+  /**
+   * Updated
+   */
+  updated: number
+  /**
+   * Unchanged
+   */
+  unchanged: number
+  /**
+   * Failed
+   */
+  failed: number
+  /**
+   * Errors
+   */
+  errors: Array<ProductSpreadsheetErrorSchema>
+}
+
+/**
  * GetSellingPriceLookupResponse
  */
 export type GetSellingPriceLookupResponse = {
@@ -10311,6 +10424,88 @@ export type WarehouseApiRoutesProductCreateProductResponses = {
 
 export type WarehouseApiRoutesProductCreateProductResponse =
   WarehouseApiRoutesProductCreateProductResponses[keyof WarehouseApiRoutesProductCreateProductResponses]
+
+export type WarehouseApiRoutesProductExportProductsData = {
+  body?: never
+  path?: never
+  query?: {
+    /**
+     * Search Term
+     */
+    search_term?: string | null
+    /**
+     * Product Type
+     */
+    product_type?: string | null
+    /**
+     * Product Group
+     */
+    product_group?: string | null
+    /**
+     * Ordering
+     */
+    ordering?: string | null
+  }
+  url: '/api/v1/products/export'
+}
+
+export type WarehouseApiRoutesProductExportProductsResponses = {
+  /**
+   * Response
+   * OK
+   */
+  200: Blob | File
+}
+
+export type WarehouseApiRoutesProductExportProductsResponse =
+  WarehouseApiRoutesProductExportProductsResponses[keyof WarehouseApiRoutesProductExportProductsResponses]
+
+export type WarehouseApiRoutesProductStartProductsImportData = {
+  /**
+   * FileParams
+   */
+  body: {
+    /**
+     * File
+     */
+    file: Blob | File
+  }
+  path?: never
+  query?: never
+  url: '/api/v1/products/import'
+}
+
+export type WarehouseApiRoutesProductStartProductsImportResponses = {
+  /**
+   * Accepted
+   */
+  202: ProductSpreadsheetJobStartedResponse
+}
+
+export type WarehouseApiRoutesProductStartProductsImportResponse =
+  WarehouseApiRoutesProductStartProductsImportResponses[keyof WarehouseApiRoutesProductStartProductsImportResponses]
+
+export type WarehouseApiRoutesProductGetProductsImportJobData = {
+  body?: never
+  path: {
+    /**
+     * Job Id
+     */
+    job_id: string
+  }
+  query?: never
+  url: '/api/v1/products/import/jobs/{job_id}'
+}
+
+export type WarehouseApiRoutesProductGetProductsImportJobResponses = {
+  /**
+   * OK
+   */
+  200: ProductSpreadsheetJobStatusResponse
+}
+
+export type WarehouseApiRoutesProductGetProductsImportJobResponse =
+  WarehouseApiRoutesProductGetProductsImportJobResponses[keyof WarehouseApiRoutesProductGetProductsImportJobResponses]
 
 export type WarehouseApiRoutesProductGetProductData = {
   body?: never
