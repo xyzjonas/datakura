@@ -23,7 +23,7 @@ const layout = (): DocumentLayout =>
       enabled: true,
       columns: [],
       summaries: [],
-      order_header: { enabled: false, fields: [] },
+      order_header: { enabled: false, fields: [], align: 'left' },
     },
     footer: { enabled: false, text: '' },
     pagination: { enabled: false, position: 'bottom-right' },

@@ -402,6 +402,15 @@ def order_summary(order_code: str, items: list[dict[str, Any]]) -> dict[str, Any
     return {"order_code": order_code, **_priced_summaries(items)}
 
 
+def order_external_codes(order_codes: list[str]) -> dict[str, str | None]:
+    """Customer's external codes of the outbound orders, in one query."""
+    return dict(
+        OutboundOrder.objects.filter(code__in=order_codes).values_list(
+            "code", "external_code"
+        )
+    )
+
+
 def _record_getter(model: type[Model]) -> Callable[[str], Model]:
     """Lookup of the record by its code, for the audit trail"""
 
@@ -916,6 +925,7 @@ _PRICED_SUMMARIES = [
 ]
 _ORDER_HEADER_FIELDS = [
     F("order_code", "Objednávka"),
+    F("external_code", "Externí číslo"),
     ITEMS_COUNT,
     F("total_amount", "Mezisoučet", Kind.MONEY),
     F("total_amount_with_tax", "Mezisoučet s DPH", Kind.MONEY),

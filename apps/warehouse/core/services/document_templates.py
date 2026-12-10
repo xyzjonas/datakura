@@ -52,6 +52,7 @@ from apps.warehouse.core.services.document_data import (
     DocumentSpec,
     FieldDef,
     Kind,
+    order_external_codes,
     order_summary,
 )
 from apps.warehouse.core.services.pdf import free_space_below, print_html_to_pdf
@@ -116,6 +117,7 @@ _DEFAULTS: dict[DocumentTarget, dict[str, Any]] = {
         "title": "Daňový doklad",
         "title_multi": "Souhrnný daňový doklad",
         "order_header": ["order_code"],
+        "order_header_align": "between",
         "header": ["issued_date", "due_date", "taxable_supply_date", "payment_method"],
         "items": [
             "product_code",
@@ -251,6 +253,7 @@ def default_layout(target: DocumentTarget) -> DocumentLayoutSchema:
             summaries=_with_default_labels(spec, "summaries", d["summaries"]),
             order_header=OrderHeaderBlockSchema(
                 enabled=bool(d.get("order_header")),
+                align=d.get("order_header_align", "left"),
                 fields=_with_default_labels(
                     spec, "order_header", d.get("order_header", [])
                 ),
@@ -532,8 +535,13 @@ def _item_groups(
     groups: list[dict[str, Any]] = [
         {"header": None, "rows": [item_row(i) for i in unordered]}
     ]
+    external_codes = order_external_codes(list(by_order))
     for code, order_items in by_order.items():
-        values = {**order_summary(code, order_items), **printed}
+        values = {
+            **order_summary(code, order_items),
+            "external_code": external_codes.get(code) or "",
+            **printed,
+        }
         groups.append(
             {
                 "header": _rows(block.fields, defs, values, data.currency),
@@ -804,6 +812,7 @@ class DocumentTemplateService:
 
             items = {
                 "columns": columns,
+                "order_align": layout.items.order_header.align,
                 "groups": _item_groups(spec, layout, data, item_row, printed),
                 "summaries": _rows(
                     layout.items.summaries,
