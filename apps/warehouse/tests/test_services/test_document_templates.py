@@ -1945,6 +1945,20 @@ def test_row_underline_and_spacing_in_every_block(
     assert "margin-bottom: 0px" not in body
 
 
+@pytest.mark.parametrize("target", list(DocumentTarget))
+def test_row_underline_and_party_separator_share_one_colour(records, target) -> None:
+    layout = default_layout(target)
+
+    css = service.render_record_html(target, records[target], layout).split("</style>")[
+        0
+    ]
+
+    assert css.count("--separator-colour: #d7dee7") == 1
+    assert "border-bottom: 1px solid var(--separator-colour) !important" in css
+    assert "border-left: 1px solid var(--separator-colour)" in css
+    assert "#64748b !important" not in css  # old dark underline is gone
+
+
 def test_empty_row_is_not_printed_even_when_underlined(records) -> None:
     target = DocumentTarget.DELIVERY_NOTE
     layout = default_layout(target)
