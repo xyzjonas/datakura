@@ -6,6 +6,9 @@ import type {
   PageSchema,
   PaginationSchema,
   PartyBlockSchema,
+  ReportBlockSchema,
+  SignatureBlockSchema,
+  WhenWhereBlockSchema,
 } from '@/client'
 
 /** The layout as the API returns it: every block and each of its options is present. */
@@ -19,4 +22,7 @@ export interface DocumentLayout {
   footer: Required<FooterBlockSchema>
   pagination: Required<PaginationSchema>
   page: Required<PageSchema>
+  when_where: Required<WhenWhereBlockSchema>
+  report: Required<ReportBlockSchema>
+  signature: Required<SignatureBlockSchema>
 }

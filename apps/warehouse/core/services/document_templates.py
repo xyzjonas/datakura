@@ -44,6 +44,9 @@ from apps.warehouse.core.schemas.document_templates import (
     OrderHeaderBlockSchema,
     PaginationSchema,
     PartyBlockSchema,
+    ReportBlockSchema,
+    SignatureBlockSchema,
+    WhenWhereBlockSchema,
 )
 from apps.warehouse.core.services import barcode_svg, document_fonts
 from apps.warehouse.core.services.document_data import (
@@ -228,8 +231,73 @@ _DEFAULTS: dict[DocumentTarget, dict[str, Any]] = {
 }
 
 
+# static texts of the report documents by language
+_REPORT_DEFAULTS = {
+    "cs": {
+        "title": "Rozměrový protokol",
+        "customer": "Odběratel",
+        "supplier": "Dodavatel",
+        "identification": "IČO:",
+        "tax_identification": "DIČ:",
+    },
+    "en": {
+        "title": "Dimensional report",
+        "customer": "Customer",
+        "supplier": "Supplier",
+        "identification": "Reg. no.:",
+        "tax_identification": "VAT no.:",
+    },
+}
+
+
+def _report_party_fields(texts: dict[str, str], title: str) -> list[LayoutFieldSchema]:
+    fields = _party_fields(title)
+    fields[3].label = texts["identification"]
+    fields[4].label = texts["tax_identification"]
+    return fields
+
+
+def _default_report_layout(spec: DocumentSpec) -> DocumentLayoutSchema:
+    texts = _REPORT_DEFAULTS[spec.lang]
+    return DocumentLayoutSchema(
+        header=HeaderBlockSchema(
+            title=texts["title"],
+            left=[
+                LayoutFieldSchema(
+                    key="code", show_label=False, bold=True, font_size=15
+                ),
+                LayoutFieldSchema(key="code", show_label=False, barcode=True),
+            ],
+            right=[
+                ref.model_copy(update={"bold": True})
+                for ref in _with_default_labels(spec, "header", ["outbound_order_code"])
+            ],
+        ),
+        # the customer of the related customer order only
+        supplier=PartyBlockSchema(
+            enabled=False, fields=_report_party_fields(texts, texts["supplier"])
+        ),
+        customer=PartyBlockSchema(
+            fields=_report_party_fields(texts, texts["customer"])
+        ),
+        items=ItemsBlockSchema(enabled=False),
+        when_where=WhenWhereBlockSchema(enabled=True),
+        report=ReportBlockSchema(
+            left=_with_default_labels(
+                spec, "report", ["product_code", "product_name", "order_external_code"]
+            ),
+            right=_with_default_labels(
+                spec, "report", ["part_number", "material", "surface"]
+            ),
+        ),
+        signature=SignatureBlockSchema(enabled=True),
+    )
+
+
 def default_layout(target: DocumentTarget) -> DocumentLayoutSchema:
     spec = _spec(target)
+    if spec.is_report:
+        return _default_report_layout(spec)
     d = _DEFAULTS[spec.target]
     return DocumentLayoutSchema(
         header=HeaderBlockSchema(
@@ -492,6 +560,76 @@ def _rows(
     return rows
 
 
+def _sections(
+    refs: tuple[list[LayoutFieldSchema], ...],
+    defs: dict[str, FieldDef],
+    values: dict[str, Any],
+    currency: str | None,
+) -> dict[str, list[dict[str, Any]]]:
+    """Left / middle / right sections of captioned values (header, report attributes)."""
+    return {
+        name: _rows(section, defs, values, currency)
+        for name, section in zip(("left", "middle", "right"), refs, strict=True)
+    }
+
+
+def _when_where(block: WhenWhereBlockSchema) -> dict[str, str] | None:
+    """ "<place>, <date of the print>" with the alignment of the line."""
+    if not block.enabled:
+        return None
+    today = format_value(timezone.now(), Kind.DATE)
+    place = block.place.strip()
+    return {"text": f"{place}, {today}" if place else today, "align": block.align}
+
+
+def _report(
+    spec: DocumentSpec,
+    layout: DocumentLayoutSchema,
+    data: DocumentData,
+    printed: dict[str, Any],
+) -> dict[str, Any]:
+    """Title, one section per item (attributes + the inspection table as it was
+    entered) and the signature, which comes after the last section."""
+    defs = spec.fields_of("report")
+    block = layout.report
+    items = []
+    for item in data.report_items:
+        sections = _sections(
+            (block.left, block.middle, block.right),
+            defs,
+            {**item, **printed},
+            None,
+        )
+        inspection = item.get("inspection")
+        items.append(
+            {
+                "has_middle": bool(sections["middle"]),
+                "sections": [
+                    {"name": name, "rows": rows} for name, rows in sections.items()
+                ],
+                "table": {
+                    "columns": inspection["columns"],
+                    # numbered from 1; an empty cell stays empty
+                    "rows": [
+                        [position, *("" if c is None else c for c in row)]
+                        for position, row in enumerate(inspection["rows"], start=1)
+                    ],
+                }
+                if inspection
+                else None,
+            }
+        )
+    signature = layout.signature
+    image = layout.page.signature
+    return {
+        "title": _title(layout.header, data),
+        "items": items,
+        "signature": {"image": image, "signee": signature.signee.strip()}
+        if signature.enabled and (image or signature.signee.strip())
+        else None,
+    }
+
+
 def _order_codes(data: DocumentData) -> list[str]:
     """Distinct non-empty order codes of the items, in order of first appearance."""
     return list(
@@ -610,6 +748,7 @@ class DocumentTemplateService:
                 item_columns=_catalog(list(spec.fields_of("items").values())),
                 summaries=_catalog(list(spec.fields_of("summaries").values())),
                 order_header_fields=_catalog(spec.order_header_fields),
+                report_fields=_catalog(spec.report_fields),
                 fonts=[
                     CatalogFieldSchema(key=f.key, label=f.label)
                     for f in document_fonts.FONTS.values()
@@ -640,7 +779,10 @@ class DocumentTemplateService:
         """Copies page-wide settings (font, margins, logo, numbering) to every document."""
         for target in SPECS:
             layout, _ = cls.get_layout(target)
-            layout.page = settings.page
+            # the signature belongs to one document, it is never copied
+            layout.page = settings.page.model_copy(
+                update={"signature": layout.page.signature}
+            )
             layout.pagination = settings.pagination
             DocumentTemplate.objects.update_or_create(
                 target=target, defaults={"layout": layout.model_dump(mode="json")}
@@ -747,6 +889,10 @@ class DocumentTemplateService:
         }
         if spec.order_header_fields:  # elsewhere the block is ignored
             blocks["order header"] = ("order_header", layout.items.order_header.fields)
+        if spec.is_report:
+            blocks["report (left)"] = ("report", layout.report.left)
+            blocks["report (middle)"] = ("report", layout.report.middle)
+            blocks["report (right)"] = ("report", layout.report.right)
         for name, (block, refs) in blocks.items():
             known = spec.fields_of(block)
             unknown = [
@@ -759,7 +905,7 @@ class DocumentTemplateService:
                 raise InvalidDocumentLayoutError(
                     f"Unknown attribute(s) in '{name}': {', '.join(unknown)}"
                 )
-        if layout.items.enabled and not layout.items.columns:
+        if not spec.is_report and layout.items.enabled and not layout.items.columns:
             raise InvalidDocumentLayoutError("The items table needs at least 1 column")
 
     # -- rendering
@@ -781,7 +927,8 @@ class DocumentTemplateService:
             (layout.supplier, data.supplier, spec.fields_of("supplier")),
             (layout.customer, data.customer, spec.fields_of("customer")),
         ):
-            if block.enabled:
+            # a report prints the customer only, and only when there is one
+            if block.enabled and not (spec.is_report and values is None):
                 parties.append(
                     {
                         "rows": _rows(
@@ -791,7 +938,7 @@ class DocumentTemplateService:
                 )
 
         items = None
-        if layout.items.enabled:
+        if layout.items.enabled and not spec.is_report:
             layout_columns = layout.items.columns
             if data.hide_origin_country:
                 layout_columns = _without_origin(layout_columns)
@@ -823,14 +970,12 @@ class DocumentTemplateService:
             }
 
         header = layout.header
-        header_sections = {
-            name: _rows(refs, header_defs, header_values, currency)
-            for name, refs in (
-                ("left", header.left),
-                ("middle", header.middle),
-                ("right", header.right),
-            )
-        }
+        header_sections = _sections(
+            (header.left, header.middle, header.right),
+            header_defs,
+            header_values,
+            currency,
+        )
         font = document_fonts.resolve(layout.page.font)
         page_header = _rows(header.page_header, header_defs, header_values, currency)
         return {
@@ -839,7 +984,8 @@ class DocumentTemplateService:
             "font_family": font.stack,
             "font_faces": document_fonts.font_face_css(font.key),
             "header": {
-                "title": _title(header, data),
+                # a report prints the title below the customer, see `report`
+                "title": "" if spec.is_report else _title(header, data),
                 "logo": layout.page.logo if header.logo_top_right else None,
                 "has_middle": bool(header_sections["middle"]),
                 "sections": [
@@ -854,6 +1000,8 @@ class DocumentTemplateService:
             else "top-left",
             "parties": parties,
             "items": items,
+            "when_where": _when_where(layout.when_where) if spec.is_report else None,
+            "report": _report(spec, layout, data, printed) if spec.is_report else None,
             "footer": render_inline_markup(layout.footer.text.strip())
             if layout.footer.enabled and layout.footer.text.strip()
             else None,

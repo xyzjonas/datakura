@@ -14,6 +14,8 @@ class DocumentTarget(models.TextChoices):
     OFFER = "offer", "Nabídka"
     CREDIT_NOTE_ISSUED = "credit_note_issued", "Dobropis vydaný"
     CREDIT_NOTE_RECEIVED = "credit_note_received", "Dobropis přijatý"
+    DIMENSIONAL_REPORT_CS = "dimensional_report_cs", "Rozměrový protokol (CS)"
+    DIMENSIONAL_REPORT_EN = "dimensional_report_en", "Dimensional report (EN)"
 
 
 class DocumentTemplate(BaseModel):

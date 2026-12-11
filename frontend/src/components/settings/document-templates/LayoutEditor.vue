@@ -33,14 +33,7 @@
         maxlength="100"
         data-test="header-title-multi"
       />
-      <div v-for="section in sections" :key="section.key" class="flex flex-col gap-1">
-        <div class="text-sm font-semibold">{{ section.label }}</div>
-        <FieldListEditor
-          v-model="model.header[section.key]"
-          :options="catalog.header_fields"
-          row-style
-        />
-      </div>
+      <SectionFieldsEditor v-model="model.header" :options="catalog.header_fields" />
       <div class="flex flex-col gap-1" data-test="page-header">
         <div class="text-sm font-semibold">Záhlaví od 2. strany</div>
         <FieldListEditor v-model="model.header.page_header" :options="catalog.header_fields" />
@@ -51,17 +44,35 @@
     </LayoutBlock>
 
     <PartyBlockEditor
+      v-if="!isReport"
       v-model="model.supplier"
       heading="Dodavatel"
       :options="catalog.supplier_fields"
     />
     <PartyBlockEditor
       v-model="model.customer"
-      heading="Odběratel"
+      :heading="isReport ? 'Zákazník (ze zákaznické objednávky)' : 'Odběratel'"
       :options="catalog.customer_fields"
     />
 
-    <LayoutBlock v-model:enabled="model.items.enabled" title="Tabulka položek" toggleable>
+    <WhenWhereEditor v-if="isReport" v-model="model.when_where" />
+    <ReportBlockEditor
+      v-if="isReport"
+      v-model="model.report"
+      :options="catalog.report_fields ?? []"
+    />
+    <SignatureEditor
+      v-if="isReport"
+      v-model="model.signature"
+      v-model:image="model.page.signature"
+    />
+
+    <LayoutBlock
+      v-if="!isReport"
+      v-model:enabled="model.items.enabled"
+      title="Tabulka položek"
+      toggleable
+    >
       <div class="text-sm font-semibold">Sloupce</div>
       <FieldListEditor v-model="model.items.columns" :options="catalog.item_columns" />
       <div class="text-sm font-semibold">Souhrny pod tabulkou</div>
@@ -109,6 +120,10 @@ import LayoutBlock from './LayoutBlock.vue'
 import OrderHeaderEditor from './OrderHeaderEditor.vue'
 import PageBlockEditor from './PageBlockEditor.vue'
 import PartyBlockEditor from './PartyBlockEditor.vue'
+import ReportBlockEditor from './ReportBlockEditor.vue'
+import SectionFieldsEditor from './SectionFieldsEditor.vue'
+import SignatureEditor from './SignatureEditor.vue'
+import WhenWhereEditor from './WhenWhereEditor.vue'
 import type { DocumentLayout } from './types'
 
 const props = defineProps<{ catalog: DocumentCatalogSchema }>()
@@ -118,11 +133,8 @@ const model = defineModel<DocumentLayout>({ required: true })
 // only the invoice offers the per-order header (and with it the second title)
 const hasOrderHeader = computed(() => !!props.catalog.order_header_fields?.length)
 
-const sections = [
-  { key: 'left', label: 'Vlevo' },
-  { key: 'middle', label: 'Uprostřed' },
-  { key: 'right', label: 'Vpravo' },
-] as const
+// the manufacturing report: customer only, a section per item and a signature
+const isReport = computed(() => !!props.catalog.report_fields?.length)
 
 const positions = [
   { value: 'top-left', label: 'Nahoře vlevo' },

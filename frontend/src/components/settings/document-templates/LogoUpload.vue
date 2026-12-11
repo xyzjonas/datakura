@@ -4,7 +4,7 @@
       <img
         v-if="model"
         :src="model"
-        alt="Logo"
+        :alt="alt"
         class="max-h-16 max-w-40 border border-solid border-gray-300"
       />
       <q-file
@@ -13,10 +13,10 @@
         dense
         hide-bottom-space
         class="flex-1"
-        label="Logo (PNG, JPEG, GIF, WebP)"
+        :label="label"
         accept="image/png,image/jpeg,image/gif,image/webp"
         :max-file-size="MAX_FILE_BYTES"
-        data-test="logo-file"
+        :data-test="`${name}-file`"
         @update:model-value="load"
         @rejected="rejected"
       />
@@ -26,13 +26,11 @@
         dense
         round
         icon="sym_o_delete"
-        data-test="logo-remove"
+        :data-test="`${name}-remove`"
         @click="remove"
       />
     </div>
-    <p class="m-0 text-xs text-muted">
-      Logo se vytiskne tam, kam ho přidáte jako atribut „Logo“ (hlavička, dodavatel, odběratel).
-    </p>
+    <p class="m-0 text-xs text-muted">{{ hint }}</p>
   </div>
 </template>
 
@@ -43,6 +41,12 @@ import { ref } from 'vue'
 /** Stays well below the server limit (the image is stored as base64 in the layout). */
 const MAX_FILE_BYTES = 400_000
 
+withDefaults(defineProps<{ name?: string; label?: string; alt?: string; hint?: string }>(), {
+  name: 'logo',
+  label: 'Logo (PNG, JPEG, GIF, WebP)',
+  alt: 'Logo',
+  hint: 'Logo se vytiskne tam, kam ho přidáte jako atribut „Logo“ (hlavička, dodavatel, odběratel).',
+})
 // the image as a base64 data URL
 const model = defineModel<string | null>({ required: true })
 const $q = useQuasar()

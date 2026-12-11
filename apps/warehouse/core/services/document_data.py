@@ -10,17 +10,17 @@ from __future__ import annotations
 import logging
 from collections import defaultdict
 from collections.abc import Callable, Iterable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from functools import partial
 from decimal import ROUND_HALF_UP, Decimal
 from enum import StrEnum
 from typing import Any
 
 from django.core.exceptions import ObjectDoesNotExist
-from django.db.models import Model, Q
+from django.db.models import Model, Prefetch, Q
 from django.forms.models import model_to_dict
 
-from apps.warehouse.core.countries import country_name_cs
+from apps.warehouse.core.countries import country_name
 from apps.warehouse.core.exceptions import NotFoundException
 from apps.warehouse.core.item_barcode import (
     issued_item_barcode as _issued_item_barcode,
@@ -44,6 +44,10 @@ from apps.warehouse.core.services.warehouse import warehouse_service
 from apps.warehouse.models.customer import ContactPerson, Customer
 from apps.warehouse.models.barcode import prefetch_barcodes
 from apps.warehouse.models.document_template import DocumentTarget
+from apps.warehouse.models.manufacturing import (
+    ManufacturingOrder,
+    ManufacturingOrderItem,
+)
 from apps.warehouse.models.packaging import UnitOfMeasure
 from apps.warehouse.models.warehouse import WarehouseItem
 from apps.warehouse.models.orders import (
@@ -95,10 +99,15 @@ class DocumentData:
     summaries: dict[str, Any]
     # customer doesn't need the origin country -> templates drop that column
     hide_origin_country: bool = False
+    # language of the captions and country names (cs | en)
+    lang: str = "cs"
+    # report documents: one section per row (attributes + an inspection table)
+    report_items: list[dict[str, Any]] = field(default_factory=list)
 
     def __post_init__(self) -> None:
         add_base_units(self.items)
-        add_origin_names(self.items)
+        add_origin_names(self.items, self.lang)
+        add_origin_names(self.report_items, self.lang)
 
 
 F = FieldDef
@@ -166,6 +175,26 @@ TOTAL_QUANTITY = F("total_quantity", "Celkové množství", Kind.QUANTITY)
 TOTAL_AMOUNT = F("total_amount", "Celkem", Kind.MONEY)
 TOTAL_AMOUNT_WITH_TAX = F("total_amount_with_tax", "Celkem s DPH", Kind.MONEY)
 
+# English captions of the attributes (documents in English; the keys are the same)
+EN_LABELS = {
+    "name": "Name",
+    "address": "Address",
+    "street": "Street",
+    "city": "City",
+    "postal_code": "Postal code",
+    "country": "Country",
+    "identification": "Reg. no.",
+    "tax_identification": "VAT no.",
+    "email": "E-mail",
+    "phone": "Phone",
+    "code": "Code",
+    "printed_at": "Printed",
+    "logo": "Logo",
+    "origin_country": "Country of origin - ISO",
+    "origin_country_name": "Country of origin",
+}
+EN_HEADER_LABELS = {"code": "Document code"}
+
 
 @dataclass(frozen=True)
 class DocumentSpec:
@@ -183,6 +212,9 @@ class DocumentSpec:
     order_header_fields: list[FieldDef] = field(default_factory=list)
     # the un-aggregated rows (one per warehouse item) feeding the labels
     build_items: Callable[[str], DocumentData] | None = None
+    # attributes of the per-item report sections (report documents only, else empty)
+    report_fields: list[FieldDef] = field(default_factory=list)
+    lang: str = "cs"  # language of the default captions (cs | en)
 
     @property
     def build_for_labels(self) -> Callable[[str], DocumentData]:
@@ -191,6 +223,10 @@ class DocumentSpec:
     _by_block: dict[str, dict[str, FieldDef]] = field(
         default_factory=dict, init=False, repr=False, compare=False
     )
+
+    @property
+    def is_report(self) -> bool:
+        return bool(self.report_fields)
 
     @property
     def customer_fields(self) -> list[FieldDef]:
@@ -207,18 +243,31 @@ class DocumentSpec:
         "header" | "supplier" | "customer" | "items" | "summaries" | "order_header"
         """
         if not self._by_block:
+            blocks = dict(
+                header=(DOCUMENT_CODE, PRINTED_AT, LOGO, *self.header_fields),
+                supplier=(*PARTY_FIELDS, PRINTED_AT, LOGO),
+                customer=self.customer_fields,
+                items=(*self.item_columns, PRINTED_AT),
+                summaries=(*self.summaries, PRINTED_AT),
+                order_header=self.order_header_fields,
+                report=(*self.report_fields, PRINTED_AT),
+            )
             self._by_block.update(
-                header={
-                    f.key: f
-                    for f in (DOCUMENT_CODE, PRINTED_AT, LOGO, *self.header_fields)
-                },
-                supplier={f.key: f for f in (*PARTY_FIELDS, PRINTED_AT, LOGO)},
-                customer={f.key: f for f in self.customer_fields},
-                items={f.key: f for f in (*self.item_columns, PRINTED_AT)},
-                summaries={f.key: f for f in (*self.summaries, PRINTED_AT)},
-                order_header={f.key: f for f in self.order_header_fields},
+                {
+                    name: {f.key: self._localised(name, f) for f in defs}
+                    for name, defs in blocks.items()
+                }
             )
         return self._by_block[block]
+
+    def _localised(self, block: str, definition: FieldDef) -> FieldDef:
+        """The attribute with its caption in the language of the document."""
+        if self.lang != "en":
+            return definition
+        label = (
+            EN_HEADER_LABELS.get(definition.key) if block == "header" else None
+        ) or EN_LABELS.get(definition.key)
+        return replace(definition, label=label) if label else definition
 
 
 # --- helpers -----------------------------------------------------------------------
@@ -316,10 +365,10 @@ def add_base_units(items: list[dict[str, Any]]) -> None:
             item["base_amount"], item["base_unit"] = amount, unit
 
 
-def add_origin_names(items: list[dict[str, Any]]) -> None:
-    """Gives every item `origin_country_name`: the Czech name of its origin country."""
+def add_origin_names(items: list[dict[str, Any]], lang: str = "cs") -> None:
+    """Gives every item `origin_country_name`: the name of its origin country in `lang`."""
     for item in items:
-        item["origin_country_name"] = country_name_cs(item.get("origin_country"))
+        item["origin_country_name"] = country_name(item.get("origin_country"), lang)
 
 
 def _dec(value: Any) -> Decimal:
@@ -711,6 +760,144 @@ def _build_offer(code: str) -> DocumentData:
     )
 
 
+# --- manufacturing order: dimensional report ---------------------------------------
+
+# label per language: (cs, en)
+_REPORT_ITEM_FIELDS = [
+    ("index", "#", "#", Kind.TEXT),
+    (
+        "order_external_code",
+        "Externí kód OP",
+        "Customer order external code",
+        Kind.TEXT,
+    ),
+    ("product_code", "Kód výrobku", "Product code", Kind.TEXT),
+    ("product_name", "Název výrobku", "Product name", Kind.TEXT),
+    ("in_product_code", "Kód materiálu", "Material product code", Kind.TEXT),
+    ("in_product_name", "Název materiálu", "Material product name", Kind.TEXT),
+    ("in_amount", "Množství vstup", "Input amount", Kind.QUANTITY),
+    ("out_amount", "Množství výstup", "Output amount", Kind.QUANTITY),
+    ("part_number", "Číslo dílu", "Part number", Kind.TEXT),
+    ("material", "Materiál", "Material", Kind.TEXT),
+    ("surface", "Povrch", "Surface", Kind.TEXT),
+    ("tested_amount", "Testované množství", "Tested amount", Kind.TEXT),
+    ("series_amount", "Množství v sérii", "Series amount", Kind.TEXT),
+    ("origin_country", "Země původu - ISO", "Country of origin - ISO", Kind.TEXT),
+    ("origin_country_name", "Země původu", "Country of origin", Kind.TEXT),
+]
+_REPORT_HEADER_FIELDS = [
+    ("outbound_order_code", "Zákaznická objednávka", "Customer order", Kind.TEXT),
+    ("created", "Vytvořeno", "Created", Kind.DATETIME),
+    ("completed_date", "Dokončeno", "Completed", Kind.DATETIME),
+    ("description", "Popis", "Description", Kind.TEXT),
+    ("note", "Poznámka", "Note", Kind.TEXT),
+]
+
+
+def _report_defs(rows: list[tuple[str, str, str, Kind]], lang: str) -> list[FieldDef]:
+    return [F(key, en if lang == "en" else cs, kind) for key, cs, en, kind in rows]
+
+
+def _list_manufacturing_orders(q: str | None) -> list[DocumentRecordSchema]:
+    qs = ManufacturingOrder.objects.select_related("outbound_order")
+    if q:
+        qs = qs.filter(Q(code__icontains=q) | Q(outbound_order__code__icontains=q))
+    return [
+        _record(o.code, o.outbound_order.code if o.outbound_order else None)
+        for o in qs[:MAX_RECORDS]
+    ]
+
+
+def _report_item(
+    item: Any, position: int, order_external_code: str | None = None
+) -> dict[str, Any]:
+    try:
+        inspection = item.inspection
+    except ObjectDoesNotExist:
+        inspection = None
+    return {
+        "index": position,
+        "order_external_code": order_external_code,
+        "product_code": item.out_product.code,
+        "product_name": item.out_product.name,
+        "in_product_code": item.in_product.code,
+        "in_product_name": item.in_product.name,
+        "in_amount": item.in_amount,
+        "out_amount": item.out_amount,
+        "part_number": item.part_number,
+        "material": item.material,
+        "surface": item.surface,
+        "tested_amount": item.tested_amount,
+        "series_amount": item.series_amount,
+        "origin_country": item.required_origin_country,
+        # the table as it was entered: verbatim column names and values
+        "inspection": {"columns": inspection.columns, "rows": inspection.rows}
+        if inspection and inspection.columns
+        else None,
+    }
+
+
+def _build_dimensional_report(lang: str) -> Callable[[str], DocumentData]:
+    def build(code: str) -> DocumentData:
+        order = (
+            ManufacturingOrder.objects.select_related("outbound_order__customer")
+            .prefetch_related(
+                Prefetch(
+                    "items",
+                    queryset=ManufacturingOrderItem.objects.select_related(
+                        "in_product", "out_product", "inspection"
+                    ),
+                )
+            )
+            .filter(code=code)
+            .first()
+        )
+        if order is None:
+            raise NotFoundException(f"Manufacturing order '{code}' not found")
+        customer_order = order.outbound_order
+        return DocumentData(
+            code=order.code,
+            currency=None,
+            header={
+                "outbound_order_code": customer_order.code if customer_order else None,
+                "created": order.created,
+                "completed_date": order.completed_date,
+                "description": order.description,
+                "note": order.note,
+            },
+            # the customer of the related customer order only, none without one
+            customer=_party(customer_order.customer.code) if customer_order else None,
+            supplier=None,
+            items=[],
+            summaries={},
+            lang=lang,
+            report_items=[
+                _report_item(
+                    item,
+                    position,
+                    customer_order.external_code if customer_order else None,
+                )
+                for position, item in enumerate(order.items.all(), start=1)
+            ],
+        )
+
+    return build
+
+
+def _dimensional_report_spec(target: DocumentTarget, lang: str) -> DocumentSpec:
+    return DocumentSpec(
+        target=target,
+        header_fields=_report_defs(_REPORT_HEADER_FIELDS, lang),
+        item_columns=[],
+        summaries=[],
+        list_records=_list_manufacturing_orders,
+        build=_build_dimensional_report(lang),
+        get_record=_record_getter(ManufacturingOrder),
+        report_fields=_report_defs(_REPORT_ITEM_FIELDS, lang),
+        lang=lang,
+    )
+
+
 # --- warehouse orders (issue note / goods receipt) ---------------------------------
 
 
@@ -1056,6 +1243,12 @@ SPECS: dict[DocumentTarget, DocumentSpec] = {
         has_contact=True,
         label_columns=[ITEM_BARCODE, ORDER_EXTERNAL_CODE, CERTIFICATION],
         build_items=partial(_build_issue_note, aggregate=False),
+    ),
+    DocumentTarget.DIMENSIONAL_REPORT_CS: _dimensional_report_spec(
+        DocumentTarget.DIMENSIONAL_REPORT_CS, "cs"
+    ),
+    DocumentTarget.DIMENSIONAL_REPORT_EN: _dimensional_report_spec(
+        DocumentTarget.DIMENSIONAL_REPORT_EN, "en"
     ),
     DocumentTarget.GOODS_RECEIPT: DocumentSpec(
         target=DocumentTarget.GOODS_RECEIPT,
