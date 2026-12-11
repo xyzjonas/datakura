@@ -288,6 +288,10 @@ import type {
   WarehouseApiRoutesManufacturingOrdersAddItemToManufacturingOrderResponses,
   WarehouseApiRoutesManufacturingOrdersCreateManufacturingOrderData,
   WarehouseApiRoutesManufacturingOrdersCreateManufacturingOrderResponses,
+  WarehouseApiRoutesManufacturingOrdersDeleteItemInspectionData,
+  WarehouseApiRoutesManufacturingOrdersDeleteItemInspectionResponses,
+  WarehouseApiRoutesManufacturingOrdersGetItemInspectionData,
+  WarehouseApiRoutesManufacturingOrdersGetItemInspectionResponses,
   WarehouseApiRoutesManufacturingOrdersGetManufacturingOrderAuditsData,
   WarehouseApiRoutesManufacturingOrdersGetManufacturingOrderAuditsResponses,
   WarehouseApiRoutesManufacturingOrdersGetManufacturingOrderData,
@@ -296,6 +300,8 @@ import type {
   WarehouseApiRoutesManufacturingOrdersGetManufacturingOrdersResponses,
   WarehouseApiRoutesManufacturingOrdersRemoveItemFromManufacturingOrderData,
   WarehouseApiRoutesManufacturingOrdersRemoveItemFromManufacturingOrderResponses,
+  WarehouseApiRoutesManufacturingOrdersSaveItemInspectionData,
+  WarehouseApiRoutesManufacturingOrdersSaveItemInspectionResponses,
   WarehouseApiRoutesManufacturingOrdersTransitionManufacturingOrderData,
   WarehouseApiRoutesManufacturingOrdersTransitionManufacturingOrderResponses,
   WarehouseApiRoutesManufacturingOrdersUpdateItemInManufacturingOrderData,
@@ -6277,6 +6283,85 @@ export const warehouseApiRoutesManufacturingOrdersUpdateItemInManufacturingOrder
       },
     ],
     url: '/api/v1/manufacturing-orders/{order_code}/items/{item_id}',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  })
+}
+
+/**
+ * Delete Item Inspection
+ */
+export const warehouseApiRoutesManufacturingOrdersDeleteItemInspection = <
+  ThrowOnError extends boolean = false,
+>(
+  options: Options<WarehouseApiRoutesManufacturingOrdersDeleteItemInspectionData, ThrowOnError>,
+) => {
+  return (options.client ?? client).delete<
+    WarehouseApiRoutesManufacturingOrdersDeleteItemInspectionResponses,
+    unknown,
+    ThrowOnError
+  >({
+    security: [
+      {
+        in: 'cookie',
+        name: 'sessionid',
+        type: 'apiKey',
+      },
+    ],
+    url: '/api/v1/manufacturing-orders/{order_code}/items/{item_id}/inspection',
+    ...options,
+  })
+}
+
+/**
+ * Get Item Inspection
+ */
+export const warehouseApiRoutesManufacturingOrdersGetItemInspection = <
+  ThrowOnError extends boolean = false,
+>(
+  options: Options<WarehouseApiRoutesManufacturingOrdersGetItemInspectionData, ThrowOnError>,
+) => {
+  return (options.client ?? client).get<
+    WarehouseApiRoutesManufacturingOrdersGetItemInspectionResponses,
+    unknown,
+    ThrowOnError
+  >({
+    security: [
+      {
+        in: 'cookie',
+        name: 'sessionid',
+        type: 'apiKey',
+      },
+    ],
+    url: '/api/v1/manufacturing-orders/{order_code}/items/{item_id}/inspection',
+    ...options,
+  })
+}
+
+/**
+ * Save Item Inspection
+ */
+export const warehouseApiRoutesManufacturingOrdersSaveItemInspection = <
+  ThrowOnError extends boolean = false,
+>(
+  options: Options<WarehouseApiRoutesManufacturingOrdersSaveItemInspectionData, ThrowOnError>,
+) => {
+  return (options.client ?? client).put<
+    WarehouseApiRoutesManufacturingOrdersSaveItemInspectionResponses,
+    unknown,
+    ThrowOnError
+  >({
+    security: [
+      {
+        in: 'cookie',
+        name: 'sessionid',
+        type: 'apiKey',
+      },
+    ],
+    url: '/api/v1/manufacturing-orders/{order_code}/items/{item_id}/inspection',
     ...options,
     headers: {
       'Content-Type': 'application/json',

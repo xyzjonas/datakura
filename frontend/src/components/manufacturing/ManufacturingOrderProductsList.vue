@@ -19,6 +19,7 @@
         :readonly="readonly"
         @edit="emit('editItem', item)"
         @remove="emit('removeItem', item.id)"
+        @inspection="emit('inspection', item)"
       />
     </template>
   </OrderItemsList>
@@ -33,6 +34,7 @@ const emit = defineEmits<{
   (e: 'removeItem', itemId: number): void
   (e: 'editItem', item: ManufacturingOrderItemSchema): void
   (e: 'addItem'): void
+  (e: 'inspection', item: ManufacturingOrderItemSchema): void
 }>()
 
 defineProps<{ readonly?: boolean }>()
