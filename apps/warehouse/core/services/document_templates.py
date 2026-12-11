@@ -46,6 +46,7 @@ from apps.warehouse.core.schemas.document_templates import (
     PartyBlockSchema,
     ReportBlockSchema,
     SignatureBlockSchema,
+    TextBlockSchema,
     WhenWhereBlockSchema,
 )
 from apps.warehouse.core.services import barcode_svg, document_fonts
@@ -54,6 +55,7 @@ from apps.warehouse.core.services.document_data import (
     DocumentData,
     DocumentSpec,
     FieldDef,
+    TEXT_PLACEHOLDERS,
     Kind,
     order_external_codes,
     order_summary,
@@ -257,7 +259,9 @@ def _report_party_fields(texts: dict[str, str], title: str) -> list[LayoutFieldS
     return fields
 
 
-def _default_report_layout(spec: DocumentSpec) -> DocumentLayoutSchema:
+def _default_report_layout(
+    spec: DocumentSpec, with_items: bool = True
+) -> DocumentLayoutSchema:
     texts = _REPORT_DEFAULTS[spec.lang]
     return DocumentLayoutSchema(
         header=HeaderBlockSchema(
@@ -289,15 +293,52 @@ def _default_report_layout(spec: DocumentSpec) -> DocumentLayoutSchema:
             right=_with_default_labels(
                 spec, "report", ["part_number", "material", "surface"]
             ),
-        ),
+        )
+        if with_items
+        else ReportBlockSchema(),
         signature=SignatureBlockSchema(enabled=True),
     )
+
+
+_CONFORMITY_DEFAULTS = {
+    "cs": {
+        "title": "Prohlášení o shodě",
+        "text_top": (
+            "Prohlašujeme, že výrobky vyrobené na základě výrobního požadavku "
+            "odpovídají požadavkům zákaznické objednávky a příslušné technické "
+            "dokumentaci.\n\nVýrobky byly vydány výdejkou č. {{issue_note_code}} "
+            "dne {{issued_date}}."
+        ),
+        "text_bottom": "Toto prohlášení bylo vystaveno na výhradní odpovědnost výrobce.",
+    },
+    "en": {
+        "title": "Declaration of conformity",
+        "text_top": (
+            "We declare that the products manufactured under the manufacturing "
+            "order comply with the requirements of the customer order and the "
+            "applicable technical documentation.\n\nThe products were issued by "
+            "issue note no. {{issue_note_code}} on {{issued_date}}."
+        ),
+        "text_bottom": "This declaration is issued under the sole responsibility of the manufacturer.",
+    },
+}
+
+
+def _default_conformity_layout(spec: DocumentSpec) -> DocumentLayoutSchema:
+    d = _CONFORMITY_DEFAULTS[spec.lang]
+    layout = _default_report_layout(spec, with_items=False)
+    layout.header.title = d["title"]
+    layout.text_top = TextBlockSchema(enabled=True, text=d["text_top"])
+    layout.text_bottom = TextBlockSchema(enabled=True, text=d["text_bottom"])
+    return layout
 
 
 def default_layout(target: DocumentTarget) -> DocumentLayoutSchema:
     spec = _spec(target)
     if spec.is_report:
         return _default_report_layout(spec)
+    if spec.has_text_blocks:
+        return _default_conformity_layout(spec)
     d = _DEFAULTS[spec.target]
     return DocumentLayoutSchema(
         header=HeaderBlockSchema(
@@ -619,14 +660,52 @@ def _report(
                 else None,
             }
         )
-    signature = layout.signature
-    image = layout.page.signature
     return {
         "title": _title(layout.header, data),
         "items": items,
-        "signature": {"image": image, "signee": signature.signee.strip()}
-        if signature.enabled and (image or signature.signee.strip())
-        else None,
+        "signature": _signature(layout),
+    }
+
+
+_PLACEHOLDER_RE = re.compile(r"\{\{\s*(\w+)\s*\}\}")
+
+
+def _text_block(block: TextBlockSchema, data: DocumentData) -> SafeString | None:
+    """Formatted text with `{{placeholders}}` replaced by the escaped record values
+    (empty when the record has none, unknown placeholders stay as typed)."""
+    text = block.text.strip()
+    if not block.enabled or not text:
+        return None
+    values = {
+        key: escape(
+            format_value(
+                data.text_values.get(key),
+                Kind.DATE if key == "issued_date" else Kind.TEXT,
+            )
+        )
+        for key, _, _ in TEXT_PLACEHOLDERS
+    }
+    html = _PLACEHOLDER_RE.sub(
+        lambda m: values.get(m.group(1), m.group(0)), str(render_inline_markup(text))
+    )
+    return mark_safe(html)  # noqa: S308 - the text and the values are escaped
+
+
+def _signature(layout: DocumentLayoutSchema) -> dict[str, Any] | None:
+    signature = layout.signature
+    image = layout.page.signature
+    if signature.enabled and (image or signature.signee.strip()):
+        return {"image": image, "signee": signature.signee.strip()}
+    return None
+
+
+def _conformity(layout: DocumentLayoutSchema, data: DocumentData) -> dict[str, Any]:
+    """Title, the text blocks around the signature."""
+    return {
+        "title": _title(layout.header, data),
+        "top": _text_block(layout.text_top, data),
+        "signature": _signature(layout),
+        "bottom": _text_block(layout.text_bottom, data),
     }
 
 
@@ -749,6 +828,12 @@ class DocumentTemplateService:
                 summaries=_catalog(list(spec.fields_of("summaries").values())),
                 order_header_fields=_catalog(spec.order_header_fields),
                 report_fields=_catalog(spec.report_fields),
+                text_placeholders=[
+                    CatalogFieldSchema(key=key, label=en if spec.lang == "en" else cs)
+                    for key, cs, en in TEXT_PLACEHOLDERS
+                ]
+                if spec.has_text_blocks
+                else [],
                 fonts=[
                     CatalogFieldSchema(key=f.key, label=f.label)
                     for f in document_fonts.FONTS.values()
@@ -905,7 +990,11 @@ class DocumentTemplateService:
                 raise InvalidDocumentLayoutError(
                     f"Unknown attribute(s) in '{name}': {', '.join(unknown)}"
                 )
-        if not spec.is_report and layout.items.enabled and not layout.items.columns:
+        if (
+            not spec.is_manufacturing_document
+            and layout.items.enabled
+            and not layout.items.columns
+        ):
             raise InvalidDocumentLayoutError("The items table needs at least 1 column")
 
     # -- rendering
@@ -928,7 +1017,7 @@ class DocumentTemplateService:
             (layout.customer, data.customer, spec.fields_of("customer")),
         ):
             # a report prints the customer only, and only when there is one
-            if block.enabled and not (spec.is_report and values is None):
+            if block.enabled and not (spec.is_manufacturing_document and values is None):
                 parties.append(
                     {
                         "rows": _rows(
@@ -938,7 +1027,7 @@ class DocumentTemplateService:
                 )
 
         items = None
-        if layout.items.enabled and not spec.is_report:
+        if layout.items.enabled and not spec.is_manufacturing_document:
             layout_columns = layout.items.columns
             if data.hide_origin_country:
                 layout_columns = _without_origin(layout_columns)
@@ -985,7 +1074,9 @@ class DocumentTemplateService:
             "font_faces": document_fonts.font_face_css(font.key),
             "header": {
                 # a report prints the title below the customer, see `report`
-                "title": "" if spec.is_report else _title(header, data),
+                "title": ""
+                if spec.is_manufacturing_document
+                else _title(header, data),
                 "logo": layout.page.logo if header.logo_top_right else None,
                 "has_middle": bool(header_sections["middle"]),
                 "sections": [
@@ -1000,8 +1091,11 @@ class DocumentTemplateService:
             else "top-left",
             "parties": parties,
             "items": items,
-            "when_where": _when_where(layout.when_where) if spec.is_report else None,
+            "when_where": _when_where(layout.when_where)
+            if spec.is_manufacturing_document
+            else None,
             "report": _report(spec, layout, data, printed) if spec.is_report else None,
+            "conformity": _conformity(layout, data) if spec.has_text_blocks else None,
             "footer": render_inline_markup(layout.footer.text.strip())
             if layout.footer.enabled and layout.footer.text.strip()
             else None,

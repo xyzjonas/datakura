@@ -16,6 +16,8 @@ class DocumentTarget(models.TextChoices):
     CREDIT_NOTE_RECEIVED = "credit_note_received", "Dobropis přijatý"
     DIMENSIONAL_REPORT_CS = "dimensional_report_cs", "Rozměrový protokol (CS)"
     DIMENSIONAL_REPORT_EN = "dimensional_report_en", "Dimensional report (EN)"
+    CONFORMITY_DECLARATION_CS = "conformity_declaration_cs", "Prohlášení o shodě (CS)"
+    CONFORMITY_DECLARATION_EN = "conformity_declaration_en", "Declaration of conformity (EN)"
 
 
 class DocumentTemplate(BaseModel):

@@ -214,6 +214,14 @@ class SignatureBlockSchema(Schema):
     signee: Annotated[str, Field(max_length=200)] = ""
 
 
+class TextBlockSchema(Schema):
+    """Rich text (**bold**, *italic*, __underline__) with `{{placeholders}}` of the
+    record (declaration of conformity only)."""
+
+    enabled: bool = False
+    text: Annotated[str, Field(max_length=5000)] = ""
+
+
 class DocumentLayoutSchema(Schema):
     """The customisable parts of a document - the base template places them."""
 
@@ -227,6 +235,8 @@ class DocumentLayoutSchema(Schema):
     when_where: WhenWhereBlockSchema = Field(default_factory=WhenWhereBlockSchema)
     report: ReportBlockSchema = Field(default_factory=ReportBlockSchema)
     signature: SignatureBlockSchema = Field(default_factory=SignatureBlockSchema)
+    text_top: TextBlockSchema = Field(default_factory=TextBlockSchema)
+    text_bottom: TextBlockSchema = Field(default_factory=TextBlockSchema)
 
 
 class CatalogFieldSchema(Schema):
@@ -250,6 +260,8 @@ class DocumentCatalogSchema(Schema):
     order_header_fields: list[CatalogFieldSchema] = Field(default_factory=list)
     # attributes of a report section (empty = not a report document)
     report_fields: list[CatalogFieldSchema] = Field(default_factory=list)
+    # `{{placeholders}}` of the text blocks (empty = the document has no text blocks)
+    text_placeholders: list[CatalogFieldSchema] = Field(default_factory=list)
     fonts: list[CatalogFieldSchema]
 
 

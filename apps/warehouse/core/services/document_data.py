@@ -103,6 +103,8 @@ class DocumentData:
     lang: str = "cs"
     # report documents: one section per row (attributes + an inspection table)
     report_items: list[dict[str, Any]] = field(default_factory=list)
+    # placeholders of the rich text blocks (`{{key}}` -> raw value), conformity declaration
+    text_values: dict[str, Any] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
         add_base_units(self.items)
@@ -215,6 +217,8 @@ class DocumentSpec:
     # attributes of the per-item report sections (report documents only, else empty)
     report_fields: list[FieldDef] = field(default_factory=list)
     lang: str = "cs"  # language of the default captions (cs | en)
+    # declaration of conformity: two rich text blocks around the signature
+    has_text_blocks: bool = False
 
     @property
     def build_for_labels(self) -> Callable[[str], DocumentData]:
@@ -227,6 +231,11 @@ class DocumentSpec:
     @property
     def is_report(self) -> bool:
         return bool(self.report_fields)
+
+    @property
+    def is_manufacturing_document(self) -> bool:
+        """Prints a manufacturing order: customer only, when/where line and signature."""
+        return self.is_report or self.has_text_blocks
 
     @property
     def customer_fields(self) -> list[FieldDef]:
@@ -898,6 +907,64 @@ def _dimensional_report_spec(target: DocumentTarget, lang: str) -> DocumentSpec:
     )
 
 
+# --- manufacturing order: declaration of conformity ---------------------------------
+
+TEXT_PLACEHOLDERS = [
+    ("issue_note_code", "Kód výdejky", "Issue note code"),
+    ("issued_date", "Datum vydání", "Issue date"),
+]
+
+
+def _build_conformity_declaration(lang: str) -> Callable[[str], DocumentData]:
+    def build(code: str) -> DocumentData:
+        order = (
+            ManufacturingOrder.objects.select_related("outbound_order__customer")
+            .filter(code=code)
+            .first()
+        )
+        if order is None:
+            raise NotFoundException(f"Manufacturing order '{code}' not found")
+        customer_order = order.outbound_order
+        # the first (= oldest) issue note of the manufacturing order, whatever its state
+        issue_note = order.outbound_warehouse_orders.order_by("created", "id").first()
+        return DocumentData(
+            code=order.code,
+            currency=None,
+            header={
+                "outbound_order_code": customer_order.code if customer_order else None,
+                "created": order.created,
+                "completed_date": order.completed_date,
+                "description": order.description,
+                "note": order.note,
+            },
+            customer=_party(customer_order.customer.code) if customer_order else None,
+            supplier=None,
+            items=[],
+            summaries={},
+            lang=lang,
+            text_values={
+                "issue_note_code": issue_note.code if issue_note else None,
+                "issued_date": issue_note.completed_date if issue_note else None,
+            },
+        )
+
+    return build
+
+
+def _conformity_declaration_spec(target: DocumentTarget, lang: str) -> DocumentSpec:
+    return DocumentSpec(
+        target=target,
+        header_fields=_report_defs(_REPORT_HEADER_FIELDS, lang),
+        item_columns=[],
+        summaries=[],
+        list_records=_list_manufacturing_orders,
+        build=_build_conformity_declaration(lang),
+        get_record=_record_getter(ManufacturingOrder),
+        lang=lang,
+        has_text_blocks=True,
+    )
+
+
 # --- warehouse orders (issue note / goods receipt) ---------------------------------
 
 
@@ -1249,6 +1316,12 @@ SPECS: dict[DocumentTarget, DocumentSpec] = {
     ),
     DocumentTarget.DIMENSIONAL_REPORT_EN: _dimensional_report_spec(
         DocumentTarget.DIMENSIONAL_REPORT_EN, "en"
+    ),
+    DocumentTarget.CONFORMITY_DECLARATION_CS: _conformity_declaration_spec(
+        DocumentTarget.CONFORMITY_DECLARATION_CS, "cs"
+    ),
+    DocumentTarget.CONFORMITY_DECLARATION_EN: _conformity_declaration_spec(
+        DocumentTarget.CONFORMITY_DECLARATION_EN, "en"
     ),
     DocumentTarget.GOODS_RECEIPT: DocumentSpec(
         target=DocumentTarget.GOODS_RECEIPT,

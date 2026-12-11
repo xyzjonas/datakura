@@ -66,7 +66,12 @@ TABLE_TARGETS = [
     t
     for t in DocumentTarget
     if t
-    not in (DocumentTarget.DIMENSIONAL_REPORT_CS, DocumentTarget.DIMENSIONAL_REPORT_EN)
+    not in (
+        DocumentTarget.DIMENSIONAL_REPORT_CS,
+        DocumentTarget.DIMENSIONAL_REPORT_EN,
+        DocumentTarget.CONFORMITY_DECLARATION_CS,
+        DocumentTarget.CONFORMITY_DECLARATION_EN,
+    )
 ]
 
 
@@ -120,6 +125,8 @@ def records(db) -> dict[DocumentTarget, str]:
         DocumentTarget.CREDIT_NOTE_RECEIVED: received_note.code,
         DocumentTarget.DIMENSIONAL_REPORT_CS: manufacturing.code,
         DocumentTarget.DIMENSIONAL_REPORT_EN: manufacturing.code,
+        DocumentTarget.CONFORMITY_DECLARATION_CS: manufacturing.code,
+        DocumentTarget.CONFORMITY_DECLARATION_EN: manufacturing.code,
     }
 
 
@@ -267,7 +274,13 @@ def test_default_render_of_every_target(records, target) -> None:
 
     assert records[target] in html
     assert "data:image/svg+xml;base64," in html  # the barcode
-    assert "<table" in html
+    if target in (
+        DocumentTarget.CONFORMITY_DECLARATION_CS,
+        DocumentTarget.CONFORMITY_DECLARATION_EN,
+    ):  # text only
+        assert "text-block" in html
+    else:
+        assert "<table" in html
 
 
 def test_render_uses_the_saved_layout_unless_a_draft_is_given(records) -> None:
@@ -1910,6 +1923,8 @@ def test_long_unbroken_text_stays_inside_the_pdf_page(target) -> None:
     )
     codes[DocumentTarget.DIMENSIONAL_REPORT_CS] = report.code
     codes[DocumentTarget.DIMENSIONAL_REPORT_EN] = report.code
+    codes[DocumentTarget.CONFORMITY_DECLARATION_CS] = report.code
+    codes[DocumentTarget.CONFORMITY_DECLARATION_EN] = report.code
     layout, _ = service.get_layout(target)
     layout.footer.enabled = True
     layout.footer.text = LONG
@@ -2731,3 +2746,204 @@ def test_report_pdf_is_rendered(target) -> None:
     layout = _report_layout(target, page=PageSchema(signature=PIXEL))
 
     assert service.render_record_pdf(target, order.code, layout).startswith(b"%PDF")
+
+
+# --- declaration of conformity ----------------------------------------------------
+
+CONFORMITY = DocumentTarget.CONFORMITY_DECLARATION_CS
+
+
+def _conformity_layout(target=CONFORMITY, top=None, bottom=None, **blocks):
+    layout = _report_layout(target, **blocks)
+    if top is not None:
+        layout.text_top.text = top
+    if bottom is not None:
+        layout.text_bottom.text = bottom
+    return layout
+
+
+def _issue_note(order, **kwargs):
+    return WarehouseOrderOutFactory.it(order=None, manufacturing_order=order, **kwargs)
+
+
+@pytest.mark.parametrize(
+    "target, title, fragment",
+    [
+        (CONFORMITY, "Prohlášení o shodě", "Výrobky byly vydány"),
+        (
+            DocumentTarget.CONFORMITY_DECLARATION_EN,
+            "Declaration of conformity",
+            "The products were issued",
+        ),
+    ],
+)
+def test_conformity_default_texts_follow_the_language(target, title, fragment) -> None:
+    layout = default_layout(target)
+
+    assert layout.header.title == title
+    assert layout.text_top.enabled and fragment in layout.text_top.text
+    assert layout.text_bottom.enabled and layout.text_bottom.text
+    assert layout.report.left == [] and layout.items.enabled is False
+
+
+@pytest.mark.django_db
+def test_conformity_prints_sections_in_order() -> None:
+    order = ManufacturingOrderFactory.it(
+        outbound_order=OutboundOrderFactory.it(
+            customer=CustomerFactory(name="Declared Customer")
+        )
+    )
+    layout = _conformity_layout(top="TOPTEXT", bottom="BOTTOMTEXT")
+    layout.page.signature = PIXEL
+    layout.signature.signee = "Jan Signee"
+    layout.when_where.place = "WHEREPLACE"
+    layout.footer.enabled = True
+    layout.footer.text = "FOOTERTEXT"
+
+    html = _render(CONFORMITY, order.code, layout)
+
+    positions = [
+        html.index(marker)
+        for marker in (
+            order.code,
+            "Declared Customer",
+            "WHEREPLACE",
+            "TOPTEXT",
+            'class="signature-img"',
+            "BOTTOMTEXT",
+            "FOOTERTEXT",
+        )
+    ]
+    assert positions == sorted(positions)
+    assert 'class="report-item"' not in html and 'class="inspection"' not in html
+
+
+@pytest.mark.django_db
+def test_conformity_without_customer_order_prints_no_customer() -> None:
+    order = ManufacturingOrderFactory.it(outbound_order=None)
+
+    html = _render(CONFORMITY, order.code)
+
+    assert 'class="party"' not in html
+
+
+@pytest.mark.django_db
+def test_conformity_placeholders_use_the_first_issue_note() -> None:
+    order = ManufacturingOrderFactory.it()
+    second = _issue_note(
+        order, code="WOUT-B", completed_date=datetime(2026, 5, 6, tzinfo=timezone.utc)
+    )
+    first = _issue_note(
+        order, code="WOUT-A", completed_date=datetime(2026, 3, 4, tzinfo=timezone.utc)
+    )
+    type(first).objects.filter(pk=first.pk).update(
+        created=datetime(2020, 1, 1, tzinfo=timezone.utc)
+    )
+    layout = _conformity_layout(
+        top="Note {{issue_note_code}} on {{ issued_date }}.", bottom="{{issue_note_code}}"
+    )
+
+    html = _render(CONFORMITY, order.code, layout)
+
+    assert "Note WOUT-A on 04. 03. 2026." in html
+    assert second.code not in html
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "with_note, completed, expected",
+    [
+        (False, False, "Note [] on []."),  # no issue note at all
+        (True, False, "Note [WOUT-X] on []."),  # not completed yet
+        (True, True, "Note [WOUT-X] on [01. 02. 2026]."),
+    ],
+)
+def test_conformity_placeholders_without_issue_note_or_date(
+    with_note, completed, expected
+) -> None:
+    order = ManufacturingOrderFactory.it()
+    if with_note:
+        _issue_note(
+            order,
+            code="WOUT-X",
+            completed_date=datetime(2026, 2, 1, tzinfo=timezone.utc)
+            if completed
+            else None,
+        )
+    layout = _conformity_layout(top="Note [{{issue_note_code}}] on [{{issued_date}}].")
+
+    html = _render(CONFORMITY, order.code, layout)
+
+    assert expected in html
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "text, expected, unexpected",
+    [
+        ("{{unknown}} stays {{issue_note_code}}", "{{unknown}} stays WOUT-X", None),
+        ("**{{issue_note_code}}** bold", "<strong>WOUT-X</strong> bold", None),
+        ("<script>x</script>", "&lt;script&gt;x&lt;/script&gt;", "<script>x"),
+        ("{{ issue_note_code }}{{issue_note_code}}", "WOUT-XWOUT-X", None),
+    ],
+)
+def test_conformity_text_is_escaped_and_formatted(text, expected, unexpected) -> None:
+    order = ManufacturingOrderFactory.it()
+    _issue_note(order, code="WOUT-X")
+
+    html = _render(CONFORMITY, order.code, _conformity_layout(top=text))
+
+    assert expected in html
+    if unexpected:
+        assert unexpected not in html
+
+
+@pytest.mark.django_db
+def test_conformity_injected_values_are_escaped() -> None:
+    order = ManufacturingOrderFactory.it()
+    _issue_note(order, code="<b>X</b>")
+
+    html = _render(CONFORMITY, order.code, _conformity_layout(top="{{issue_note_code}}"))
+
+    assert "&lt;b&gt;X&lt;/b&gt;" in html and "<b>X</b>" not in html
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "block, text, enabled",
+    [("text_top", "HIDDEN", False), ("text_bottom", "   ", True)],
+)
+def test_conformity_disabled_or_blank_block_is_not_printed(block, text, enabled) -> None:
+    order = ManufacturingOrderFactory.it()
+    layout = _conformity_layout(top="", bottom="")
+    layout.text_top.enabled = layout.text_bottom.enabled = False
+    getattr(layout, block).text = text
+    getattr(layout, block).enabled = enabled
+
+    html = _render(CONFORMITY, order.code, layout)
+
+    assert "HIDDEN" not in html and 'class="text-block"' not in html
+
+
+def test_conformity_catalog_lists_placeholders_in_the_document_language() -> None:
+    cs = service.get_template(CONFORMITY).catalog.text_placeholders
+    en = service.get_template(
+        DocumentTarget.CONFORMITY_DECLARATION_EN
+    ).catalog.text_placeholders
+    plain = service.get_template(DocumentTarget.DIMENSIONAL_REPORT_CS).catalog
+
+    assert [p.key for p in cs] == ["issue_note_code", "issued_date"]
+    assert [p.label for p in en] == ["Issue note code", "Issue date"]
+    assert plain.text_placeholders == []
+
+
+@pytest.mark.django_db
+def test_conformity_layout_is_saved_and_validated() -> None:
+    layout = _conformity_layout(top="Saved {{issued_date}}")
+    service.save_template(CONFORMITY, layout)
+
+    assert service.get_template(CONFORMITY).layout.text_top.text == "Saved {{issued_date}}"
+
+    layout.header.left = [LayoutFieldSchema(key="nope")]
+    with pytest.raises(InvalidDocumentLayoutError):
+        service.save_template(CONFORMITY, layout)
