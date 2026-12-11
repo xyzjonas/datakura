@@ -283,7 +283,9 @@ def _default_report_layout(spec: DocumentSpec) -> DocumentLayoutSchema:
         items=ItemsBlockSchema(enabled=False),
         when_where=WhenWhereBlockSchema(enabled=True),
         report=ReportBlockSchema(
-            left=_with_default_labels(spec, "report", ["product_code", "product_name"]),
+            left=_with_default_labels(
+                spec, "report", ["product_code", "product_name", "order_external_code"]
+            ),
             right=_with_default_labels(
                 spec, "report", ["part_number", "material", "surface"]
             ),

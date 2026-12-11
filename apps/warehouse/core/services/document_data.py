@@ -765,6 +765,12 @@ def _build_offer(code: str) -> DocumentData:
 # label per language: (cs, en)
 _REPORT_ITEM_FIELDS = [
     ("index", "#", "#", Kind.TEXT),
+    (
+        "order_external_code",
+        "Externí kód OP",
+        "Customer order external code",
+        Kind.TEXT,
+    ),
     ("product_code", "Kód výrobku", "Product code", Kind.TEXT),
     ("product_name", "Název výrobku", "Product name", Kind.TEXT),
     ("in_product_code", "Kód materiálu", "Material product code", Kind.TEXT),
@@ -802,13 +808,16 @@ def _list_manufacturing_orders(q: str | None) -> list[DocumentRecordSchema]:
     ]
 
 
-def _report_item(item: Any, position: int) -> dict[str, Any]:
+def _report_item(
+    item: Any, position: int, order_external_code: str | None = None
+) -> dict[str, Any]:
     try:
         inspection = item.inspection
     except ObjectDoesNotExist:
         inspection = None
     return {
         "index": position,
+        "order_external_code": order_external_code,
         "product_code": item.out_product.code,
         "product_name": item.out_product.name,
         "in_product_code": item.in_product.code,
@@ -863,7 +872,11 @@ def _build_dimensional_report(lang: str) -> Callable[[str], DocumentData]:
             summaries={},
             lang=lang,
             report_items=[
-                _report_item(item, position)
+                _report_item(
+                    item,
+                    position,
+                    customer_order.external_code if customer_order else None,
+                )
                 for position, item in enumerate(order.items.all(), start=1)
             ],
         )
