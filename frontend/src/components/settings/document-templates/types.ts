@@ -8,6 +8,7 @@ import type {
   PartyBlockSchema,
   ReportBlockSchema,
   SignatureBlockSchema,
+  TextBlockSchema,
   WhenWhereBlockSchema,
 } from '@/client'
 
@@ -25,4 +26,6 @@ export interface DocumentLayout {
   when_where: Required<WhenWhereBlockSchema>
   report: Required<ReportBlockSchema>
   signature: Required<SignatureBlockSchema>
+  text_top: Required<TextBlockSchema>
+  text_bottom: Required<TextBlockSchema>
 }

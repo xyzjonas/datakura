@@ -31,9 +31,15 @@ const layout = (): DocumentLayout =>
     when_where: { enabled: true, place: '', align: 'left' },
     report: { left: [], middle: [], right: [] },
     signature: { enabled: true, signee: '' },
+    text_top: { enabled: true, text: '' },
+    text_bottom: { enabled: true, text: '' },
   }) as unknown as DocumentLayout
 
-const catalog = (orderHeader: boolean, report = false): DocumentCatalogSchema => ({
+const catalog = (
+  orderHeader: boolean,
+  report = false,
+  conformity = false,
+): DocumentCatalogSchema => ({
   header_fields: [],
   supplier_fields: [],
   customer_fields: [],
@@ -42,11 +48,12 @@ const catalog = (orderHeader: boolean, report = false): DocumentCatalogSchema =>
   fonts: [],
   order_header_fields: orderHeader ? [{ key: 'order_code', label: 'Objednávka' }] : [],
   report_fields: report ? [{ key: 'part_number', label: 'Číslo dílu' }] : [],
+  text_placeholders: conformity ? [{ key: 'issued_date', label: 'Datum vydání' }] : [],
 })
 
-const mountEditor = (orderHeader: boolean, report = false) =>
+const mountEditor = (orderHeader: boolean, report = false, conformity = false) =>
   mount(LayoutEditor, {
-    props: { modelValue: layout(), catalog: catalog(orderHeader, report) },
+    props: { modelValue: layout(), catalog: catalog(orderHeader, report, conformity) },
     global: {
       stubs: {
         LayoutBlock: { template: '<div><slot /></div>' },
@@ -56,6 +63,7 @@ const mountEditor = (orderHeader: boolean, report = false) =>
         WhenWhereEditor: { template: '<div data-test="when-where" />' },
         ReportBlockEditor: { template: '<div data-test="report" />' },
         SignatureEditor: { template: '<div data-test="signature" />' },
+        TextBlockEditor: { template: '<div data-test="text-block" />' },
         PageBlockEditor: true,
         FooterTextEditor: true,
         OrderHeaderEditor: { template: '<div data-test="order-header" />' },
@@ -115,5 +123,21 @@ describe('LayoutEditor', () => {
     }
     // a report prints the customer only, no supplier
     expect(wrapper.findAll('[data-test="party"]')).toHaveLength(parties)
+  })
+
+  it('declaration of conformity shows both text blocks, no report sections nor supplier', () => {
+    const wrapper = mountEditor(false, false, true)
+
+    expect(wrapper.findAll('[data-test="text-block"]')).toHaveLength(2)
+    expect(wrapper.find('[data-test="when-where"]').exists()).toBe(true)
+    expect(wrapper.find('[data-test="signature"]').exists()).toBe(true)
+    expect(wrapper.find('[data-test="report"]').exists()).toBe(false)
+    expect(wrapper.findAll('[data-test="party"]')).toHaveLength(1)
+  })
+
+  it('documents without text placeholders show no text blocks', () => {
+    const wrapper = mountEditor(false, true)
+
+    expect(wrapper.find('[data-test="text-block"]').exists()).toBe(false)
   })
 })

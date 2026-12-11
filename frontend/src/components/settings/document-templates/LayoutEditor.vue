@@ -44,31 +44,45 @@
     </LayoutBlock>
 
     <PartyBlockEditor
-      v-if="!isReport"
+      v-if="!isManufacturing"
       v-model="model.supplier"
       heading="Dodavatel"
       :options="catalog.supplier_fields"
     />
     <PartyBlockEditor
       v-model="model.customer"
-      :heading="isReport ? 'Zákazník (ze zákaznické objednávky)' : 'Odběratel'"
+      :heading="isManufacturing ? 'Zákazník (ze zákaznické objednávky)' : 'Odběratel'"
       :options="catalog.customer_fields"
     />
 
-    <WhenWhereEditor v-if="isReport" v-model="model.when_where" />
+    <WhenWhereEditor v-if="isManufacturing" v-model="model.when_where" />
+    <TextBlockEditor
+      v-if="isConformity"
+      v-model="model.text_top"
+      title="Text před podpisem"
+      test-prefix="text-top"
+      :placeholders="catalog.text_placeholders ?? []"
+    />
     <ReportBlockEditor
       v-if="isReport"
       v-model="model.report"
       :options="catalog.report_fields ?? []"
     />
     <SignatureEditor
-      v-if="isReport"
+      v-if="isManufacturing"
       v-model="model.signature"
       v-model:image="model.page.signature"
     />
+    <TextBlockEditor
+      v-if="isConformity"
+      v-model="model.text_bottom"
+      title="Text za podpisem"
+      test-prefix="text-bottom"
+      :placeholders="catalog.text_placeholders ?? []"
+    />
 
     <LayoutBlock
-      v-if="!isReport"
+      v-if="!isManufacturing"
       v-model:enabled="model.items.enabled"
       title="Tabulka položek"
       toggleable
@@ -123,6 +137,7 @@ import PartyBlockEditor from './PartyBlockEditor.vue'
 import ReportBlockEditor from './ReportBlockEditor.vue'
 import SectionFieldsEditor from './SectionFieldsEditor.vue'
 import SignatureEditor from './SignatureEditor.vue'
+import TextBlockEditor from './TextBlockEditor.vue'
 import WhenWhereEditor from './WhenWhereEditor.vue'
 import type { DocumentLayout } from './types'
 
@@ -135,6 +150,9 @@ const hasOrderHeader = computed(() => !!props.catalog.order_header_fields?.lengt
 
 // the manufacturing report: customer only, a section per item and a signature
 const isReport = computed(() => !!props.catalog.report_fields?.length)
+// the declaration of conformity: the same, but two rich texts instead of the item sections
+const isConformity = computed(() => !!props.catalog.text_placeholders?.length)
+const isManufacturing = computed(() => isReport.value || isConformity.value)
 
 const positions = [
   { value: 'top-left', label: 'Nahoře vlevo' },
