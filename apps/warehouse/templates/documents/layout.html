@@ -78,6 +78,10 @@
         .summaries { align-self: flex-end; min-width: 240px; }
         .summaries div span { min-width: 0; }
         .summaries div { display: flex; justify-content: space-between; gap: 24px; padding: 4px 0; border-bottom: 1px solid #e5eaf0; }
+        .tax-summary { align-self: flex-end; margin-top: 12px; border-collapse: collapse; min-width: 320px; }
+        .tax-summary th, .tax-summary td { text-align: right; padding: 4px 8px; border-bottom: 1px solid #e5eaf0; }
+        .tax-summary th:first-child, .tax-summary td:first-child { text-align: left; }
+        .tax-summary tr:last-child td { font-weight: 700; border-bottom: 0; }
         .summaries div:last-child { font-size: 14px; font-weight: 700; border-bottom: 0; }
         .when-where { margin: 0; }
         .text-block { white-space: pre-wrap; margin: 0; }
@@ -192,6 +196,14 @@
     <div class="summaries">
         {% for row in items.summaries %}<div{% if row.underline %} class="underlined"{% endif %}{% if row.margin_bottom %} style="margin-bottom: {{ row.margin_bottom }}px"{% endif %}><span>{{ row.label }}</span><span>{% include "documents/_value.html" with value=row.value %}</span></div>{% endfor %}
     </div>
+    {% endif %}
+    {% if items.tax_summary %}
+    <table class="tax-summary">
+        <thead><tr>{% for caption in items.tax_summary.captions %}<th>{{ caption }}</th>{% endfor %}</tr></thead>
+        <tbody>
+            {% for row in items.tax_summary.rows %}<tr>{% for cell in row %}<td>{{ cell }}</td>{% endfor %}</tr>{% endfor %}
+        </tbody>
+    </table>
     {% endif %}
     {% endif %}
 

@@ -1773,6 +1773,67 @@ def test_summary_with_tax_applies_vat_to_the_sums_per_rate(rows, expected) -> No
     assert _priced_summaries(items)["total_amount_with_tax"] == Decimal(expected)
 
 
+@pytest.mark.parametrize(
+    "rows, expected",
+    [
+        # single 21 % row + total row
+        (
+            [("100", 21)],
+            [(21, "100", "21.00", "121.00"), (None, "100", "21.00", "121.00")],
+        ),
+        # mixed rates sorted by rate, totals sum the rows
+        (
+            [("100", 21), ("50", 12)],
+            [
+                (12, "50", "6.00", "56.00"),
+                (21, "100", "21.00", "121.00"),
+                (None, "150", "27.00", "177.00"),
+            ],
+        ),
+        # unknown rate -> default rate, merged with the explicit one
+        (
+            [("100", None), ("100", 21)],
+            [(21, "200", "42.00", "242.00"), (None, "200", "42.00", "242.00")],
+        ),
+        # returned item (negative) is subtracted inside its rate
+        (
+            [("100", 21), ("-40", 21)],
+            [(21, "60", "12.60", "72.60"), (None, "60", "12.60", "72.60")],
+        ),
+        # VAT on the rate sum, not per row: 3 x 0.10 -> 0.363 -> 0.36
+        (
+            [("0.10", 21)] * 3,
+            [(21, "0.30", "0.06", "0.36"), (None, "0.30", "0.06", "0.36")],
+        ),
+        ([], []),
+    ],
+)
+def test_tax_summary_rows(rows, expected) -> None:
+    from apps.warehouse.core.services.document_data import (
+        _priced_summaries,
+        tax_summary_rows,
+    )
+
+    items = [{"total_price": Decimal(p), "tax_rate": r, "amount": 1} for p, r in rows]
+
+    result = tax_summary_rows(items)
+
+    assert [
+        (
+            r["tax_rate"],
+            r["base"],
+            r["tax"],
+            r["total"],
+        )
+        for r in result
+    ] == [
+        (None if rate is None else Decimal(rate), Decimal(b), Decimal(t), Decimal(tot))
+        for rate, b, t, tot in expected
+    ]
+    if result:
+        assert result[-1]["total"] == _priced_summaries(items)["total_amount_with_tax"]
+
+
 def test_summary_with_tax_of_no_items_is_zero() -> None:
     from apps.warehouse.core.services.document_data import _priced_summaries
 

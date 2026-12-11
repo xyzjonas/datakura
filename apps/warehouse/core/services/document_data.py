@@ -105,6 +105,8 @@ class DocumentData:
     report_items: list[dict[str, Any]] = field(default_factory=list)
     # placeholders of the rich text blocks (`{{key}}` -> raw value), conformity declaration
     text_values: dict[str, Any] = field(default_factory=dict)
+    # VAT recap per tax rate ({tax_rate, base, tax, total}), invoice only
+    tax_summary: list[dict[str, Any]] = field(default_factory=list)
 
     def __post_init__(self) -> None:
         add_base_units(self.items)
@@ -219,6 +221,8 @@ class DocumentSpec:
     lang: str = "cs"  # language of the default captions (cs | en)
     # declaration of conformity: two rich text blocks around the signature
     has_text_blocks: bool = False
+    # the items table may be followed by a VAT recap table (invoice only)
+    has_tax_summary: bool = False
 
     @property
     def build_for_labels(self) -> Callable[[str], DocumentData]:
@@ -403,6 +407,34 @@ def _total_with_tax(items: list[dict[str, Any]]) -> Decimal:
     return sum(
         (_with_tax(net, rate) for rate, net in net_by_rate.items()), Decimal("0")
     )
+
+
+def tax_summary_rows(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Base, VAT and total per tax rate (sorted by rate) and a final total row (rate None).
+
+    Same Czech rule as `_total_with_tax`: VAT is applied to the sum of each rate.
+    """
+    net_by_rate: dict[Decimal, Decimal] = defaultdict(Decimal)
+    for item in items:
+        rate = DEFAULT_TAX_RATE if item.get("tax_rate") is None else item["tax_rate"]
+        net_by_rate[_dec(rate)] += _dec(item.get("total_price"))
+    rows: list[dict[str, Any]] = []
+    for rate, base in sorted(net_by_rate.items()):
+        total = _with_tax(base, rate)
+        rows.append(
+            {"tax_rate": rate, "base": base, "tax": total - base, "total": total}
+        )
+    if rows:
+        rows.append(
+            {
+                "tax_rate": None,
+                **{
+                    k: sum((r[k] for r in rows), Decimal("0"))
+                    for k in ("base", "tax", "total")
+                },
+            }
+        )
+    return rows
 
 
 def _tax_rates_by_code(codes: Iterable[str]) -> dict[str, Decimal]:
@@ -605,6 +637,7 @@ def _build_invoice(code: str) -> DocumentData:
         hide_origin_country=_hides_origin(
             invoice.customer.code if invoice.customer else None
         ),
+        tax_summary=tax_summary_rows(items),
     )
 
 
@@ -1222,6 +1255,7 @@ SPECS: dict[DocumentTarget, DocumentSpec] = {
         ],
         summaries=_PRICED_SUMMARIES,
         order_header_fields=_ORDER_HEADER_FIELDS,
+        has_tax_summary=True,
         list_records=_list_invoices,
         build=_build_invoice,
         get_record=_record_getter(Invoice),
