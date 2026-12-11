@@ -46,6 +46,8 @@
         .title-row .title { margin: 0; min-width: 0; flex: 1 1 auto; }
         .title-row .title-logo { flex: 0 0 auto; margin-left: auto; }
         .title { margin: 0 0 8px 0; font-size: 24px; line-height: 1.1; }
+        .report-title { text-align: center; }
+        .report-title .title { margin: 0 0 4px; font-size: 22px; font-weight: 700; }
         .underlined { border-bottom: 1px solid var(--separator-colour) !important; padding-bottom: 2px; }
         .line { margin: 2px 0; }
         .bold { font-weight: 700; }
@@ -59,6 +61,7 @@
         .party:not(:last-child) { padding-right: 20px; }
         .party + .party { padding-left: 20px; border-left: 1px solid var(--separator-colour); }
         .party > div { width: fit-content; max-width: 100%; margin: 0 auto; }
+        .parties.single .party > div { margin: 0; }
         .party p { margin: 2px 0; }
         .party-rows { text-align: left; }
         table { width: 100%; border-collapse: collapse; }
@@ -82,11 +85,11 @@
         .report-item { display: flex; flex-direction: column; gap: 8px; }
         .report-item .header-sections { break-inside: avoid; break-after: avoid; }
         .inspection { table-layout: fixed; }
-        .inspection th { text-transform: none; letter-spacing: 0; font-size: 10px; text-align: right; }
-        .inspection td { text-align: right; padding: 4px 10px; }
-        .inspection th:first-child, .inspection td:first-child { width: 28px; text-align: left; padding-right: 0; }
-        .signature { align-self: flex-end; text-align: right; break-inside: avoid; break-before: avoid; }
-        .signature .signature-img { display: block; margin-left: auto; max-height: 90px; max-width: 220px; }
+        .inspection th { text-transform: none; letter-spacing: 0; font-size: 10px; text-align: left; }
+        .inspection td { text-align: left; padding: 4px 10px; }
+        .inspection th:first-child, .inspection td:first-child { width: 28px; padding-right: 0; }
+        .signature { align-self: flex-end; text-align: left; break-inside: avoid; break-before: avoid; }
+        .signature .signature-img { display: block; max-height: 90px; max-width: 220px; }
         .footer { break-inside: avoid; margin-top: 6px; padding-top: 8px; border-top: 1px solid #d7dee7; color: #64748b; font-size: 9px; white-space: pre-wrap; text-align: center; }
     </style>
 </head>
@@ -112,7 +115,7 @@
     </section>
 
     {% if parties %}
-    <section class="parties">
+    <section class="parties{% if parties|length == 1 %} single{% endif %}">
         {% for party in parties %}
         <div class="party">
             <div>
@@ -126,7 +129,7 @@
     {% if when_where %}<p class="when-where {{ when_where.align }}">{{ when_where.text }}</p>{% endif %}
 
     {% if report %}
-    {% if report.title %}<h1 class="title">{{ report.title }}</h1>{% endif %}
+    {% if report.title %}<div class="report-title"><h1 class="title">{{ report.title }}</h1></div>{% endif %}
     {% for item in report.items %}
     <section class="report-item">
         <div class="header-sections{% if item.has_middle %} has-middle{% endif %}">

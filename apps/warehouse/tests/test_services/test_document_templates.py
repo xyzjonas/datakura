@@ -2504,6 +2504,59 @@ def test_report_item_without_inspection_has_attributes_but_no_table() -> None:
 
 
 @pytest.mark.django_db
+@pytest.mark.parametrize(
+    "external_code, expected",
+    [("EXT-42", "EXT-42"), (None, None), ("", None)],
+)
+def test_report_item_prints_external_code_of_the_customer_order(
+    external_code, expected
+) -> None:
+    order = ManufacturingOrderFactory.it(
+        outbound_order=OutboundOrderFactory.it(external_code=external_code)
+    )
+    _mo_item(order)
+    layout = _report_layout(
+        report={"left": [{"key": "order_external_code", "label": "EXTCAP:"}]}
+    )
+
+    html = _render(DocumentTarget.DIMENSIONAL_REPORT_CS, order.code, layout)
+
+    assert ("EXTCAP:" in html and "EXT-42" in html) == (expected is not None)
+
+
+@pytest.mark.django_db
+def test_report_external_code_is_empty_without_customer_order() -> None:
+    order = ManufacturingOrderFactory.it(outbound_order=None)
+    _mo_item(order)
+    layout = _report_layout(report={"left": [{"key": "order_external_code"}]})
+
+    assert _render(DocumentTarget.DIMENSIONAL_REPORT_CS, order.code, layout)
+
+
+@pytest.mark.django_db
+def test_report_title_is_centered_once_and_table_and_signee_are_left_aligned() -> None:
+    order = ManufacturingOrderFactory.it()
+    _mo_item(order, inspection=(["A"], [["text"]]))
+    _mo_item(order)
+
+    html = _render(DocumentTarget.DIMENSIONAL_REPORT_CS, order.code)
+
+    assert html.count('<div class="report-title"><h1 class="title">') == 1
+    assert ".report-title { text-align: center; }" in html
+    assert ".inspection td { text-align: left" in html
+    assert ".signature { align-self: flex-end; text-align: left" in html
+
+
+@pytest.mark.django_db
+def test_single_party_is_left_aligned_in_the_preview() -> None:
+    order = ManufacturingOrderFactory.it(outbound_order=OutboundOrderFactory.it())
+
+    html = _render(DocumentTarget.DIMENSIONAL_REPORT_CS, order.code)
+
+    assert 'class="parties single"' in html
+
+
+@pytest.mark.django_db
 def test_report_inspection_table_is_printed_as_entered() -> None:
     order = ManufacturingOrderFactory.it()
     _mo_item(
