@@ -4,9 +4,9 @@
       <table class="border-collapse" data-test="inspection-table">
         <thead>
           <tr>
-            <th class="w-12 p-1 text-xs text-muted">#</th>
-            <th v-for="(_, col) in table.columns" :key="col" class="p-1 min-w-32">
-              <div class="flex items-center gap-1">
+            <th class="w-10 text-muted">#</th>
+            <th v-for="(_, col) in table.columns" :key="col" class="">
+              <div class="flex gap-1 flex-nowrap mr-2">
                 <q-input
                   v-model="table.columns[col]"
                   dense
