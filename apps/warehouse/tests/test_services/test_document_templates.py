@@ -2840,7 +2840,8 @@ def test_conformity_placeholders_use_the_first_issue_note() -> None:
         created=datetime(2020, 1, 1, tzinfo=timezone.utc)
     )
     layout = _conformity_layout(
-        top="Note {{issue_note_code}} on {{ issued_date }}.", bottom="{{issue_note_code}}"
+        top="Note {{issue_note_code}} on {{ issued_date }}.",
+        bottom="{{issue_note_code}}",
     )
 
     html = _render(CONFORMITY, order.code, layout)
@@ -2903,7 +2904,9 @@ def test_conformity_injected_values_are_escaped() -> None:
     order = ManufacturingOrderFactory.it()
     _issue_note(order, code="<b>X</b>")
 
-    html = _render(CONFORMITY, order.code, _conformity_layout(top="{{issue_note_code}}"))
+    html = _render(
+        CONFORMITY, order.code, _conformity_layout(top="{{issue_note_code}}")
+    )
 
     assert "&lt;b&gt;X&lt;/b&gt;" in html and "<b>X</b>" not in html
 
@@ -2913,7 +2916,9 @@ def test_conformity_injected_values_are_escaped() -> None:
     "block, text, enabled",
     [("text_top", "HIDDEN", False), ("text_bottom", "   ", True)],
 )
-def test_conformity_disabled_or_blank_block_is_not_printed(block, text, enabled) -> None:
+def test_conformity_disabled_or_blank_block_is_not_printed(
+    block, text, enabled
+) -> None:
     order = ManufacturingOrderFactory.it()
     layout = _conformity_layout(top="", bottom="")
     layout.text_top.enabled = layout.text_bottom.enabled = False
@@ -2942,7 +2947,9 @@ def test_conformity_layout_is_saved_and_validated() -> None:
     layout = _conformity_layout(top="Saved {{issued_date}}")
     service.save_template(CONFORMITY, layout)
 
-    assert service.get_template(CONFORMITY).layout.text_top.text == "Saved {{issued_date}}"
+    assert (
+        service.get_template(CONFORMITY).layout.text_top.text == "Saved {{issued_date}}"
+    )
 
     layout.header.left = [LayoutFieldSchema(key="nope")]
     with pytest.raises(InvalidDocumentLayoutError):

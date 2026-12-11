@@ -1017,7 +1017,9 @@ class DocumentTemplateService:
             (layout.customer, data.customer, spec.fields_of("customer")),
         ):
             # a report prints the customer only, and only when there is one
-            if block.enabled and not (spec.is_manufacturing_document and values is None):
+            if block.enabled and not (
+                spec.is_manufacturing_document and values is None
+            ):
                 parties.append(
                     {
                         "rows": _rows(
@@ -1074,9 +1076,7 @@ class DocumentTemplateService:
             "font_faces": document_fonts.font_face_css(font.key),
             "header": {
                 # a report prints the title below the customer, see `report`
-                "title": ""
-                if spec.is_manufacturing_document
-                else _title(header, data),
+                "title": "" if spec.is_manufacturing_document else _title(header, data),
                 "logo": layout.page.logo if header.logo_top_right else None,
                 "has_middle": bool(header_sections["middle"]),
                 "sections": [
