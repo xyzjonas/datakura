@@ -29,7 +29,7 @@
               unelevated
               color="primary"
               label="uložit"
-              :disable="!isDirty"
+              :disable="!isDirty || hasBlankColumn"
               data-test="save"
               @click="save"
             />
@@ -78,6 +78,7 @@ const discardDialog = ref(false)
 
 const serialize = (value: InspectionTable | undefined) => JSON.stringify(value ?? null)
 const isDirty = computed(() => serialize(table.value) !== saved.value)
+const hasBlankColumn = computed(() => !!table.value?.columns.some((name) => !name.trim()))
 useUnsavedChangesGuard(isDirty)
 
 const apply = (data: ManufacturingInspectionDataSchema | null | undefined) => {
@@ -109,7 +110,7 @@ const load = async () => {
 watch(showDialog, (open) => open && load(), { immediate: true })
 
 const save = async () => {
-  if (!table.value) return
+  if (!table.value || hasBlankColumn.value) return
   const res = await warehouseApiRoutesManufacturingOrdersSaveItemInspection({
     path: { order_code: props.orderCode, item_id: props.itemId },
     body: normalizeTable(table.value),

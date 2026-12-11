@@ -12,6 +12,9 @@
                   dense
                   outlined
                   placeholder="Název sloupce"
+                  :error="!table.columns[col]?.trim()"
+                  error-message="Název je povinný"
+                  hide-bottom-space
                   data-test="column-name"
                 />
                 <CloseIconButton data-test="remove-column" @click="removeColumn(col)" />
