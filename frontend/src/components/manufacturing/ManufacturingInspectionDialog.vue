@@ -1,6 +1,6 @@
 <template>
-  <q-dialog v-model="showDialog" persistent maximized>
-    <q-card class="w-full">
+  <q-dialog v-model="showDialog" persistent>
+    <q-card class="w-[95vw] max-w-6xl">
       <div class="p-4 flex flex-col gap-3">
         <div class="w-full flex justify-between items-center">
           <span class="text-2xl uppercase">Kontrola kvality</span>
@@ -42,7 +42,13 @@
   <ConfirmDialog v-model:show="removeDialog" title="Smazat tabulku" @confirm="remove">
     Opravdu smazat celou tabulku kontroly kvality?
   </ConfirmDialog>
-  <ConfirmDialog v-model:show="discardDialog" title="Neuložené změny" @confirm="closeNow">
+  <ConfirmDialog
+    v-model:show="discardDialog"
+    title="Neuložené změny"
+    confirm-label="zahodit"
+    confirm-color="negative"
+    @confirm="closeNow"
+  >
     Neuložené změny budou zahozeny.
   </ConfirmDialog>
 </template>
