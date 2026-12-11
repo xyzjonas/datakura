@@ -78,3 +78,11 @@ describe('InspectionStatusBadge', () => {
     expect(wrapper.text()).toBe(label)
   })
 })
+
+describe('ManufacturingInspectionTable validation', () => {
+  it('flags only blank column names as invalid', () => {
+    const wrapper = mountTable({ columns: ['A', ' ', ''], rows: [] })
+
+    expect(wrapper.findAll('.q-field--error')).toHaveLength(2)
+  })
+})
