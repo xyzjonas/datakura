@@ -4395,6 +4395,10 @@ export type OutboundOrderSchema = {
    */
   warehouse_order_codes?: Array<string>
   /**
+   * Manufacturing Order Codes
+   */
+  manufacturing_order_codes?: Array<string>
+  /**
    * Cancelled Date
    */
   cancelled_date?: string | null
@@ -6832,6 +6836,20 @@ export type ManufacturingOrderItemSchema = {
 }
 
 /**
+ * ManufacturingOrderOutboundOrderRefSchema
+ */
+export type ManufacturingOrderOutboundOrderRefSchema = {
+  /**
+   * Code
+   */
+  code: string
+  /**
+   * Customer Name
+   */
+  customer_name: string
+}
+
+/**
  * ManufacturingOrderSchema
  */
 export type ManufacturingOrderSchema = {
@@ -6870,6 +6888,7 @@ export type ManufacturingOrderSchema = {
    * Is External
    */
   is_external: boolean
+  outbound_order?: ManufacturingOrderOutboundOrderRefSchema | null
   /**
    * Cancelled Date
    */
@@ -6966,6 +6985,20 @@ export type ManufacturingOrderCreateOrUpdateSchema = {
    * Supplier Name
    */
   supplier_name?: string | null
+  /**
+   * Outbound Order Code
+   */
+  outbound_order_code?: string | null
+}
+
+/**
+ * ManufacturingOrderOutboundOrderLinkSchema
+ */
+export type ManufacturingOrderOutboundOrderLinkSchema = {
+  /**
+   * Outbound Order Code
+   */
+  outbound_order_code?: string | null
 }
 
 /**
@@ -14627,6 +14660,10 @@ export type WarehouseApiRoutesManufacturingOrdersGetManufacturingOrdersData = {
      */
     state?: string | null
     /**
+     * Outbound Order Code
+     */
+    outbound_order_code?: string | null
+    /**
      * Page
      */
     page?: number
@@ -14708,6 +14745,28 @@ export type WarehouseApiRoutesManufacturingOrdersUpdateManufacturingOrderRespons
 
 export type WarehouseApiRoutesManufacturingOrdersUpdateManufacturingOrderResponse =
   WarehouseApiRoutesManufacturingOrdersUpdateManufacturingOrderResponses[keyof WarehouseApiRoutesManufacturingOrdersUpdateManufacturingOrderResponses]
+
+export type WarehouseApiRoutesManufacturingOrdersSetManufacturingOrderOutboundOrderData = {
+  body: ManufacturingOrderOutboundOrderLinkSchema
+  path: {
+    /**
+     * Order Code
+     */
+    order_code: string
+  }
+  query?: never
+  url: '/api/v1/manufacturing-orders/{order_code}/outbound-order'
+}
+
+export type WarehouseApiRoutesManufacturingOrdersSetManufacturingOrderOutboundOrderResponses = {
+  /**
+   * OK
+   */
+  200: GetManufacturingOrderResponse
+}
+
+export type WarehouseApiRoutesManufacturingOrdersSetManufacturingOrderOutboundOrderResponse =
+  WarehouseApiRoutesManufacturingOrdersSetManufacturingOrderOutboundOrderResponses[keyof WarehouseApiRoutesManufacturingOrdersSetManufacturingOrderOutboundOrderResponses]
 
 export type WarehouseApiRoutesManufacturingOrdersTransitionManufacturingOrderData = {
   body: ManufacturingOrderTransitionSchema

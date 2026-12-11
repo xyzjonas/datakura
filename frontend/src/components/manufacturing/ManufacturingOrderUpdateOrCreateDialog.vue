@@ -27,6 +27,10 @@
             hint="Zákazník objednávající výrobu (volitelné)"
             :required="false"
           />
+          <OutboundOrderSearchSelect
+            v-model="outboundOrder"
+            hint="Objednávka, pro kterou se vyrábí (volitelné)"
+          />
           <q-toggle v-model="item.is_external" label="Externí výroba" />
           <CustomerSearchSelect
             v-show="item.is_external"
@@ -52,10 +56,12 @@
 import type {
   CustomerBaseSchema,
   ManufacturingOrderCreateOrUpdateSchema,
+  ManufacturingOrderOutboundOrderRefSchema,
   ManufacturingOrderSchema,
 } from '@/client'
 import { warehouseApiRoutesCustomerGetCustomers } from '@/client'
 import CustomerSearchSelect from '@/components/selects/CustomerSearchSelect.vue'
+import OutboundOrderSearchSelect from '@/components/selects/OutboundOrderSearchSelect.vue'
 import { onMounted, ref, watch } from 'vue'
 
 type Props = {
@@ -72,6 +78,10 @@ const props = withDefaults(defineProps<Props>(), {
 
 const customer = ref<CustomerBaseSchema | undefined>(props.orderIn?.customer ?? undefined)
 const supplier = ref<CustomerBaseSchema | undefined>(props.orderIn?.supplier ?? undefined)
+
+const outboundOrder = ref<ManufacturingOrderOutboundOrderRefSchema | null>(
+  props.orderIn?.outbound_order ?? null,
+)
 
 const selfCustomer = ref<CustomerBaseSchema | undefined>()
 
@@ -102,6 +112,7 @@ const propToRef = (order?: ManufacturingOrderSchema): ManufacturingOrderCreateOr
       customer_name: null,
       supplier_code: null,
       supplier_name: null,
+      outbound_order_code: null,
     }
   }
   return {
@@ -112,6 +123,7 @@ const propToRef = (order?: ManufacturingOrderSchema): ManufacturingOrderCreateOr
     customer_name: order.customer?.name ?? null,
     supplier_code: order.supplier?.code ?? null,
     supplier_name: order.supplier?.name ?? null,
+    outbound_order_code: order.outbound_order?.code ?? null,
   }
 }
 
@@ -125,6 +137,10 @@ watch(customer, (val) => {
     item.value.customer_code = null
     item.value.customer_name = null
   }
+})
+
+watch(outboundOrder, (val) => {
+  item.value.outbound_order_code = val?.code ?? null
 })
 
 watch(supplier, (val) => {
@@ -154,7 +170,9 @@ const reset = () => {
     customer_name: selfCustomer.value?.name ?? null,
     supplier_code: selfCustomer.value?.code ?? null,
     supplier_name: selfCustomer.value?.name ?? null,
+    outbound_order_code: null,
   }
+  outboundOrder.value = null
   customer.value = selfCustomer.value
   supplier.value = selfCustomer.value
   showDialog.value = false

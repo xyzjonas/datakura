@@ -61,7 +61,11 @@
     </div>
 
     <div class="flex gap-5 flex-col md:flex-row">
-      <ManufacturingOrderDetailsListCard :order="order" class="flex-1" />
+      <ManufacturingOrderDetailsListCard
+        :order="order"
+        class="flex-1"
+        @edit-outbound-order="outboundOrderDialog = true"
+      />
 
       <LinkedEntitiesCard
         show-inbound-warehouse-orders
@@ -107,6 +111,11 @@
       title="Upravit položku"
       :item-in="editingItem"
       @add-item="updateItem"
+    />
+    <ManufacturingOrderOutboundOrderDialog
+      v-model:show="outboundOrderDialog"
+      :current="order.outbound_order"
+      @save="setOutboundOrder"
     />
     <ManufacturingOrderUpdateOrCreateDialog
       v-model:show="editOrderDialog"
@@ -170,6 +179,7 @@ import {
   type ManufacturingOrderItemSchema,
   type ManufacturingOrderSchema,
 } from '@/client'
+import { warehouseApiRoutesManufacturingOrdersSetManufacturingOrderOutboundOrder } from '@/client/sdk.gen'
 import CommentCard from '@/components/CommentCard.vue'
 import { useQuasar } from 'quasar'
 import ConfirmDialog from '@/components/ConfirmDialog.vue'
@@ -181,6 +191,7 @@ import ManufacturingOrderItemDialog from '@/components/manufacturing/Manufacturi
 import ManufacturingOrderProductsList from '@/components/manufacturing/ManufacturingOrderProductsList.vue'
 import ManufacturingOrderStateBadge from '@/components/manufacturing/ManufacturingOrderStateBadge.vue'
 import ManufacturingOrderTimeline from '@/components/manufacturing/ManufacturingOrderTimeline.vue'
+import ManufacturingOrderOutboundOrderDialog from '@/components/manufacturing/ManufacturingOrderOutboundOrderDialog.vue'
 import ManufacturingOrderUpdateOrCreateDialog from '@/components/manufacturing/ManufacturingOrderUpdateOrCreateDialog.vue'
 import OrderItemsHeader from '@/components/order/OrderItemsHeader.vue'
 import LinkedEntitiesCard from '@/components/order/LinkedEntitiesCard.vue'
@@ -266,6 +277,20 @@ const updateOrder = async (body: ManufacturingOrderCreateOrUpdateSchema) => {
   if (updated) {
     order.value = updated.data
     editOrderDialog.value = false
+  }
+}
+
+const outboundOrderDialog = ref(false)
+const setOutboundOrder = async (code: string | null) => {
+  if (!order.value) return
+  const result = await warehouseApiRoutesManufacturingOrdersSetManufacturingOrderOutboundOrder({
+    body: { outbound_order_code: code },
+    path: { order_code: order.value.code },
+  })
+  const updated = onResponse(result)
+  if (updated) {
+    order.value = updated.data
+    outboundOrderDialog.value = false
   }
 }
 

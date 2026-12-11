@@ -232,6 +232,8 @@ class OutboundOrderSchema(OutboundDocumentSchema):
     # code of the calculation this order was created from, if any
     calculation_code: str | None = None
     warehouse_order_codes: list[str] = []
+    # manufacturing orders (výroba) made for this order
+    manufacturing_order_codes: list[str] = []
     cancelled_date: datetime | None = None
     fulfilled_date: datetime | None = None
     # set on a transition when the výdejka could not be auto-printed

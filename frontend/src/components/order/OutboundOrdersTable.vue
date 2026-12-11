@@ -180,7 +180,11 @@
 
 <script setup lang="ts">
 import DuplicateCodeBadge from './DuplicateCodeBadge.vue'
-import { type OutboundOrderSchema } from '@/client'
+import {
+  type OutboundOrderSchema,
+  type PagedOutboundCalculationSchema,
+  type PagedOutboundOrderSchema,
+} from '@/client'
 import OutboundOrderGridCard from '@/components/order/OutboundOrderGridCard.vue'
 import OutboundOrderStateBadge from '@/components/order/OutboundOrderStateBadge.vue'
 import OutboundWarehouseOrderStateBadge from '@/components/putaway/OutboundWarehouseOrderStateBadge.vue'
@@ -283,7 +287,7 @@ const fetchOrders = async () => {
           }),
       ordering: ordering.value,
     })
-    const data = onResponse(response)
+    const data = onResponse<PagedOutboundOrderSchema | PagedOutboundCalculationSchema>(response)
     if (data) {
       pagination.value.rowsNumber = data.count
       orders.value = data.data as OutboundOrderSchema[]

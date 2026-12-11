@@ -12,6 +12,7 @@ from apps.warehouse.core.schemas.manufacturing import (
     GetManufacturingOrderResponse,
     ManufacturingOrderCreateOrUpdateSchema,
     ManufacturingOrderItemCreateSchema,
+    ManufacturingOrderOutboundOrderLinkSchema,
     ManufacturingOrderSchema,
     ManufacturingOrderTransitionSchema,
 )
@@ -30,10 +31,12 @@ def get_manufacturing_orders(
     request: HttpRequest,
     search_term: str | None = None,
     state: str | None = None,
+    outbound_order_code: str | None = None,
 ):
     return manufacturing_orders_service.get_manufacturing_orders(
         search_term=search_term,
         state=state,
+        outbound_order_code=outbound_order_code,
     )
 
 
@@ -68,6 +71,22 @@ def update_manufacturing_order(
         params,
         context=RequestContext.from_django_request(request),
         code=order_code,
+    )
+    return GetManufacturingOrderResponse(data=order)
+
+
+@routes.put(
+    "/{order_code}/outbound-order", response={200: GetManufacturingOrderResponse}
+)
+def set_manufacturing_order_outbound_order(
+    request: HttpRequest,
+    order_code: str,
+    params: ManufacturingOrderOutboundOrderLinkSchema,
+):
+    order = manufacturing_orders_service.set_outbound_order(
+        order_code,
+        params.outbound_order_code,
+        context=RequestContext.from_django_request(request),
     )
     return GetManufacturingOrderResponse(data=order)
 

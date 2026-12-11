@@ -421,6 +421,12 @@ class AuditMessages:
             AuditLanguage.CS: "Výrobní zakázka byla aktualizována",
         }
     )
+    MANUFACTURING_ORDER_OUTBOUND_ORDER_CHANGED = LocalizedAuditMessage(
+        {
+            AuditLanguage.EN: "Manufacturing order linked to customer order changed from '{old_code}' to '{new_code}'",
+            AuditLanguage.CS: "Odkaz výrobní zakázky na objednávku se změnil z '{old_code}' na '{new_code}'",
+        }
+    )
     MANUFACTURING_ORDER_STATE_CHANGED = LocalizedAuditMessage(
         {
             AuditLanguage.EN: "Manufacturing order state changed from '{old_state}' to '{new_state}'",
