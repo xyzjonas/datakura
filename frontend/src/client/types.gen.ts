@@ -6854,6 +6854,10 @@ export type ManufacturingOrderItemSchema = {
    */
   series_amount?: string | null
   /**
+   * Order Number
+   */
+  order_number?: string | null
+  /**
    * Inspection Status
    */
   inspection_status?: 'pending' | 'in_progress' | 'completed' | null
@@ -7115,6 +7119,10 @@ export type ManufacturingOrderItemCreateSchema = {
    * Series Amount
    */
   series_amount?: string | null
+  /**
+   * Order Number
+   */
+  order_number?: string | null
 }
 
 /**

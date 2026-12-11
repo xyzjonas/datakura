@@ -32,6 +32,7 @@ class ManufacturingOrderItemCreateSchema(Schema):
     surface: str | None = None
     tested_amount: str | None = None
     series_amount: str | None = None
+    order_number: str | None = Field(default=None, max_length=255)
 
 
 InspectionStatus = Literal["pending", "in_progress", "completed"]
@@ -104,6 +105,7 @@ class ManufacturingOrderItemSchema(BaseSchema):
     surface: str | None = None
     tested_amount: str | None = None
     series_amount: str | None = None
+    order_number: str | None = Field(default=None, max_length=255)
     inspection_status: InspectionStatus | None = None
 
 

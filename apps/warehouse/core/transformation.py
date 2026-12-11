@@ -1670,6 +1670,7 @@ def manufacturing_order_item_orm_to_schema(
         surface=item.surface,
         tested_amount=item.tested_amount,
         series_amount=item.series_amount,
+        order_number=item.order_number,
         inspection_status=_inspection_status(item),
         created=item.created,
         changed=item.changed,
