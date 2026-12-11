@@ -1033,28 +1033,37 @@ def test_legacy_layout_without_align_renders_left(admin_client) -> None:
     assert 'class="order-fields left"' in html
 
 
-def test_order_header_external_code_per_order(admin_client) -> None:
-    OutboundOrderFactory.it(code="ORD-1", external_code="EXT-AAA")
-    OutboundOrderFactory.it(code="ORD-2", external_code="EXT-BBB")
-    OutboundOrderFactory.it(code="ORD-3", external_code=None)
+@pytest.mark.parametrize(
+    "invoice_code, order_codes, expected",
+    [
+        ("INV-EXT", ["EXT-OP"], "INV-EXT"),  # differs from the OP's
+        ("INV-EXT", [None], "INV-EXT"),  # OP has none
+        ("", ["EXT-OP"], ""),  # empty invoice value never falls back to the OP
+        (None, ["EXT-OP"], ""),
+        ("INV-EXT", ["EXT-A", "EXT-B"], "INV-EXT"),  # same on every order row
+    ],
+)
+def test_order_header_external_code_is_the_invoices(
+    admin_client, invoice_code, order_codes, expected
+) -> None:
+    invoice = InvoiceFactory.it(currency="CZK", external_code=invoice_code)
+    for i, external in enumerate(order_codes):
+        order = OutboundOrderFactory.it(code=f"ORD-{i}", external_code=external)
+        InvoiceItemFactory.it(invoice=invoice, index=i, order_code=order.code)
     layout = _layout("outbound_invoice")
-    layout["items"]["order_header"]["fields"].append(
-        {"key": "external_code", "label": "Externí:"}
-    )
+    layout["items"]["order_header"]["fields"] = [
+        {"key": "order_code", "label": "Obj:"},  # keeps the row when code is empty
+        {"key": "external_code", "label": "Externí:"},
+    ]
 
-    html = _preview(
-        admin_client,
-        "outbound_invoice",
-        _invoice_with_orders("ORD-1", "ORD-2", "ORD-3", "ORD-MISSING"),
-        layout,
-    )
+    html = _preview(admin_client, "outbound_invoice", invoice.code, layout)
 
-    body = html.split("<tbody>")[1]
-    rows = body.split('class="order-row"')[1:]
-    assert len(rows) == 4
-    assert "EXT-AAA" in rows[0] and "EXT-BBB" not in rows[0]
-    assert "EXT-BBB" in rows[1]
-    assert "EXT-" not in rows[2] and "EXT-" not in rows[3]
+    rows = html.split("<tbody>")[1].split('class="order-row"')[1:]
+    assert len(rows) == len(order_codes)
+    for row in rows:
+        cell = row.split("</tr>")[0]
+        assert "EXT-A" not in cell and "EXT-B" not in cell and "EXT-OP" not in cell
+        assert (expected in cell) if expected else ("INV-EXT" not in cell)
 
 
 def test_order_header_summary_is_computed_from_the_invoice_rows(admin_client) -> None:
