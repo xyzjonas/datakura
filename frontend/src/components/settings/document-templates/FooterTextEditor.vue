@@ -9,7 +9,7 @@
         size="sm"
         :icon="format.icon"
         :title="format.title"
-        :data-test="`footer-${format.key}`"
+        :data-test="`${testPrefix}-${format.key}`"
         @click="apply(format.key)"
       />
       <span class="ml-2 text-xs text-muted">**tučně** *kurzíva* __podtržení__</span>
@@ -22,9 +22,9 @@
       dense
       autogrow
       hide-bottom-space
-      label="Text patičky"
-      maxlength="1000"
-      data-test="footer-text"
+      :label="label"
+      :maxlength="maxlength"
+      :data-test="`${testPrefix}-text`"
     />
   </div>
 </template>
@@ -34,6 +34,11 @@ import type { QInput } from 'quasar'
 import { nextTick, ref } from 'vue'
 import { toggleFormat, type FooterFormat } from './footer-format'
 
+withDefaults(defineProps<{ label?: string; maxlength?: number; testPrefix?: string }>(), {
+  label: 'Text patičky',
+  maxlength: 1000,
+  testPrefix: 'footer',
+})
 const model = defineModel<string>({ required: true })
 const input = ref<InstanceType<typeof QInput>>()
 

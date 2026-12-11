@@ -22,7 +22,7 @@
             margin: 0;
             color: #132238;
             font-family: {{ font_family|safe }};
-            font-size: 11px;
+            font-size: {{ margin.font_size }}px;
             line-height: 1.45;
             background: #fff;
             /* long unbroken text (names, notes, codes) wraps instead of overflowing */
@@ -80,6 +80,9 @@
         .summaries div { display: flex; justify-content: space-between; gap: 24px; padding: 4px 0; border-bottom: 1px solid #e5eaf0; }
         .summaries div:last-child { font-size: 14px; font-weight: 700; border-bottom: 0; }
         .when-where { margin: 0; }
+        .text-block { white-space: pre-wrap; margin: 0; }
+        .text-block.align-middle { text-align: center; }
+        .text-block.align-right { text-align: right; }
         .when-where.middle { text-align: center; }
         .when-where.right { text-align: right; }
         .report-item { display: flex; flex-direction: column; gap: 8px; }
@@ -155,6 +158,18 @@
         {% if report.signature.signee %}<div class="line">{{ report.signature.signee }}</div>{% endif %}
     </div>
     {% endif %}
+    {% endif %}
+
+    {% if conformity %}
+    {% if conformity.title %}<div class="report-title"><h1 class="title">{{ conformity.title }}</h1></div>{% endif %}
+    {% if conformity.top %}<div class="text-block align-{{ conformity.top_align }}">{{ conformity.top }}</div>{% endif %}
+    {% if conformity.signature %}
+    <div class="signature">
+        {% if conformity.signature.image %}<img class="signature-img" src="{{ conformity.signature.image }}" alt="">{% endif %}
+        {% if conformity.signature.signee %}<div class="line">{{ conformity.signature.signee }}</div>{% endif %}
+    </div>
+    {% endif %}
+    {% if conformity.bottom %}<div class="text-block align-{{ conformity.bottom_align }}">{{ conformity.bottom }}</div>{% endif %}
     {% endif %}
 
     {% if items %}

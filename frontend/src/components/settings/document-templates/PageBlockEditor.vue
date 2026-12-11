@@ -13,6 +13,19 @@
       label="Písmo dokladu"
       data-test="page-font"
     />
+    <q-input
+      :model-value="model.font_size"
+      type="number"
+      min="6"
+      max="72"
+      suffix="px"
+      outlined
+      dense
+      hide-bottom-space
+      label="Základní velikost písma"
+      data-test="page-font-size"
+      @update:model-value="setFontSize"
+    />
     <LogoUpload v-model="model.logo" />
     <div class="text-sm font-semibold">Okraje</div>
     <div class="grid grid-cols-2 gap-2">
@@ -69,5 +82,11 @@ const sides: { key: Side; label: string }[] = [
 const set = (side: Side, value: string | number | null) => {
   const px = Math.round(Number(value))
   model.value[side] = Number.isFinite(px) ? Math.min(200, Math.max(0, px)) : 0
+}
+
+// the API accepts 6-72, an empty / invalid input falls back to the default size
+const setFontSize = (value: string | number | null) => {
+  const px = Math.round(Number(value))
+  model.value.font_size = Number.isFinite(px) && px > 0 ? Math.min(72, Math.max(6, px)) : 11
 }
 </script>

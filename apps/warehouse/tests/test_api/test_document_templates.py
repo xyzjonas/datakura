@@ -370,6 +370,7 @@ def test_catalog_lists_bundled_fonts_and_default_page_is_30px(admin_client) -> N
     page = template["layout"]["page"]
     assert [page[f"margin_{s}"] for s in ("top", "right", "bottom", "left")] == [30] * 4
     assert page["font"] == "system"
+    assert page["font_size"] == 11
 
 
 # --- records / preview / pdf -----------------------------------------------------
@@ -574,6 +575,7 @@ def test_styling_static_text_and_margins_round_trip(admin_client, invoice_code) 
     assert loaded["page"] == {
         **layout["page"],
         "font": "system",
+        "font_size": 11,
         "logo": None,
         "signature": None,
     }
@@ -597,10 +599,21 @@ def test_styling_static_text_and_margins_round_trip(admin_client, invoice_code) 
     [
         lambda layout: layout["page"].update(margin_top=-1),
         lambda layout: layout["page"].update(margin_left=201),
+        lambda layout: layout["page"].update(font_size=5),
+        lambda layout: layout["page"].update(font_size=73),
+        lambda layout: layout["text_top"].update(align="justify"),
         lambda layout: layout["header"].update(right=[{"key": "code", "font_size": 3}]),
         lambda layout: layout["header"].update(right=[{"text": ""}]),
     ],
-    ids=["negative-margin", "huge-margin", "tiny-font", "empty-static-text"],
+    ids=[
+        "negative-margin",
+        "huge-margin",
+        "tiny-base-font",
+        "huge-base-font",
+        "unknown-text-align",
+        "tiny-font",
+        "empty-static-text",
+    ],
 )
 def test_invalid_styling_is_rejected(admin_client, mutate) -> None:
     layout = _layout()
@@ -620,7 +633,7 @@ def _page_settings(**page) -> dict:
 
 
 def test_apply_page_settings_to_all(admin_client) -> None:
-    body = _page_settings(margin_top=12, font="inter", logo=PIXEL)
+    body = _page_settings(margin_top=12, font="inter", font_size=14, logo=PIXEL)
     body["pagination"] = {"enabled": True, "position": "top-left"}
 
     response = _send(admin_client, "post", f"{URL}/apply-page", body)
@@ -633,6 +646,7 @@ def test_apply_page_settings_to_all(admin_client) -> None:
         layout = admin_client.get(f"{URL}/{target.value}").json()["data"]["layout"]
         assert layout["page"]["margin_top"] == 12
         assert layout["page"]["font"] == "inter"
+        assert layout["page"]["font_size"] == 14
         assert layout["page"]["logo"] == PIXEL
         assert layout["pagination"] == {"enabled": True, "position": "top-left"}
 
@@ -2008,3 +2022,146 @@ def test_apply_page_settings_keeps_the_signature_of_each_document(
     assert layouts["dimensional_report_cs"]["page"]["logo"] == PIXEL
     assert layouts["offer"]["page"]["signature"] is None
     assert layouts["offer"]["page"]["logo"] == PIXEL
+
+
+# --- declaration of conformity ----------------------------------------------------
+
+CONFORMITY_TARGETS = ["conformity_declaration_cs", "conformity_declaration_en"]
+
+
+@pytest.fixture
+def conformity_code(db) -> str:
+    order = ManufacturingOrderFactory.it(
+        outbound_order=OutboundOrderFactory.it(
+            customer=CustomerFactory(name="Conformity Customer a.s.")
+        )
+    )
+    WarehouseOrderOutFactory.it(
+        order=None,
+        manufacturing_order=order,
+        code="WOUT-CONF",
+        completed_date="2026-03-04T10:00:00Z",
+    )
+    return order.code
+
+
+@pytest.mark.parametrize("target", CONFORMITY_TARGETS)
+def test_conformity_targets_are_listed_and_default(admin_client, target) -> None:
+    listed = _send(admin_client, "get", URL).json()["data"]
+    detail = _send(admin_client, "get", f"{URL}/{target}").json()["data"]
+
+    assert target in [t["target"] for t in listed]
+    assert detail["is_default"] is True
+    assert detail["layout"]["text_top"]["enabled"] is True
+    assert "{{issue_note_code}}" in detail["layout"]["text_top"]["text"]
+    assert [p["key"] for p in detail["catalog"]["text_placeholders"]] == [
+        "issue_note_code",
+        "issued_date",
+    ]
+
+
+@pytest.mark.parametrize("target", CONFORMITY_TARGETS)
+def test_conformity_layout_is_saved(admin_client, target) -> None:
+    layout = _layout(target)
+    layout["text_bottom"] = {"enabled": True, "text": "Custom {{issued_date}}"}
+
+    response = _send(admin_client, "put", f"{URL}/{target}", {"layout": layout})
+
+    assert response.status_code == 200
+    assert response.json()["data"]["is_default"] is False
+    stored = DocumentTemplate.objects.get(target=target).layout
+    assert stored["text_bottom"]["text"] == "Custom {{issued_date}}"
+
+
+@pytest.mark.parametrize(
+    "length, status", [(5000, 200), (5001, 422)]
+)  # boundary of the text length
+def test_conformity_text_length_limit(admin_client, length, status) -> None:
+    layout = _layout("conformity_declaration_cs")
+    layout["text_top"]["text"] = "x" * length
+
+    response = _send(
+        admin_client, "put", f"{URL}/conformity_declaration_cs", {"layout": layout}
+    )
+
+    assert response.status_code == status
+
+
+def test_conformity_layout_with_unknown_attribute_is_rejected(admin_client) -> None:
+    layout = _layout("conformity_declaration_cs")
+    layout["header"]["left"] = [{"key": "nope"}]
+
+    response = _send(
+        admin_client, "put", f"{URL}/conformity_declaration_cs", {"layout": layout}
+    )
+
+    assert response.status_code == 422
+    assert not DocumentTemplate.objects.exists()
+
+
+def test_conformity_preview(admin_client, conformity_code) -> None:
+    html = _send(
+        admin_client,
+        "post",
+        f"{URL}/conformity_declaration_cs/preview",
+        {"record_code": conformity_code},
+    ).json()["data"]
+
+    assert "Prohlášení o shodě" in html
+    assert "Conformity Customer a.s." in html
+    assert "výdejkou č. WOUT-CONF dne 04. 03. 2026" in html
+
+
+def test_conformity_preview_in_english_with_unsaved_layout(
+    admin_client, conformity_code
+) -> None:
+    layout = _layout("conformity_declaration_en")
+    layout["text_top"]["text"] = "Issued {{issue_note_code}} <i>"
+
+    html = _send(
+        admin_client,
+        "post",
+        f"{URL}/conformity_declaration_en/preview",
+        {"record_code": conformity_code, "layout": layout},
+    ).json()["data"]
+
+    assert "Issued WOUT-CONF &lt;i&gt;" in html
+    assert "Declaration of conformity" in html
+
+
+def test_conformity_preview_of_unknown_record_is_404(admin_client, db) -> None:
+    response = _send(
+        admin_client,
+        "post",
+        f"{URL}/conformity_declaration_cs/preview",
+        {"record_code": "NOPE"},
+    )
+
+    assert response.status_code == 404
+
+
+@pytest.mark.parametrize("target", CONFORMITY_TARGETS)
+def test_conformity_pdf(admin_client, conformity_code, target) -> None:
+    response = _send(
+        admin_client,
+        "post",
+        f"{URL}/{target}/pdf",
+        {"record_code": conformity_code},
+    )
+
+    assert response.status_code == 200
+    assert response.content.startswith(b"%PDF")
+
+
+@pytest.mark.parametrize("align", ["left", "middle", "right"])
+def test_conformity_text_block_align_is_stored(admin_client, align) -> None:
+    layout = _layout("conformity_declaration_cs")
+    layout["text_bottom"]["align"] = align
+
+    response = _send(
+        admin_client, "put", f"{URL}/conformity_declaration_cs", {"layout": layout}
+    )
+
+    assert response.status_code == 200
+    stored = DocumentTemplate.objects.get(target="conformity_declaration_cs").layout
+    assert stored["text_bottom"]["align"] == align

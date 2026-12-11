@@ -7397,6 +7397,8 @@ export type DocumentTarget =
   | 'credit_note_received'
   | 'dimensional_report_cs'
   | 'dimensional_report_en'
+  | 'conformity_declaration_cs'
+  | 'conformity_declaration_en'
 
 /**
  * PrintRecordRequestSchema
@@ -8767,6 +8769,10 @@ export type PageSchema = {
    */
   font?: string
   /**
+   * Font Size
+   */
+  font_size?: number
+  /**
    * Logo
    */
   logo?: string | null
@@ -8880,6 +8886,10 @@ export type DocumentCatalogSchema = {
    */
   report_fields?: Array<CatalogFieldSchema>
   /**
+   * Text Placeholders
+   */
+  text_placeholders?: Array<CatalogFieldSchema>
+  /**
    * Fonts
    */
   fonts: Array<CatalogFieldSchema>
@@ -8900,6 +8910,8 @@ export type DocumentLayoutSchema = {
   when_where?: WhenWhereBlockSchema
   report?: ReportBlockSchema
   signature?: SignatureBlockSchema
+  text_top?: TextBlockSchema
+  text_bottom?: TextBlockSchema
 }
 
 /**
@@ -9189,6 +9201,26 @@ export type SignatureBlockSchema = {
    * Signee
    */
   signee?: string
+}
+
+/**
+ * TextBlockSchema
+ * Rich text (**bold**, *italic*, __underline__) with `{{placeholders}}` of the
+ * record (declaration of conformity only).
+ */
+export type TextBlockSchema = {
+  /**
+   * Enabled
+   */
+  enabled?: boolean
+  /**
+   * Text
+   */
+  text?: string
+  /**
+   * Align
+   */
+  align?: 'left' | 'middle' | 'right'
 }
 
 /**
@@ -16448,6 +16480,8 @@ export type WarehouseApiRoutesDocumentTemplatesResetDocumentTemplateData = {
       | 'credit_note_received'
       | 'dimensional_report_cs'
       | 'dimensional_report_en'
+      | 'conformity_declaration_cs'
+      | 'conformity_declaration_en'
   }
   query?: never
   url: '/api/v1/document-templates/{target}'
@@ -16481,6 +16515,8 @@ export type WarehouseApiRoutesDocumentTemplatesGetDocumentTemplateData = {
       | 'credit_note_received'
       | 'dimensional_report_cs'
       | 'dimensional_report_en'
+      | 'conformity_declaration_cs'
+      | 'conformity_declaration_en'
   }
   query?: never
   url: '/api/v1/document-templates/{target}'
@@ -16514,6 +16550,8 @@ export type WarehouseApiRoutesDocumentTemplatesUpdateDocumentTemplateData = {
       | 'credit_note_received'
       | 'dimensional_report_cs'
       | 'dimensional_report_en'
+      | 'conformity_declaration_cs'
+      | 'conformity_declaration_en'
   }
   query?: never
   url: '/api/v1/document-templates/{target}'
@@ -16547,6 +16585,8 @@ export type WarehouseApiRoutesDocumentTemplatesGetDocumentRecordsData = {
       | 'credit_note_received'
       | 'dimensional_report_cs'
       | 'dimensional_report_en'
+      | 'conformity_declaration_cs'
+      | 'conformity_declaration_en'
   }
   query?: {
     /**
@@ -16585,6 +16625,8 @@ export type WarehouseApiRoutesDocumentTemplatesPreviewDocumentData = {
       | 'credit_note_received'
       | 'dimensional_report_cs'
       | 'dimensional_report_en'
+      | 'conformity_declaration_cs'
+      | 'conformity_declaration_en'
   }
   query?: never
   url: '/api/v1/document-templates/{target}/preview'
@@ -16618,6 +16660,8 @@ export type WarehouseApiRoutesDocumentTemplatesExportDocumentPdfData = {
       | 'credit_note_received'
       | 'dimensional_report_cs'
       | 'dimensional_report_en'
+      | 'conformity_declaration_cs'
+      | 'conformity_declaration_en'
   }
   query?: never
   url: '/api/v1/document-templates/{target}/pdf'
