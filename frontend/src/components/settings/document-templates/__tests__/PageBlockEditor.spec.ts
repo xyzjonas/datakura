@@ -32,6 +32,7 @@ const page = (): Required<PageSchema> => ({
   margin_bottom: 30,
   margin_left: 30,
   font: 'system',
+  font_size: 11,
   logo: null,
   signature: null,
 })
@@ -52,6 +53,20 @@ describe('PageBlockEditor', () => {
     expect((wrapper.props('modelValue') as Required<PageSchema>).margin_left).toBe(expected)
   })
 
+  it.each([
+    ['14', 14],
+    ['5', 6],
+    ['999', 72],
+    ['', 11],
+    ['abc', 11],
+  ])('base font size input "%s" -> %s px', async (input, expected) => {
+    const wrapper = mountEditor(page())
+
+    await wrapper.find('[data-test="page-font-size"]').setValue(input)
+
+    expect((wrapper.props('modelValue') as Required<PageSchema>).font_size).toBe(expected)
+  })
+
   it('edits each side independently', async () => {
     const wrapper = mountEditor(page())
 
@@ -64,6 +79,7 @@ describe('PageBlockEditor', () => {
       margin_bottom: 2,
       margin_left: 30,
       font: 'system',
+      font_size: 11,
       logo: null,
       signature: null,
     })

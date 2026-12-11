@@ -47,6 +47,7 @@ const page = {
   margin_bottom: 30,
   margin_left: 30,
   font: 'inter',
+  font_size: 11,
   logo: null,
 }
 const pagination = { enabled: true, position: 'top-left' }

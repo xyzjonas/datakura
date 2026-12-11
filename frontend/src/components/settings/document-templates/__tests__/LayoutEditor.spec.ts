@@ -31,8 +31,8 @@ const layout = (): DocumentLayout =>
     when_where: { enabled: true, place: '', align: 'left' },
     report: { left: [], middle: [], right: [] },
     signature: { enabled: true, signee: '' },
-    text_top: { enabled: true, text: '' },
-    text_bottom: { enabled: true, text: '' },
+    text_top: { enabled: true, text: '', align: 'left' },
+    text_bottom: { enabled: true, text: '', align: 'left' },
   }) as unknown as DocumentLayout
 
 const catalog = (

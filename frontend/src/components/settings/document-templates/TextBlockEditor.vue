@@ -6,6 +6,14 @@
       :maxlength="5000"
       :test-prefix="testPrefix"
     />
+    <q-btn-toggle
+      v-model="model.align"
+      :options="aligns"
+      unelevated
+      dense
+      toggle-color="primary"
+      :data-test="`${testPrefix}-align`"
+    />
     <div class="flex flex-wrap items-center gap-1">
       <span class="text-xs text-muted">Vložit údaj:</span>
       <q-chip
@@ -34,6 +42,12 @@ defineProps<{
 }>()
 
 const model = defineModel<Required<TextBlockSchema>>({ required: true })
+
+const aligns = [
+  { value: 'left', label: 'Vlevo' },
+  { value: 'middle', label: 'Uprostřed' },
+  { value: 'right', label: 'Vpravo' },
+]
 
 /** Appends `{{key}}` to the text (a space apart from the previous word). */
 const insert = (key: string) => {
