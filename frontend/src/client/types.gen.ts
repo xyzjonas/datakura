@@ -6833,6 +6833,30 @@ export type ManufacturingOrderItemSchema = {
    * Required Origin Country
    */
   required_origin_country?: string | null
+  /**
+   * Part Number
+   */
+  part_number?: string | null
+  /**
+   * Material
+   */
+  material?: string | null
+  /**
+   * Surface
+   */
+  surface?: string | null
+  /**
+   * Tested Amount
+   */
+  tested_amount?: string | null
+  /**
+   * Series Amount
+   */
+  series_amount?: string | null
+  /**
+   * Inspection Status
+   */
+  inspection_status?: 'pending' | 'in_progress' | 'completed' | null
 }
 
 /**
@@ -7071,6 +7095,71 @@ export type ManufacturingOrderItemCreateSchema = {
    * Required Origin Country
    */
   required_origin_country?: string | null
+  /**
+   * Part Number
+   */
+  part_number?: string | null
+  /**
+   * Material
+   */
+  material?: string | null
+  /**
+   * Surface
+   */
+  surface?: string | null
+  /**
+   * Tested Amount
+   */
+  tested_amount?: string | null
+  /**
+   * Series Amount
+   */
+  series_amount?: string | null
+}
+
+/**
+ * GetManufacturingInspectionResponse
+ */
+export type GetManufacturingInspectionResponse = {
+  /**
+   * Success
+   */
+  success?: boolean
+  error?: ErrorInformation | null
+  data?: ManufacturingInspectionDataSchema | null
+}
+
+/**
+ * ManufacturingInspectionDataSchema
+ */
+export type ManufacturingInspectionDataSchema = {
+  /**
+   * Columns
+   */
+  columns: Array<string>
+  /**
+   * Rows
+   */
+  rows: Array<Array<number | null>>
+  /**
+   * Status
+   */
+  status: 'pending' | 'in_progress' | 'completed'
+}
+
+/**
+ * ManufacturingInspectionSchema
+ * Inspection table: free-text columns x numbered rows of decimals (None = empty cell).
+ */
+export type ManufacturingInspectionSchema = {
+  /**
+   * Columns
+   */
+  columns?: Array<string>
+  /**
+   * Rows
+   */
+  rows?: Array<Array<number | string | null>>
 }
 
 /**
@@ -14863,6 +14952,84 @@ export type WarehouseApiRoutesManufacturingOrdersUpdateItemInManufacturingOrderR
 
 export type WarehouseApiRoutesManufacturingOrdersUpdateItemInManufacturingOrderResponse =
   WarehouseApiRoutesManufacturingOrdersUpdateItemInManufacturingOrderResponses[keyof WarehouseApiRoutesManufacturingOrdersUpdateItemInManufacturingOrderResponses]
+
+export type WarehouseApiRoutesManufacturingOrdersDeleteItemInspectionData = {
+  body?: never
+  path: {
+    /**
+     * Order Code
+     */
+    order_code: string
+    /**
+     * Item Id
+     */
+    item_id: number
+  }
+  query?: never
+  url: '/api/v1/manufacturing-orders/{order_code}/items/{item_id}/inspection'
+}
+
+export type WarehouseApiRoutesManufacturingOrdersDeleteItemInspectionResponses = {
+  /**
+   * OK
+   */
+  200: EmptyResponse
+}
+
+export type WarehouseApiRoutesManufacturingOrdersDeleteItemInspectionResponse =
+  WarehouseApiRoutesManufacturingOrdersDeleteItemInspectionResponses[keyof WarehouseApiRoutesManufacturingOrdersDeleteItemInspectionResponses]
+
+export type WarehouseApiRoutesManufacturingOrdersGetItemInspectionData = {
+  body?: never
+  path: {
+    /**
+     * Order Code
+     */
+    order_code: string
+    /**
+     * Item Id
+     */
+    item_id: number
+  }
+  query?: never
+  url: '/api/v1/manufacturing-orders/{order_code}/items/{item_id}/inspection'
+}
+
+export type WarehouseApiRoutesManufacturingOrdersGetItemInspectionResponses = {
+  /**
+   * OK
+   */
+  200: GetManufacturingInspectionResponse
+}
+
+export type WarehouseApiRoutesManufacturingOrdersGetItemInspectionResponse =
+  WarehouseApiRoutesManufacturingOrdersGetItemInspectionResponses[keyof WarehouseApiRoutesManufacturingOrdersGetItemInspectionResponses]
+
+export type WarehouseApiRoutesManufacturingOrdersSaveItemInspectionData = {
+  body: ManufacturingInspectionSchema
+  path: {
+    /**
+     * Order Code
+     */
+    order_code: string
+    /**
+     * Item Id
+     */
+    item_id: number
+  }
+  query?: never
+  url: '/api/v1/manufacturing-orders/{order_code}/items/{item_id}/inspection'
+}
+
+export type WarehouseApiRoutesManufacturingOrdersSaveItemInspectionResponses = {
+  /**
+   * OK
+   */
+  200: GetManufacturingInspectionResponse
+}
+
+export type WarehouseApiRoutesManufacturingOrdersSaveItemInspectionResponse =
+  WarehouseApiRoutesManufacturingOrdersSaveItemInspectionResponses[keyof WarehouseApiRoutesManufacturingOrdersSaveItemInspectionResponses]
 
 export type WarehouseApiRoutesManufacturingOrdersGetManufacturingOrderAuditsData = {
   body?: never

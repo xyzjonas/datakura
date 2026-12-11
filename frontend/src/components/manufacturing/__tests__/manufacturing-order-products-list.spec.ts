@@ -74,8 +74,20 @@ describe('ManufacturingOrderProductsList', () => {
   it('disables actions when readonly', () => {
     mockViewport(false)
     const wrapper = mountList({ readonly: true })
-    const buttons = wrapper.findAll('button')
+    const buttons = wrapper
+      .findAll('button')
+      .filter((b) => b.attributes('data-test') !== 'inspection-open')
     expect(buttons.length).toBe(2)
     buttons.forEach((b) => expect(b.attributes('disabled')).toBeDefined())
+  })
+
+  it('keeps the inspection reachable on readonly orders and emits the item', async () => {
+    const wrapper = mountList({ readonly: true })
+    const button = wrapper.find('[data-test="inspection-open"]')
+
+    expect(button.attributes('disabled')).toBeUndefined()
+    await button.trigger('click')
+
+    expect(wrapper.emitted('inspection')?.[0]).toEqual([items[0]])
   })
 })

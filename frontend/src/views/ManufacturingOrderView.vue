@@ -97,6 +97,15 @@
       @edit-item="openEditItem"
       @remove-item="removeItem"
       @add-item="addItemDialog = true"
+      @inspection="openInspection"
+    />
+
+    <ManufacturingInspectionDialog
+      v-if="inspectionItem"
+      v-model:show="inspectionDialog"
+      :order-code="order.code"
+      :item-id="inspectionItem.id"
+      @changed="onInspectionChanged"
     />
 
     <ManufacturingOrderItemDialog
@@ -187,6 +196,7 @@ import PrintReceiptOption from '@/components/warehouse/PrintReceiptOption.vue'
 import CopyToClipBoardButton from '@/components/CopyToClipBoardButton.vue'
 import ForegroundPanel from '@/components/ForegroundPanel.vue'
 import ManufacturingOrderDetailsListCard from '@/components/manufacturing/ManufacturingOrderDetailsListCard.vue'
+import ManufacturingInspectionDialog from '@/components/manufacturing/ManufacturingInspectionDialog.vue'
 import ManufacturingOrderItemDialog from '@/components/manufacturing/ManufacturingOrderItemDialog.vue'
 import ManufacturingOrderProductsList from '@/components/manufacturing/ManufacturingOrderProductsList.vue'
 import ManufacturingOrderStateBadge from '@/components/manufacturing/ManufacturingOrderStateBadge.vue'
@@ -253,6 +263,22 @@ const updateItem = async (item: ManufacturingOrderItemCreateSchema) => {
     editItemDialog.value = false
     editingItem.value = undefined
   }
+}
+
+const inspectionDialog = ref(false)
+const inspectionItem = ref<ManufacturingOrderItemSchema>()
+
+const openInspection = (item: ManufacturingOrderItemSchema) => {
+  inspectionItem.value = item
+  inspectionDialog.value = true
+}
+
+const onInspectionChanged = (status: ManufacturingOrderItemSchema['inspection_status']) => {
+  const id = inspectionItem.value?.id
+  if (!order.value || id === undefined) return
+  order.value.items = order.value.items?.map((it) =>
+    it.id === id ? { ...it, inspection_status: status } : it,
+  )
 }
 
 const removeItem = async (itemId: number) => {

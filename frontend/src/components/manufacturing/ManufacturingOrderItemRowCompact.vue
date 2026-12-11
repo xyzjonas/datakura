@@ -14,6 +14,7 @@
         <div class="flex flex-col min-w-0">
           <ProductCell :product="item.in_product" />
           <ManufacturingItemRequirementBadges :item="item" class="mt-1" />
+          <InspectionButton :item="item" @click="emit('inspection')" />
         </div>
       </div>
       <div class="flex items-center gap-1 shrink-0">
@@ -50,6 +51,7 @@
       <div class="w-xs">
         <ProductCell :product="item.in_product" />
         <ManufacturingItemRequirementBadges :item="item" class="mt-1" />
+        <InspectionButton :item="item" @click="emit('inspection')" />
       </div>
 
       <div class="grid items-center grid-cols-4 flex-1 text-right">
@@ -101,12 +103,13 @@ import CloseIconButton from '../common/buttons/CloseIconButton.vue'
 import EditIconButton from '../common/buttons/EditIconButton.vue'
 import ConfirmDialog from '../ConfirmDialog.vue'
 import IndexRectangle from '../IndexRectangle.vue'
+import InspectionButton from './ManufacturingInspectionButton.vue'
 import ManufacturingItemRequirementBadges from './ManufacturingItemRequirementBadges.vue'
 import ProductCell from './ManufacturingItemProductCell.vue'
 
 defineProps<{ item: ManufacturingOrderItemSchema; readonly?: boolean }>()
 
-const emit = defineEmits<{ (e: 'edit'): void; (e: 'remove'): void }>()
+const emit = defineEmits<{ (e: 'edit'): void; (e: 'remove'): void; (e: 'inspection'): void }>()
 
 const cardLayout = useOrderItemCardLayout()
 const removeDialog = ref(false)

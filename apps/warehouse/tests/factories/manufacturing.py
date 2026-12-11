@@ -6,6 +6,7 @@ from factory.django import DjangoModelFactory
 from apps.warehouse.models.manufacturing import (
     ManufacturingOrder,
     ManufacturingOrderItem,
+    ManufacturingOrderItemInspection,
     ManufacturingOrderState,
 )
 from .order import OutboundOrderFactory
@@ -43,3 +44,16 @@ class ManufacturingOrderItemFactory(DjangoModelFactory):
     out_product = factory.SubFactory(StockProductFactory)
     out_amount = Decimal("1")
     index = factory.Sequence(lambda n: n)
+
+
+class ManufacturingOrderItemInspectionFactory(DjangoModelFactory):
+    class Meta:
+        model = ManufacturingOrderItemInspection
+
+    @classmethod
+    def it(cls, **kwargs) -> ManufacturingOrderItemInspection:
+        return cls(**kwargs)  # type: ignore
+
+    item = factory.SubFactory(ManufacturingOrderItemFactory)
+    columns = factory.LazyFunction(lambda: ["A", "B"])
+    rows = factory.LazyFunction(lambda: [["1.00", "2.00"], ["3.00", None]])

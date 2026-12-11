@@ -51,6 +51,19 @@
             </template>
           </q-input>
 
+          <q-separator />
+
+          <div class="text-sm text-muted uppercase font-bold">Doplňující údaje</div>
+          <q-input
+            v-for="field in TEXT_FIELDS"
+            :key="field.key"
+            v-model="item[field.key]"
+            outlined
+            :label="field.label"
+            :data-test="field.key"
+            clearable
+          />
+
           <q-btn type="submit" unelevated color="primary" label="uložit" class="h-[3rem] mt-3" />
         </q-form>
       </div>
@@ -69,6 +82,14 @@ import ProductAvailability from '@/components/product/ProductAvailability.vue'
 import ProductSearchSelect from '@/components/selects/ProductSearchSelect.vue'
 import { rules } from '@/utils/rules'
 import { ref, watch } from 'vue'
+
+const TEXT_FIELDS = [
+  { key: 'part_number', label: 'Číslo dílu' },
+  { key: 'material', label: 'Materiál' },
+  { key: 'surface', label: 'Povrch' },
+  { key: 'tested_amount', label: 'Testované množství' },
+  { key: 'series_amount', label: 'Množství v sérii' },
+] as const
 
 type Props = {
   title?: string
@@ -100,6 +121,11 @@ const item = ref<ManufacturingOrderItemCreateSchema>({
   desired_package_type_name: props.itemIn?.desired_package_type_name ?? null,
   desired_batch_code: props.itemIn?.desired_batch_code ?? null,
   required_origin_country: props.itemIn?.required_origin_country ?? null,
+  part_number: props.itemIn?.part_number ?? null,
+  material: props.itemIn?.material ?? null,
+  surface: props.itemIn?.surface ?? null,
+  tested_amount: props.itemIn?.tested_amount ?? null,
+  series_amount: props.itemIn?.series_amount ?? null,
 })
 const batchCertification = ref<{ id?: number; code: string } | null>(
   props.itemIn?.desired_batch_certification ?? null,
@@ -157,6 +183,11 @@ const reset = () => {
     desired_package_type_name: null,
     desired_batch_code: null,
     required_origin_country: null,
+    part_number: null,
+    material: null,
+    surface: null,
+    tested_amount: null,
+    series_amount: null,
   }
   batchCertification.value = null
   inProduct.value = undefined

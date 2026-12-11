@@ -123,6 +123,12 @@ class ManufacturingOrderItem(BaseModel):
     )
     # ISO 3166-1 alpha-2 - informative only (not enforced when picking)
     required_origin_country = models.CharField(max_length=2, null=True, blank=True)
+    # Free-form descriptive texts (printed on the guarantee document) - no logic attached
+    part_number = models.CharField(max_length=255, null=True, blank=True)
+    material = models.CharField(max_length=255, null=True, blank=True)
+    surface = models.CharField(max_length=255, null=True, blank=True)
+    tested_amount = models.CharField(max_length=255, null=True, blank=True)
+    series_amount = models.CharField(max_length=255, null=True, blank=True)
 
     class Meta(BaseModel.Meta):
         ordering = ["index", "created"]
@@ -132,3 +138,22 @@ class ManufacturingOrderItem(BaseModel):
             f"{self.in_amount}× {self.in_product.name}"
             f" → {self.out_amount}× {self.out_product.name}"
         )
+
+
+class ManufacturingOrderItemInspection(BaseModel):
+    """Free-form quality inspection table of a manufacturing order item.
+
+    `columns` are verbatim column names, `rows` hold decimal strings (2 places) or None
+    for an empty cell; every row has exactly `len(columns)` cells. Rows are only numbered.
+    """
+
+    item = models.OneToOneField(
+        ManufacturingOrderItem,
+        on_delete=models.CASCADE,
+        related_name="inspection",
+    )
+    columns = models.JSONField(default=list)
+    rows = models.JSONField(default=list)
+
+    def __str__(self) -> str:
+        return f"Inspection of item {self.item_id}"

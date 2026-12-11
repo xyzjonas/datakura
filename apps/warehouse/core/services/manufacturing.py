@@ -15,6 +15,8 @@ from apps.warehouse.core.exceptions import (
 )
 from apps.warehouse.core.schemas.context import RequestContext
 from apps.warehouse.core.schemas.manufacturing import (
+    ManufacturingInspectionDataSchema,
+    ManufacturingInspectionSchema,
     ManufacturingOrderCreateOrUpdateSchema,
     ManufacturingOrderItemCreateSchema,
     ManufacturingOrderItemSchema,
@@ -36,6 +38,7 @@ from apps.warehouse.core.services.warehouse_order_factory import (
 )
 from apps.warehouse.core.transformation import (
     manufacturing_order_item_orm_to_schema,
+    inspection_status,
     manufacturing_order_orm_to_schema,
 )
 from apps.warehouse.models.audit import AuditAction
@@ -43,6 +46,7 @@ from apps.warehouse.models.customer import Customer
 from apps.warehouse.models.manufacturing import (
     ManufacturingOrder,
     ManufacturingOrderItem,
+    ManufacturingOrderItemInspection,
     ManufacturingOrderState,
 )
 from apps.warehouse.models.orders import OutboundOrder
@@ -242,6 +246,11 @@ class ManufacturingOrdersService:
                 desired_package_type=desired_package_type,
                 desired_batch=desired_batch,
                 required_origin_country=item.required_origin_country,
+                part_number=item.part_number,
+                material=item.material,
+                surface=item.surface,
+                tested_amount=item.tested_amount,
+                series_amount=item.series_amount,
             )
 
         return manufacturing_order_item_orm_to_schema(item_model)
@@ -277,6 +286,11 @@ class ManufacturingOrdersService:
             item_model.desired_package_type = desired_package_type
             item_model.desired_batch = desired_batch
             item_model.required_origin_country = item.required_origin_country
+            item_model.part_number = item.part_number
+            item_model.material = item.material
+            item_model.surface = item.surface
+            item_model.tested_amount = item.tested_amount
+            item_model.series_amount = item.series_amount
             item_model.out_product = out_product
             item_model.out_amount = Decimal(str(item.out_amount))
             if item.index is not None:
@@ -291,6 +305,91 @@ class ManufacturingOrdersService:
         cls._ensure_editable(order)
         with transaction.atomic():
             ManufacturingOrderItem.objects.filter(pk=item_id, order=order).delete()
+        return True
+
+    @staticmethod
+    def _get_item(code: str, item_id: int) -> ManufacturingOrderItem:
+        return ManufacturingOrderItem.objects.select_related("order").get(
+            pk=item_id, order__code=code
+        )
+
+    @staticmethod
+    def _inspection_to_schema(
+        inspection: ManufacturingOrderItemInspection,
+    ) -> ManufacturingInspectionDataSchema:
+        return ManufacturingInspectionDataSchema(
+            columns=inspection.columns,
+            rows=[
+                [None if cell is None else float(cell) for cell in row]
+                for row in inspection.rows
+            ],
+            status=inspection_status(inspection.rows),
+        )
+
+    @classmethod
+    def get_inspection(
+        cls, code: str, item_id: int
+    ) -> ManufacturingInspectionDataSchema | None:
+        item = cls._get_item(code, item_id)
+        inspection = ManufacturingOrderItemInspection.objects.filter(item=item).first()
+        return cls._inspection_to_schema(inspection) if inspection else None
+
+    @classmethod
+    def save_inspection(
+        cls,
+        code: str,
+        item_id: int,
+        table: ManufacturingInspectionSchema,
+        context: RequestContext,
+    ) -> ManufacturingInspectionDataSchema:
+        """Create or replace the inspection table. Intentionally allowed in any order state."""
+        item = cls._get_item(code, item_id)
+        with transaction.atomic():
+            created = not ManufacturingOrderItemInspection.objects.filter(
+                item=item
+            ).exists()
+            inspection, _ = ManufacturingOrderItemInspection.objects.update_or_create(
+                item=item,
+                defaults={
+                    "columns": table.columns,
+                    "rows": [
+                        [None if cell is None else str(cell) for cell in row]
+                        for row in table.rows
+                    ],
+                },
+            )
+            audit_service.add_entry(
+                item.order,
+                action=AuditAction.CREATE if created else AuditAction.UPDATE,
+                user=context.user_id,
+                reason=AuditMessages.MANUFACTURING_INSPECTION_SAVED.CS.format(
+                    item=item.index + 1,
+                    columns=len(table.columns),
+                    rows=len(table.rows),
+                    filled=sum(cell is not None for row in table.rows for cell in row),
+                    total=len(table.columns) * len(table.rows),
+                ),
+            )
+        return cls._inspection_to_schema(inspection)
+
+    @classmethod
+    def delete_inspection(
+        cls, code: str, item_id: int, context: RequestContext
+    ) -> bool:
+        item = cls._get_item(code, item_id)
+        with transaction.atomic():
+            deleted, _ = ManufacturingOrderItemInspection.objects.filter(
+                item=item
+            ).delete()
+            if deleted:
+                audit_service.add_entry(
+                    item.order,
+                    action=AuditAction.DELETE,
+                    user=context.user_id,
+                    reason=AuditMessages.MANUFACTURING_INSPECTION_DELETED.CS.format(
+                        item=item.index + 1
+                    ),
+                )
         return True
 
     @classmethod
