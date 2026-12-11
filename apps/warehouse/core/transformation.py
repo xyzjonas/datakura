@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import cast
 
 from django.contrib.contenttypes.models import ContentType
+from django.core.exceptions import ObjectDoesNotExist
 
 from apps.warehouse.core.item_barcode import issued_item_barcode
 from apps.warehouse.core.invoice_money import (
@@ -56,6 +57,7 @@ from apps.warehouse.core.schemas.shipping import (
     ShippingTypeSchema,
 )
 from apps.warehouse.core.schemas.manufacturing import (
+    InspectionStatus,
     ManufacturingOrderItemSchema,
     ManufacturingOrderSchema,
 )
@@ -1656,9 +1658,32 @@ def manufacturing_order_item_orm_to_schema(
         else None,
         desired_batch_certification=batch_certification_ref(item.desired_batch),
         required_origin_country=item.required_origin_country,
+        part_number=item.part_number,
+        material=item.material,
+        surface=item.surface,
+        tested_amount=item.tested_amount,
+        series_amount=item.series_amount,
+        inspection_status=_inspection_status(item),
         created=item.created,
         changed=item.changed,
     )
+
+
+def _inspection_status(item: ManufacturingOrderItem) -> InspectionStatus | None:
+    try:
+        inspection = item.inspection
+    except ObjectDoesNotExist:
+        return None
+    return inspection_status(inspection.rows)
+
+
+def inspection_status(rows: list[list]) -> InspectionStatus:
+    """pending: no cell filled (incl. empty table), in_progress: some, completed: all."""
+    cells = [cell for row in rows for cell in row]
+    filled = sum(cell is not None for cell in cells)
+    if filled == 0:
+        return "pending"
+    return "completed" if filled == len(cells) else "in_progress"
 
 
 def manufacturing_order_orm_to_schema(
@@ -1696,7 +1721,8 @@ def manufacturing_order_orm_to_schema(
         supplier=customer_orm_to_base_schema(order.supplier),
         type=OrderType.Manufacturing,
         items=[
-            manufacturing_order_item_orm_to_schema(item) for item in order.items.all()
+            manufacturing_order_item_orm_to_schema(item)
+            for item in order.items.select_related("inspection")
         ],
         outbound_warehouse_orders=outbound_wos,
         inbound_warehouse_orders=inbound_wos,

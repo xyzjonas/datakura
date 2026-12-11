@@ -9,7 +9,9 @@ from apps.warehouse.core.schemas.base import EmptyResponse
 from apps.warehouse.core.schemas.context import RequestContext
 from apps.warehouse.core.schemas.manufacturing import (
     CreateManufacturingOrderItemResponse,
+    GetManufacturingInspectionResponse,
     GetManufacturingOrderResponse,
+    ManufacturingInspectionSchema,
     ManufacturingOrderCreateOrUpdateSchema,
     ManufacturingOrderItemCreateSchema,
     ManufacturingOrderSchema,
@@ -129,6 +131,48 @@ def remove_item_from_manufacturing_order(
     item_id: int,
 ):
     result = manufacturing_orders_service.remove_item(
+        order_code,
+        item_id,
+        context=RequestContext.from_django_request(request),
+    )
+    return EmptyResponse(success=result)
+
+
+@routes.get(
+    "/{order_code}/items/{item_id}/inspection",
+    response={200: GetManufacturingInspectionResponse},
+)
+def get_item_inspection(request: HttpRequest, order_code: str, item_id: int):
+    return GetManufacturingInspectionResponse(
+        data=manufacturing_orders_service.get_inspection(order_code, item_id)
+    )
+
+
+@routes.put(
+    "/{order_code}/items/{item_id}/inspection",
+    response={200: GetManufacturingInspectionResponse},
+)
+def save_item_inspection(
+    request: HttpRequest,
+    order_code: str,
+    item_id: int,
+    table: ManufacturingInspectionSchema,
+):
+    return GetManufacturingInspectionResponse(
+        data=manufacturing_orders_service.save_inspection(
+            order_code,
+            item_id,
+            table,
+            context=RequestContext.from_django_request(request),
+        )
+    )
+
+
+@routes.delete(
+    "/{order_code}/items/{item_id}/inspection", response={200: EmptyResponse}
+)
+def delete_item_inspection(request: HttpRequest, order_code: str, item_id: int):
+    result = manufacturing_orders_service.delete_inspection(
         order_code,
         item_id,
         context=RequestContext.from_django_request(request),

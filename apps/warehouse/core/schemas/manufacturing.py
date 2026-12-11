@@ -1,8 +1,9 @@
 from datetime import datetime
+from decimal import ROUND_HALF_UP, Decimal
 from typing import Literal
 
 from ninja import Schema
-from pydantic import Field
+from pydantic import Field, field_validator, model_validator
 
 from .base import BaseSchema, BaseResponse
 from .base_orders import (
@@ -26,6 +27,65 @@ class ManufacturingOrderItemCreateSchema(Schema):
     desired_package_type_name: str | None = None
     desired_batch_code: str | None = None
     required_origin_country: CountryCode | None = None
+    part_number: str | None = None
+    material: str | None = None
+    surface: str | None = None
+    tested_amount: str | None = None
+    series_amount: str | None = None
+
+
+InspectionStatus = Literal["pending", "in_progress", "completed"]
+
+INSPECTION_MAX_COLUMNS = 50
+INSPECTION_MAX_ROWS = 500
+INSPECTION_MAX_ABS_VALUE = Decimal(10) ** 12
+_CENT = Decimal("0.01")
+
+
+class ManufacturingInspectionSchema(Schema):
+    """Inspection table: free-text columns x numbered rows of decimals (None = empty cell)."""
+
+    columns: list[str] = Field(default_factory=list, max_length=INSPECTION_MAX_COLUMNS)
+    rows: list[list[Decimal | None]] = Field(
+        default_factory=list, max_length=INSPECTION_MAX_ROWS
+    )
+
+    @field_validator("columns")
+    @classmethod
+    def _columns_not_blank(cls, columns: list[str]) -> list[str]:
+        if any(not name.strip() for name in columns):
+            raise ValueError("Column names must not be blank")
+        return columns
+
+    @model_validator(mode="after")
+    def _normalize_rows(self):
+        width = len(self.columns)
+        rows: list[list[Decimal | None]] = []
+        for row in self.rows:
+            if len(row) != width:
+                raise ValueError(
+                    f"Every row must have exactly {width} cells (one per column)"
+                )
+            cells: list[Decimal | None] = []
+            for cell in row:
+                if cell is not None:
+                    if abs(cell) >= INSPECTION_MAX_ABS_VALUE:
+                        raise ValueError("Cell value is out of range")
+                    cell = cell.quantize(_CENT, rounding=ROUND_HALF_UP)
+                cells.append(cell)
+            rows.append(cells)
+        self.rows = rows
+        return self
+
+
+class ManufacturingInspectionDataSchema(Schema):
+    columns: list[str]
+    rows: list[list[float | None]]
+    status: InspectionStatus
+
+
+class GetManufacturingInspectionResponse(BaseResponse):
+    data: ManufacturingInspectionDataSchema | None = None
 
 
 class ManufacturingOrderItemSchema(BaseSchema):
@@ -39,6 +99,12 @@ class ManufacturingOrderItemSchema(BaseSchema):
     desired_batch_code: str | None = None
     desired_batch_certification: CertificationRefSchema | None = None
     required_origin_country: str | None = None
+    part_number: str | None = None
+    material: str | None = None
+    surface: str | None = None
+    tested_amount: str | None = None
+    series_amount: str | None = None
+    inspection_status: InspectionStatus | None = None
 
 
 class ManufacturingOrderCreateOrUpdateSchema(Schema):
