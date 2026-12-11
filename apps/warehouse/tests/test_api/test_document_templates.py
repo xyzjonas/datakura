@@ -370,6 +370,7 @@ def test_catalog_lists_bundled_fonts_and_default_page_is_30px(admin_client) -> N
     page = template["layout"]["page"]
     assert [page[f"margin_{s}"] for s in ("top", "right", "bottom", "left")] == [30] * 4
     assert page["font"] == "system"
+    assert page["font_size"] == 11
 
 
 # --- records / preview / pdf -----------------------------------------------------
@@ -574,6 +575,7 @@ def test_styling_static_text_and_margins_round_trip(admin_client, invoice_code) 
     assert loaded["page"] == {
         **layout["page"],
         "font": "system",
+        "font_size": 11,
         "logo": None,
         "signature": None,
     }
@@ -597,10 +599,21 @@ def test_styling_static_text_and_margins_round_trip(admin_client, invoice_code) 
     [
         lambda layout: layout["page"].update(margin_top=-1),
         lambda layout: layout["page"].update(margin_left=201),
+        lambda layout: layout["page"].update(font_size=5),
+        lambda layout: layout["page"].update(font_size=73),
+        lambda layout: layout["text_top"].update(align="justify"),
         lambda layout: layout["header"].update(right=[{"key": "code", "font_size": 3}]),
         lambda layout: layout["header"].update(right=[{"text": ""}]),
     ],
-    ids=["negative-margin", "huge-margin", "tiny-font", "empty-static-text"],
+    ids=[
+        "negative-margin",
+        "huge-margin",
+        "tiny-base-font",
+        "huge-base-font",
+        "unknown-text-align",
+        "tiny-font",
+        "empty-static-text",
+    ],
 )
 def test_invalid_styling_is_rejected(admin_client, mutate) -> None:
     layout = _layout()
@@ -620,7 +633,7 @@ def _page_settings(**page) -> dict:
 
 
 def test_apply_page_settings_to_all(admin_client) -> None:
-    body = _page_settings(margin_top=12, font="inter", logo=PIXEL)
+    body = _page_settings(margin_top=12, font="inter", font_size=14, logo=PIXEL)
     body["pagination"] = {"enabled": True, "position": "top-left"}
 
     response = _send(admin_client, "post", f"{URL}/apply-page", body)
@@ -633,6 +646,7 @@ def test_apply_page_settings_to_all(admin_client) -> None:
         layout = admin_client.get(f"{URL}/{target.value}").json()["data"]["layout"]
         assert layout["page"]["margin_top"] == 12
         assert layout["page"]["font"] == "inter"
+        assert layout["page"]["font_size"] == 14
         assert layout["page"]["logo"] == PIXEL
         assert layout["pagination"] == {"enabled": True, "position": "top-left"}
 
@@ -2137,3 +2151,17 @@ def test_conformity_pdf(admin_client, conformity_code, target) -> None:
 
     assert response.status_code == 200
     assert response.content.startswith(b"%PDF")
+
+
+@pytest.mark.parametrize("align", ["left", "middle", "right"])
+def test_conformity_text_block_align_is_stored(admin_client, align) -> None:
+    layout = _layout("conformity_declaration_cs")
+    layout["text_bottom"]["align"] = align
+
+    response = _send(
+        admin_client, "put", f"{URL}/conformity_declaration_cs", {"layout": layout}
+    )
+
+    assert response.status_code == 200
+    stored = DocumentTemplate.objects.get(target="conformity_declaration_cs").layout
+    assert stored["text_bottom"]["align"] == align

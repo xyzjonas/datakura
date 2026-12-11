@@ -8769,6 +8769,10 @@ export type PageSchema = {
    */
   font?: string
   /**
+   * Font Size
+   */
+  font_size?: number
+  /**
    * Logo
    */
   logo?: string | null
@@ -9213,6 +9217,10 @@ export type TextBlockSchema = {
    * Text
    */
   text?: string
+  /**
+   * Align
+   */
+  align?: 'left' | 'middle' | 'right'
 }
 
 /**

@@ -2954,3 +2954,37 @@ def test_conformity_layout_is_saved_and_validated() -> None:
     layout.header.left = [LayoutFieldSchema(key="nope")]
     with pytest.raises(InvalidDocumentLayoutError):
         service.save_template(CONFORMITY, layout)
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "top, bottom, top_class, bottom_class",
+    [
+        ("left", "left", "align-left", "align-left"),
+        ("middle", "right", "align-middle", "align-right"),
+        ("right", "middle", "align-right", "align-middle"),
+    ],
+)
+def test_conformity_text_blocks_follow_their_alignment(
+    top, bottom, top_class, bottom_class
+) -> None:
+    order = ManufacturingOrderFactory.it(outbound_order=None)
+    layout = _conformity_layout(top="TOPTEXT", bottom="BOTTOMTEXT")
+    layout.text_top.align = top
+    layout.text_bottom.align = bottom
+
+    html = _render(CONFORMITY, order.code, layout)
+
+    assert f'class="text-block {top_class}">TOPTEXT' in html
+    assert f'class="text-block {bottom_class}">BOTTOMTEXT' in html
+
+
+@pytest.mark.parametrize("size", [6, 11, 14, 72])
+@pytest.mark.parametrize("target", list(DocumentTarget))
+def test_base_font_size_applies_to_every_target(records, target, size) -> None:
+    layout = default_layout(target)
+    layout.page.font_size = size
+
+    html = service.render_record_html(target, records[target], layout)
+
+    assert f"font-size: {size}px;\n            line-height: 1.45" in html

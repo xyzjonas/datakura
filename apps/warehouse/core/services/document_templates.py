@@ -704,8 +704,10 @@ def _conformity(layout: DocumentLayoutSchema, data: DocumentData) -> dict[str, A
     return {
         "title": _title(layout.header, data),
         "top": _text_block(layout.text_top, data),
+        "top_align": layout.text_top.align,
         "signature": _signature(layout),
         "bottom": _text_block(layout.text_bottom, data),
+        "bottom_align": layout.text_bottom.align,
     }
 
 

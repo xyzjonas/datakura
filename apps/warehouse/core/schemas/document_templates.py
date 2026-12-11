@@ -159,6 +159,8 @@ class PageSchema(Schema):
     margin_bottom: Annotated[int, Field(ge=0, le=200)] = 30
     margin_left: Annotated[int, Field(ge=0, le=200)] = 30
     font: str = DEFAULT_FONT
+    # px, the text size wherever no `font_size` is set
+    font_size: FontSize = 11
     # PNG / JPEG / GIF / WebP as a base64 data URL (nothing is fetched while printing)
     logo: str | None = None
     # the signature / stamp image, same format as the logo - never shared between documents
@@ -220,6 +222,7 @@ class TextBlockSchema(Schema):
 
     enabled: bool = False
     text: Annotated[str, Field(max_length=5000)] = ""
+    align: Literal["left", "middle", "right"] = "left"
 
 
 class DocumentLayoutSchema(Schema):
