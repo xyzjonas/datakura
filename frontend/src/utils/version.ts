@@ -7,10 +7,22 @@ export type ChangelogEntry = {
   rows: string[]
 }
 
-export const APP_VERSION = '0.0.7'
+export const APP_VERSION = '0.0.8'
 export const STORAGE_KEY = 'app-last-acknowledged-version'
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
+  {
+    version: '0.0.8',
+    releaseDate: '2026-12-11',
+    rows: [
+      'Šablona prohlášení o shodě',
+      'Šablona rozměrové zprávy pro výrobní zakázky',
+      'Tabulka kontroly kvality pro každou položku',
+      'Propojení výrobní zakázky se zákaznickou objednávkou',
+      'Export/import xlsx produktů',
+      'Vylepšení řádku záhlaví objednávky, přidána možnost zarovnání a externí kód',
+    ],
+  },
   {
     version: '0.0.7',
     releaseDate: '2026-12-10',
