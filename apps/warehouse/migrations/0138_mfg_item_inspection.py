@@ -6,7 +6,7 @@ from django.db import migrations, models
 
 class Migration(migrations.Migration):
     dependencies = [
-        ("warehouse", "0136_location_code_alias"),
+        ("warehouse", "0137_manufacturing_order_outbound_order"),
     ]
 
     operations = [

@@ -302,6 +302,8 @@ import type {
   WarehouseApiRoutesManufacturingOrdersRemoveItemFromManufacturingOrderResponses,
   WarehouseApiRoutesManufacturingOrdersSaveItemInspectionData,
   WarehouseApiRoutesManufacturingOrdersSaveItemInspectionResponses,
+  WarehouseApiRoutesManufacturingOrdersSetManufacturingOrderOutboundOrderData,
+  WarehouseApiRoutesManufacturingOrdersSetManufacturingOrderOutboundOrderResponses,
   WarehouseApiRoutesManufacturingOrdersTransitionManufacturingOrderData,
   WarehouseApiRoutesManufacturingOrdersTransitionManufacturingOrderResponses,
   WarehouseApiRoutesManufacturingOrdersUpdateItemInManufacturingOrderData,
@@ -6159,6 +6161,38 @@ export const warehouseApiRoutesManufacturingOrdersUpdateManufacturingOrder = <
       },
     ],
     url: '/api/v1/manufacturing-orders/{order_code}',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  })
+}
+
+/**
+ * Set Manufacturing Order Outbound Order
+ */
+export const warehouseApiRoutesManufacturingOrdersSetManufacturingOrderOutboundOrder = <
+  ThrowOnError extends boolean = false,
+>(
+  options: Options<
+    WarehouseApiRoutesManufacturingOrdersSetManufacturingOrderOutboundOrderData,
+    ThrowOnError
+  >,
+) => {
+  return (options.client ?? client).put<
+    WarehouseApiRoutesManufacturingOrdersSetManufacturingOrderOutboundOrderResponses,
+    unknown,
+    ThrowOnError
+  >({
+    security: [
+      {
+        in: 'cookie',
+        name: 'sessionid',
+        type: 'apiKey',
+      },
+    ],
+    url: '/api/v1/manufacturing-orders/{order_code}/outbound-order',
     ...options,
     headers: {
       'Content-Type': 'application/json',

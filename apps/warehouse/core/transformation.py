@@ -58,6 +58,7 @@ from apps.warehouse.core.schemas.shipping import (
 )
 from apps.warehouse.core.schemas.manufacturing import (
     InspectionStatus,
+    ManufacturingOrderOutboundOrderRefSchema,
     ManufacturingOrderItemSchema,
     ManufacturingOrderSchema,
 )
@@ -1189,6 +1190,12 @@ def outbound_order_orm_to_schema(order: OutboundOrder) -> OutboundOrderSchema:
         document_currency=order.document_currency,
         exchange_rate=float(order.exchange_rate),
         warehouse_order_codes=[wo.code for wo in order.warehouse_orders.all()],
+        manufacturing_order_codes=[
+            mo.code
+            for mo in sorted(
+                order.manufacturing_orders.all(), key=lambda m: m.created, reverse=True
+            )
+        ],
         warehouse_orders=warehouse_orders,
         state=OutboundOrderState.get_label(order.state),
         items=[
@@ -1717,6 +1724,14 @@ def manufacturing_order_orm_to_schema(
         note=order.note,
         state=ManufacturingOrderState.get_label(order.state),
         is_external=order.is_external,
+        outbound_order=(
+            ManufacturingOrderOutboundOrderRefSchema(
+                code=order.outbound_order.code,
+                customer_name=order.outbound_order.customer.name,
+            )
+            if order.outbound_order
+            else None
+        ),
         customer=customer_orm_to_base_schema(order.customer),
         supplier=customer_orm_to_base_schema(order.supplier),
         type=OrderType.Manufacturing,

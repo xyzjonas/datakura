@@ -107,6 +107,16 @@ class ManufacturingOrderItemSchema(BaseSchema):
     inspection_status: InspectionStatus | None = None
 
 
+class ManufacturingOrderOutboundOrderRefSchema(Schema):
+    code: str
+    customer_name: str
+
+
+class ManufacturingOrderOutboundOrderLinkSchema(Schema):
+    # None / empty string detaches the customer order
+    outbound_order_code: str | None = None
+
+
 class ManufacturingOrderCreateOrUpdateSchema(Schema):
     description: str | None = None
     note: str | None = None
@@ -115,6 +125,7 @@ class ManufacturingOrderCreateOrUpdateSchema(Schema):
     customer_name: str | None = None
     supplier_code: str | None = None
     supplier_name: str | None = None
+    outbound_order_code: str | None = None
 
 
 class ManufacturingOrderTransitionSchema(Schema):
@@ -133,6 +144,7 @@ class ManufacturingOrderSchema(BaseOrder):
     description: str | None = None
     note: str | None = None
     is_external: bool
+    outbound_order: ManufacturingOrderOutboundOrderRefSchema | None = None
     cancelled_date: datetime | None = None
     completed_date: datetime | None = None
     items: list[ManufacturingOrderItemSchema] = Field(default_factory=list)

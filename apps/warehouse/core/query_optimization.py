@@ -185,6 +185,7 @@ def outbound_orders_for_schema(
             "return_warehouse_orders",
             queryset=InboundWarehouseOrder.objects.select_related("return_order"),
         ),
+        "manufacturing_orders",
         *_credit_note_prefetch("credit_notes"),
         *invoice_prefetch(),
     )

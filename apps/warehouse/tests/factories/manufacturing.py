@@ -9,6 +9,7 @@ from apps.warehouse.models.manufacturing import (
     ManufacturingOrderItemInspection,
     ManufacturingOrderState,
 )
+from .order import OutboundOrderFactory
 from .product import StockProductFactory
 
 
@@ -22,6 +23,11 @@ class ManufacturingOrderFactory(DjangoModelFactory):
 
     code = factory.Sequence(lambda n: f"PV{n:06d}")
     state = ManufacturingOrderState.IN_PROGRESS
+
+    class Params:
+        with_outbound_order = factory.Trait(
+            outbound_order=factory.SubFactory(OutboundOrderFactory)
+        )
 
 
 class ManufacturingOrderItemFactory(DjangoModelFactory):

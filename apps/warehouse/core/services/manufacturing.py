@@ -49,6 +49,7 @@ from apps.warehouse.models.manufacturing import (
     ManufacturingOrderItemInspection,
     ManufacturingOrderState,
 )
+from apps.warehouse.models.orders import OutboundOrder
 from apps.warehouse.models.product import StockProduct
 from apps.warehouse.models.warehouse import (
     InboundWarehouseOrder,
@@ -78,8 +79,11 @@ class ManufacturingOrdersService:
     def get_manufacturing_orders(
         search_term: str | None = None,
         state: str | None = None,
+        outbound_order_code: str | None = None,
     ) -> QuerySet[ManufacturingOrder]:
-        qs = ManufacturingOrder.objects.select_related("customer").exclude(
+        qs = ManufacturingOrder.objects.select_related(
+            "customer", "outbound_order__customer"
+        ).exclude(
             state__in=[
                 ManufacturingOrderState.CANCELLED,
                 ManufacturingOrderState.COMPLETED,
@@ -87,6 +91,8 @@ class ManufacturingOrdersService:
         )
         if search_term:
             qs = qs.filter(code__icontains=search_term)
+        if outbound_order_code:
+            qs = qs.filter(outbound_order__code=outbound_order_code)
         if state:
             state_map = {
                 "draft": ManufacturingOrderState.DRAFT,
@@ -110,6 +116,48 @@ class ManufacturingOrdersService:
                 f"Manufacturing order '{order.code}' is not editable in state '{ManufacturingOrderState(order.state)}'."
             )
 
+    @staticmethod
+    def _resolve_outbound_order(code: str | None) -> OutboundOrder | None:
+        """Empty / None = no customer order. Unknown code raises (404)."""
+        if not code:
+            return None
+        return OutboundOrder.objects.get(code=code)
+
+    @classmethod
+    def set_outbound_order(
+        cls,
+        code: str,
+        outbound_order_code: str | None,
+        context: RequestContext,
+    ) -> ManufacturingOrderSchema:
+        """
+        Attach / change / detach the customer order (OP). Pure metadata, so it is
+        allowed in every state except CANCELLED.
+        """
+        order = ManufacturingOrder.objects.select_related("outbound_order").get(
+            code=code
+        )
+        if order.state == ManufacturingOrderState.CANCELLED:
+            raise WarehouseOrderNotEditableError(
+                f"Manufacturing order '{order.code}' is cancelled."
+            )
+        new = cls._resolve_outbound_order(outbound_order_code)
+        old_code = order.outbound_order.code if order.outbound_order else None
+        new_code = new.code if new else None
+        if old_code != new_code:
+            with transaction.atomic():
+                order.outbound_order = new
+                order.save(update_fields=["outbound_order", "changed"])
+                audit_service.add_entry(
+                    order,
+                    action=AuditAction.UPDATE,
+                    user=context.user_id,
+                    reason=AuditMessages.MANUFACTURING_ORDER_OUTBOUND_ORDER_CHANGED.CS.format(
+                        old_code=old_code or "-", new_code=new_code or "-"
+                    ),
+                )
+        return manufacturing_order_orm_to_schema(order)
+
     @classmethod
     def create_or_update(
         cls,
@@ -132,10 +180,13 @@ class ManufacturingOrdersService:
         if params.supplier_code:
             supplier = Customer.objects.get(code=params.supplier_code)
 
+        outbound_order = cls._resolve_outbound_order(params.outbound_order_code)
+
         with transaction.atomic():
             order, created = ManufacturingOrder.objects.update_or_create(
                 code=code,
                 defaults=dict(
+                    outbound_order=outbound_order,
                     description=params.description,
                     note=params.note,
                     is_external=params.is_external,
