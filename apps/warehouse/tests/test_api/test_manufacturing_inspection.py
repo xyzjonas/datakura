@@ -46,7 +46,14 @@ def _item_payload(**extra: Any) -> dict[str, Any]:
     }
 
 
-TEXT_FIELDS = ["part_number", "material", "surface", "tested_amount", "series_amount"]
+TEXT_FIELDS = [
+    "part_number",
+    "material",
+    "surface",
+    "tested_amount",
+    "series_amount",
+    "order_number",
+]
 
 
 def test_item_text_fields_roundtrip(client):
@@ -77,6 +84,18 @@ def test_item_text_fields_default_to_none(client):
     data = client.post(f"/{order.code}/items", json=_item_payload()).json()["data"]
 
     assert all(data[f] is None for f in TEXT_FIELDS)
+
+
+@pytest.mark.parametrize(
+    ("value", "status"),
+    [("x" * 255, 200), ("x" * 256, 422), ("", 200), (None, 200)],
+)
+def test_item_order_number_length(client, value, status):
+    order = ManufacturingOrderFactory.it(state=ManufacturingOrderState.DRAFT)
+
+    res = client.post(f"/{order.code}/items", json=_item_payload(order_number=value))
+
+    assert res.status_code == status
 
 
 # ------------------------------------------------------------------ get / put

@@ -251,6 +251,7 @@ class ManufacturingOrdersService:
                 surface=item.surface,
                 tested_amount=item.tested_amount,
                 series_amount=item.series_amount,
+                order_number=item.order_number,
             )
 
         return manufacturing_order_item_orm_to_schema(item_model)
@@ -291,6 +292,7 @@ class ManufacturingOrdersService:
             item_model.surface = item.surface
             item_model.tested_amount = item.tested_amount
             item_model.series_amount = item.series_amount
+            item_model.order_number = item.order_number
             item_model.out_product = out_product
             item_model.out_amount = Decimal(str(item.out_amount))
             if item.index is not None:
