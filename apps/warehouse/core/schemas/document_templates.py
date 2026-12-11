@@ -11,6 +11,18 @@ from apps.warehouse.models.document_template import DocumentTarget
 MAX_LOGO_LENGTH = 700_000  # chars of the base64 data URL
 _LOGO_RE = re.compile(r"^data:image/(png|jpeg|gif|webp);base64,[A-Za-z0-9+/=]+$")
 
+
+def _checked_image(value: str | None, what: str) -> str | None:
+    """An uploaded image: a small PNG / JPEG / GIF / WebP data URL (or nothing)."""
+    if value is None:
+        return None
+    if len(value) > MAX_LOGO_LENGTH:
+        raise ValueError(f"{what} is too large")
+    if not _LOGO_RE.match(value):
+        raise ValueError(f"{what} must be a PNG, JPEG, GIF or WebP image")
+    return value
+
+
 Label = Annotated[str, Field(max_length=100)]
 
 
@@ -139,6 +151,7 @@ class PageSchema(Schema):
     """Page-wide settings: margins in px (0 = no margin), font and the logo image.
 
     The logo is printed wherever the `logo` attribute is picked (nowhere by default).
+    The signature / stamp image belongs to the document alone (see `SignatureBlockSchema`).
     """
 
     margin_top: Annotated[int, Field(ge=0, le=200)] = 30
@@ -148,6 +161,8 @@ class PageSchema(Schema):
     font: str = DEFAULT_FONT
     # PNG / JPEG / GIF / WebP as a base64 data URL (nothing is fetched while printing)
     logo: str | None = None
+    # the signature / stamp image, same format as the logo - never shared between documents
+    signature: str | None = None
 
     @field_validator("font")
     @classmethod
@@ -159,13 +174,12 @@ class PageSchema(Schema):
     @field_validator("logo")
     @classmethod
     def _logo_is_small_data_url(cls, value: str | None) -> str | None:
-        if value is None:
-            return None
-        if len(value) > MAX_LOGO_LENGTH:
-            raise ValueError("Logo is too large")
-        if not _LOGO_RE.match(value):
-            raise ValueError("Logo must be a PNG, JPEG, GIF or WebP image")
-        return value
+        return _checked_image(value, "Logo")
+
+    @field_validator("signature")
+    @classmethod
+    def _signature_is_small_data_url(cls, value: str | None) -> str | None:
+        return _checked_image(value, "Signature")
 
 
 class FooterBlockSchema(Schema):
@@ -173,6 +187,31 @@ class FooterBlockSchema(Schema):
 
     enabled: bool = False
     text: Annotated[str, Field(max_length=1000)] = ""
+
+
+class WhenWhereBlockSchema(Schema):
+    """One line "<place>, <date of the print>" (report documents only)."""
+
+    enabled: bool = False
+    place: Annotated[str, Field(max_length=200)] = ""
+    align: Literal["left", "middle", "right"] = "left"
+
+
+class ReportBlockSchema(Schema):
+    """Section printed per item (report documents only): attributes in three columns
+    like the header, followed by the item's inspection table as it was entered."""
+
+    left: list[LayoutFieldSchema] = Field(default_factory=list, max_length=20)
+    middle: list[LayoutFieldSchema] = Field(default_factory=list, max_length=20)
+    right: list[LayoutFieldSchema] = Field(default_factory=list, max_length=20)
+
+
+class SignatureBlockSchema(Schema):
+    """Signature / stamp (`page.signature`) and the signee under it, right-aligned,
+    printed after the last report section (report documents only)."""
+
+    enabled: bool = False
+    signee: Annotated[str, Field(max_length=200)] = ""
 
 
 class DocumentLayoutSchema(Schema):
@@ -185,6 +224,9 @@ class DocumentLayoutSchema(Schema):
     footer: FooterBlockSchema = Field(default_factory=FooterBlockSchema)
     pagination: PaginationSchema = Field(default_factory=PaginationSchema)
     page: PageSchema = Field(default_factory=PageSchema)
+    when_where: WhenWhereBlockSchema = Field(default_factory=WhenWhereBlockSchema)
+    report: ReportBlockSchema = Field(default_factory=ReportBlockSchema)
+    signature: SignatureBlockSchema = Field(default_factory=SignatureBlockSchema)
 
 
 class CatalogFieldSchema(Schema):
@@ -206,6 +248,8 @@ class DocumentCatalogSchema(Schema):
     summaries: list[CatalogFieldSchema]
     # per-order header row of the items table (empty = the document has none)
     order_header_fields: list[CatalogFieldSchema] = Field(default_factory=list)
+    # attributes of a report section (empty = not a report document)
+    report_fields: list[CatalogFieldSchema] = Field(default_factory=list)
     fonts: list[CatalogFieldSchema]
 
 

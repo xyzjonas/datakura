@@ -30,12 +30,17 @@ def normalize_country_code(value: str | None) -> str | None:
     return code
 
 
-_CS_TERRITORIES = Locale("cs").territories
+_TERRITORIES = {lang: Locale(lang).territories for lang in ("cs", "en")}
+
+
+def country_name(code: str | None, lang: str = "cs") -> str | None:
+    """Name of an ISO country in `lang` (cs | en, CLDR); empty -> None, unknown -> the code."""
+    if not code or not code.strip():
+        return None
+    code = code.strip().upper()
+    return _TERRITORIES[lang].get(code, code)
 
 
 def country_name_cs(code: str | None) -> str | None:
     """Czech country name of an ISO code (CLDR); empty -> None, unknown -> the code."""
-    if not code or not code.strip():
-        return None
-    code = code.strip().upper()
-    return _CS_TERRITORIES.get(code, code)
+    return country_name(code, "cs")

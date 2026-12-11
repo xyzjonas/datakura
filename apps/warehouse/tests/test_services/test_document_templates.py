@@ -31,6 +31,11 @@ from apps.warehouse.tests.factories.customer import (
     ContactPersonFactory,
     CustomerFactory,
 )
+from apps.warehouse.tests.factories.manufacturing import (
+    ManufacturingOrderFactory,
+    ManufacturingOrderItemFactory,
+    ManufacturingOrderItemInspectionFactory,
+)
 from apps.warehouse.tests.factories.order import (
     CreditNoteCustomerFactory,
     CreditNoteCustomerItemFactory,
@@ -54,6 +59,15 @@ PIXEL = (
     "data:image/png;base64,"
     "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
 )
+
+
+# documents made of an items table (the reports have their own tests)
+TABLE_TARGETS = [
+    t
+    for t in DocumentTarget
+    if t
+    not in (DocumentTarget.DIMENSIONAL_REPORT_CS, DocumentTarget.DIMENSIONAL_REPORT_EN)
+]
 
 
 def freeze_time(moment: datetime):
@@ -89,6 +103,10 @@ def records(db) -> dict[DocumentTarget, str]:
     CreditNoteCustomerItemFactory.it(credit_note=issued_note)
     received_note = CreditNoteSupplierFactory.it(order=InboundOrderFactory.it())
     CreditNoteSupplierItemFactory.it(credit_note=received_note)
+    manufacturing = ManufacturingOrderFactory.it(outbound_order=order)
+    ManufacturingOrderItemInspectionFactory.it(
+        item=ManufacturingOrderItemFactory.it(order=manufacturing)
+    )
     return {
         DocumentTarget.GOODS_RECEIPT: InboundWarehouseOrderFactory.it(
             order=InboundOrderFactory.it()
@@ -100,6 +118,8 @@ def records(db) -> dict[DocumentTarget, str]:
         DocumentTarget.OFFER: calculation.code,
         DocumentTarget.CREDIT_NOTE_ISSUED: issued_note.code,
         DocumentTarget.CREDIT_NOTE_RECEIVED: received_note.code,
+        DocumentTarget.DIMENSIONAL_REPORT_CS: manufacturing.code,
+        DocumentTarget.DIMENSIONAL_REPORT_EN: manufacturing.code,
     }
 
 
@@ -247,7 +267,7 @@ def test_default_render_of_every_target(records, target) -> None:
 
     assert records[target] in html
     assert "data:image/svg+xml;base64," in html  # the barcode
-    assert "<table>" in html
+    assert "<table" in html
 
 
 def test_render_uses_the_saved_layout_unless_a_draft_is_given(records) -> None:
@@ -344,7 +364,7 @@ def test_items_columns_and_summaries_follow_the_layout(records) -> None:
     "target",
     [
         t
-        for t in DocumentTarget
+        for t in TABLE_TARGETS
         # credit notes are tax documents: they print the rate by default
         if t
         not in (
@@ -377,7 +397,7 @@ def test_invoice_order_code_column_position_is_unchanged() -> None:
 
 @pytest.mark.parametrize(
     "target",
-    [t for t in DocumentTarget if t is not DocumentTarget.ISSUE_NOTE],
+    [t for t in TABLE_TARGETS if t is not DocumentTarget.ISSUE_NOTE],
 )
 def test_tax_rate_column_is_rendered(records, target) -> None:
     layout = default_layout(target)
@@ -1575,7 +1595,7 @@ def test_party_text_is_left_aligned_inside_the_centered_block(records) -> None:
 # --- norm of the product ------------------------------------------------------------
 
 
-@pytest.mark.parametrize("target", list(DocumentTarget))
+@pytest.mark.parametrize("target", TABLE_TARGETS)
 def test_norm_is_offered_as_an_item_column(target) -> None:
     assert SPECS[target].fields_of("items")["norm"].label == "Norma"
 
@@ -1880,6 +1900,16 @@ def test_long_unbroken_text_stays_inside_the_pdf_page(target) -> None:
         DocumentTarget.CREDIT_NOTE_ISSUED: issued_note.code,
         DocumentTarget.CREDIT_NOTE_RECEIVED: received_note.code,
     }
+    report = ManufacturingOrderFactory.it(outbound_order=order)
+    ManufacturingOrderItemInspectionFactory.it(
+        item=ManufacturingOrderItemFactory.it(
+            order=report, part_number=LONG, material=LONG
+        ),
+        columns=[LONG, LONG],
+        rows=[[LONG, LONG]],
+    )
+    codes[DocumentTarget.DIMENSIONAL_REPORT_CS] = report.code
+    codes[DocumentTarget.DIMENSIONAL_REPORT_EN] = report.code
     layout, _ = service.get_layout(target)
     layout.footer.enabled = True
     layout.footer.text = LONG
@@ -1924,7 +1954,7 @@ def test_code_in_title_also_follows_the_multi_order_title(records) -> None:
 # --- row styling: underline + spacing ------------------------------------------------
 
 
-@pytest.mark.parametrize("target", list(DocumentTarget))
+@pytest.mark.parametrize("target", TABLE_TARGETS)
 @pytest.mark.parametrize("underline", [False, True])
 @pytest.mark.parametrize("margin", [0, 24])
 def test_row_underline_and_spacing_in_every_block(
@@ -1945,7 +1975,7 @@ def test_row_underline_and_spacing_in_every_block(
     assert "margin-bottom: 0px" not in body
 
 
-@pytest.mark.parametrize("target", list(DocumentTarget))
+@pytest.mark.parametrize("target", TABLE_TARGETS)
 def test_row_underline_and_party_separator_share_one_colour(records, target) -> None:
     layout = default_layout(target)
 
@@ -1976,7 +2006,7 @@ def test_empty_row_is_not_printed_even_when_underlined(records) -> None:
 # --- party headings ---------------------------------------------------------------------
 
 
-@pytest.mark.parametrize("target", list(DocumentTarget))
+@pytest.mark.parametrize("target", TABLE_TARGETS)
 def test_party_headings_are_printed_as_regular_rows(records, target) -> None:
     layout = default_layout(target)
     layout.supplier.fields[0] = layout.supplier.fields[0].model_copy(
@@ -2363,3 +2393,288 @@ def test_composite_part_with_barcode_keeps_its_label(records) -> None:
     html = service.render_record_html(target, records[target], layout)
 
     assert "CODELBL" in html and 'class="barcode"' in html
+
+
+# --- dimensional report ----------------------------------------------------------
+
+REPORT_TARGETS = [
+    DocumentTarget.DIMENSIONAL_REPORT_CS,
+    DocumentTarget.DIMENSIONAL_REPORT_EN,
+]
+
+
+def _report_layout(target=DocumentTarget.DIMENSIONAL_REPORT_CS, **blocks):
+    """The default layout with whole blocks replaced (schemas or plain dicts)."""
+    raw = default_layout(target).model_dump(mode="json")
+    for name, block in blocks.items():
+        raw[name] = (
+            block.model_dump(mode="json") if hasattr(block, "model_dump") else block
+        )
+    return DocumentLayoutSchema.model_validate(raw)
+
+
+def _mo_item(order, *, inspection=None, **kwargs):
+    item = ManufacturingOrderItemFactory.it(order=order, **kwargs)
+    if inspection is not None:
+        columns, rows = inspection
+        ManufacturingOrderItemInspectionFactory.it(
+            item=item, columns=columns, rows=rows
+        )
+    return item
+
+
+def _render(target, code, layout=None) -> str:
+    return service.render_record_html(target, code, layout)
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("target", REPORT_TARGETS)
+def test_report_without_customer_order_prints_no_customer(target) -> None:
+    order = ManufacturingOrderFactory.it(outbound_order=None)
+
+    html = _render(target, order.code)
+
+    assert 'class="party"' not in html
+
+
+@pytest.mark.django_db
+def test_report_customer_is_the_customer_of_the_linked_order() -> None:
+    customer = CustomerFactory(name="Linked Customer", identification="998877")
+    order = ManufacturingOrderFactory.it(
+        outbound_order=OutboundOrderFactory.it(customer=customer)
+    )
+
+    html = _render(DocumentTarget.DIMENSIONAL_REPORT_CS, order.code)
+
+    assert html.count('class="party"') == 1
+    assert "Linked Customer" in html and "998877" in html
+    assert "IČO:" in html
+
+
+@pytest.mark.django_db
+def test_report_english_captions_and_country_names() -> None:
+    order = ManufacturingOrderFactory.it()
+    _mo_item(order, required_origin_country="DE")
+    layout = _report_layout(DocumentTarget.DIMENSIONAL_REPORT_EN)
+    layout.report.left = [LayoutFieldSchema(key="origin_country_name", label="Origin")]
+
+    html_en = _render(DocumentTarget.DIMENSIONAL_REPORT_EN, order.code, layout)
+    html_cs = _render(
+        DocumentTarget.DIMENSIONAL_REPORT_CS,
+        order.code,
+        _report_layout(report=layout.report),
+    )
+
+    assert "Germany" in html_en and "Německo" not in html_en
+    assert "Německo" in html_cs and "Germany" not in html_cs
+    assert "Dimensional report" in html_en and "Rozměrový protokol" in html_cs
+
+
+@pytest.mark.parametrize(
+    "target, caption",
+    [(REPORT_TARGETS[0], "Číslo dílu"), (REPORT_TARGETS[1], "Part number")],
+)
+def test_report_default_captions_follow_the_language(target, caption) -> None:
+    layout = default_layout(target)
+
+    assert caption in [f.label for f in layout.report.right]
+
+
+@pytest.mark.django_db
+def test_report_prints_a_section_per_item_in_order() -> None:
+    order = ManufacturingOrderFactory.it()
+    _mo_item(order, index=2, part_number="SECOND")
+    _mo_item(order, index=1, part_number="FIRST")
+
+    html = _render(DocumentTarget.DIMENSIONAL_REPORT_CS, order.code)
+
+    assert html.count('class="report-item"') == 2
+    assert html.index("FIRST") < html.index("SECOND")
+
+
+@pytest.mark.django_db
+def test_report_item_without_inspection_has_attributes_but_no_table() -> None:
+    order = ManufacturingOrderFactory.it()
+    _mo_item(order, part_number="NO-TABLE")
+
+    html = _render(DocumentTarget.DIMENSIONAL_REPORT_CS, order.code)
+
+    assert "NO-TABLE" in html
+    assert 'class="inspection"' not in html
+
+
+@pytest.mark.django_db
+def test_report_inspection_table_is_printed_as_entered() -> None:
+    order = ManufacturingOrderFactory.it()
+    _mo_item(
+        order,
+        inspection=(["Ø <b>d</b>", "L"], [["1.00", "2.00"], ["3.00", None]]),
+    )
+
+    html = _render(DocumentTarget.DIMENSIONAL_REPORT_CS, order.code)
+
+    assert "<th>Ø &lt;b&gt;d&lt;/b&gt;</th><th>L</th>" in html
+    assert "<tr><td>1</td><td>1.00</td><td>2.00</td></tr>" in html
+    assert "<tr><td>2</td><td>3.00</td><td></td></tr>" in html
+
+
+@pytest.mark.django_db
+def test_report_inspection_with_columns_but_no_rows_prints_the_header_only() -> None:
+    order = ManufacturingOrderFactory.it()
+    _mo_item(order, inspection=(["A", "B"], []))
+
+    html = _render(DocumentTarget.DIMENSIONAL_REPORT_CS, order.code)
+
+    assert "<th>A</th><th>B</th>" in html
+    assert "<tbody></tbody>" in html
+
+
+@pytest.mark.django_db
+def test_report_without_items_still_prints_title_and_signature() -> None:
+    order = ManufacturingOrderFactory.it()
+    layout = _report_layout(signature={"enabled": True, "signee": "Alone"})
+
+    html = _render(DocumentTarget.DIMENSIONAL_REPORT_CS, order.code, layout)
+
+    assert "Rozměrový protokol" in html and "Alone" in html
+    assert 'class="report-item"' not in html
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "enabled, image, signee, printed_image, printed_signee",
+    [
+        (True, PIXEL, "Ing. Novák", True, True),
+        (True, PIXEL, "", True, False),
+        (True, None, "Ing. Novák", False, True),
+        (True, None, "  ", False, False),
+        (False, PIXEL, "Ing. Novák", False, False),
+    ],
+)
+def test_report_signature_section(
+    enabled, image, signee, printed_image, printed_signee
+) -> None:
+    order = ManufacturingOrderFactory.it()
+    _mo_item(order)
+    layout = _report_layout(
+        page=PageSchema(signature=image),
+        signature={"enabled": enabled, "signee": signee},
+    )
+
+    html = _render(DocumentTarget.DIMENSIONAL_REPORT_CS, order.code, layout)
+
+    assert ('class="signature-img"' in html) is printed_image
+    assert ("Ing. Novák" in html) is printed_signee
+    assert ('<div class="signature">' in html) is (printed_image or printed_signee)
+
+
+@pytest.mark.django_db
+def test_report_signature_follows_the_last_item() -> None:
+    order = ManufacturingOrderFactory.it()
+    _mo_item(order, part_number="LAST-ITEM")
+    layout = _report_layout(signature={"enabled": True, "signee": "Signee X"})
+
+    html = _render(DocumentTarget.DIMENSIONAL_REPORT_CS, order.code, layout)
+
+    assert html.index("LAST-ITEM") < html.index("Signee X")
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "block, place, expected",
+    [
+        (
+            {"enabled": True, "place": "Brno", "align": "right"},
+            "Brno",
+            "Brno, 07. 03. 2026",
+        ),
+        ({"enabled": True, "place": "", "align": "middle"}, "", ">07. 03. 2026<"),
+        ({"enabled": True, "place": "  ", "align": "left"}, "", ">07. 03. 2026<"),
+    ],
+)
+def test_report_when_where_line(block, place, expected) -> None:
+    order = ManufacturingOrderFactory.it()
+    layout = _report_layout(when_where=block)
+
+    with freeze_time(datetime(2026, 3, 7, 12, tzinfo=timezone.utc)):
+        html = _render(DocumentTarget.DIMENSIONAL_REPORT_CS, order.code, layout)
+
+    assert expected in html
+    assert f'class="when-where {block["align"]}"' in html
+
+
+@pytest.mark.django_db
+def test_report_when_where_can_be_disabled() -> None:
+    order = ManufacturingOrderFactory.it()
+    layout = _report_layout(when_where={"enabled": False, "place": "Brno"})
+
+    assert "when-where" not in _render(
+        DocumentTarget.DIMENSIONAL_REPORT_CS, order.code, layout
+    ).replace(".when-where", "")
+
+
+@pytest.mark.django_db
+def test_report_attributes_are_placed_left_middle_right() -> None:
+    order = ManufacturingOrderFactory.it()
+    _mo_item(order, part_number="PN-L", material="MAT-M", surface="SURF-R")
+    layout = _report_layout()
+    layout.report.left = fields("part_number")
+    layout.report.middle = fields("material")
+    layout.report.right = fields("surface")
+
+    html = _render(DocumentTarget.DIMENSIONAL_REPORT_CS, order.code, layout)
+
+    item = html[html.index('class="report-item"') :]
+    assert item.index("PN-L") < item.index("MAT-M") < item.index("SURF-R")
+    assert 'class="header-sections has-middle"' in item
+
+
+@pytest.mark.django_db
+def test_report_wide_table_is_fixed_layout_with_wrapping() -> None:
+    order = ManufacturingOrderFactory.it()
+    _mo_item(order, inspection=([f"C{i}" for i in range(30)], [["1.00"] * 30]))
+
+    html = _render(DocumentTarget.DIMENSIONAL_REPORT_CS, order.code)
+
+    assert "table-layout: fixed" in html and html.count("<th>") >= 31
+
+
+@pytest.mark.parametrize("target", REPORT_TARGETS)
+def test_report_rejects_unknown_report_attribute(target) -> None:
+    layout = _report_layout(target)
+    layout.report.right = fields("nope")
+
+    with pytest.raises(InvalidDocumentLayoutError, match="report"):
+        service.validate(target, layout)
+
+
+def test_report_attributes_are_not_offered_to_other_documents() -> None:
+    layout = default_layout(DocumentTarget.OFFER)
+    layout.report.left = fields("part_number")
+
+    # the block is ignored elsewhere, so it does not break the saved layout
+    service.validate(DocumentTarget.OFFER, layout)
+    assert SPECS[DocumentTarget.OFFER].fields_of("report").keys() == {"printed_at"}
+
+
+def test_old_saved_layout_without_report_blocks_still_loads() -> None:
+    raw = default_layout(DocumentTarget.OFFER).model_dump(mode="json")
+    for key in ("when_where", "report", "signature"):
+        raw.pop(key)
+    raw["page"].pop("signature")
+
+    layout = DocumentLayoutSchema.model_validate(raw)
+
+    assert layout.when_where.enabled is False
+    assert layout.signature.enabled is False
+    assert layout.page.signature is None
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("target", REPORT_TARGETS)
+def test_report_pdf_is_rendered(target) -> None:
+    order = ManufacturingOrderFactory.it(with_outbound_order=True)
+    _mo_item(order, inspection=(["A"], [["1.00"]] * 80))
+    layout = _report_layout(target, page=PageSchema(signature=PIXEL))
+
+    assert service.render_record_pdf(target, order.code, layout).startswith(b"%PDF")

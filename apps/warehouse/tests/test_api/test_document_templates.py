@@ -17,6 +17,11 @@ from apps.warehouse.core.services.document_templates import default_layout
 from apps.warehouse.models.document_template import DocumentTarget, DocumentTemplate
 from apps.warehouse.tests.factories.certification import CertificationFactory
 from apps.warehouse.tests.factories.customer import CustomerFactory
+from apps.warehouse.tests.factories.manufacturing import (
+    ManufacturingOrderFactory,
+    ManufacturingOrderItemFactory,
+    ManufacturingOrderItemInspectionFactory,
+)
 from apps.warehouse.tests.factories.packaging import BatchFactory, PackageTypeFactory
 from apps.warehouse.models.orders import BankAccount
 from apps.warehouse.tests.factories.order import (
@@ -566,7 +571,12 @@ def test_styling_static_text_and_margins_round_trip(admin_client, invoice_code) 
         == 200
     )
     loaded = admin_client.get(f"{URL}/outbound_invoice").json()["data"]["layout"]
-    assert loaded["page"] == {**layout["page"], "font": "system", "logo": None}
+    assert loaded["page"] == {
+        **layout["page"],
+        "font": "system",
+        "logo": None,
+        "signature": None,
+    }
     right = loaded["header"]["right"]
     assert right[0]["bold"] and right[0]["muted"]
     assert right[1]["text"] == "Hello" and right[1]["font_size"] == 20
@@ -1801,3 +1811,200 @@ def test_qr_size_applies_to_a_qr_part_of_a_composite(admin_client) -> None:
 
     assert 'style="width: 90px; height: 90px"' in html
     assert "300px" not in html
+
+
+# --- dimensional report (manufacturing order) ------------------------------------
+
+REPORT_TARGETS = ["dimensional_report_cs", "dimensional_report_en"]
+
+
+@pytest.fixture
+def manufacturing_code(db) -> str:
+    order = ManufacturingOrderFactory.it(
+        outbound_order=OutboundOrderFactory.it(
+            customer=CustomerFactory(name="Report Customer a.s.")
+        )
+    )
+    ManufacturingOrderItemInspectionFactory.it(
+        item=ManufacturingOrderItemFactory.it(order=order, part_number="PN-77"),
+        columns=["Diameter", "Length"],
+        rows=[["1.00", "2.00"], ["3.00", None]],
+    )
+    return order.code
+
+
+@pytest.mark.parametrize("target", REPORT_TARGETS)
+def test_report_targets_are_listed_with_report_catalog(admin_client, target) -> None:
+    listed = admin_client.get(URL).json()["data"]
+    assert target in {t["target"] for t in listed}
+
+    data = admin_client.get(f"{URL}/{target}").json()["data"]
+
+    assert data["is_default"] is True
+    assert data["layout"]["when_where"]["enabled"] is True
+    assert data["layout"]["signature"]["enabled"] is True
+    assert data["layout"]["items"]["enabled"] is False
+    assert {"part_number", "material", "surface"} <= {
+        f["key"] for f in data["catalog"]["report_fields"]
+    }
+
+
+def test_other_documents_have_no_report_catalog(admin_client) -> None:
+    data = admin_client.get(f"{URL}/offer").json()["data"]
+
+    assert data["catalog"]["report_fields"] == []
+
+
+@pytest.mark.parametrize("target", REPORT_TARGETS)
+def test_report_records_search(admin_client, manufacturing_code, target) -> None:
+    found = admin_client.get(f"{URL}/{target}/records").json()["data"]
+    assert manufacturing_code in [r["code"] for r in found]
+
+    assert (
+        admin_client.get(f"{URL}/{target}/records", {"q": "zzz"}).json()["data"] == []
+    )
+
+
+@pytest.mark.parametrize("target", REPORT_TARGETS)
+def test_report_layout_roundtrip_with_signature(admin_client, target) -> None:
+    layout = _layout(target)
+    layout["page"]["signature"] = PIXEL
+    layout["signature"]["signee"] = "Ing. Novák"
+    layout["when_where"].update(place="Brno", align="right")
+
+    saved = _send(admin_client, "put", f"{URL}/{target}", {"layout": layout})
+
+    assert saved.status_code == 200
+    stored = admin_client.get(f"{URL}/{target}").json()["data"]
+    assert stored["is_default"] is False
+    assert stored["layout"]["page"]["signature"] == PIXEL
+    assert stored["layout"]["signature"]["signee"] == "Ing. Novák"
+    assert stored["layout"]["when_where"]["align"] == "right"
+
+
+@pytest.mark.parametrize(
+    "signature",
+    [
+        "data:text/html;base64,PGI+",
+        "data:image/svg+xml;base64,PHN2Zz4=",
+        "http://example.com/a.png",
+        "data:image/png;base64," + "A" * 700_001,
+    ],
+)
+def test_bad_signature_image_is_rejected(admin_client, signature) -> None:
+    layout = _layout("dimensional_report_cs")
+    layout["page"]["signature"] = signature
+
+    response = _send(
+        admin_client, "put", f"{URL}/dimensional_report_cs", {"layout": layout}
+    )
+
+    assert response.status_code == 422
+    assert not DocumentTemplate.objects.exists()
+
+
+def test_report_layout_with_unknown_attribute_is_rejected(admin_client) -> None:
+    layout = _layout("dimensional_report_cs")
+    layout["report"]["left"] = [{"key": "nope"}]
+
+    response = _send(
+        admin_client, "put", f"{URL}/dimensional_report_cs", {"layout": layout}
+    )
+
+    assert response.status_code == 422
+
+
+@pytest.mark.parametrize("align", ["left", "middle", "right"])
+def test_report_preview(admin_client, manufacturing_code, align) -> None:
+    layout = _layout("dimensional_report_cs")
+    layout["when_where"].update(place="Ostrava", align=align)
+
+    html = _send(
+        admin_client,
+        "post",
+        f"{URL}/dimensional_report_cs/preview",
+        {"record_code": manufacturing_code, "layout": layout},
+    ).json()["data"]
+
+    assert "Rozměrový protokol" in html
+    assert "Report Customer a.s." in html
+    assert "PN-77" in html
+    assert f'class="when-where {align}"' in html and "Ostrava, " in html
+    assert "Diameter" in html and "<td>3.00</td>" in html
+
+
+def test_report_preview_in_english(admin_client, manufacturing_code) -> None:
+    html = _send(
+        admin_client,
+        "post",
+        f"{URL}/dimensional_report_en/preview",
+        {"record_code": manufacturing_code},
+    ).json()["data"]
+
+    assert "Dimensional report" in html
+    assert "Part number" in html and "Rozměrový" not in html
+
+
+@pytest.mark.parametrize("target", REPORT_TARGETS)
+def test_report_pdf(admin_client, manufacturing_code, target) -> None:
+    response = _send(
+        admin_client,
+        "post",
+        f"{URL}/{target}/pdf",
+        {"record_code": manufacturing_code},
+    )
+
+    assert response.status_code == 200
+    assert response["Content-Type"] == "application/pdf"
+    assert response.content.startswith(b"%PDF")
+    assert manufacturing_code in response["Content-Disposition"]
+
+
+@pytest.mark.parametrize("target", REPORT_TARGETS)
+def test_report_of_unknown_manufacturing_order_is_404(admin_client, target) -> None:
+    for action in ("preview", "pdf"):
+        response = _send(
+            admin_client, "post", f"{URL}/{target}/{action}", {"record_code": "nope"}
+        )
+        assert response.status_code == 404
+
+
+def test_report_survives_export_and_import(admin_client) -> None:
+    layout = _layout("dimensional_report_en")
+    layout["page"]["signature"] = PIXEL
+    layout["signature"]["signee"] = "J. Doe"
+    _send(admin_client, "put", f"{URL}/dimensional_report_en", {"layout": layout})
+    archive = admin_client.get(f"{URL}/export").content
+    DocumentTemplate.objects.all().delete()
+
+    response = admin_client.post(
+        f"{URL}/import", {"file": SimpleUploadedFile("t.zip", archive)}
+    )
+
+    assert response.status_code == 200
+    stored = DocumentTemplate.objects.get(target="dimensional_report_en").layout
+    assert stored["page"]["signature"] == PIXEL
+    assert stored["signature"]["signee"] == "J. Doe"
+
+
+def test_apply_page_settings_keeps_the_signature_of_each_document(
+    admin_client,
+) -> None:
+    layout = _layout("dimensional_report_cs")
+    layout["page"]["signature"] = PIXEL
+    _send(admin_client, "put", f"{URL}/dimensional_report_cs", {"layout": layout})
+    page = {**_layout("offer")["page"], "logo": PIXEL, "signature": PIXEL}
+
+    response = _send(
+        admin_client,
+        "post",
+        f"{URL}/apply-page",
+        {"page": page, "pagination": {"enabled": False}},
+    )
+
+    assert response.status_code == 200
+    layouts = {t.target: t.layout for t in DocumentTemplate.objects.all()}
+    assert layouts["dimensional_report_cs"]["page"]["signature"] == PIXEL
+    assert layouts["dimensional_report_cs"]["page"]["logo"] == PIXEL
+    assert layouts["offer"]["page"]["signature"] is None
+    assert layouts["offer"]["page"]["logo"] == PIXEL
