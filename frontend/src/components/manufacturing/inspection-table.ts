@@ -1,4 +1,4 @@
-export type InspectionCell = number | string | null
+export type InspectionCell = string | null
 export type InspectionTable = { columns: string[]; rows: InspectionCell[][] }
 
 export const isCellFilled = (cell: InspectionCell) => cell !== null && cell !== ''

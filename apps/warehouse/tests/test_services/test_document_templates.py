@@ -2587,6 +2587,16 @@ def test_report_inspection_table_is_printed_as_entered() -> None:
 
 
 @pytest.mark.django_db
+def test_report_inspection_prints_text_cells_escaped() -> None:
+    order = ManufacturingOrderFactory.it()
+    _mo_item(order, inspection=(["A", "B"], [["OK", "<i>NOK</i> ±0,1"]]))
+
+    html = _render(DocumentTarget.DIMENSIONAL_REPORT_EN, order.code)
+
+    assert "<tr><td>1</td><td>OK</td><td>&lt;i&gt;NOK&lt;/i&gt; ±0,1</td></tr>" in html
+
+
+@pytest.mark.django_db
 def test_report_inspection_with_columns_but_no_rows_prints_the_header_only() -> None:
     order = ManufacturingOrderFactory.it()
     _mo_item(order, inspection=(["A", "B"], []))
