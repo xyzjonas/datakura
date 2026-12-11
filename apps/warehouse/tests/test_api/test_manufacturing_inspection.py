@@ -1,6 +1,5 @@
 """Manufacturing order item quality inspection table + extra item text fields."""
 
-from decimal import Decimal
 from typing import Any
 
 import pytest
@@ -95,17 +94,17 @@ def test_put_creates_then_replaces_table(client):
     item = ManufacturingOrderItemFactory.it()
 
     res = client.put(
-        _url(item), json={"columns": ["Ø", "len"], "rows": [[1, 2], [3, None]]}
+        _url(item), json={"columns": ["Ø", "len"], "rows": [["1", "OK"], ["3.5", None]]}
     )
     assert res.status_code == 200
     assert res.json()["data"] == {
         "columns": ["Ø", "len"],
-        "rows": [[1.0, 2.0], [3.0, None]],
+        "rows": [["1", "OK"], ["3.5", None]],
         "status": "in_progress",
     }
 
     # grow
-    client.put(_url(item), json={"columns": ["a"], "rows": [[1], [2], [3]]})
+    client.put(_url(item), json={"columns": ["a"], "rows": [["1"], ["2"], ["3"]]})
     # shrink
     res = client.put(_url(item), json={"columns": ["x", "y", "z"], "rows": []})
     assert res.json()["data"]["columns"] == ["x", "y", "z"]
@@ -116,40 +115,49 @@ def test_put_creates_then_replaces_table(client):
 @pytest.mark.parametrize(
     ("raw", "expected"),
     [
-        ("1.005", "1.01"),  # half-up
-        ("1.004", "1.00"),
-        ("-0.005", "-0.01"),  # half-up = away from zero
-        ("2.675", "2.68"),
-        (1.5, "1.50"),
-        ("999999999999.994", "999999999999.99"),
+        ("1.50", "1.50"),  # numbers are kept verbatim, no rounding
+        ("OK", "OK"),
+        ("  ok / NOK  ", "ok / NOK"),  # stripped
+        ("Ø 12,5 ±0.1", "Ø 12,5 ±0.1"),
+        ("", None),  # blank = empty
+        ("   ", None),
+        (None, None),
+        ("x" * 200, "x" * 200),  # max length
     ],
 )
-def test_cells_rounded_half_up_to_two_places(client, raw, expected):
+def test_cells_accept_text_and_blank_becomes_none(client, raw, expected):
     item = ManufacturingOrderItemFactory.it()
 
     res = client.put(_url(item), json={"columns": ["a"], "rows": [[raw]]})
 
     assert res.status_code == 200
-    stored = ManufacturingOrderItemInspection.objects.get(item=item).rows
-    assert stored == [[expected]]
-    assert Decimal(stored[0][0]) == Decimal(expected)
+    assert res.json()["data"]["rows"] == [[expected]]
+    assert ManufacturingOrderItemInspection.objects.get(item=item).rows == [[expected]]
+
+
+def test_legacy_numeric_strings_are_returned_as_is(client):
+    item = ManufacturingOrderItemFactory.it()
+    ManufacturingOrderItemInspectionFactory.it(
+        item=item, columns=["a", "b"], rows=[["1.50", "-0.01"]]
+    )
+
+    assert client.get(_url(item)).json()["data"]["rows"] == [["1.50", "-0.01"]]
 
 
 @pytest.mark.parametrize(
     "payload",
     [
-        {"columns": ["a", "b"], "rows": [[1]]},  # ragged (short)
-        {"columns": ["a"], "rows": [[1, 2]]},  # ragged (long)
-        {"columns": ["a"], "rows": [[1], []]},
+        {"columns": ["a", "b"], "rows": [["1"]]},  # ragged (short)
+        {"columns": ["a"], "rows": [["1", "2"]]},  # ragged (long)
+        {"columns": ["a"], "rows": [["1"], []]},
         {"columns": [""], "rows": []},  # blank column
         {"columns": ["  "], "rows": []},
-        {"columns": ["a"], "rows": [["abc"]]},  # not a number
-        {"columns": ["a"], "rows": [["1e999"]]},  # out of range
-        {"columns": ["a"], "rows": [[1_000_000_000_000]]},  # out of range
-        {"columns": ["a"], "rows": [["NaN"]]},
+        {"columns": ["a"], "rows": [["x" * 201]]},  # cell too long
+        {"columns": ["a"], "rows": [[" " + "x" * 201]]},
+        {"columns": ["a"], "rows": [[{"a": 1}]]},  # not text
         {"columns": [f"c{i}" for i in range(51)], "rows": []},  # too many columns
-        {"columns": ["a"], "rows": [[1]] * 501},  # too many rows
-        {"rows": [[1]]},  # missing columns
+        {"columns": ["a"], "rows": [["1"]] * 501},  # too many rows
+        {"rows": [["1"]]},  # missing columns
     ],
 )
 def test_invalid_table_rejected_and_not_stored(client, payload):
@@ -189,6 +197,7 @@ def test_empty_table_is_allowed(client):
         ([], [], "pending"),
         (["a", "b"], [[None, None]], "pending"),
         (["a", "b"], [["1", None]], "in_progress"),
+        (["a", "b"], [["OK", "NOK"]], "completed"),  # text cells,
         (["a", "b"], [["1", "2"], [None, None]], "in_progress"),
         (["a", "b"], [["0", "0.00"]], "completed"),  # zero counts as filled
         (["a"], [["1"], ["2"]], "completed"),
@@ -224,7 +233,7 @@ def test_inspection_editable_in_every_order_state(client, state):
     )
 
     assert (
-        client.put(_url(item), json={"columns": ["a"], "rows": [[1]]}).status_code
+        client.put(_url(item), json={"columns": ["a"], "rows": [["1"]]}).status_code
         == 200
     )
     assert client.delete(_url(item)).status_code == 200
@@ -276,7 +285,7 @@ def test_unknown_order_or_item(client):
 
 def test_create_update_delete_are_audited_on_the_order(client):
     item = ManufacturingOrderItemFactory.it()
-    body = {"columns": ["a", "b"], "rows": [[1, 2], [3, 4], [5, 6]]}
+    body = {"columns": ["a", "b"], "rows": [["1", "2"], ["3", "4"], ["5", "6"]]}
 
     client.put(_url(item), json=body)
     client.put(_url(item), json=body)
@@ -298,8 +307,8 @@ def test_create_update_delete_are_audited_on_the_order(client):
     [
         ([], 0, 0),
         ([[None, None]], 0, 2),
-        ([[1, None], [None, 4]], 2, 4),
-        ([[1, 2], [3, 4], [5, 6]], 6, 6),
+        ([["1", None], [None, "OK"]], 2, 4),
+        ([["1", "2"], ["3", "4"], ["a", "b"], [" ", "6"]], 7, 8),
     ],
 )
 def test_audit_message_contains_filled_and_total_cells(client, rows, filled, total):

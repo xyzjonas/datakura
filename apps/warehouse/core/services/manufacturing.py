@@ -320,7 +320,7 @@ class ManufacturingOrdersService:
         return ManufacturingInspectionDataSchema(
             columns=inspection.columns,
             rows=[
-                [None if cell is None else float(cell) for cell in row]
+                [None if cell is None else str(cell) for cell in row]
                 for row in inspection.rows
             ],
             status=inspection_status(inspection.rows),
@@ -352,10 +352,7 @@ class ManufacturingOrdersService:
                 item=item,
                 defaults={
                     "columns": table.columns,
-                    "rows": [
-                        [None if cell is None else str(cell) for cell in row]
-                        for row in table.rows
-                    ],
+                    "rows": table.rows,
                 },
             )
             audit_service.add_entry(

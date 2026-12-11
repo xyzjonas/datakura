@@ -23,41 +23,27 @@
         </div>
         <ManufacturingOrderStateBadge :state="order.state" />
       </div>
-      <div class="flex gap-2 items-center">
-        <q-btn
-          v-if="isManufacturingOrderEditable(order)"
-          unelevated
-          color="primary"
-          icon="edit"
-          label="upravit"
-          @click="editOrderDialog = true"
-        />
-        <q-btn
-          v-if="order.state !== 'cancelled' && order.state !== 'completed'"
-          unelevated
-          color="negative"
-          label="Zrušit"
-          icon="sym_o_close"
-          @click="cancelDialog = true"
-        />
-        <q-btn
-          v-if="order.state === 'draft'"
-          unelevated
-          color="positive"
-          icon="sym_o_order_approve"
-          label="potvrdit"
-          @click="confirmDialog = true"
-          :disable="(order.items?.length ?? 0) === 0"
-        />
-        <q-btn
-          v-if="order.state === 'in_progress'"
-          unelevated
-          color="positive"
-          icon="sym_o_check_circle"
-          label="Dokončit"
-          @click="completeDialog = true"
-        />
-      </div>
+      <DocumentHeaderActions>
+        <template #print>
+          <PrintRecordMenu :record-code="order.code" :documents="PRINT_DOCUMENTS" />
+        </template>
+        <template #edit>
+          <q-btn
+            v-if="isManufacturingOrderEditable(order)"
+            unelevated
+            color="primary"
+            icon="edit"
+            label="upravit"
+            @click="editOrderDialog = true"
+          />
+        </template>
+        <template #more>
+          <ManufacturingOrderMenu
+            :cancellable="order.state !== 'cancelled' && order.state !== 'completed'"
+            @cancel="cancelDialog = true"
+          />
+        </template>
+      </DocumentHeaderActions>
     </div>
 
     <div class="flex gap-5 flex-col md:flex-row">
@@ -168,6 +154,15 @@
       :code="order.code"
       title="Historie změn výrobního příkazu"
     />
+
+    <WorkflowActionBar v-if="workflowLabel" :label="workflowLabel" class="mt-auto">
+      <ManufacturingOrderCta
+        :state="order.state"
+        :has-items="(order.items?.length ?? 0) > 0"
+        @confirm="confirmDialog = true"
+        @complete="completeDialog = true"
+      />
+    </WorkflowActionBar>
   </div>
   <ForegroundPanel v-else class="grid justify-center w-full content-center text-center">
     <span class="text-5xl text-gray-5">404</span>
@@ -183,6 +178,7 @@ import {
   warehouseApiRoutesManufacturingOrdersTransitionManufacturingOrder,
   warehouseApiRoutesManufacturingOrdersUpdateItemInManufacturingOrder,
   warehouseApiRoutesManufacturingOrdersUpdateManufacturingOrder,
+  type DocumentTarget,
   type ManufacturingOrderCreateOrUpdateSchema,
   type ManufacturingOrderItemCreateSchema,
   type ManufacturingOrderItemSchema,
@@ -190,6 +186,11 @@ import {
 } from '@/client'
 import { warehouseApiRoutesManufacturingOrdersSetManufacturingOrderOutboundOrder } from '@/client/sdk.gen'
 import CommentCard from '@/components/CommentCard.vue'
+import DocumentHeaderActions from '@/components/document/DocumentHeaderActions.vue'
+import WorkflowActionBar from '@/components/document/WorkflowActionBar.vue'
+import PrintRecordMenu from '@/components/PrintRecordMenu.vue'
+import ManufacturingOrderCta from '@/components/manufacturing/ManufacturingOrderCta.vue'
+import ManufacturingOrderMenu from '@/components/manufacturing/ManufacturingOrderMenu.vue'
 import { useQuasar } from 'quasar'
 import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import PrintReceiptOption from '@/components/warehouse/PrintReceiptOption.vue'
@@ -208,7 +209,7 @@ import LinkedEntitiesCard from '@/components/order/LinkedEntitiesCard.vue'
 import AuditLogDialog from '@/components/warehouse/AuditLogDialog.vue'
 import { useApi } from '@/composables/use-api'
 import { isManufacturingOrderEditable } from '@/constants/manufacturing-order'
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 
 const props = defineProps<{ code: string }>()
 const order = ref<ManufacturingOrderSchema>()
@@ -334,6 +335,19 @@ const transition = async (action: 'next' | 'cancel', print?: boolean | null) => 
     }
   }
 }
+
+const PRINT_DOCUMENTS: { target: DocumentTarget; label: string }[] = [
+  { target: 'dimensional_report_cs', label: 'Rozměrový protokol (CS)' },
+  { target: 'dimensional_report_en', label: 'Rozměrový protokol (EN)' },
+  { target: 'conformity_declaration_cs', label: 'Prohlášení o shodě (CS)' },
+  { target: 'conformity_declaration_en', label: 'Prohlášení o shodě (EN)' },
+]
+
+const WORKFLOW_LABELS: Record<string, string> = {
+  draft: 'Čeká na potvrzení',
+  in_progress: 'Probíhá výroba',
+}
+const workflowLabel = computed(() => (order.value ? WORKFLOW_LABELS[order.value.state] : undefined))
 
 const confirmDialog = ref(false)
 const confirm = async () => {
