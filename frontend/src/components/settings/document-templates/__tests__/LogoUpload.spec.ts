@@ -34,4 +34,15 @@ describe('LogoUpload', () => {
 
     expect(wrapper.emitted('update:modelValue')).toEqual([[null]])
   })
+
+  it('names its test ids and caption after the image it holds', () => {
+    const wrapper = mount(LogoUpload, {
+      props: { modelValue: 'data:image/png;base64,AAAA', name: 'signature', alt: 'Podpis' },
+      global: { stubs: { QFile: true, QBtn: { template: '<button />' } } },
+    })
+
+    expect(wrapper.find('[data-test="signature-remove"]').exists()).toBe(true)
+    expect(wrapper.find('[data-test="logo-remove"]').exists()).toBe(false)
+    expect(wrapper.find('img').attributes('alt')).toBe('Podpis')
+  })
 })

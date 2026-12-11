@@ -33,6 +33,7 @@ const page = (): Required<PageSchema> => ({
   margin_left: 30,
   font: 'system',
   logo: null,
+  signature: null,
 })
 
 describe('PageBlockEditor', () => {
@@ -64,6 +65,7 @@ describe('PageBlockEditor', () => {
       margin_left: 30,
       font: 'system',
       logo: null,
+      signature: null,
     })
   })
 

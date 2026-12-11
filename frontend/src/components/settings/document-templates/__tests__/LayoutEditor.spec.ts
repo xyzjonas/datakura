@@ -27,10 +27,13 @@ const layout = (): DocumentLayout =>
     },
     footer: { enabled: false, text: '' },
     pagination: { enabled: false, position: 'bottom-right' },
-    page: {},
+    page: { signature: null },
+    when_where: { enabled: true, place: '', align: 'left' },
+    report: { left: [], middle: [], right: [] },
+    signature: { enabled: true, signee: '' },
   }) as unknown as DocumentLayout
 
-const catalog = (orderHeader: boolean): DocumentCatalogSchema => ({
+const catalog = (orderHeader: boolean, report = false): DocumentCatalogSchema => ({
   header_fields: [],
   supplier_fields: [],
   customer_fields: [],
@@ -38,16 +41,21 @@ const catalog = (orderHeader: boolean): DocumentCatalogSchema => ({
   summaries: [],
   fonts: [],
   order_header_fields: orderHeader ? [{ key: 'order_code', label: 'Objednávka' }] : [],
+  report_fields: report ? [{ key: 'part_number', label: 'Číslo dílu' }] : [],
 })
 
-const mountEditor = (orderHeader: boolean) =>
+const mountEditor = (orderHeader: boolean, report = false) =>
   mount(LayoutEditor, {
-    props: { modelValue: layout(), catalog: catalog(orderHeader) },
+    props: { modelValue: layout(), catalog: catalog(orderHeader, report) },
     global: {
       stubs: {
         LayoutBlock: { template: '<div><slot /></div>' },
         FieldListEditor: true,
-        PartyBlockEditor: true,
+        PartyBlockEditor: { template: '<div data-test="party" />' },
+        SectionFieldsEditor: true,
+        WhenWhereEditor: { template: '<div data-test="when-where" />' },
+        ReportBlockEditor: { template: '<div data-test="report" />' },
+        SignatureEditor: { template: '<div data-test="signature" />' },
         PageBlockEditor: true,
         FooterTextEditor: true,
         OrderHeaderEditor: { template: '<div data-test="order-header" />' },
@@ -94,5 +102,18 @@ describe('LayoutEditor', () => {
     const wrapper = mountEditor(false)
 
     expect(wrapper.find('[data-test="page-header"]').exists()).toBe(true)
+  })
+
+  it.each([
+    [true, ['when-where', 'report', 'signature'], 1],
+    [false, [], 2],
+  ])('report document=%s shows the report blocks and parties=%i', (report, blocks, parties) => {
+    const wrapper = mountEditor(false, report)
+
+    for (const block of ['when-where', 'report', 'signature']) {
+      expect(wrapper.find(`[data-test="${block}"]`).exists()).toBe(blocks.includes(block))
+    }
+    // a report prints the customer only, no supplier
+    expect(wrapper.findAll('[data-test="party"]')).toHaveLength(parties)
   })
 })

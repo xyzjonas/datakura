@@ -7395,6 +7395,8 @@ export type DocumentTarget =
   | 'offer'
   | 'credit_note_issued'
   | 'credit_note_received'
+  | 'dimensional_report_cs'
+  | 'dimensional_report_en'
 
 /**
  * PrintRecordRequestSchema
@@ -8741,6 +8743,7 @@ export type DocumentPageSettingsSchema = {
  * Page-wide settings: margins in px (0 = no margin), font and the logo image.
  *
  * The logo is printed wherever the `logo` attribute is picked (nowhere by default).
+ * The signature / stamp image belongs to the document alone (see `SignatureBlockSchema`).
  */
 export type PageSchema = {
   /**
@@ -8767,6 +8770,10 @@ export type PageSchema = {
    * Logo
    */
   logo?: string | null
+  /**
+   * Signature
+   */
+  signature?: string | null
 }
 
 /**
@@ -8869,6 +8876,10 @@ export type DocumentCatalogSchema = {
    */
   order_header_fields?: Array<CatalogFieldSchema>
   /**
+   * Report Fields
+   */
+  report_fields?: Array<CatalogFieldSchema>
+  /**
    * Fonts
    */
   fonts: Array<CatalogFieldSchema>
@@ -8886,6 +8897,9 @@ export type DocumentLayoutSchema = {
   footer?: FooterBlockSchema
   pagination?: PaginationSchema
   page?: PageSchema
+  when_where?: WhenWhereBlockSchema
+  report?: ReportBlockSchema
+  signature?: SignatureBlockSchema
 }
 
 /**
@@ -9139,6 +9153,61 @@ export type PartyBlockSchema = {
    * Fields
    */
   fields?: Array<LayoutFieldSchema>
+}
+
+/**
+ * ReportBlockSchema
+ * Section printed per item (report documents only): attributes in three columns
+ * like the header, followed by the item's inspection table as it was entered.
+ */
+export type ReportBlockSchema = {
+  /**
+   * Left
+   */
+  left?: Array<LayoutFieldSchema>
+  /**
+   * Middle
+   */
+  middle?: Array<LayoutFieldSchema>
+  /**
+   * Right
+   */
+  right?: Array<LayoutFieldSchema>
+}
+
+/**
+ * SignatureBlockSchema
+ * Signature / stamp (`page.signature`) and the signee under it, right-aligned,
+ * printed after the last report section (report documents only).
+ */
+export type SignatureBlockSchema = {
+  /**
+   * Enabled
+   */
+  enabled?: boolean
+  /**
+   * Signee
+   */
+  signee?: string
+}
+
+/**
+ * WhenWhereBlockSchema
+ * One line "<place>, <date of the print>" (report documents only).
+ */
+export type WhenWhereBlockSchema = {
+  /**
+   * Enabled
+   */
+  enabled?: boolean
+  /**
+   * Place
+   */
+  place?: string
+  /**
+   * Align
+   */
+  align?: 'left' | 'middle' | 'right'
 }
 
 /**
@@ -16377,6 +16446,8 @@ export type WarehouseApiRoutesDocumentTemplatesResetDocumentTemplateData = {
       | 'offer'
       | 'credit_note_issued'
       | 'credit_note_received'
+      | 'dimensional_report_cs'
+      | 'dimensional_report_en'
   }
   query?: never
   url: '/api/v1/document-templates/{target}'
@@ -16408,6 +16479,8 @@ export type WarehouseApiRoutesDocumentTemplatesGetDocumentTemplateData = {
       | 'offer'
       | 'credit_note_issued'
       | 'credit_note_received'
+      | 'dimensional_report_cs'
+      | 'dimensional_report_en'
   }
   query?: never
   url: '/api/v1/document-templates/{target}'
@@ -16439,6 +16512,8 @@ export type WarehouseApiRoutesDocumentTemplatesUpdateDocumentTemplateData = {
       | 'offer'
       | 'credit_note_issued'
       | 'credit_note_received'
+      | 'dimensional_report_cs'
+      | 'dimensional_report_en'
   }
   query?: never
   url: '/api/v1/document-templates/{target}'
@@ -16470,6 +16545,8 @@ export type WarehouseApiRoutesDocumentTemplatesGetDocumentRecordsData = {
       | 'offer'
       | 'credit_note_issued'
       | 'credit_note_received'
+      | 'dimensional_report_cs'
+      | 'dimensional_report_en'
   }
   query?: {
     /**
@@ -16506,6 +16583,8 @@ export type WarehouseApiRoutesDocumentTemplatesPreviewDocumentData = {
       | 'offer'
       | 'credit_note_issued'
       | 'credit_note_received'
+      | 'dimensional_report_cs'
+      | 'dimensional_report_en'
   }
   query?: never
   url: '/api/v1/document-templates/{target}/preview'
@@ -16537,6 +16616,8 @@ export type WarehouseApiRoutesDocumentTemplatesExportDocumentPdfData = {
       | 'offer'
       | 'credit_note_issued'
       | 'credit_note_received'
+      | 'dimensional_report_cs'
+      | 'dimensional_report_en'
   }
   query?: never
   url: '/api/v1/document-templates/{target}/pdf'
