@@ -315,6 +315,8 @@ class ManufacturingOrdersService:
                     item=item.index + 1,
                     columns=len(table.columns),
                     rows=len(table.rows),
+                    filled=sum(cell is not None for row in table.rows for cell in row),
+                    total=len(table.columns) * len(table.rows),
                 ),
             )
         return cls._inspection_to_schema(inspection)

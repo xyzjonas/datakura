@@ -291,3 +291,22 @@ def test_create_update_delete_are_audited_on_the_order(client):
     first = AuditLog.objects.for_object(item.order).order_by("pk").first()
     assert first is not None
     assert "2" in first.reason and "3" in first.reason  # column / row counts
+
+
+@pytest.mark.parametrize(
+    "rows, filled, total",
+    [
+        ([], 0, 0),
+        ([[None, None]], 0, 2),
+        ([[1, None], [None, 4]], 2, 4),
+        ([[1, 2], [3, 4], [5, 6]], 6, 6),
+    ],
+)
+def test_audit_message_contains_filled_and_total_cells(client, rows, filled, total):
+    item = ManufacturingOrderItemFactory.it()
+
+    client.put(_url(item), json={"columns": ["a", "b"], "rows": rows})
+
+    entry = AuditLog.objects.for_object(item.order).order_by("pk").first()
+    assert entry is not None
+    assert f"{filled}/{total}" in entry.reason

@@ -441,8 +441,8 @@ class AuditMessages:
     )
     MANUFACTURING_INSPECTION_SAVED = LocalizedAuditMessage(
         {
-            AuditLanguage.EN: "Quality inspection table of item #{item} saved ({columns} columns, {rows} rows)",
-            AuditLanguage.CS: "Tabulka kontroly kvality položky č. {item} byla uložena ({columns} sloupců, {rows} řádků)",
+            AuditLanguage.EN: "Quality inspection table of item #{item} saved ({columns} columns, {rows} rows, {filled}/{total} cells filled)",
+            AuditLanguage.CS: "Tabulka kontroly kvality položky č. {item} byla uložena ({columns} sloupců, {rows} řádků, vyplněno {filled}/{total} buněk)",
         }
     )
     MANUFACTURING_INSPECTION_DELETED = LocalizedAuditMessage(
