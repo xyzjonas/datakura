@@ -10,10 +10,10 @@
         <div class="flex justify-end gap-2 mt-8">
           <q-btn label="zrušit" @click="showDialog = false" flat color="secondary"></q-btn>
           <q-btn
-            label="potvrdit"
+            :label="confirmLabel"
             @click="$emit('confirm')"
             unelevated
-            color="positive"
+            :color="confirmColor"
             :disable="confirmDisabled"
             v-close-popup
           ></q-btn>
@@ -29,8 +29,10 @@ const showDialog = defineModel('show', { default: false })
 type Props = {
   title: string
   confirmDisabled?: boolean
+  confirmLabel?: string
+  confirmColor?: string
 }
 
-defineProps<Props>()
+withDefaults(defineProps<Props>(), { confirmLabel: 'potvrdit', confirmColor: 'positive' })
 defineEmits(['confirm'])
 </script>
