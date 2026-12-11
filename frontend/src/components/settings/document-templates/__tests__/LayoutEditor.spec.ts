@@ -24,6 +24,7 @@ const layout = (): DocumentLayout =>
       columns: [],
       summaries: [],
       order_header: { enabled: false, fields: [], align: 'left' },
+      tax_summary: false,
     },
     footer: { enabled: false, text: '' },
     pagination: { enabled: false, position: 'bottom-right' },
@@ -39,6 +40,7 @@ const catalog = (
   orderHeader: boolean,
   report = false,
   conformity = false,
+  taxSummary = false,
 ): DocumentCatalogSchema => ({
   header_fields: [],
   supplier_fields: [],
@@ -46,14 +48,20 @@ const catalog = (
   item_columns: [],
   summaries: [],
   fonts: [],
+  has_tax_summary: taxSummary,
   order_header_fields: orderHeader ? [{ key: 'order_code', label: 'Objednávka' }] : [],
   report_fields: report ? [{ key: 'part_number', label: 'Číslo dílu' }] : [],
   text_placeholders: conformity ? [{ key: 'issued_date', label: 'Datum vydání' }] : [],
 })
 
-const mountEditor = (orderHeader: boolean, report = false, conformity = false) =>
+const mountEditor = (
+  orderHeader: boolean,
+  report = false,
+  conformity = false,
+  taxSummary = false,
+) =>
   mount(LayoutEditor, {
-    props: { modelValue: layout(), catalog: catalog(orderHeader, report, conformity) },
+    props: { modelValue: layout(), catalog: catalog(orderHeader, report, conformity, taxSummary) },
     global: {
       stubs: {
         LayoutBlock: { template: '<div><slot /></div>' },
@@ -87,6 +95,23 @@ describe('LayoutEditor', () => {
 
     expect(wrapper.find('[data-test="order-header"]').exists()).toBe(shown)
     expect(wrapper.findAll('input')).toHaveLength(shown ? 2 : 1)
+  })
+
+  it.each([
+    [true, true],
+    [false, false],
+  ])('catalog with tax summary=%s -> toggle shown=%s', (offered, shown) => {
+    const wrapper = mountEditor(false, false, false, offered)
+
+    expect(wrapper.find('[data-test="items-tax-summary"]').exists()).toBe(shown)
+  })
+
+  it('tax summary toggle writes into the layout', async () => {
+    const wrapper = mountEditor(false, false, false, true)
+
+    await wrapper.find('[data-test="items-tax-summary"]').trigger('click')
+
+    expect(wrapper.props('modelValue').items.tax_summary).toBe(true)
   })
 
   it('logo top right toggle writes into the layout', async () => {

@@ -2165,3 +2165,91 @@ def test_conformity_text_block_align_is_stored(admin_client, align) -> None:
     assert response.status_code == 200
     stored = DocumentTemplate.objects.get(target="conformity_declaration_cs").layout
     assert stored["text_bottom"]["align"] == align
+
+
+# --- VAT recap table -----------------------------------------------------------------
+
+TAX_TABLE = '<table class="tax-summary">'
+
+
+def _with_tax_summary(target: str, enabled: bool) -> dict:
+    layout = _layout(target)
+    layout["items"]["tax_summary"] = enabled
+    return layout
+
+
+def test_tax_summary_is_on_in_the_default_invoice_layout_only(admin_client) -> None:
+    flags = {}
+    for target in ("outbound_invoice", "offer", "credit_note_issued"):
+        data = admin_client.get(f"{URL}/{target}").json()["data"]
+        flags[target] = (
+            data["layout"]["items"]["tax_summary"],
+            data["catalog"]["has_tax_summary"],
+        )
+
+    assert flags == {
+        "outbound_invoice": (True, True),
+        "offer": (False, False),
+        "credit_note_issued": (False, False),
+    }
+
+
+def test_tax_summary_roundtrips(admin_client) -> None:
+    response = _send(
+        admin_client,
+        "put",
+        f"{URL}/outbound_invoice",
+        {"layout": _with_tax_summary("outbound_invoice", False)},
+    )
+
+    assert response.status_code == 200
+    saved = admin_client.get(f"{URL}/outbound_invoice").json()["data"]
+    assert saved["layout"]["items"]["tax_summary"] is False
+
+
+def test_saved_layout_without_the_key_has_it_off(admin_client) -> None:
+    layout = _layout("outbound_invoice")
+    del layout["items"]["tax_summary"]
+    DocumentTemplate.objects.create(target="outbound_invoice", layout=layout)
+
+    data = admin_client.get(f"{URL}/outbound_invoice").json()["data"]
+
+    assert data["layout"]["items"]["tax_summary"] is False
+
+
+def test_tax_summary_must_be_boolean(admin_client) -> None:
+    layout = _layout("outbound_invoice")
+    layout["items"]["tax_summary"] = "maybe"
+
+    response = _send(admin_client, "put", f"{URL}/outbound_invoice", {"layout": layout})
+
+    assert response.status_code == 422
+
+
+@pytest.mark.parametrize("enabled", [True, False])
+def test_invoice_renders_the_tax_summary_only_when_on(
+    admin_client, invoice_code, enabled
+) -> None:
+    html = _preview(
+        admin_client,
+        "outbound_invoice",
+        invoice_code,
+        _with_tax_summary("outbound_invoice", enabled),
+    )
+
+    assert (TAX_TABLE in html) is enabled
+    if enabled:
+        assert "Sazba" in html and "Základ" in html and "DPH" in html
+
+
+def test_other_documents_ignore_the_tax_summary_flag(admin_client) -> None:
+    code = _record_code("outbound_order")
+
+    html = _preview(
+        admin_client,
+        "outbound_order",
+        code,
+        _with_tax_summary("outbound_order", True),
+    )
+
+    assert TAX_TABLE not in html

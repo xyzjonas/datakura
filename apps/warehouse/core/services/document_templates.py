@@ -367,6 +367,7 @@ def default_layout(target: DocumentTarget) -> DocumentLayoutSchema:
                     spec, "order_header", d.get("order_header", [])
                 ),
             ),
+            tax_summary=spec.has_tax_summary,
         ),
         footer=FooterBlockSchema(),
         pagination=PaginationSchema(),
@@ -573,6 +574,30 @@ def _without_origin(
         elif column.key not in _ORIGIN_KEYS:
             kept.append(column)
     return kept or columns
+
+
+_TAX_SUMMARY_CAPTIONS = {
+    "cs": ("Sazba", "Základ", "DPH", "Celkem"),
+    "en": ("Tax rate", "Base", "VAT", "Total"),
+}
+
+
+def _tax_summary(data: DocumentData, currency: str | None) -> dict[str, Any] | None:
+    """Captions and formatted rows of the VAT recap; the last row is the total."""
+    if not data.tax_summary:
+        return None
+    captions = _TAX_SUMMARY_CAPTIONS.get(data.lang, _TAX_SUMMARY_CAPTIONS["cs"])
+    rows = [
+        [
+            format_value(r["tax_rate"], Kind.PERCENT) or captions[3],
+            *(
+                format_value(r[k], Kind.MONEY, currency)
+                for k in ("base", "tax", "total")
+            ),
+        ]
+        for r in data.tax_summary
+    ]
+    return {"captions": captions, "rows": rows}
 
 
 def _caption_of(ref: LayoutFieldSchema) -> str:
@@ -829,6 +854,7 @@ class DocumentTemplateService:
                 item_columns=_catalog(list(spec.fields_of("items").values())),
                 summaries=_catalog(list(spec.fields_of("summaries").values())),
                 order_header_fields=_catalog(spec.order_header_fields),
+                has_tax_summary=spec.has_tax_summary,
                 report_fields=_catalog(spec.report_fields),
                 text_placeholders=[
                     CatalogFieldSchema(key=key, label=en if spec.lang == "en" else cs)
@@ -1060,6 +1086,9 @@ class DocumentTemplateService:
                     {**data.summaries, **printed},
                     currency,
                 ),
+                "tax_summary": _tax_summary(data, currency)
+                if layout.items.tax_summary and spec.has_tax_summary
+                else None,
             }
 
         header = layout.header

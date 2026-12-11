@@ -91,6 +91,13 @@
       <FieldListEditor v-model="model.items.columns" :options="catalog.item_columns" />
       <div class="text-sm font-semibold">Souhrny pod tabulkou</div>
       <FieldListEditor v-model="model.items.summaries" :options="catalog.summaries" row-style />
+      <q-toggle
+        v-if="catalog.has_tax_summary"
+        v-model="model.items.tax_summary"
+        dense
+        label="Souhrnná tabulka DPH (podle sazeb)"
+        data-test="items-tax-summary"
+      />
       <OrderHeaderEditor
         v-if="hasOrderHeader"
         v-model="model.items.order_header"
