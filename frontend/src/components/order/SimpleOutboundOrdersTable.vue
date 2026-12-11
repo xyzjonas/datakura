@@ -55,7 +55,11 @@
 </template>
 
 <script setup lang="ts">
-import { type OutboundOrderSchema, type PagedOutboundOrderSchema } from '@/client'
+import {
+  type OutboundOrderSchema,
+  type PagedOutboundCalculationSchema,
+  type PagedOutboundOrderSchema,
+} from '@/client'
 import SearchInput from '@/components/SearchInput.vue'
 import OutboundOrderGridCard from '@/components/order/OutboundOrderGridCard.vue'
 import OutboundOrderStateBadge from '@/components/order/OutboundOrderStateBadge.vue'
@@ -106,7 +110,9 @@ const fetchOrders = async () => {
       include_all: props.includeAll,
     })
 
-    const data = onResponse(result) as PagedOutboundOrderSchema | undefined
+    const data = onResponse<PagedOutboundOrderSchema | PagedOutboundCalculationSchema>(result) as
+      | PagedOutboundOrderSchema
+      | undefined
     if (!data) {
       orders.value = []
       pagination.value.rowsNumber = 0

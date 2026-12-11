@@ -223,6 +223,17 @@
       >
     </template>
 
+    <template v-if="manufacturingOrderCodes?.length">
+      <q-separator class="my-2" />
+      <h3 class="text-xs uppercase mb-1">Výroba</h3>
+      <div v-for="code in manufacturingOrderCodes" :key="code" class="flex items-center gap-1 py-1">
+        <q-icon name="sym_o_factory" size="16px" color="primary" />
+        <router-link :to="{ name: 'manufacturingOrderDetail', params: { code } }" class="link">{{
+          code
+        }}</router-link>
+      </div>
+    </template>
+
     <template v-if="showInvoice">
       <q-separator
         v-if="
@@ -325,6 +336,8 @@ const props = defineProps<{
   inboundOrder?: BaseOrder | null
   showOutboundOrder?: boolean
   outboundOrder?: BaseOrder | null
+  /** Manufacturing orders made for the order (read-only links). */
+  manufacturingOrderCodes?: string[]
   showInvoice?: boolean
   invoice?: InvoiceSchema | null
   /** Shows the attachments section of the given order. */

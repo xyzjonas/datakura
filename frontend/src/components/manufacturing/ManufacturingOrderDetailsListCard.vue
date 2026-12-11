@@ -17,6 +17,33 @@
         <q-item-section>Popis</q-item-section>
         <q-item-section avatar>{{ order.description }}</q-item-section>
       </q-item>
+      <q-item>
+        <q-item-section>Objednávka (OP)</q-item-section>
+        <q-item-section avatar>
+          <span class="flex items-center gap-1">
+            <router-link
+              v-if="order.outbound_order"
+              :to="{ name: 'outboundOrderDetail', params: { code: order.outbound_order.code } }"
+              class="link"
+              >{{ order.outbound_order.code }}</router-link
+            >
+            <span v-if="order.outbound_order" class="text-muted">
+              {{ order.outbound_order.customer_name }}
+            </span>
+            <span v-else class="text-gray-5">-</span>
+            <q-btn
+              v-if="order.state !== 'cancelled'"
+              flat
+              dense
+              round
+              size="sm"
+              icon="edit"
+              data-testid="edit-outbound-order"
+              @click="emit('editOutboundOrder')"
+            />
+          </span>
+        </q-item-section>
+      </q-item>
       <q-item clickable>
         <q-item-section>Typ</q-item-section>
         <q-item-section avatar>
@@ -52,4 +79,5 @@ import CopyToClipBoardButton from '@/components/CopyToClipBoardButton.vue'
 import { formatDateLong } from '@/utils/date'
 
 defineProps<{ order: ManufacturingOrderSchema }>()
+const emit = defineEmits<{ (e: 'editOutboundOrder'): void }>()
 </script>

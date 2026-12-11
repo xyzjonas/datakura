@@ -61,6 +61,14 @@ class ManufacturingOrder(BaseModel):
         help_text="Supplier performing the manufacturing service",
         default=Customer.get_ghost_customer,
     )
+    outbound_order = models.ForeignKey(
+        "warehouse.OutboundOrder",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="manufacturing_orders",
+        help_text="Customer order (OP) this manufacturing order was made for",
+    )
     cancelled_date = models.DateTimeField(null=True, blank=True)
     completed_date = models.DateTimeField(null=True, blank=True)
 

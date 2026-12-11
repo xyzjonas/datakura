@@ -104,6 +104,7 @@
         :inbound-warehouse-orders="orderDocument.return_warehouse_orders"
         show-outbound-warehouse-orders
         :outbound-warehouse-orders="orderDocument.warehouse_orders"
+        :manufacturing-order-codes="orderDocument.manufacturing_order_codes"
         show-invoice
         :invoice="orderDocument.invoice"
         :attachments-kind="kind === 'order' ? 'outbound' : undefined"
