@@ -130,8 +130,8 @@ import-customers-json FILE:
 backfill-norms:
     uv run manage.py backfill_norms
 
-run-agent:
-    ./scripts/agent-loop.sh
+run-agent NAME="agent":
+    ./scripts/agent-loop.sh "{{NAME}}"
 
 # Android APK (Capacitor) - needs JDK 21 + Android SDK, see .github/workflows/android-apk.yml
 [working-directory: "frontend"]
