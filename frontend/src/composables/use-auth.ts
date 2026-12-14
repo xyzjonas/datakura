@@ -73,11 +73,14 @@ export const useAuth = () => {
     const result = await warehouseApiRoutesAuthWhoami({ parseAs: 'json' })
     const data = onResponse(result)
     if (data && !hasAuthData(data)) {
+      // body is only still readable if the SDK skipped parsing (204 / Content-Length: 0)
+      const rawBody = await result.response.text().catch((e: unknown) => `<unreadable: ${e}>`)
       console.error('whoami: unexpected response body', {
         status: result.response.status,
-        contentType: result.response.headers.get('content-type'),
         url: result.response.url,
-        body: data,
+        headers: Object.fromEntries(result.response.headers.entries()),
+        parsed: data,
+        rawBody,
       })
       reset()
       throw new Error('Unexpected whoami response')

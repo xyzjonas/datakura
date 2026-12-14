@@ -33,6 +33,7 @@ const response = (ok: boolean, data: unknown, status = ok ? 200 : 401) => ({
     status,
     url: 'https://x/api/v1/auth/whoami',
     headers: new Headers(),
+    text: async () => '',
   },
 })
 
