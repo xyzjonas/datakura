@@ -23,7 +23,7 @@
           no-caps
           icon="sym_o_description"
           :label="certification.attachment.name"
-          :href="certification.attachment.url"
+          :href="resolveUrl(certification.attachment.url)"
           target="_blank"
           rel="noopener"
           data-test="certification-open-file"
@@ -55,6 +55,7 @@
 </template>
 
 <script setup lang="ts">
+import { resolveUrl } from '@/utils/api-base-url'
 import {
   warehouseApiRoutesCertificationsGetCertification,
   warehouseApiRoutesCertificationsGetCertificationItems,

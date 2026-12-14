@@ -1,7 +1,7 @@
 <template>
   <a
     v-if="attachment"
-    :href="attachment.url"
+    :href="resolveUrl(attachment.url)"
     target="_blank"
     rel="noopener"
     class="link inline-flex items-center gap-1 text-sm max-w-full"
@@ -18,6 +18,7 @@
 
 <script setup lang="ts">
 import type { MediaFileSchema } from '@/client'
+import { resolveUrl } from '@/utils/api-base-url'
 
 defineProps<{
   attachment?: MediaFileSchema | null

@@ -1,9 +1,11 @@
 import {
   warehouseApiRoutesAuthLoginUser,
+  warehouseApiRoutesAuthLogoutUser,
   warehouseApiRoutesAuthWhoami,
   type AuthData,
 } from '@/client'
-import { getCsrfToken } from '@/utils/csrf'
+import { configureApiClient } from '@/utils/api-client'
+import { isNativePlatform } from '@/utils/api-base-url'
 import { useLocalStorage } from '@vueuse/core'
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
@@ -46,6 +48,8 @@ export const useAuth = () => {
       user.value = res.data.data
       loginVerified.value = true
       expiryDate.value = new Date(res.data.data.expiry_date)
+      // login rotates the CSRF token; the web app reloads, the APK has to fetch the new one
+      if (isNativePlatform()) await configureApiClient()
       return true
     }
 
@@ -70,15 +74,7 @@ export const useAuth = () => {
   const router = useRouter()
   const signout = async () => {
     try {
-      await fetch('/api/v1/auth/logout', {
-        method: 'POST',
-        // credentials: 'include',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `bearer ${accessToken.value}`,
-          'X-CSRFToken': getCsrfToken() ?? 'not-set',
-        },
-      })
+      await warehouseApiRoutesAuthLogoutUser()
 
       reset()
     } finally {

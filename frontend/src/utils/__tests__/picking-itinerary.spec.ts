@@ -1,9 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import {
-  hideUnavailableRows,
-  sortItinerary,
-  unavailableRows,
-} from '../picking-itinerary'
+import { hideUnavailableRows, sortItinerary, unavailableRows } from '../picking-itinerary'
 
 const row = (id: number, index: number, location?: string, unavailable = false) =>
   ({
