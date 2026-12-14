@@ -129,6 +129,7 @@ class ManufacturingOrderItem(BaseModel):
     surface = models.CharField(max_length=255, null=True, blank=True)
     tested_amount = models.CharField(max_length=255, null=True, blank=True)
     series_amount = models.CharField(max_length=255, null=True, blank=True)
+    order_number = models.CharField(max_length=255, null=True, blank=True)
 
     class Meta(BaseModel.Meta):
         ordering = ["index", "created"]

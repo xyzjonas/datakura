@@ -89,6 +89,7 @@ const TEXT_FIELDS = [
   { key: 'surface', label: 'Povrch' },
   { key: 'tested_amount', label: 'Testované množství' },
   { key: 'series_amount', label: 'Množství v sérii' },
+  { key: 'order_number', label: 'Číslo objednávky' },
 ] as const
 
 type Props = {
@@ -126,6 +127,7 @@ const item = ref<ManufacturingOrderItemCreateSchema>({
   surface: props.itemIn?.surface ?? null,
   tested_amount: props.itemIn?.tested_amount ?? null,
   series_amount: props.itemIn?.series_amount ?? null,
+  order_number: props.itemIn?.order_number ?? null,
 })
 const batchCertification = ref<{ id?: number; code: string } | null>(
   props.itemIn?.desired_batch_certification ?? null,
@@ -188,6 +190,7 @@ const reset = () => {
     surface: null,
     tested_amount: null,
     series_amount: null,
+    order_number: null,
   }
   batchCertification.value = null
   inProduct.value = undefined
