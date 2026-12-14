@@ -1,5 +1,4 @@
 from datetime import datetime
-from decimal import ROUND_HALF_UP, Decimal
 from typing import Literal
 
 from ninja import Schema
@@ -38,15 +37,14 @@ InspectionStatus = Literal["pending", "in_progress", "completed"]
 
 INSPECTION_MAX_COLUMNS = 50
 INSPECTION_MAX_ROWS = 500
-INSPECTION_MAX_ABS_VALUE = Decimal(10) ** 12
-_CENT = Decimal("0.01")
+INSPECTION_MAX_CELL_LENGTH = 200
 
 
 class ManufacturingInspectionSchema(Schema):
-    """Inspection table: free-text columns x numbered rows of decimals (None = empty cell)."""
+    """Inspection table: free-text columns x numbered rows of free-text cells (None = empty cell)."""
 
     columns: list[str] = Field(default_factory=list, max_length=INSPECTION_MAX_COLUMNS)
-    rows: list[list[Decimal | None]] = Field(
+    rows: list[list[str | None]] = Field(
         default_factory=list, max_length=INSPECTION_MAX_ROWS
     )
 
@@ -60,19 +58,20 @@ class ManufacturingInspectionSchema(Schema):
     @model_validator(mode="after")
     def _normalize_rows(self):
         width = len(self.columns)
-        rows: list[list[Decimal | None]] = []
+        rows: list[list[str | None]] = []
         for row in self.rows:
             if len(row) != width:
                 raise ValueError(
                     f"Every row must have exactly {width} cells (one per column)"
                 )
-            cells: list[Decimal | None] = []
+            cells: list[str | None] = []
             for cell in row:
-                if cell is not None:
-                    if abs(cell) >= INSPECTION_MAX_ABS_VALUE:
-                        raise ValueError("Cell value is out of range")
-                    cell = cell.quantize(_CENT, rounding=ROUND_HALF_UP)
-                cells.append(cell)
+                cell = cell.strip() if cell is not None else None
+                if cell and len(cell) > INSPECTION_MAX_CELL_LENGTH:
+                    raise ValueError(
+                        f"Cell text is too long (max {INSPECTION_MAX_CELL_LENGTH} characters)"
+                    )
+                cells.append(cell or None)
             rows.append(cells)
         self.rows = rows
         return self
@@ -80,7 +79,7 @@ class ManufacturingInspectionSchema(Schema):
 
 class ManufacturingInspectionDataSchema(Schema):
     columns: list[str]
-    rows: list[list[float | None]]
+    rows: list[list[str | None]]
     status: InspectionStatus
 
 

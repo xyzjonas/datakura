@@ -53,12 +53,9 @@ const optionLabel = (opt: ManufacturingOrderOutboundOrderRefSchema) =>
   opt.customer_name ? `${opt.code} - ${opt.customer_name}` : opt.code
 
 async function filterFn(val: string, update: (fn: () => void) => void, abort: () => void) {
-  if (!val) {
-    abort()
-    return
-  }
+  // empty input -> most recently created orders, typing -> search
   const result = await warehouseApiRoutesOutboundOrdersGetOutboundOrders({
-    query: { search_term: val },
+    query: { search_term: val || undefined, ordering: '-created', page_size: MAX_LEN },
   })
   if (result.error) {
     abort()

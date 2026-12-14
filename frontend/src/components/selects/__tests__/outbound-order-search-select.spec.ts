@@ -39,14 +39,22 @@ describe('OutboundOrderSearchSelect', () => {
       data: { data: [{ code: 'OP-1', customer: { name: 'ACME' } }] },
     })
     const { wrapper } = await search('OP')
-    expect(getOrders).toHaveBeenCalledWith({ query: { search_term: 'OP' } })
+    expect(getOrders).toHaveBeenCalledWith({
+      query: { search_term: 'OP', ordering: '-created', page_size: 10 },
+    })
     expect(wrapper.findAll('[data-testid="opt"]').map((o) => o.text())).toEqual(['OP-1|ACME'])
   })
 
-  it('does not query on empty input', async () => {
-    const { abort } = await search('')
-    expect(getOrders).not.toHaveBeenCalled()
-    expect(abort).toHaveBeenCalled()
+  it('loads the newest orders on empty input', async () => {
+    getOrders.mockResolvedValue({
+      data: { data: [{ code: 'OP-9', customer: { name: 'NEW' } }] },
+    })
+    const { wrapper, abort } = await search('')
+    expect(getOrders).toHaveBeenCalledWith({
+      query: { search_term: undefined, ordering: '-created', page_size: 10 },
+    })
+    expect(abort).not.toHaveBeenCalled()
+    expect(wrapper.findAll('[data-testid="opt"]').map((o) => o.text())).toEqual(['OP-9|NEW'])
   })
 
   it('aborts on API error and limits the results', async () => {

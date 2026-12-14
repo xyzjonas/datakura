@@ -7140,7 +7140,7 @@ export type ManufacturingInspectionDataSchema = {
   /**
    * Rows
    */
-  rows: Array<Array<number | null>>
+  rows: Array<Array<string | null>>
   /**
    * Status
    */
@@ -7149,7 +7149,7 @@ export type ManufacturingInspectionDataSchema = {
 
 /**
  * ManufacturingInspectionSchema
- * Inspection table: free-text columns x numbered rows of decimals (None = empty cell).
+ * Inspection table: free-text columns x numbered rows of free-text cells (None = empty cell).
  */
 export type ManufacturingInspectionSchema = {
   /**
@@ -7159,7 +7159,7 @@ export type ManufacturingInspectionSchema = {
   /**
    * Rows
    */
-  rows?: Array<Array<number | string | null>>
+  rows?: Array<Array<string | null>>
 }
 
 /**

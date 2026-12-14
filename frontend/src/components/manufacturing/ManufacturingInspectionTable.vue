@@ -40,8 +40,6 @@
                 v-model="row[col]"
                 dense
                 outlined
-                type="number"
-                step="0.01"
                 data-test="cell"
               />
             </td>
