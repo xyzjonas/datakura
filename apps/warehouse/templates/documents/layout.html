@@ -78,7 +78,7 @@
         .summaries { align-self: flex-end; min-width: 240px; }
         .summaries div span { min-width: 0; }
         .summaries div { display: flex; justify-content: space-between; gap: 24px; padding: 4px 0; border-bottom: 1px solid #e5eaf0; }
-        .tax-summary { align-self: flex-end; margin-top: 12px; border-collapse: collapse; min-width: 320px; }
+        .tax-summary { width: auto; margin: 12px 0 0 auto; border-collapse: collapse; }  /* fit content, pinned right (global table is 100% wide) */
         .tax-summary th, .tax-summary td { text-align: right; padding: 4px 8px; border-bottom: 1px solid #e5eaf0; }
         .tax-summary th:first-child, .tax-summary td:first-child { text-align: left; }
         .tax-summary tr:last-child td { font-weight: 700; border-bottom: 0; }

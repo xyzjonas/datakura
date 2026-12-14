@@ -1,5 +1,6 @@
 import io
 import json
+import re
 import zipfile
 from datetime import date
 from typing import cast
@@ -2240,6 +2241,11 @@ def test_invoice_renders_the_tax_summary_only_when_on(
     assert (TAX_TABLE in html) is enabled
     if enabled:
         assert "Sazba" in html and "Základ" in html and "DPH" in html
+        # fits its content (not the global 100% table width) and is pinned right
+        match = re.search(r"\.tax-summary \{([^}]*)\}", html)
+        assert match is not None
+        assert "width: auto" in match.group(1)
+        assert "margin: 12px 0 0 auto" in match.group(1)
 
 
 def test_other_documents_ignore_the_tax_summary_flag(admin_client) -> None:
