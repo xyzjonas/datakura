@@ -123,8 +123,8 @@ LOGOUT_URL = "/api/v1/auth/logout"  # session-authenticated => ninja enforces CS
 
 
 def _logout(client: Client, token: str | None):
-    headers = {"HTTP_X_CSRFTOKEN": token} if token is not None else {}
-    return client.post(LOGOUT_URL, content_type="application/json", **headers)
+    headers = {"X-CSRFToken": token} if token is not None else None
+    return client.post(LOGOUT_URL, content_type="application/json", headers=headers)
 
 
 def test_csrf_endpoint_is_public_and_sets_cookie(db) -> None:
