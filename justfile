@@ -132,3 +132,13 @@ backfill-norms:
 
 run-agent:
     ./scripts/agent-loop.sh
+
+# Android APK (Capacitor) - needs JDK 21 + Android SDK, see .github/workflows/android-apk.yml
+[working-directory: "frontend"]
+apk-sync:
+    npx vite build --mode capacitor
+    npx cap sync android
+
+[working-directory: "frontend/android"]
+apk: apk-sync
+    ./gradlew assembleRelease
