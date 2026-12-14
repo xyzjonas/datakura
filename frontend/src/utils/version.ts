@@ -7,10 +7,20 @@ export type ChangelogEntry = {
   rows: string[]
 }
 
-export const APP_VERSION = '0.0.8'
+export const APP_VERSION = '0.0.9'
 export const STORAGE_KEY = 'app-last-acknowledged-version'
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
+  {
+    version: '0.0.9',
+    releaseDate: '2026-12-14',
+    rows: [
+      'Rekapitulace DPH v šablonách faktur',
+      'Hlavička objednávky na faktuře tiskne externí kód faktury',
+      'Šablony výrobních zakázek',
+      'Android APK (Capacitor)',
+    ],
+  },
   {
     version: '0.0.8',
     releaseDate: '2026-12-11',
