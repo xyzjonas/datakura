@@ -11,6 +11,15 @@ import { ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useApi } from './use-api'
 
+/**
+ * Guards against a 2xx response that is not the expected `{ data: AuthData }` body, e.g. the
+ * APK's native HTTP layer dropping the `Content-Type` (the SDK then returns a raw stream).
+ */
+const hasAuthData = (body: unknown): body is { data: AuthData } => {
+  const data = (body as { data?: Partial<AuthData> } | undefined | null)?.data
+  return !!data && typeof data === 'object' && !!data.username && !!data.expiry_date
+}
+
 const loginVerified = ref(false) // check session only on 1st page loag
 const expiryDate = ref<Date>()
 const user = useLocalStorage<Partial<AuthData>>('session-user', {})
@@ -29,6 +38,7 @@ export const useAuth = () => {
 
   const signin = async (username: string, password: string): Promise<boolean> => {
     const res = await warehouseApiRoutesAuthLoginUser({
+      parseAs: 'json', // do not rely on the Content-Type header (lost by CapacitorHttp)
       body: {
         username,
         password,
@@ -44,7 +54,7 @@ export const useAuth = () => {
     }
 
     // SUCCESS
-    if (res.data?.data?.username) {
+    if (hasAuthData(res.data)) {
       user.value = res.data.data
       loginVerified.value = true
       expiryDate.value = new Date(res.data.data.expiry_date)
@@ -59,8 +69,19 @@ export const useAuth = () => {
   }
 
   const whoami = async () => {
-    const result = await warehouseApiRoutesAuthWhoami()
+    // do not rely on the Content-Type header (lost by CapacitorHttp)
+    const result = await warehouseApiRoutesAuthWhoami({ parseAs: 'json' })
     const data = onResponse(result)
+    if (data && !hasAuthData(data)) {
+      console.error('whoami: unexpected response body', {
+        status: result.response.status,
+        contentType: result.response.headers.get('content-type'),
+        url: result.response.url,
+        body: data,
+      })
+      reset()
+      throw new Error('Unexpected whoami response')
+    }
     if (data) {
       user.value = data.data
       loginVerified.value = true
