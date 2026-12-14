@@ -241,9 +241,12 @@ router.beforeEach(async (to, from, next) => {
     if (user) {
       next()
     } else {
+      console.warn('auth guard: no session, redirecting to login')
       next({ name: 'login' })
     }
-  } catch {
+  } catch (error) {
+    // never swallow silently - an exception here looks exactly like "logged out"
+    console.error('auth guard failed, redirecting to login', error)
     next({ name: 'login' })
   } finally {
     isLoading.value = false

@@ -11,6 +11,8 @@ const config: CapacitorConfig = {
   },
   android: {
     allowMixedContent: true,
+    // lets chrome://inspect attach to the APK WebView (console, storage)
+    webContentsDebugEnabled: true,
   },
   plugins: {
     // requests go through the native layer: the WebView would drop the session cookie
