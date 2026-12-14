@@ -460,15 +460,6 @@ def order_summary(order_code: str, items: list[dict[str, Any]]) -> dict[str, Any
     return {"order_code": order_code, **_priced_summaries(items)}
 
 
-def order_external_codes(order_codes: list[str]) -> dict[str, str | None]:
-    """Customer's external codes of the outbound orders, in one query."""
-    return dict(
-        OutboundOrder.objects.filter(code__in=order_codes).values_list(
-            "code", "external_code"
-        )
-    )
-
-
 def _record_getter(model: type[Model]) -> Callable[[str], Model]:
     """Lookup of the record by its code, for the audit trail"""
 

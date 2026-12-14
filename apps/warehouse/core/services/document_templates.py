@@ -57,7 +57,6 @@ from apps.warehouse.core.services.document_data import (
     FieldDef,
     TEXT_PLACEHOLDERS,
     Kind,
-    order_external_codes,
     order_summary,
 )
 from apps.warehouse.core.services.pdf import free_space_below, print_html_to_pdf
@@ -754,11 +753,11 @@ def _item_groups(
     groups: list[dict[str, Any]] = [
         {"header": None, "rows": [item_row(i) for i in unordered]}
     ]
-    external_codes = order_external_codes(list(by_order))
+    external_code = data.header.get("external_code") or ""  # the invoice's own
     for code, order_items in by_order.items():
         values = {
             **order_summary(code, order_items),
-            "external_code": external_codes.get(code) or "",
+            "external_code": external_code,
             **printed,
         }
         groups.append(
