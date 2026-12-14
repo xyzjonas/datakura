@@ -8890,6 +8890,10 @@ export type DocumentCatalogSchema = {
    */
   order_header_fields?: Array<CatalogFieldSchema>
   /**
+   * Has Tax Summary
+   */
+  has_tax_summary?: boolean
+  /**
    * Report Fields
    */
   report_fields?: Array<CatalogFieldSchema>
@@ -9021,6 +9025,10 @@ export type ItemsBlockSchema = {
    */
   summaries?: Array<LayoutFieldSchema>
   order_header?: OrderHeaderBlockSchema
+  /**
+   * Tax Summary
+   */
+  tax_summary?: boolean
 }
 
 /**

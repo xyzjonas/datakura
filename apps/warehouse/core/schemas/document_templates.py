@@ -145,6 +145,8 @@ class ItemsBlockSchema(Schema):
     columns: list[LayoutFieldSchema] = Field(default_factory=list, max_length=12)
     summaries: list[LayoutFieldSchema] = Field(default_factory=list, max_length=10)
     order_header: OrderHeaderBlockSchema = Field(default_factory=OrderHeaderBlockSchema)
+    # VAT recap table per tax rate below the items (invoice only, ignored elsewhere)
+    tax_summary: bool = False
 
 
 class PageSchema(Schema):
@@ -261,6 +263,8 @@ class DocumentCatalogSchema(Schema):
     summaries: list[CatalogFieldSchema]
     # per-order header row of the items table (empty = the document has none)
     order_header_fields: list[CatalogFieldSchema] = Field(default_factory=list)
+    # the document may print the VAT recap table (`items.tax_summary`)
+    has_tax_summary: bool = False
     # attributes of a report section (empty = not a report document)
     report_fields: list[CatalogFieldSchema] = Field(default_factory=list)
     # `{{placeholders}}` of the text blocks (empty = the document has no text blocks)
