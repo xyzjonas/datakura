@@ -1,3 +1,4 @@
+import pytest
 from django.test import Client
 
 from apps.warehouse.models.printer import Printer
@@ -115,3 +116,39 @@ def test_set_default_printer_unknown_code_404(db, user) -> None:
     )
 
     assert res.status_code == 404
+
+
+CSRF_URL = "/api/v1/auth/csrf"
+LOGOUT_URL = "/api/v1/auth/logout"  # session-authenticated => ninja enforces CSRF here
+
+
+def _logout(client: Client, token: str | None):
+    headers = {"HTTP_X_CSRFTOKEN": token} if token is not None else {}
+    return client.post(LOGOUT_URL, content_type="application/json", **headers)
+
+
+def test_csrf_endpoint_is_public_and_sets_cookie(db) -> None:
+    client = Client(enforce_csrf_checks=True)
+
+    response = client.get(CSRF_URL)
+
+    assert response.status_code == 200
+    assert response.json()["data"]["token"]
+    assert "csrftoken" in response.cookies
+
+
+def test_csrf_token_is_accepted_on_session_endpoint(db, user) -> None:
+    client = Client(enforce_csrf_checks=True)
+    client.force_login(user)
+    token = client.get(CSRF_URL).json()["data"]["token"]
+
+    assert _logout(client, token).status_code == 200
+
+
+@pytest.mark.parametrize("token", [None, "wrong-token"])
+def test_session_endpoint_rejects_missing_or_wrong_csrf_token(db, user, token) -> None:
+    client = Client(enforce_csrf_checks=True)
+    client.force_login(user)
+    client.get(CSRF_URL)  # cookie present, header missing/wrong
+
+    assert _logout(client, token).status_code == 403
