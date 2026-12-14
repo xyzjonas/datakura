@@ -16,12 +16,14 @@ from apps.warehouse.core.schemas.auth import (
     SignoutResponse,
     WhoamiResponse,
     AuthData,
+    CsrfResponse,
 )
 from apps.warehouse.core.schemas.printer import (
     SetDefaultPrinterRequestSchema,
     SetDefaultPrinterResponse,
 )
 from apps.warehouse.core.schemas.users import ChangePasswordSchema
+from apps.warehouse.core.services.auth import auth_service
 from apps.warehouse.core.services.printers import printers_service
 from apps.warehouse.core.services.users import users_service
 
@@ -59,6 +61,11 @@ def build_auth_data(request: HttpRequest, user: User) -> AuthData:
         default_barcode_printer=printers_service.get_default_printer(user, "zebra"),
         default_document_printer=printers_service.get_default_printer(user, "document"),
     )
+
+
+@routes.get("csrf", response={200: CsrfResponse}, auth=None)
+def get_csrf(request: HttpRequest):
+    return CsrfResponse(data=auth_service.get_csrf_data(request))
 
 
 @routes.post("login", response={200: SigninResponse, 401: SigninResponse}, auth=None)

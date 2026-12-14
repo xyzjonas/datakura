@@ -8,7 +8,7 @@
       <div class="flex items-center gap-3">
         <img
           v-if="logoUrl"
-          :src="logoUrl"
+          :src="resolveUrl(logoUrl)"
           alt="Logo"
           class="max-h-16 max-w-48 border border-solid border-gray-300 rounded-sm"
           data-test="logo-preview"
@@ -44,6 +44,7 @@
 </template>
 
 <script setup lang="ts">
+import { resolveUrl } from '@/utils/api-base-url'
 import {
   warehouseApiRoutesSettingsDeleteLogo,
   warehouseApiRoutesSettingsUploadLogo,

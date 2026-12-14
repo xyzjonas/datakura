@@ -55,6 +55,8 @@ import type {
   WarehouseApiRoutesAuthChangePasswordResponses,
   WarehouseApiRoutesAuthDeleteAvatarData,
   WarehouseApiRoutesAuthDeleteAvatarResponses,
+  WarehouseApiRoutesAuthGetCsrfData,
+  WarehouseApiRoutesAuthGetCsrfResponses,
   WarehouseApiRoutesAuthLoginUserData,
   WarehouseApiRoutesAuthLoginUserErrors,
   WarehouseApiRoutesAuthLoginUserResponses,
@@ -619,6 +621,22 @@ export type Options<
    * used to access values that aren't defined as part of the SDK function.
    */
   meta?: Record<string, unknown>
+}
+
+/**
+ * Get Csrf
+ */
+export const warehouseApiRoutesAuthGetCsrf = <ThrowOnError extends boolean = false>(
+  options?: Options<WarehouseApiRoutesAuthGetCsrfData, ThrowOnError>,
+) => {
+  return (options?.client ?? client).get<
+    WarehouseApiRoutesAuthGetCsrfResponses,
+    unknown,
+    ThrowOnError
+  >({
+    url: '/api/v1/auth/csrf',
+    ...options,
+  })
 }
 
 /**

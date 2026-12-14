@@ -142,18 +142,21 @@ describe('useNormBackfillJob', () => {
     scope.stop()
   })
 
-  it.each(['pending', 'running'])('dismiss clears a stuck %s job so running is false', async (state) => {
-    mocks.getJob.mockResolvedValue(job({ state }))
-    const { api, scope } = setup()
-    await api.start()
-    await vi.advanceTimersByTimeAsync(0)
-    expect(api.running.value).toBe(true)
+  it.each(['pending', 'running'])(
+    'dismiss clears a stuck %s job so running is false',
+    async (state) => {
+      mocks.getJob.mockResolvedValue(job({ state }))
+      const { api, scope } = setup()
+      await api.start()
+      await vi.advanceTimersByTimeAsync(0)
+      expect(api.running.value).toBe(true)
 
-    api.dismiss()
+      api.dismiss()
 
-    expect(api.running.value).toBe(false)
-    scope.stop()
-  })
+      expect(api.running.value).toBe(false)
+      scope.stop()
+    },
+  )
 
   it('ignores a poll response that arrives after dismiss', async () => {
     let resolvePoll!: (value: unknown) => void

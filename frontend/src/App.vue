@@ -20,9 +20,6 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import MainLayout from './components/layout/MainLayout.vue'
-import { client } from './client/client.gen'
-import { getCsrfFromCookie, getCsrfToken } from './utils/csrf'
-import { fetchWithEncodedPath } from './utils/encode-api-path'
 import ReleaseNotesDialog from '@/components/ReleaseNotesDialog.vue'
 import { useVersion } from './utils/version'
 import { useAppSettings } from '@/composables/use-app-settings'
@@ -49,23 +46,6 @@ const showOrNotToShow = () => {
 
 onMounted(() => {
   setTimeout(showOrNotToShow, 2000)
-
-  let csrfToken
-  if (import.meta.env.MODE === 'development') {
-    console.warn('Getting CSRF token from the cookie - should not happen in production!')
-    csrfToken = getCsrfFromCookie()
-    console.info(`CSRF token (from cookie): ${csrfToken}`)
-  } else {
-    csrfToken = getCsrfToken()
-    console.debug(`CSRF token (SSR): ${csrfToken ? 'YES' : 'MISSING!'}`)
-  }
-
-  client.setConfig({
-    fetch: fetchWithEncodedPath,
-    headers: {
-      'X-CSRFToken': csrfToken ?? 'not-set',
-    },
-  })
 })
 </script>
 

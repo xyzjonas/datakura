@@ -45,3 +45,11 @@ class SignoutResponse(BaseResponse):
 
 class ChangePasswordResponse(BaseResponse):
     data: None = None
+
+
+class CsrfData(BaseModel):
+    token: str
+
+
+class CsrfResponse(BaseResponse):
+    data: CsrfData

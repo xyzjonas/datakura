@@ -6,6 +6,7 @@
         <p class="text-xl mb-15 text-muted">Použíjte lokální účet pro přihlášení.</p>
 
         <div class="flex flex-col gap-3">
+          <ServerUrlInput v-if="native" v-model="serverUrl" />
           <q-input
             outlined
             label="E-mail"
@@ -43,6 +44,14 @@
 <script setup lang="ts">
 import ForegroundPanel from '@/components/ForegroundPanel.vue'
 import { useAuth } from '@/composables/use-auth'
+import ServerUrlInput from '@/components/ServerUrlInput.vue'
+import { configureApiClient } from '@/utils/api-client'
+import {
+  getApiBaseUrl,
+  isNativePlatform,
+  normalizeBaseUrl,
+  setApiBaseUrl,
+} from '@/utils/api-base-url'
 import { rules } from '@/utils/rules'
 import { ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -51,12 +60,25 @@ const { signin } = useAuth()
 const router = useRouter()
 const route = useRoute()
 
+const native = isNativePlatform()
+const serverUrl = ref<string>(getApiBaseUrl())
 const email = ref<string>('')
 const password = ref<string>('')
 const loading = ref(false)
 const loginFailed = ref(false)
-const postLogin = () => {
+const postLogin = async () => {
   loading.value = true
+  loginFailed.value = false
+  if (native) {
+    // the APK has no home server - remember the one entered here and point the SDK client at it
+    const baseUrl = normalizeBaseUrl(serverUrl.value)
+    if (!baseUrl) {
+      loading.value = false
+      return
+    }
+    setApiBaseUrl(baseUrl)
+    await configureApiClient()
+  }
   signin(email.value, password.value)
     .then((isSuccess) => {
       if (!isSuccess) {

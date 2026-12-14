@@ -5,6 +5,46 @@ export type ClientOptions = {
 }
 
 /**
+ * CsrfData
+ */
+export type CsrfData = {
+  /**
+   * Token
+   */
+  token: string
+}
+
+/**
+ * CsrfResponse
+ */
+export type CsrfResponse = {
+  /**
+   * Success
+   */
+  success?: boolean
+  error?: ErrorInformation | null
+  data: CsrfData
+}
+
+/**
+ * ErrorInformation
+ */
+export type ErrorInformation = {
+  /**
+   * Error Code
+   */
+  error_code: string
+  /**
+   * Message
+   */
+  message: string
+  /**
+   * Exception
+   */
+  exception?: string | null
+}
+
+/**
  * AuthData
  */
 export type AuthData = {
@@ -54,24 +94,6 @@ export type AuthData = {
   expiry_date: string
   default_barcode_printer?: PrinterSchema | null
   default_document_printer?: PrinterSchema | null
-}
-
-/**
- * ErrorInformation
- */
-export type ErrorInformation = {
-  /**
-   * Error Code
-   */
-  error_code: string
-  /**
-   * Message
-   */
-  message: string
-  /**
-   * Exception
-   */
-  exception?: string | null
 }
 
 /**
@@ -9694,6 +9716,23 @@ export type LabelRenderSchema = {
   item_index: number
   layout?: LabelLayoutSchema | null
 }
+
+export type WarehouseApiRoutesAuthGetCsrfData = {
+  body?: never
+  path?: never
+  query?: never
+  url: '/api/v1/auth/csrf'
+}
+
+export type WarehouseApiRoutesAuthGetCsrfResponses = {
+  /**
+   * OK
+   */
+  200: CsrfResponse
+}
+
+export type WarehouseApiRoutesAuthGetCsrfResponse =
+  WarehouseApiRoutesAuthGetCsrfResponses[keyof WarehouseApiRoutesAuthGetCsrfResponses]
 
 export type WarehouseApiRoutesAuthLoginUserData = {
   body: LoginFormSchema

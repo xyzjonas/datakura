@@ -24,6 +24,7 @@ import '@quasar/extras/material-symbols-outlined/material-symbols-outlined.css'
 
 import { registerSW } from 'virtual:pwa-register'
 import * as Sentry from '@sentry/vue'
+import { configureApiClient } from './utils/api-client'
 import { getSentryDsn, getSentryEnvironment } from './utils/sentry-dsn'
 
 const app = createApp(App)
@@ -64,6 +65,9 @@ app.directive('decimal', {
     el.textContent = Number(binding.value).toFixed(2)
   },
 })
+
+// base URL + CSRF header before the first request (the web path is effectively synchronous)
+void configureApiClient()
 
 app.mount('#app')
 

@@ -36,12 +36,7 @@
           <tr v-for="(row, r) in table.rows" :key="r">
             <td class="text-center font-bold text-sm">{{ r + 1 }}</td>
             <td v-for="(_, col) in row" :key="col" class="p-1">
-              <q-input
-                v-model="row[col]"
-                dense
-                outlined
-                data-test="cell"
-              />
+              <q-input v-model="row[col]" dense outlined data-test="cell" />
             </td>
             <td class="p-1">
               <CloseIconButton data-test="remove-row" @click="table.rows.splice(r, 1)" />

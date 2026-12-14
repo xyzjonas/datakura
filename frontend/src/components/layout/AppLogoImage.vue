@@ -1,7 +1,7 @@
 <template>
   <img
     v-if="logoUrl && !broken"
-    :src="logoUrl"
+    :src="resolveUrl(logoUrl)"
     alt="Logo"
     class="h-7 max-w-48 object-contain bg-transparent rounded-md p-1"
     data-test="app-logo-image"
@@ -12,6 +12,7 @@
 
 <script setup lang="ts">
 import { useCompanyLogo } from '@/composables/use-company-logo'
+import { resolveUrl } from '@/utils/api-base-url'
 import { onMounted, ref, watch } from 'vue'
 
 const { logoUrl, loaded, ensureLoaded } = useCompanyLogo()

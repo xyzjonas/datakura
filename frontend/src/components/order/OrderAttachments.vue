@@ -8,9 +8,13 @@
     >
       <span class="flex items-center gap-1 min-w-0">
         <q-icon name="sym_o_attach_file" color="primary" />
-        <a :href="attachment.url" target="_blank" rel="noopener" class="link truncate">{{
-          attachment.name
-        }}</a>
+        <a
+          :href="resolveUrl(attachment.url)"
+          target="_blank"
+          rel="noopener"
+          class="link truncate"
+          >{{ attachment.name }}</a
+        >
         <span v-if="attachment.type === 'invoice'" class="text-xs text-muted">(faktura)</span>
       </span>
       <span class="flex items-center shrink-0">
@@ -20,7 +24,7 @@
           round
           size="sm"
           icon="sym_o_download"
-          :href="attachment.url"
+          :href="resolveUrl(attachment.url)"
           :download="attachment.name"
         />
         <q-btn
@@ -51,6 +55,7 @@
 </template>
 
 <script setup lang="ts">
+import { resolveUrl } from '@/utils/api-base-url'
 import {
   addInboundOrderAttachment,
   addManufacturingOrderAttachment,
