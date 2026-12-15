@@ -704,9 +704,7 @@ import {
   warehouseApiRoutesWarehouseAssignOutboundWarehouseOrderItem,
 } from '@/client'
 import {
-  getErrorCode,
-  REQUIREMENT_MISMATCH_CODE,
-  REQUIREMENT_MISMATCH_MESSAGE,
+  getPickErrorMessage,
   useApi,
 } from '@/composables/use-api'
 import { useAppSettings } from '@/composables/use-app-settings'
@@ -945,12 +943,13 @@ const resetToSuggestions = () => {
 
 /** non-matching item: no toast, back to the scan step with an inline error */
 const handleRequirementMismatch = async (response: { error?: unknown }): Promise<boolean> => {
-  if (getErrorCode(response) !== REQUIREMENT_MISMATCH_CODE) return false
+  const pickError = getPickErrorMessage(response)
+  if (!pickError) return false
   resetToSuggestions()
   currentStep.value = 'scan'
   // the scannedBarcode watcher clears lookupError, so set it after it ran
   await nextTick()
-  lookupError.value = REQUIREMENT_MISMATCH_MESSAGE
+  lookupError.value = pickError
   return true
 }
 

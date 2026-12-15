@@ -28,6 +28,24 @@ class ErrorCode(enum.Enum):
 
     UNPACKING_DISABLED = ("WAR_0006", "WarehouseItem: unpacking disabled")
 
+    OUTBOUND_ITEM_NOT_SUGGESTED = ("WAR_0007", "WarehouseItem: not the suggested item")
+    WAREHOUSE_ITEM_RESERVED = (
+        "WAR_0008",
+        "WarehouseItem: reserved for another order",
+    )
+    WAREHOUSE_ITEM_ALREADY_ASSIGNED = (
+        "WAR_0009",
+        "WarehouseItem: already assigned to another row",
+    )
+    OUTBOUND_ITEM_PACKAGE_MISMATCH = (
+        "WAR_0010",
+        "WarehouseItem: package type does not match order item requirement",
+    )
+    OUTBOUND_ITEM_BATCH_MISMATCH = (
+        "WAR_0011",
+        "WarehouseItem: batch does not match order item requirement",
+    )
+
     MISSING_PRODUCT_WEIGHT = ("WAR_0004", "Products without weight")
 
     DATA_IMPORT_FAILED = ("IMPORT_0001", "Data import failed")
@@ -90,6 +108,26 @@ class WarehouseGenericError(ApiBaseException):
 
 class OutboundItemRequirementMismatchError(WarehouseGenericError):
     code = ErrorCode.OUTBOUND_ITEM_REQUIREMENT_MISMATCH
+
+
+class OutboundItemPackageMismatchError(OutboundItemRequirementMismatchError):
+    code = ErrorCode.OUTBOUND_ITEM_PACKAGE_MISMATCH
+
+
+class OutboundItemBatchMismatchError(OutboundItemRequirementMismatchError):
+    code = ErrorCode.OUTBOUND_ITEM_BATCH_MISMATCH
+
+
+class OutboundItemNotSuggestedError(WarehouseGenericError):
+    code = ErrorCode.OUTBOUND_ITEM_NOT_SUGGESTED
+
+
+class WarehouseItemReservedError(WarehouseGenericError):
+    code = ErrorCode.WAREHOUSE_ITEM_RESERVED
+
+
+class WarehouseItemAlreadyAssignedError(WarehouseGenericError):
+    code = ErrorCode.WAREHOUSE_ITEM_ALREADY_ASSIGNED
 
 
 class UnpackingDisabledError(WarehouseGenericError):

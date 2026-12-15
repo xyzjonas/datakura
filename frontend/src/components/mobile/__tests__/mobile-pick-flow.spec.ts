@@ -191,6 +191,21 @@ describe('MobilePickFlow', () => {
       expect(w.find('input[data-test="scan-input"]').exists()).toBe(true)
     })
 
+    it.each([
+      ['WAR_0007', 'není navržená'],
+      ['WAR_0008', 'rezervována pro jinou'],
+      ['WAR_0009', 'již přiřazena'],
+      ['WAR_0010', 'typ obalu'],
+      ['WAR_0011', 'jinou šarži'],
+    ])('shows a specific inline message for %s', async (code, text) => {
+      const w = await mountIt([])
+      assignMock.mockResolvedValue(mismatchResponse(code))
+      await scan(w, 'BC-1', asItem(stock(1, 5, 'SERIALIZED_PACKAGE', 'A-1')))
+      expect(onResponseMock).toHaveBeenCalledWith(expect.anything(), { hideNotification: true })
+      expect(w.get('[data-test="scan-error"]').text()).toContain(text)
+      expect(w.emitted('confirm')).toBeUndefined()
+    })
+
     it('clears the inline error on the next scan', async () => {
       const w = await mountIt([])
       assignMock.mockResolvedValue(mismatchResponse('WAR_0005'))

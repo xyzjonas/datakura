@@ -175,6 +175,25 @@ describe('OutboundWarehousePickDialog - certified goods', () => {
       expect(wrapper.find('input').exists()).toBe(true)
     })
 
+    it.each([
+      ['WAR_0007', 'není navržená'],
+      ['WAR_0008', 'rezervována pro jinou'],
+      ['WAR_0009', 'již přiřazena'],
+      ['WAR_0010', 'typ obalu'],
+      ['WAR_0011', 'jinou šarži'],
+    ])('shows a specific inline message without a toast for %s', async (code, text) => {
+      const wrapper = await mountIt(orderItem(), [])
+      onResponseMock.mockClear() // ignore the suggestions load
+      assignMock.mockResolvedValue(mismatchResponse(code))
+      await scan(wrapper, warehouseItem(1, null))
+      await confirmButton(wrapper).trigger('click')
+      await flushPromises()
+
+      expect(onResponseMock).not.toHaveBeenCalled()
+      expect(wrapper.text()).toContain(text)
+      expect(wrapper.emitted('confirm')).toBeUndefined()
+    })
+
     it('clears the inline error when the user scans again', async () => {
       const wrapper = await mountIt(orderItem(), [])
       onResponseMock.mockClear() // ignore the suggestions load
