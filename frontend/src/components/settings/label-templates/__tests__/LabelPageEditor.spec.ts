@@ -9,7 +9,7 @@ const page = (): Required<LabelPageSchema> => ({
   height_mm: 50,
   dpi: 203,
   margin_mm: 3,
-  align: 'center',
+  valign: 'between',
   barcode_height_mm: 12,
 })
 
@@ -67,12 +67,12 @@ describe('LabelPageEditor', () => {
     expect(current(wrapper).width_mm).toBe(100)
   })
 
-  it('picks the resolution and the alignment', async () => {
+  it('picks the resolution and the vertical alignment', async () => {
     const wrapper = mountEditor()
 
     await wrapper.findAll('[data-test="dpi"] .opt')[1]!.trigger('click')
-    await wrapper.findAll('[data-test="align"] .opt')[0]!.trigger('click')
+    await wrapper.findAll('[data-test="valign"] .opt')[0]!.trigger('click')
 
-    expect(current(wrapper)).toMatchObject({ dpi: 300, align: 'left' })
+    expect(current(wrapper)).toMatchObject({ dpi: 300, valign: 'top' })
   })
 })

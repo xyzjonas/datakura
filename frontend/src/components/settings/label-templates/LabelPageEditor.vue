@@ -30,16 +30,16 @@
     <p class="m-0 text-xs text-muted">
       Rozlišení tiskárny - náhled i tisk se počítají v bodech tiskárny, 1 mm = dpi / 25,4 bodu.
     </p>
-    <div class="text-sm font-semibold">Zarovnání</div>
+    <div class="text-sm font-semibold">Svislé zarovnání</div>
     <q-btn-toggle
-      v-model="model.align"
-      :options="aligns"
+      v-model="model.valign"
+      :options="valigns"
       unelevated
       dense
       toggle-color="primary"
       color="grey-3"
       text-color="dark"
-      data-test="align"
+      data-test="valign"
     />
   </LayoutBlock>
 </template>
@@ -58,10 +58,11 @@ const sizes: { key: SizeKey; label: string; min: number; max: number }[] = [
   { key: 'barcode_height_mm', label: 'Výška kódu', min: 3, max: 60 },
 ]
 const dpis = [203, 300, 600].map((dpi) => ({ label: `${dpi} dpi`, value: dpi }))
-const aligns = [
-  { label: 'Vlevo', value: 'left', icon: 'sym_o_format_align_left' },
-  { label: 'Na střed', value: 'center', icon: 'sym_o_format_align_center' },
-  { label: 'Vpravo', value: 'right', icon: 'sym_o_format_align_right' },
+const valigns = [
+  { label: 'Nahoře', value: 'top', icon: 'sym_o_vertical_align_top' },
+  { label: 'Na střed', value: 'middle', icon: 'sym_o_vertical_align_center' },
+  { label: 'Dole', value: 'bottom', icon: 'sym_o_vertical_align_bottom' },
+  { label: 'Roztáhnout', value: 'between', icon: 'sym_o_vertical_distribute' },
 ]
 
 // empty / non-numeric input keeps the last value (the API rejects it)
