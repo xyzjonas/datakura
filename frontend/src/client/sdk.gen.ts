@@ -514,6 +514,12 @@ import type {
   WarehouseApiRoutesProductUpsertProductCustomerCodeResponses,
   WarehouseApiRoutesProductUpsertProductCustomerPriceOverrideData,
   WarehouseApiRoutesProductUpsertProductCustomerPriceOverrideResponses,
+  WarehouseApiRoutesSettingsBackupExportSettingsData,
+  WarehouseApiRoutesSettingsBackupExportSettingsResponses,
+  WarehouseApiRoutesSettingsBackupImportSettingsData,
+  WarehouseApiRoutesSettingsBackupImportSettingsResponses,
+  WarehouseApiRoutesSettingsBackupPreviewSettingsImportData,
+  WarehouseApiRoutesSettingsBackupPreviewSettingsImportResponses,
   WarehouseApiRoutesSettingsDeleteLogoData,
   WarehouseApiRoutesSettingsDeleteLogoResponses,
   WarehouseApiRoutesSettingsGetGlobalSettingsData,
@@ -7129,6 +7135,93 @@ export const warehouseApiRoutesNormsUpdateNorm = <ThrowOnError extends boolean =
     ...options,
     headers: {
       'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  })
+}
+
+/**
+ * Export Settings
+ */
+export const warehouseApiRoutesSettingsBackupExportSettings = <
+  ThrowOnError extends boolean = false,
+>(
+  options?: Options<WarehouseApiRoutesSettingsBackupExportSettingsData, ThrowOnError>,
+) => {
+  return (options?.client ?? client).get<
+    WarehouseApiRoutesSettingsBackupExportSettingsResponses,
+    unknown,
+    ThrowOnError
+  >({
+    security: [
+      {
+        in: 'cookie',
+        name: 'sessionid',
+        type: 'apiKey',
+      },
+    ],
+    url: '/api/v1/settings/backup/export',
+    ...options,
+  })
+}
+
+/**
+ * Preview Settings Import
+ * Dry run: what the import would create / update. Writes nothing.
+ */
+export const warehouseApiRoutesSettingsBackupPreviewSettingsImport = <
+  ThrowOnError extends boolean = false,
+>(
+  options: Options<WarehouseApiRoutesSettingsBackupPreviewSettingsImportData, ThrowOnError>,
+) => {
+  return (options.client ?? client).post<
+    WarehouseApiRoutesSettingsBackupPreviewSettingsImportResponses,
+    unknown,
+    ThrowOnError
+  >({
+    ...formDataBodySerializer,
+    security: [
+      {
+        in: 'cookie',
+        name: 'sessionid',
+        type: 'apiKey',
+      },
+    ],
+    url: '/api/v1/settings/backup/preview',
+    ...options,
+    headers: {
+      'Content-Type': null,
+      ...options.headers,
+    },
+  })
+}
+
+/**
+ * Import Settings
+ * Applies the file atomically (upsert by natural key, never deletes)
+ */
+export const warehouseApiRoutesSettingsBackupImportSettings = <
+  ThrowOnError extends boolean = false,
+>(
+  options: Options<WarehouseApiRoutesSettingsBackupImportSettingsData, ThrowOnError>,
+) => {
+  return (options.client ?? client).post<
+    WarehouseApiRoutesSettingsBackupImportSettingsResponses,
+    unknown,
+    ThrowOnError
+  >({
+    ...formDataBodySerializer,
+    security: [
+      {
+        in: 'cookie',
+        name: 'sessionid',
+        type: 'apiKey',
+      },
+    ],
+    url: '/api/v1/settings/backup/import',
+    ...options,
+    headers: {
+      'Content-Type': null,
       ...options.headers,
     },
   })

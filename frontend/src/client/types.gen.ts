@@ -7926,6 +7926,87 @@ export type DeleteNormResponse = {
 }
 
 /**
+ * GetSettingsBackupResponse
+ */
+export type GetSettingsBackupResponse = {
+  /**
+   * Success
+   */
+  success?: boolean
+  error?: ErrorInformation | null
+  data: SettingsBackupBundleSchema
+}
+
+/**
+ * SettingsBackupBundleSchema
+ * The whole exported file: versioned, one entry per settings section
+ */
+export type SettingsBackupBundleSchema = {
+  /**
+   * Format Version
+   */
+  format_version: number
+  /**
+   * Exported At
+   */
+  exported_at: string
+  /**
+   * Sections
+   */
+  sections: {
+    [key: string]: unknown
+  }
+}
+
+/**
+ * GetSettingsBackupSummaryResponse
+ */
+export type GetSettingsBackupSummaryResponse = {
+  /**
+   * Success
+   */
+  success?: boolean
+  error?: ErrorInformation | null
+  data: SettingsBackupSummarySchema
+}
+
+/**
+ * SettingsBackupSectionSummarySchema
+ */
+export type SettingsBackupSectionSummarySchema = {
+  /**
+   * Key
+   */
+  key: string
+  /**
+   * Created
+   */
+  created?: number
+  /**
+   * Updated
+   */
+  updated?: number
+  /**
+   * Unchanged
+   */
+  unchanged?: number
+}
+
+/**
+ * SettingsBackupSummarySchema
+ */
+export type SettingsBackupSummarySchema = {
+  /**
+   * Sections
+   */
+  sections: Array<SettingsBackupSectionSummarySchema>
+  /**
+   * Warnings
+   */
+  warnings: Array<string>
+}
+
+/**
  * CodeSequence
  * How often the sequential part of generated document codes restarts
  */
@@ -15819,6 +15900,73 @@ export type WarehouseApiRoutesNormsUpdateNormResponses = {
 
 export type WarehouseApiRoutesNormsUpdateNormResponse =
   WarehouseApiRoutesNormsUpdateNormResponses[keyof WarehouseApiRoutesNormsUpdateNormResponses]
+
+export type WarehouseApiRoutesSettingsBackupExportSettingsData = {
+  body?: never
+  path?: never
+  query?: never
+  url: '/api/v1/settings/backup/export'
+}
+
+export type WarehouseApiRoutesSettingsBackupExportSettingsResponses = {
+  /**
+   * OK
+   */
+  200: GetSettingsBackupResponse
+}
+
+export type WarehouseApiRoutesSettingsBackupExportSettingsResponse =
+  WarehouseApiRoutesSettingsBackupExportSettingsResponses[keyof WarehouseApiRoutesSettingsBackupExportSettingsResponses]
+
+export type WarehouseApiRoutesSettingsBackupPreviewSettingsImportData = {
+  /**
+   * FileParams
+   */
+  body: {
+    /**
+     * File
+     */
+    file: Blob | File
+  }
+  path?: never
+  query?: never
+  url: '/api/v1/settings/backup/preview'
+}
+
+export type WarehouseApiRoutesSettingsBackupPreviewSettingsImportResponses = {
+  /**
+   * OK
+   */
+  200: GetSettingsBackupSummaryResponse
+}
+
+export type WarehouseApiRoutesSettingsBackupPreviewSettingsImportResponse =
+  WarehouseApiRoutesSettingsBackupPreviewSettingsImportResponses[keyof WarehouseApiRoutesSettingsBackupPreviewSettingsImportResponses]
+
+export type WarehouseApiRoutesSettingsBackupImportSettingsData = {
+  /**
+   * FileParams
+   */
+  body: {
+    /**
+     * File
+     */
+    file: Blob | File
+  }
+  path?: never
+  query?: never
+  url: '/api/v1/settings/backup/import'
+}
+
+export type WarehouseApiRoutesSettingsBackupImportSettingsResponses = {
+  /**
+   * OK
+   */
+  200: GetSettingsBackupSummaryResponse
+}
+
+export type WarehouseApiRoutesSettingsBackupImportSettingsResponse =
+  WarehouseApiRoutesSettingsBackupImportSettingsResponses[keyof WarehouseApiRoutesSettingsBackupImportSettingsResponses]
 
 export type WarehouseApiRoutesSettingsGetGlobalSettingsData = {
   body?: never
