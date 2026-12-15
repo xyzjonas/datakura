@@ -599,7 +599,7 @@ def test_print_at_gate_uses_the_label_and_printer_of_the_gate(
     db, client, user, receipt
 ) -> None:
     layout = default_layout(LabelTarget.GOODS_RECEIPT)
-    layout.top = [LayoutFieldSchema(text="Interní sklad")]
+    layout.sections[0].columns = [[LayoutFieldSchema(text="Interní sklad")]]
     gate_printer = create_printer(code="GATE-PRINTER")
     UserAppSettings.objects.create(
         user=user, default_barcode_printer=create_printer(code="USER-DEFAULT")
@@ -628,7 +628,7 @@ def test_label_of_another_gate_is_not_used(db, client, user, receipt) -> None:
         user=user, default_barcode_printer=create_printer(code="USER-DEFAULT")
     )
     layout = default_layout(LabelTarget.ISSUE_NOTE)
-    layout.top = [LayoutFieldSchema(text="Expedice")]
+    layout.sections[0].columns = [[LayoutFieldSchema(text="Expedice")]]
     create_label(target=LabelTarget.ISSUE_NOTE, layout=layout.model_dump(mode="json"))
 
     _, delay = _gate_print(client, **receipt)
@@ -641,13 +641,13 @@ def test_production_receipt_gate_uses_its_own_label(db, client, user, receipt) -
         user=user, default_barcode_printer=create_printer(code="USER-DEFAULT")
     )
     layout = default_layout(LabelTarget.GOODS_RECEIPT)
-    layout.top = [LayoutFieldSchema(text="Výroba")]
+    layout.sections[0].columns = [[LayoutFieldSchema(text="Výroba")]]
     create_label(
         name="Production",
         layout=layout.model_dump(mode="json"),
         gate=LabelGate.PRODUCTION_RECEIPT,
     )
-    layout.top = [LayoutFieldSchema(text="Sklad")]
+    layout.sections[0].columns = [[LayoutFieldSchema(text="Sklad")]]
     create_label(layout=layout.model_dump(mode="json"))
 
     _, production = _gate_print(client, gate="production_receipt", **receipt)
@@ -666,7 +666,7 @@ def test_production_receipt_gate_without_a_label_uses_the_default_layout(
         user=user, default_barcode_printer=create_printer(code="USER-DEFAULT")
     )
     layout = default_layout(LabelTarget.GOODS_RECEIPT)
-    layout.top = [LayoutFieldSchema(text="Sklad")]
+    layout.sections[0].columns = [[LayoutFieldSchema(text="Sklad")]]
     create_label(layout=layout.model_dump(mode="json"))  # goods receipt gate only
 
     res, delay = _gate_print(client, gate="production_receipt", **receipt)
@@ -687,7 +687,7 @@ def production_receipt(receipt) -> dict:
 
 def _label_with_top(text: str, gate: str | None) -> None:
     layout = default_layout(LabelTarget.GOODS_RECEIPT)
-    layout.top = [LayoutFieldSchema(text=text)]
+    layout.sections[0].columns = [[LayoutFieldSchema(text=text)]]
     create_label(layout=layout.model_dump(mode="json"), gate=gate)
 
 
@@ -797,7 +797,7 @@ def test_print_at_the_issue_note_gate_picks_the_item_by_id(db, client, user) -> 
         for _ in range(2)
     ]
     layout = default_layout(LabelTarget.ISSUE_NOTE)
-    layout.top = [LayoutFieldSchema(text="Expedice")]
+    layout.sections[0].columns = [[LayoutFieldSchema(text="Expedice")]]
     create_label(target=LabelTarget.ISSUE_NOTE, layout=layout.model_dump(mode="json"))
 
     res, delay = _gate_print(

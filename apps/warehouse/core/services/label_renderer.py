@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import unicodedata
 from collections.abc import Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Literal
 
 from django.utils.html import escape
@@ -20,6 +20,8 @@ from PIL import Image
 from apps.warehouse.core.services import barcode_svg
 
 Align = Literal["left", "center", "right"]
+SectionAlign = Literal["left", "center", "right", "between"]
+VAlign = Literal["top", "middle", "bottom", "between"]
 
 MAX_MODULE = 3  # widest bar of the barcode (dots) - more only makes it too long
 BARCODE_GAP_MM = 1  # barcode -> its plain value
@@ -56,15 +58,20 @@ class TextLine:
     bold: bool = False
     kind: Literal["text", "barcode", "logo"] = "text"
     barcode_text: bool = False  # barcode only: the plain value under it
+    align: Align | None = None  # None = the page's
     image: Image.Image | None = field(default=None, compare=False)  # logo only
 
 
 @dataclass(frozen=True)
 class Columns:
-    """A row of two columns, each its own stack of lines (no barcode in a column)."""
+    """A row of two columns, each its own stack of lines (no barcode in a column).
+
+    `align` places the text in its column; "between" = the left column left-aligned and
+    the right one right-aligned, each only as wide as its content."""
 
     left: list[TextLine]
     right: list[TextLine]
+    align: SectionAlign | None = None  # None = the page's
 
 
 @dataclass(frozen=True)
@@ -75,6 +82,7 @@ class Page:
     margin_mm: int
     align: Align
     barcode_height_mm: int
+    valign: VAlign = "between"
 
     @property
     def width(self) -> int:
@@ -216,10 +224,12 @@ def _full_area(page: Page) -> Area:
     return Area(page.margin, page.width - 2 * page.margin)
 
 
-def _aligned_x(page: Page, block: int, area: Area | None = None) -> int:
+def _aligned_x(
+    page: Page, block: int, area: Area | None = None, align: Align | None = None
+) -> int:
     area = area or _full_area(page)
     free = area.width - block
-    return area.x + {"left": 0, "center": free // 2, "right": free}[page.align]
+    return area.x + {"left": 0, "center": free // 2, "right": free}[align or page.align]
 
 
 def _text_item(
@@ -230,7 +240,8 @@ def _text_item(
     text, cut = fit_text(sanitize(line.text), height, area.width)
     if cut:
         warnings.append(f"Text je příliš dlouhý a byl zkrácen: {sanitize(line.text)}")
-    return DrawText(area.x, 0, area.width, height, text, spec.align, line.bold)
+    align = line.align or spec.align
+    return DrawText(area.x, 0, area.width, height, text, align, line.bold)
 
 
 def _barcode_items(
@@ -251,7 +262,13 @@ def _barcode_items(
         return None
     height = mm_to_dots(spec.barcode_height_mm, spec.dpi)
     items: list[Item] = [
-        DrawBarcode(_aligned_x(spec, modules * module), 0, module, height, data)
+        DrawBarcode(
+            _aligned_x(spec, modules * module, None, line.align),
+            0,
+            module,
+            height,
+            data,
+        )
     ]
     if line.barcode_text:
         text = _text_item(spec, line, warnings)
@@ -292,7 +309,9 @@ def _logo_items(
         height, width = max(1, int(height * scale)), max(1, int(width * scale))
         warnings.append("Logo bylo zmenšeno, aby se vešlo na štítek.")
     data = logo_bitmap(image, width, height)
-    return [DrawImage(_aligned_x(spec, width, area), 0, width, height, data)]
+    return [
+        DrawImage(_aligned_x(spec, width, area, line.align), 0, width, height, data)
+    ]
 
 
 def _extent(items: list[Item]) -> int:
@@ -311,18 +330,65 @@ def _line_items(
     return items or [_text_item(page, line, warnings, area)]
 
 
+COLUMN_GAP_MM = 2  # least space between the two columns of a "between" row
+
+
+def _natural_width(page: Page, line: TextLine) -> int:
+    """Width of the line as printed (the widest it can be), without any cutting."""
+    height = pt_to_dots(line.pt, page.dpi)
+    if line.kind == "logo":
+        image = line.image
+        if image is None or not image.width or not image.height:
+            return 0
+        return max(1, round(height * image.width / image.height))
+    return text_width(sanitize(line.text), height)
+
+
+def _between_areas(
+    page: Page, columns: Columns, full: Area
+) -> tuple[tuple[Area, Align], tuple[Area, Align]]:
+    """Left column at the left margin, the right one at the right margin, each as wide as
+    its content; when both do not fit, the wider one is cut (the narrower keeps its width)."""
+    widths = [
+        max((_natural_width(page, line) for line in lines), default=0)
+        for lines in (columns.left, columns.right)
+    ]
+    gap = mm_to_dots(COLUMN_GAP_MM, page.dpi)
+    available = max(full.width - gap, 0)
+    left, right = widths
+    if left + right > available:
+        if left <= available // 2:
+            right = available - left
+        elif right <= available // 2:
+            left = available - right
+        else:
+            left, right = available // 2, available - available // 2
+    return (
+        (Area(full.x, left), "left"),
+        (Area(full.x + full.width - right, right), "right"),
+    )
+
+
 def _column_items(page: Page, columns: Columns, warnings: list[str]) -> list[Item]:
-    """Both columns of a row: each half of the printable width, its lines stacked."""
+    """Both columns of a row, their lines stacked: each half of the printable width, or
+    (aligned "between") each as wide as its content, at the opposite margins."""
     full = _full_area(page)
     half = full.width // 2
+    align = columns.align or page.align
+    if align == "between":
+        placed = _between_areas(page, columns, full)
+    else:
+        placed = (
+            (Area(full.x, half), align),
+            (Area(full.x + half, full.width - half), align),
+        )
     items: list[Item] = []
-    for lines, area in (
-        (columns.left, Area(full.x, half)),
-        (columns.right, Area(full.x + half, full.width - half)),
+    for lines, (area, column_align) in zip(
+        (columns.left, columns.right), placed, strict=True
     ):
         y = 0
         for line in lines:
-            block = _line_items(page, line, warnings, area)
+            block = _line_items(page, replace(line, align=column_align), warnings, area)
             if not block:
                 continue
             for item in block:
@@ -333,9 +399,10 @@ def _column_items(page: Page, columns: Columns, warnings: list[str]) -> list[Ite
 
 
 def layout(page: Page, lines: Sequence[TextLine | Columns]) -> Label:
-    """Stacks the lines top to bottom: the first at the top margin, the last at the bottom
-    one, the free space shared evenly between them (a single line sits in the middle).
-    A `Columns` row is one block as tall as its taller column."""
+    """Stacks the lines (a `Columns` row is one block as tall as its taller column) by the
+    page's `valign`: "top" from the top margin, "bottom" to the bottom one, "middle" as a
+    centered block, "between" the first at the top margin, the last at the bottom one,
+    the free space shared evenly between them (a single block sits in the middle)."""
     label = Label(page.width, page.height)
     blocks: list[list[Item]] = []
     for line in lines:
@@ -349,12 +416,14 @@ def layout(page: Page, lines: Sequence[TextLine | Columns]) -> Label:
 
     area = page.height - 2 * page.margin
     extents = [_extent(b) for b in blocks]
-    used = sum(extents)
-    free = area - used
+    free = area - sum(extents)
     if free < 0:
         label.warnings.append("Obsah se nevejde na výšku štítku.")
-    gap = max(free, 0) / (len(blocks) - 1) if len(blocks) > 1 else 0
-    y = float(page.margin + (max(free, 0) / 2 if len(blocks) == 1 else 0))
+    free = max(free, 0)
+    valign = "middle" if page.valign == "between" and len(blocks) == 1 else page.valign
+    gap = free / (len(blocks) - 1) if valign == "between" else 0
+    start = {"top": 0, "between": 0, "middle": free / 2, "bottom": free}[valign]
+    y = float(page.margin + start)
     for block, extent in zip(blocks, extents, strict=True):
         for item in block:
             item.y += round(y)
