@@ -14,10 +14,19 @@
           <q-item-section avatar><q-icon name="sym_o_upload" /></q-item-section>
           <q-item-section>Import z Excelu</q-item-section>
         </q-item>
+        <q-item v-close-popup clickable data-test="base-price" @click="basePriceOpen = true">
+          <q-item-section avatar><q-icon name="sym_o_calculate" /></q-item-section>
+          <q-item-section>Přepočítat základní prodejní ceny</q-item-section>
+        </q-item>
       </q-list>
     </q-menu>
   </q-btn>
   <ProductImportDialog v-model="importOpen" @imported="emit('imported')" />
+  <ProductBasePriceRecalculationDialog
+    v-model="basePriceOpen"
+    :filters="filters"
+    @recalculated="emit('imported')"
+  />
 </template>
 
 <script setup lang="ts">
@@ -25,12 +34,13 @@ import {
   warehouseApiRoutesProductExportProducts,
   type WarehouseApiRoutesProductExportProductsData,
 } from '@/client'
+import ProductBasePriceRecalculationDialog from '@/components/product/ProductBasePriceRecalculationDialog.vue'
 import ProductImportDialog from '@/components/product/ProductImportDialog.vue'
 import { useApi } from '@/composables/use-api'
 import { ref } from 'vue'
 
 const props = defineProps<{
-  // the active list filters - the export respects them
+  // the active list filters - the export and the base price recalculation respect them
   filters: NonNullable<WarehouseApiRoutesProductExportProductsData['query']>
   // number of products matching the filters (= rows that will be exported)
   total?: number
@@ -40,6 +50,7 @@ const emit = defineEmits<{ imported: [] }>()
 const { onResponse } = useApi()
 const exporting = ref(false)
 const importOpen = ref(false)
+const basePriceOpen = ref(false)
 
 const exportXlsx = async () => {
   exporting.value = true

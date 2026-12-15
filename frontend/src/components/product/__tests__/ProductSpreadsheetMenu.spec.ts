@@ -17,6 +17,7 @@ const mountMenu = (props: { total?: number }) =>
         QItemSection: passthrough('div'),
         QIcon: true,
         ProductImportDialog: true,
+        ProductBasePriceRecalculationDialog: true,
       },
       directives: { closePopup: {} },
     },
@@ -33,5 +34,11 @@ describe('ProductSpreadsheetMenu', () => {
     const wrapper = mountMenu({})
 
     expect(wrapper.find('[data-test="export-total"]').exists()).toBe(false)
+  })
+
+  it('offers the base price recalculation', () => {
+    const wrapper = mountMenu({})
+
+    expect(wrapper.find('[data-test="base-price"]').text()).toContain('základní prodejní ceny')
   })
 })
