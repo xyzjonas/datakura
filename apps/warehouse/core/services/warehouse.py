@@ -78,6 +78,7 @@ from apps.warehouse.models.manufacturing import (
 from apps.warehouse.models.orders import (
     InboundOrder,
     InboundOrderState,
+    OutboundOrder,
     OutboundOrderState,
     CreditNoteState,
     CreditNoteToSupplier,
@@ -1113,6 +1114,22 @@ class WarehouseService:
             cls._sync_outbound_warehouse_order_state(warehouse_order, context)
             return
         cls.cancel_outbound_warehouse_order(warehouse_order, context)
+
+        # the emptied V may have been the last open one: don't leave the OP in PICKING
+        order = warehouse_order.order
+        if order is not None and cls._all_remaining_warehouse_orders_completed(order):
+            outbound_orders_service.sync_state_after_warehouse_completion(
+                order, context
+            )
+
+    @staticmethod
+    def _all_remaining_warehouse_orders_completed(order: OutboundOrder) -> bool:
+        states = set(
+            order.warehouse_orders.exclude(
+                state=OutboundWarehouseOrderState.CANCELLED
+            ).values_list("state", flat=True)
+        )
+        return states == {OutboundWarehouseOrderState.COMPLETED}
 
     @classmethod
     def cancel_outbound_warehouse_order(
