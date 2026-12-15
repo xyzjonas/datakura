@@ -470,6 +470,8 @@ import type {
   WarehouseApiRoutesProductExportProductsResponses,
   WarehouseApiRoutesProductGenerateBarcodeData,
   WarehouseApiRoutesProductGenerateBarcodeResponses,
+  WarehouseApiRoutesProductGetBasePriceRecalculationJobData,
+  WarehouseApiRoutesProductGetBasePriceRecalculationJobResponses,
   WarehouseApiRoutesProductGetDiscountGroupsData,
   WarehouseApiRoutesProductGetDiscountGroupsResponses,
   WarehouseApiRoutesProductGetProductAuditsData,
@@ -490,8 +492,12 @@ import type {
   WarehouseApiRoutesProductGetProductWarehouseInfoResponses,
   WarehouseApiRoutesProductGetTypesData,
   WarehouseApiRoutesProductGetTypesResponses,
+  WarehouseApiRoutesProductPreviewBasePriceRecalculationData,
+  WarehouseApiRoutesProductPreviewBasePriceRecalculationResponses,
   WarehouseApiRoutesProductSetPrimaryBarcodeData,
   WarehouseApiRoutesProductSetPrimaryBarcodeResponses,
+  WarehouseApiRoutesProductStartBasePriceRecalculationData,
+  WarehouseApiRoutesProductStartBasePriceRecalculationResponses,
   WarehouseApiRoutesProductStartProductsImportData,
   WarehouseApiRoutesProductStartProductsImportResponses,
   WarehouseApiRoutesProductUpdateDiscountGroupData,
@@ -1782,6 +1788,91 @@ export const warehouseApiRoutesProductGetProductsImportJob = <ThrowOnError exten
       },
     ],
     url: '/api/v1/products/import/jobs/{job_id}',
+    ...options,
+  })
+}
+
+/**
+ * Preview Base Price Recalculation
+ */
+export const warehouseApiRoutesProductPreviewBasePriceRecalculation = <
+  ThrowOnError extends boolean = false,
+>(
+  options: Options<WarehouseApiRoutesProductPreviewBasePriceRecalculationData, ThrowOnError>,
+) => {
+  return (options.client ?? client).post<
+    WarehouseApiRoutesProductPreviewBasePriceRecalculationResponses,
+    unknown,
+    ThrowOnError
+  >({
+    security: [
+      {
+        in: 'cookie',
+        name: 'sessionid',
+        type: 'apiKey',
+      },
+    ],
+    url: '/api/v1/products/base-price-recalculation/preview',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  })
+}
+
+/**
+ * Start Base Price Recalculation
+ * Queues the recalculation of the base price (purchase price x coefficient) of all
+ * products matching the filters. Poll `GET /base-price-recalculation/jobs/{job_id}`.
+ */
+export const warehouseApiRoutesProductStartBasePriceRecalculation = <
+  ThrowOnError extends boolean = false,
+>(
+  options: Options<WarehouseApiRoutesProductStartBasePriceRecalculationData, ThrowOnError>,
+) => {
+  return (options.client ?? client).post<
+    WarehouseApiRoutesProductStartBasePriceRecalculationResponses,
+    unknown,
+    ThrowOnError
+  >({
+    security: [
+      {
+        in: 'cookie',
+        name: 'sessionid',
+        type: 'apiKey',
+      },
+    ],
+    url: '/api/v1/products/base-price-recalculation',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  })
+}
+
+/**
+ * Get Base Price Recalculation Job
+ */
+export const warehouseApiRoutesProductGetBasePriceRecalculationJob = <
+  ThrowOnError extends boolean = false,
+>(
+  options: Options<WarehouseApiRoutesProductGetBasePriceRecalculationJobData, ThrowOnError>,
+) => {
+  return (options.client ?? client).get<
+    WarehouseApiRoutesProductGetBasePriceRecalculationJobResponses,
+    unknown,
+    ThrowOnError
+  >({
+    security: [
+      {
+        in: 'cookie',
+        name: 'sessionid',
+        type: 'apiKey',
+      },
+    ],
+    url: '/api/v1/products/base-price-recalculation/jobs/{job_id}',
     ...options,
   })
 }

@@ -2401,6 +2401,191 @@ export type ProductSpreadsheetResultSchema = {
 }
 
 /**
+ * ProductBasePriceExampleSchema
+ */
+export type ProductBasePriceExampleSchema = {
+  /**
+   * Code
+   */
+  code: string
+  /**
+   * Name
+   */
+  name: string
+  /**
+   * Purchase Price
+   */
+  purchase_price: number
+  /**
+   * Old Base Price
+   */
+  old_base_price: number
+  /**
+   * New Base Price
+   */
+  new_base_price: number
+}
+
+/**
+ * ProductBasePricePreviewResponse
+ */
+export type ProductBasePricePreviewResponse = {
+  /**
+   * Success
+   */
+  success?: boolean
+  error?: ErrorInformation | null
+  data: ProductBasePricePreviewSchema
+}
+
+/**
+ * ProductBasePricePreviewSchema
+ */
+export type ProductBasePricePreviewSchema = {
+  /**
+   * Count
+   */
+  count: number
+  /**
+   * Coefficient
+   */
+  coefficient: number
+  example?: ProductBasePriceExampleSchema | null
+}
+
+/**
+ * ProductBasePriceRecalculationSchema
+ * List filters (same as `GET /products`) selecting the products to reprice
+ */
+export type ProductBasePriceRecalculationSchema = {
+  /**
+   * Search Term
+   */
+  search_term?: string | null
+  /**
+   * Product Type
+   */
+  product_type?: string | null
+  /**
+   * Product Group
+   */
+  product_group?: string | null
+  /**
+   * Coefficient
+   */
+  coefficient?: number | null
+}
+
+/**
+ * ProductBasePriceJobStartedResponse
+ */
+export type ProductBasePriceJobStartedResponse = {
+  /**
+   * Success
+   */
+  success?: boolean
+  error?: ErrorInformation | null
+  data: ProductBasePriceJobStartedSchema
+}
+
+/**
+ * ProductBasePriceJobStartedSchema
+ */
+export type ProductBasePriceJobStartedSchema = {
+  /**
+   * Job Id
+   */
+  job_id: string
+}
+
+/**
+ * ProductBasePriceErrorSchema
+ */
+export type ProductBasePriceErrorSchema = {
+  /**
+   * Code
+   */
+  code: string
+  /**
+   * Message
+   */
+  message: string
+}
+
+/**
+ * ProductBasePriceJobStatusResponse
+ */
+export type ProductBasePriceJobStatusResponse = {
+  /**
+   * Success
+   */
+  success?: boolean
+  error?: ErrorInformation | null
+  data: ProductBasePriceJobStatusSchema
+}
+
+/**
+ * ProductBasePriceJobStatusSchema
+ */
+export type ProductBasePriceJobStatusSchema = {
+  /**
+   * Job Id
+   */
+  job_id: string
+  /**
+   * State
+   */
+  state: 'pending' | 'running' | 'succeeded' | 'failed'
+  /**
+   * Phase
+   */
+  phase?: string | null
+  /**
+   * Stage Done
+   */
+  stage_done?: number
+  /**
+   * Stage Total
+   */
+  stage_total?: number
+  /**
+   * Percent
+   */
+  percent?: number
+  result?: ProductBasePriceResultSchema | null
+  /**
+   * Error
+   */
+  error?: string | null
+}
+
+/**
+ * ProductBasePriceResultSchema
+ */
+export type ProductBasePriceResultSchema = {
+  /**
+   * Updated
+   */
+  updated: number
+  /**
+   * Unchanged
+   */
+  unchanged: number
+  /**
+   * Skipped
+   */
+  skipped: number
+  /**
+   * Failed
+   */
+  failed: number
+  /**
+   * Errors
+   */
+  errors: Array<ProductBasePriceErrorSchema>
+}
+
+/**
  * GetSellingPriceLookupResponse
  */
 export type GetSellingPriceLookupResponse = {
@@ -10782,6 +10967,62 @@ export type WarehouseApiRoutesProductGetProductsImportJobResponses = {
 
 export type WarehouseApiRoutesProductGetProductsImportJobResponse =
   WarehouseApiRoutesProductGetProductsImportJobResponses[keyof WarehouseApiRoutesProductGetProductsImportJobResponses]
+
+export type WarehouseApiRoutesProductPreviewBasePriceRecalculationData = {
+  body: ProductBasePriceRecalculationSchema
+  path?: never
+  query?: never
+  url: '/api/v1/products/base-price-recalculation/preview'
+}
+
+export type WarehouseApiRoutesProductPreviewBasePriceRecalculationResponses = {
+  /**
+   * OK
+   */
+  200: ProductBasePricePreviewResponse
+}
+
+export type WarehouseApiRoutesProductPreviewBasePriceRecalculationResponse =
+  WarehouseApiRoutesProductPreviewBasePriceRecalculationResponses[keyof WarehouseApiRoutesProductPreviewBasePriceRecalculationResponses]
+
+export type WarehouseApiRoutesProductStartBasePriceRecalculationData = {
+  body: ProductBasePriceRecalculationSchema
+  path?: never
+  query?: never
+  url: '/api/v1/products/base-price-recalculation'
+}
+
+export type WarehouseApiRoutesProductStartBasePriceRecalculationResponses = {
+  /**
+   * Accepted
+   */
+  202: ProductBasePriceJobStartedResponse
+}
+
+export type WarehouseApiRoutesProductStartBasePriceRecalculationResponse =
+  WarehouseApiRoutesProductStartBasePriceRecalculationResponses[keyof WarehouseApiRoutesProductStartBasePriceRecalculationResponses]
+
+export type WarehouseApiRoutesProductGetBasePriceRecalculationJobData = {
+  body?: never
+  path: {
+    /**
+     * Job Id
+     */
+    job_id: string
+  }
+  query?: never
+  url: '/api/v1/products/base-price-recalculation/jobs/{job_id}'
+}
+
+export type WarehouseApiRoutesProductGetBasePriceRecalculationJobResponses = {
+  /**
+   * OK
+   */
+  200: ProductBasePriceJobStatusResponse
+}
+
+export type WarehouseApiRoutesProductGetBasePriceRecalculationJobResponse =
+  WarehouseApiRoutesProductGetBasePriceRecalculationJobResponses[keyof WarehouseApiRoutesProductGetBasePriceRecalculationJobResponses]
 
 export type WarehouseApiRoutesProductGetProductData = {
   body?: never
