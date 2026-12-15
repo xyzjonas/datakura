@@ -15,9 +15,16 @@ vi.mock('@/client', () => ({
   warehouseApiRoutesWarehouseAssignOutboundWarehouseOrderItem: (...a: unknown[]) =>
     assignMock(...a),
 }))
-vi.mock('@/composables/use-api', () => ({
-  useApi: () => ({ onResponse: (r: { data: unknown }) => r.data }),
+const onResponseMock = vi.hoisted(() => vi.fn((r: { data: unknown }) => r.data))
+vi.mock('@/composables/use-api', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/composables/use-api')>()),
+  useApi: () => ({ onResponse: onResponseMock }),
 }))
+
+const mismatchResponse = (code: string) => ({
+  data: undefined,
+  error: { error: { error_code: code, message: 'm', exception: 'e' } },
+})
 vi.mock('@/composables/use-app-settings', () => ({
   useAppSettings: () => ({ scannerMode: ref(false) }),
 }))
@@ -149,5 +156,48 @@ describe('OutboundWarehousePickDialog - certified goods', () => {
 
     expect(wrapper.find('[data-test="unrequested-certification-warning"]').exists()).toBe(false)
     expect(confirmButton(wrapper).attributes('disabled')).toBeUndefined()
+  })
+
+  describe('assign errors', () => {
+    const MISMATCH = 'nesplňuje požadavky'
+
+    it('shows an inline error without a toast for a requirement mismatch', async () => {
+      const wrapper = await mountIt(orderItem(), [])
+      onResponseMock.mockClear() // ignore the suggestions load
+      assignMock.mockResolvedValue(mismatchResponse('WAR_0005'))
+      await scan(wrapper, warehouseItem(1, null))
+      await confirmButton(wrapper).trigger('click')
+      await flushPromises()
+
+      expect(onResponseMock).not.toHaveBeenCalled()
+      expect(wrapper.text()).toContain(MISMATCH)
+      expect(wrapper.emitted('confirm')).toBeUndefined()
+      expect(wrapper.find('input').exists()).toBe(true)
+    })
+
+    it('clears the inline error when the user scans again', async () => {
+      const wrapper = await mountIt(orderItem(), [])
+      onResponseMock.mockClear() // ignore the suggestions load
+      assignMock.mockResolvedValue(mismatchResponse('WAR_0005'))
+      await scan(wrapper, warehouseItem(1, null))
+      await confirmButton(wrapper).trigger('click')
+      await flushPromises()
+
+      await wrapper.get('input').setValue('NEXT')
+      await flushPromises()
+      expect(wrapper.text()).not.toContain(MISMATCH)
+    })
+
+    it.each([['WAR_0000'], ['WAR_0001']])('keeps the toast for error %s', async (code) => {
+      const wrapper = await mountIt(orderItem(), [])
+      onResponseMock.mockClear() // ignore the suggestions load
+      assignMock.mockResolvedValue(mismatchResponse(code))
+      await scan(wrapper, warehouseItem(1, null))
+      await confirmButton(wrapper).trigger('click')
+      await flushPromises()
+
+      expect(onResponseMock).toHaveBeenCalledTimes(1)
+      expect(wrapper.text()).not.toContain(MISMATCH)
+    })
   })
 })

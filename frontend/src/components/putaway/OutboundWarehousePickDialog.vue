@@ -702,10 +702,15 @@ import {
   warehouseApiRoutesProductGetProductWarehouseInfo,
   warehouseApiRoutesWarehouseAssignOutboundWarehouseOrderItem,
 } from '@/client'
-import { useApi } from '@/composables/use-api'
+import {
+  getErrorCode,
+  REQUIREMENT_MISMATCH_CODE,
+  REQUIREMENT_MISMATCH_MESSAGE,
+  useApi,
+} from '@/composables/use-api'
 import { useAppSettings } from '@/composables/use-app-settings'
 import { useBarcodeLookup } from '@/composables/use-barcode-lookup'
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { locationMatchesCode } from '@/utils/scan-classifier'
 import PackageTypeBadge from '../PackageTypeBadge.vue'
 import BatchCertificationBadges from '../warehouse/BatchCertificationBadges.vue'
@@ -928,6 +933,17 @@ const resetToSuggestions = () => {
   certificationAck.value = false
 }
 
+/** non-matching item: no toast, back to the scan step with an inline error */
+const handleRequirementMismatch = async (response: { error?: unknown }): Promise<boolean> => {
+  if (getErrorCode(response) !== REQUIREMENT_MISMATCH_CODE) return false
+  resetToSuggestions()
+  currentStep.value = 'scan'
+  // the scannedBarcode watcher clears lookupError, so set it after it ran
+  await nextTick()
+  lookupError.value = REQUIREMENT_MISMATCH_MESSAGE
+  return true
+}
+
 const onBarcodeInput = async (barcode: string | number | null) => {
   if (!barcode || typeof barcode !== 'string' || barcode.length < 3) return
 
@@ -1034,6 +1050,7 @@ const confirmSerializedPick = async () => {
         amount: amount !== null ? String(amount) : null,
       },
     })
+    if (await handleRequirementMismatch(response)) return
     const result = onResponse(response)
     if (result) {
       emit('confirm')
@@ -1086,6 +1103,7 @@ const confirmFungiblePick = async () => {
         amount: String(pickAmount.value),
       },
     })
+    if (await handleRequirementMismatch(response)) return
     onResponse(response)
     emit('confirm')
     showDialog.value = false
@@ -1132,6 +1150,7 @@ const confirmLocationPick = async () => {
         amount: hasSerializedItems.value ? null : String(pickAmount.value),
       },
     })
+    if (await handleRequirementMismatch(response)) return
     const result = onResponse(response)
     if (result) {
       emit('confirm')

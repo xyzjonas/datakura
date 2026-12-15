@@ -232,7 +232,12 @@ import {
   warehouseApiRoutesProductGetProductWarehouseInfo,
   warehouseApiRoutesWarehouseAssignOutboundWarehouseOrderItem,
 } from '@/client'
-import { useApi } from '@/composables/use-api'
+import {
+  getErrorCode,
+  REQUIREMENT_MISMATCH_CODE,
+  REQUIREMENT_MISMATCH_MESSAGE,
+  useApi,
+} from '@/composables/use-api'
 import { useBarcodeLookup } from '@/composables/use-barcode-lookup'
 import { usePrint } from '@/composables/use-print'
 import { classifyPickScan, groupByLocation, isSerialized, sameCode } from '@/utils/scan-classifier'
@@ -377,6 +382,12 @@ const assign = async (warehouseItemId: number, amount: number | null) => {
       path: { code: props.warehouseOrderCode, item_id: props.item.id },
       body: { warehouse_item_id: warehouseItemId, amount: amount !== null ? String(amount) : null },
     })
+    if (getErrorCode(response) === REQUIREMENT_MISMATCH_CODE) {
+      onResponse(response, { hideNotification: true })
+      resetToScan()
+      error.value = REQUIREMENT_MISMATCH_MESSAGE
+      return
+    }
     if (onResponse(response)) {
       emit('confirm')
       show.value = false
