@@ -6,7 +6,7 @@ from ninja.testing import TestClient
 from apps.warehouse.api.routes.outbound_orders import routes as outbound_routes
 from apps.warehouse.api.routes.product import routes as product_routes
 from apps.warehouse.core.schemas.warehouse import WarehouseOrderCreateSchema
-from apps.warehouse.core.services.invoices import InvoicesService as InvoiceService
+from apps.warehouse.core.services.outbound_common import has_completed_warehouse_order
 from apps.warehouse.core.services.warehouse import warehouse_service
 from apps.warehouse.models.orders import OutboundOrderState
 from apps.warehouse.models.product import ProductType
@@ -140,20 +140,20 @@ def test_transition_with_only_non_physical_items_creates_no_warehouse_order(
     assert order.state == OutboundOrderState.PICKING
     assert not OutboundWarehouseOrder.objects.filter(order=order).exists()
     # nothing to wait for -> may be invoiced right away
-    assert InvoiceService._has_completed_warehouse_order(order) is True
+    assert has_completed_warehouse_order(order) is True
 
 
 def test_non_physical_only_order_without_items_is_not_invoiceable(db) -> None:
     order = OutboundOrderFactory.it(state=OutboundOrderState.SUBMITTED)
 
-    assert InvoiceService._has_completed_warehouse_order(order) is False
+    assert has_completed_warehouse_order(order) is False
 
 
 def test_physical_order_still_waits_for_warehouse_order(db) -> None:
     order = OutboundOrderFactory.it(state=OutboundOrderState.SUBMITTED)
     OutboundOrderItemFactory(order=order, stock_product=StockProductFactory.it())
 
-    assert InvoiceService._has_completed_warehouse_order(order) is False
+    assert has_completed_warehouse_order(order) is False
 
 
 @pytest.mark.parametrize("non_physical", [True, False])

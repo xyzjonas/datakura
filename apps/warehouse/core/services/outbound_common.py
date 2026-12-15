@@ -32,7 +32,7 @@ from apps.warehouse.models.customer import ContactPerson, Customer
 from apps.warehouse.models.orders import OutboundCalculation, OutboundOrder
 from apps.warehouse.models.packaging import PackageType
 from apps.warehouse.models.product import StockProduct, StockProductPrice
-from apps.warehouse.models.warehouse import Batch
+from apps.warehouse.models.warehouse import Batch, OutboundWarehouseOrderState
 
 OutboundDocument = OutboundOrder | OutboundCalculation
 DocumentSchemaT = TypeVar("DocumentSchemaT", bound=OutboundDocumentSchema)
@@ -46,6 +46,31 @@ def _get_end_of_month(date: datetime) -> datetime:
 def _get_month_range(date: datetime) -> tuple[datetime, datetime]:
     last_day = _get_end_of_month(date)
     return date.replace(day=1, hour=0, minute=0, second=0, microsecond=0), last_day
+
+
+def has_completed_warehouse_order(order: OutboundOrder) -> bool:
+    """
+    True when the OP has nothing left to pick: every non-cancelled V is completed.
+    Cancelled V never block; an OP without any V is ready only if it has no
+    physical (non-returned) items.
+    """
+    warehouse_orders = [
+        warehouse_order
+        for warehouse_order in order.warehouse_orders.all()
+        if warehouse_order.state != OutboundWarehouseOrderState.CANCELLED
+    ]
+    if not warehouse_orders:
+        # nothing to pick at all (non-physical items only) - nothing to wait for
+        return (
+            order.items.exists()
+            and not order.items.filter(
+                stock_product__type__non_physical=False, is_returned=False
+            ).exists()
+        )
+    return all(
+        warehouse_order.state == OutboundWarehouseOrderState.COMPLETED
+        for warehouse_order in warehouse_orders
+    )
 
 
 def diff_schemas(previous: BaseModel, current: BaseModel) -> dict[str, dict[str, str]]:

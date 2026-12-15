@@ -303,6 +303,70 @@ def test_create_outbound_invoice_requires_completed_warehouse_order(db) -> None:
         )
 
 
+@pytest.mark.parametrize(
+    "states, allowed",
+    [
+        ([OutboundWarehouseOrderState.COMPLETED], True),
+        (
+            [
+                OutboundWarehouseOrderState.COMPLETED,
+                OutboundWarehouseOrderState.CANCELLED,
+            ],
+            True,
+        ),
+        (
+            [
+                OutboundWarehouseOrderState.CANCELLED,
+                OutboundWarehouseOrderState.COMPLETED,
+                OutboundWarehouseOrderState.COMPLETED,
+            ],
+            True,
+        ),
+        ([OutboundWarehouseOrderState.CANCELLED], False),
+        (
+            [
+                OutboundWarehouseOrderState.STARTED,
+                OutboundWarehouseOrderState.CANCELLED,
+            ],
+            False,
+        ),
+        (
+            [
+                OutboundWarehouseOrderState.PENDING,
+                OutboundWarehouseOrderState.COMPLETED,
+            ],
+            False,
+        ),
+    ],
+)
+def test_create_outbound_invoice_ignores_cancelled_warehouse_orders(
+    db, states, allowed
+) -> None:
+    client = TestClient(routes)
+    CustomerFactory(is_self=True)
+    order = OutboundOrderFactory.it(
+        invoice=None, currency="CZK", state=OutboundOrderState.SENT
+    )
+    OutboundOrderItemFactory.it(order=order)
+    for state in states:
+        WarehouseOrderOutFactory.it(order=order, state=state)
+    payload = {
+        "order_codes": [order.code],
+        "issued_date": "2026-04-01",
+        "due_date": "2026-04-15",
+        "payment_method_name": "Bank transfer",
+        "taxable_supply_date": "2026-04-01",
+    }
+
+    if allowed:
+        assert client.post("/outbound", json=payload).status_code == 200
+    else:
+        with pytest.raises(
+            WarehouseItemBadRequestError, match="completed warehouse orders"
+        ):
+            client.post("/outbound", json=payload)
+
+
 def test_get_invoice_returns_grouped_outbound_orders(db) -> None:
     client = TestClient(routes)
     customer = CustomerFactory()

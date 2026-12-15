@@ -2,7 +2,7 @@ import pytest
 from ninja.testing import TestClient
 
 from apps.warehouse.api.routes.outbound_orders import routes
-from apps.warehouse.core.services.invoices import InvoicesService
+from apps.warehouse.core.services.outbound_common import has_completed_warehouse_order
 from apps.warehouse.models.orders import OutboundOrderState
 from apps.warehouse.models.warehouse import OutboundWarehouseOrderState as VState
 from apps.warehouse.tests.factories.order import (
@@ -216,11 +216,42 @@ def test_cancelled_warehouse_order_does_not_block_invoicing(db) -> None:
     done = WarehouseOrderOutFactory.it(order=order, state=VState.COMPLETED)
     _row(order, done, picked=True)
 
-    assert InvoicesService._has_completed_warehouse_order(order) is True
+    assert has_completed_warehouse_order(order) is True
 
 
 def test_only_cancelled_warehouse_orders_do_not_count_as_completed(db) -> None:
     order = OutboundOrderFactory.it(state=OutboundOrderState.PICKING)
     WarehouseOrderOutFactory.it(order=order, state=VState.CANCELLED)
 
-    assert InvoicesService._has_completed_warehouse_order(order) is False
+    assert has_completed_warehouse_order(order) is False
+
+
+@pytest.mark.parametrize(
+    "sibling_states, expected",
+    [
+        ([VState.COMPLETED], OutboundOrderState.SENT),
+        ([VState.COMPLETED, VState.CANCELLED], OutboundOrderState.SENT),
+        ([VState.COMPLETED, VState.COMPLETED], OutboundOrderState.SENT),
+        ([VState.PENDING], OutboundOrderState.PICKING),
+        ([VState.STARTED, VState.COMPLETED], OutboundOrderState.PICKING),
+        ([VState.CANCELLED], OutboundOrderState.PICKING),
+        ([], OutboundOrderState.PICKING),
+    ],
+)
+def test_emptied_warehouse_order_syncs_order_state(
+    db, sibling_states, expected
+) -> None:
+    client = TestClient(routes)
+    order = OutboundOrderFactory.it(state=OutboundOrderState.PICKING)
+    for state in sibling_states:
+        sibling = WarehouseOrderOutFactory.it(order=order, state=state)
+        _row(order, sibling, picked=state == VState.COMPLETED)
+    open_v = WarehouseOrderOutFactory.it(order=order, state=VState.PENDING)
+    item = _row(order, open_v)
+
+    assert _remove(client, order, item).status_code == 200
+
+    open_v.refresh_from_db()
+    order.refresh_from_db()
+    assert open_v.state == VState.CANCELLED
+    assert order.state == expected

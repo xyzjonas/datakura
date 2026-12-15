@@ -165,6 +165,29 @@ describe('outbound invoice helpers', () => {
   })
 })
 
+describe('cancelled warehouse orders', () => {
+  const warehouseOrder = (state: string, index: number) => ({
+    ...buildOrder().warehouse_orders![0],
+    code: `WOUT-${index}`,
+    state,
+  })
+
+  it.each([
+    [['completed', 'cancelled'], null],
+    [['cancelled', 'completed', 'cancelled'], null],
+    [['cancelled'], 'warehouse-not-completed'],
+    [['started', 'cancelled'], 'warehouse-not-completed'],
+    [['pending', 'completed'], 'warehouse-not-completed'],
+    [['completed', 'completed'], null],
+  ])('warehouse orders %j -> block reason %s', (states, expected) => {
+    const order = buildOrder({
+      warehouse_orders: states.map(warehouseOrder) as OutboundOrderSchema['warehouse_orders'],
+    })
+
+    expect(getOutboundInvoiceSelectionBlockReason(order)).toBe(expected)
+  })
+})
+
 describe('getSelectableOutboundOrders', () => {
   const notReady = (code: string) =>
     buildOrder({

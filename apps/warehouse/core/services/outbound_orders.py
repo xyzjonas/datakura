@@ -37,6 +37,7 @@ from apps.warehouse.core.services.outbound_common import (
     get_customer_contact_or_none,
     get_desired_batch_or_none,
     get_desired_package_or_none,
+    has_completed_warehouse_order,
     reprice_items_for_document_currency,
     resolve_document_currencies,
     resolve_item_prices,
@@ -105,21 +106,6 @@ class OutboundOrdersService:
             stock_product__type__non_physical=False, is_returned=False
         ).exists()
 
-    @classmethod
-    def _has_completed_warehouse_order(cls, order: OutboundOrder) -> bool:
-        warehouse_orders = [
-            warehouse_order
-            for warehouse_order in order.warehouse_orders.all()
-            if warehouse_order.state != OutboundWarehouseOrderState.CANCELLED
-        ]
-        if not warehouse_orders:
-            # nothing to pick at all (non-physical items only) - nothing to wait for
-            return order.items.exists() and not cls._has_physical_items(order)
-        return all(
-            warehouse_order.state == OutboundWarehouseOrderState.COMPLETED
-            for warehouse_order in warehouse_orders
-        )
-
     @staticmethod
     def _resolve_invoiced_state(invoice: Invoice) -> OutboundOrderState:
         if invoice.paid_date is not None:
@@ -160,7 +146,7 @@ class OutboundOrdersService:
         if order.state == OutboundOrderState.CANCELLED or order.invoice_id is None:
             return
 
-        if not cls._has_completed_warehouse_order(order):
+        if not has_completed_warehouse_order(order):
             raise WarehouseItemBadRequestError(
                 f"Outbound order '{order.code}' must have completed warehouse order before invoicing."
             )
@@ -1027,7 +1013,7 @@ class OutboundOrdersService:
         )
         previous_invoice_code = order.invoice.code if order.invoice else None
 
-        if not cls._has_completed_warehouse_order(order):
+        if not has_completed_warehouse_order(order):
             raise WarehouseItemBadRequestError(
                 f"Outbound order '{order.code}' must have completed warehouse order before invoicing."
             )

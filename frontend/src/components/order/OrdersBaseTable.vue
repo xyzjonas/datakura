@@ -66,28 +66,28 @@
           <router-link
             v-if="
               props.row.warehouse_orders.filter(
-                (order: InboundOrderSchema) => order.state !== 'completed',
+                (order: InboundOrderSchema) => order.state !== 'completed' && order.state !== 'cancelled',
               ).length > 0
             "
             :to="{
               name: warehouseDetailRouteName,
               params: {
                 code: props.row.warehouse_orders.filter(
-                  (order: { state: string; code: string }) => order.state !== 'completed',
+                  (order: { state: string; code: string }) => order.state !== 'completed' && order.state !== 'cancelled',
                 )[0].code,
               },
             }"
             class="link"
             >{{
               props.row.warehouse_orders.filter(
-                (order: { state: string; code: string }) => order.state !== 'completed',
+                (order: { state: string; code: string }) => order.state !== 'completed' && order.state !== 'cancelled',
               )[0].code
             }}
             <component
               :is="warehouseOrderStateBadgeComponent"
               :state="
                 props.row.warehouse_orders.filter(
-                  (order: { state: string; code: string }) => order.state !== 'completed',
+                  (order: { state: string; code: string }) => order.state !== 'completed' && order.state !== 'cancelled',
                 )[0].state
               "
               class="ml-1"

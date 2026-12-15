@@ -6,6 +6,7 @@ from ninja.testing import TestClient
 
 from apps.warehouse.api.app import api
 from apps.warehouse.api.routes.warehouse import routes
+from apps.warehouse.core.exceptions import WarehouseGenericError
 from apps.warehouse.core.schemas.context import RequestContext
 from apps.warehouse.core.services.warehouse import WarehouseService
 from apps.warehouse.models.orders import OutboundOrderState
@@ -616,3 +617,56 @@ def test_assign_outbound_item_mismatch_error_codes(
 
     assert res.status_code == 400
     assert res.json()["error"]["error_code"] == expected_code
+
+
+@pytest.mark.parametrize(
+    "requested, stock, pick, expected_status",
+    [
+        ("4", "10", "5", 400),  # more than requested, stock sufficient
+        ("4", "10", "4.01", 400),  # boundary: requested + 0.01
+        ("4", "10", "4", 200),  # exactly requested
+        ("4", "10", "3", 200),  # partial pick stays valid
+        ("4", "10", None, 200),  # omitted amount defaults to requested
+        ("4", "4", "4", 200),  # stock == requested
+        ("4", "2", "3", 400),  # more than stock still rejected
+    ],
+)
+def test_assign_outbound_item_amount_capped_by_requested(
+    db, requested, stock, pick, expected_status
+) -> None:
+    client = TestClient(routes)
+    product = StockProductFactory()
+    outbound_order = OutboundOrderFactory.it()
+    source_order_item = OutboundOrderItemFactory.it(
+        order=outbound_order, stock_product=product, amount=Decimal(requested)
+    )
+    warehouse_order = WarehouseOrderOutFactory.it(
+        order=outbound_order, state=OutboundWarehouseOrderState.PENDING
+    )
+    requirement = OutboundWarehouseOrderItemFactory.it(
+        warehouse_order=warehouse_order,
+        source_order_item=source_order_item,
+        stock_product=product,
+        amount=Decimal(requested),
+    )
+    warehouse_item = WarehouseItemFactory.it(
+        order_in=InboundWarehouseOrderFactory(state=InboundWarehouseOrderState.PENDING),
+        stock_product=product,
+        amount=Decimal(stock),
+        location=WarehouseLocationFactory(is_putaway=False),
+    )
+    body = {"warehouse_item_id": warehouse_item.pk}
+    if pick is not None:
+        body["amount"] = pick
+
+    url = f"/orders-outgoing/{warehouse_order.code}/order-items/{requirement.pk}/assign"
+    if expected_status == 200:
+        assert client.post(url, json=body).status_code == 200
+    else:
+        with pytest.raises(WarehouseGenericError):
+            client.post(url, json=body)
+        requirement.refresh_from_db()
+        assert requirement.warehouse_item is None
+        warehouse_item.refresh_from_db()
+        assert warehouse_item.amount == Decimal(stock)
+        assert WarehouseItem.objects.count() == 1
