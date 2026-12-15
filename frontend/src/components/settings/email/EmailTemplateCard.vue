@@ -15,27 +15,12 @@
           />
         </div>
 
-        <div class="flex gap-3">
-          <q-input
-            v-model.trim="form.from_name"
-            outlined
-            dense
-            label="Odesílatel - jméno"
-            class="flex-1"
-            hide-bottom-space
-            data-test="email-template-from-name"
-          />
-          <q-input
-            v-model.trim="form.from_email"
-            outlined
-            dense
-            type="email"
-            label="Odesílatel - e-mail"
-            class="flex-1"
-            hide-bottom-space
-            data-test="email-template-from-email"
-          />
-        </div>
+        <EmailAccountSelect
+          v-model="form.account_id"
+          allow-default
+          label="Výchozí odesílací účet"
+          data-test="email-template-account"
+        />
         <q-input
           v-model="form.subject"
           outlined
@@ -93,6 +78,7 @@ import {
 import { useApi } from '@/composables/use-api'
 import { useQuasar } from 'quasar'
 import { reactive, ref, watch } from 'vue'
+import EmailAccountSelect from '@/components/email/EmailAccountSelect.vue'
 
 const model = defineModel<EmailTemplateSchema>({ required: true })
 const { onResponse } = useApi()
@@ -102,8 +88,7 @@ const editable = (template: EmailTemplateSchema) => ({
   enabled: template.enabled,
   subject: template.subject,
   body: template.body,
-  from_email: template.from_email,
-  from_name: template.from_name,
+  account_id: template.account_id,
 })
 
 const form = reactive(editable(model.value))

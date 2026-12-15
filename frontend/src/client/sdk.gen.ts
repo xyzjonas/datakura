@@ -168,16 +168,22 @@ import type {
   WarehouseApiRoutesDocumentTemplatesResetDocumentTemplateResponses,
   WarehouseApiRoutesDocumentTemplatesUpdateDocumentTemplateData,
   WarehouseApiRoutesDocumentTemplatesUpdateDocumentTemplateResponses,
+  WarehouseApiRoutesEmailCreateEmailAccountData,
+  WarehouseApiRoutesEmailCreateEmailAccountResponses,
+  WarehouseApiRoutesEmailDeleteEmailAccountData,
+  WarehouseApiRoutesEmailDeleteEmailAccountResponses,
+  WarehouseApiRoutesEmailGetEmailAccountOptionsData,
+  WarehouseApiRoutesEmailGetEmailAccountOptionsResponses,
+  WarehouseApiRoutesEmailGetEmailAccountsData,
+  WarehouseApiRoutesEmailGetEmailAccountsResponses,
   WarehouseApiRoutesEmailGetEmailJobData,
   WarehouseApiRoutesEmailGetEmailJobResponses,
-  WarehouseApiRoutesEmailGetEmailSettingsData,
-  WarehouseApiRoutesEmailGetEmailSettingsResponses,
   WarehouseApiRoutesEmailTestEmailConnectionData,
   WarehouseApiRoutesEmailTestEmailConnectionResponses,
   WarehouseApiRoutesEmailTestEmailSendData,
   WarehouseApiRoutesEmailTestEmailSendResponses,
-  WarehouseApiRoutesEmailUpdateEmailSettingsData,
-  WarehouseApiRoutesEmailUpdateEmailSettingsResponses,
+  WarehouseApiRoutesEmailUpdateEmailAccountData,
+  WarehouseApiRoutesEmailUpdateEmailAccountResponses,
   WarehouseApiRoutesGateEmailsGetEmailDocumentData,
   WarehouseApiRoutesGateEmailsGetEmailDocumentResponses,
   WarehouseApiRoutesGateEmailsGetEmailDraftData,
@@ -7238,13 +7244,13 @@ export const warehouseApiRoutesSettingsUploadLogo = <ThrowOnError extends boolea
 }
 
 /**
- * Get Email Settings
+ * Get Email Accounts
  */
-export const warehouseApiRoutesEmailGetEmailSettings = <ThrowOnError extends boolean = false>(
-  options?: Options<WarehouseApiRoutesEmailGetEmailSettingsData, ThrowOnError>,
+export const warehouseApiRoutesEmailGetEmailAccounts = <ThrowOnError extends boolean = false>(
+  options?: Options<WarehouseApiRoutesEmailGetEmailAccountsData, ThrowOnError>,
 ) => {
   return (options?.client ?? client).get<
-    WarehouseApiRoutesEmailGetEmailSettingsResponses,
+    WarehouseApiRoutesEmailGetEmailAccountsResponses,
     unknown,
     ThrowOnError
   >({
@@ -7255,19 +7261,19 @@ export const warehouseApiRoutesEmailGetEmailSettings = <ThrowOnError extends boo
         type: 'apiKey',
       },
     ],
-    url: '/api/v1/email-settings',
+    url: '/api/v1/email-accounts',
     ...options,
   })
 }
 
 /**
- * Update Email Settings
+ * Create Email Account
  */
-export const warehouseApiRoutesEmailUpdateEmailSettings = <ThrowOnError extends boolean = false>(
-  options: Options<WarehouseApiRoutesEmailUpdateEmailSettingsData, ThrowOnError>,
+export const warehouseApiRoutesEmailCreateEmailAccount = <ThrowOnError extends boolean = false>(
+  options: Options<WarehouseApiRoutesEmailCreateEmailAccountData, ThrowOnError>,
 ) => {
-  return (options.client ?? client).put<
-    WarehouseApiRoutesEmailUpdateEmailSettingsResponses,
+  return (options.client ?? client).post<
+    WarehouseApiRoutesEmailCreateEmailAccountResponses,
     unknown,
     ThrowOnError
   >({
@@ -7278,7 +7284,80 @@ export const warehouseApiRoutesEmailUpdateEmailSettings = <ThrowOnError extends 
         type: 'apiKey',
       },
     ],
-    url: '/api/v1/email-settings',
+    url: '/api/v1/email-accounts',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  })
+}
+
+/**
+ * Get Email Account Options
+ */
+export const warehouseApiRoutesEmailGetEmailAccountOptions = <ThrowOnError extends boolean = false>(
+  options?: Options<WarehouseApiRoutesEmailGetEmailAccountOptionsData, ThrowOnError>,
+) => {
+  return (options?.client ?? client).get<
+    WarehouseApiRoutesEmailGetEmailAccountOptionsResponses,
+    unknown,
+    ThrowOnError
+  >({
+    security: [
+      {
+        in: 'cookie',
+        name: 'sessionid',
+        type: 'apiKey',
+      },
+    ],
+    url: '/api/v1/email-accounts/options',
+    ...options,
+  })
+}
+
+/**
+ * Delete Email Account
+ */
+export const warehouseApiRoutesEmailDeleteEmailAccount = <ThrowOnError extends boolean = false>(
+  options: Options<WarehouseApiRoutesEmailDeleteEmailAccountData, ThrowOnError>,
+) => {
+  return (options.client ?? client).delete<
+    WarehouseApiRoutesEmailDeleteEmailAccountResponses,
+    unknown,
+    ThrowOnError
+  >({
+    security: [
+      {
+        in: 'cookie',
+        name: 'sessionid',
+        type: 'apiKey',
+      },
+    ],
+    url: '/api/v1/email-accounts/{account_id}',
+    ...options,
+  })
+}
+
+/**
+ * Update Email Account
+ */
+export const warehouseApiRoutesEmailUpdateEmailAccount = <ThrowOnError extends boolean = false>(
+  options: Options<WarehouseApiRoutesEmailUpdateEmailAccountData, ThrowOnError>,
+) => {
+  return (options.client ?? client).put<
+    WarehouseApiRoutesEmailUpdateEmailAccountResponses,
+    unknown,
+    ThrowOnError
+  >({
+    security: [
+      {
+        in: 'cookie',
+        name: 'sessionid',
+        type: 'apiKey',
+      },
+    ],
+    url: '/api/v1/email-accounts/{account_id}',
     ...options,
     headers: {
       'Content-Type': 'application/json',
@@ -7289,12 +7368,12 @@ export const warehouseApiRoutesEmailUpdateEmailSettings = <ThrowOnError extends 
 
 /**
  * Test Email Connection
- * Connects + logs in to the saved server, sends nothing
+ * Connects + logs in to the saved server of the account, sends nothing
  */
 export const warehouseApiRoutesEmailTestEmailConnection = <ThrowOnError extends boolean = false>(
-  options?: Options<WarehouseApiRoutesEmailTestEmailConnectionData, ThrowOnError>,
+  options: Options<WarehouseApiRoutesEmailTestEmailConnectionData, ThrowOnError>,
 ) => {
-  return (options?.client ?? client).post<
+  return (options.client ?? client).post<
     WarehouseApiRoutesEmailTestEmailConnectionResponses,
     unknown,
     ThrowOnError
@@ -7306,14 +7385,14 @@ export const warehouseApiRoutesEmailTestEmailConnection = <ThrowOnError extends 
         type: 'apiKey',
       },
     ],
-    url: '/api/v1/email-settings/test-connection',
+    url: '/api/v1/email-accounts/{account_id}/test-connection',
     ...options,
   })
 }
 
 /**
  * Test Email Send
- * Sends an arbitrary e-mail using the saved configuration. `queue` goes through
+ * Sends an arbitrary e-mail with the given account (blank = the default). `queue` goes through
  * Celery (poll `/jobs/{job_id}`), `in_process` sends right in this request.
  */
 export const warehouseApiRoutesEmailTestEmailSend = <ThrowOnError extends boolean = false>(
@@ -7332,7 +7411,7 @@ export const warehouseApiRoutesEmailTestEmailSend = <ThrowOnError extends boolea
         type: 'apiKey',
       },
     ],
-    url: '/api/v1/email-settings/test-send',
+    url: '/api/v1/email-accounts/test-send',
     ...options,
     headers: {
       'Content-Type': null,
@@ -7359,7 +7438,7 @@ export const warehouseApiRoutesEmailGetEmailJob = <ThrowOnError extends boolean 
         type: 'apiKey',
       },
     ],
-    url: '/api/v1/email-settings/jobs/{job_id}',
+    url: '/api/v1/email-accounts/jobs/{job_id}',
     ...options,
   })
 }

@@ -15,6 +15,21 @@ vi.mock('@/client', () => ({
   warehouseApiRoutesEmailGetEmailJob: mocks.getJob,
 }))
 
+vi.mock('@/composables/use-email-accounts', async () => {
+  const { ref } = await import('vue')
+  return {
+    useEmailAccounts: () => ({
+      accounts: ref([
+        { id: 1, name: 'Main', from_email: 'a@x.cz', is_default: true, is_configured: true },
+        { id: 2, name: 'Other', from_email: 'b@x.cz', is_default: false, is_configured: true },
+        { id: 3, name: 'Empty', from_email: '', is_default: false, is_configured: false },
+      ]),
+      loading: ref(false),
+      reload: () => {},
+    }),
+  }
+})
+
 vi.mock('@/composables/use-api', () => ({
   useApi: () => ({
     onResponse: (response: { data?: unknown }) => response.data,
@@ -44,10 +59,15 @@ const stubs = {
       '<input :value="modelValue" @input="$emit(\'update:modelValue\', $event.target.value)" />',
   },
   'q-file': { template: '<div />' },
+  EmailAccountSelect: {
+    props: ['modelValue'],
+    emits: ['update:modelValue'],
+    template:
+      '<select data-test="account" :value="modelValue" @change="$emit(\'update:modelValue\', Number($event.target.value))"><option :value="1">1</option><option :value="2">2</option><option :value="3">3</option></select>',
+  },
 }
 
-const mountPanel = (configured = true) =>
-  mount(EmailTestPanel, { props: { configured }, global: { stubs } })
+const mountPanel = () => mount(EmailTestPanel, { global: { stubs } })
 
 describe('EmailTestPanel', () => {
   beforeEach(() => {
@@ -74,8 +94,35 @@ describe('EmailTestPanel', () => {
     expect(wrapper.find('[data-test="email-test-result"]').text()).toContain('nezdařilo')
   })
 
-  it('disables testing until the email is configured', () => {
-    const wrapper = mountPanel(false)
+  it('tests the default account first and the picked one afterwards', async () => {
+    mocks.testConnection.mockResolvedValue({ data: { success: true } })
+    const wrapper = mountPanel()
+
+    await wrapper.find('[data-test="email-test-connection"]').trigger('click')
+    await wrapper.find('select').setValue(2)
+    await wrapper.find('[data-test="email-test-connection"]').trigger('click')
+    await flushPromises()
+
+    const used = mocks.testConnection.mock.calls.map(([arg]) => arg.path.account_id)
+    expect(used[0]).toBe(1)
+    expect(used.at(-1)).toBe(2)
+  })
+
+  it('sends with the picked account', async () => {
+    mocks.send.mockResolvedValue({ data: { data: { execution: 'in_process', job_id: null } } })
+    const wrapper = mountPanel()
+
+    await wrapper.find('select').setValue(2)
+    await wrapper.findAll('input')[0]!.setValue('a@example.com')
+    await wrapper.find('form').trigger('submit')
+    await flushPromises()
+
+    expect(mocks.send.mock.calls[0]![0].body.account_id).toBe(2)
+  })
+
+  it('disables testing until the account is configured', async () => {
+    const wrapper = mountPanel()
+    await wrapper.find('select').setValue(3)
 
     expect(wrapper.find('[data-test="email-test-connection"]').attributes('disabled')).toBeDefined()
     expect(wrapper.find('[data-test="email-test-send"]').attributes('disabled')).toBeDefined()

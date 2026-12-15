@@ -47,26 +47,11 @@
             />
 
             <template v-if="sendEmail">
-              <div class="flex gap-3">
-                <q-input
-                  v-model.trim="form.from_name"
-                  outlined
-                  dense
-                  label="Odesílatel - jméno"
-                  class="flex-1"
-                  data-test="email-gate-from-name"
-                />
-                <q-input
-                  v-model.trim="form.from_email"
-                  outlined
-                  dense
-                  type="email"
-                  label="Odesílatel - e-mail"
-                  class="flex-1"
-                  :rules="[rules.notEmpty]"
-                  data-test="email-gate-from-email"
-                />
-              </div>
+              <EmailAccountSelect
+                v-model="form.account_id"
+                :rules="[rules.selected]"
+                data-test="email-gate-account"
+              />
               <q-input
                 v-model.trim="to"
                 outlined
@@ -140,7 +125,7 @@
             :icon="submitIcon"
             :label="submitLabel"
             :loading="sending"
-            :disable="sendEmail && !draft.smtp_configured"
+            :disable="sendEmail && (!draft.smtp_configured || form.account_id === null)"
             data-test="email-gate-submit"
           />
         </q-card-actions>
@@ -161,6 +146,7 @@ import {
 import { useApi } from '@/composables/use-api'
 import { useQuasar } from 'quasar'
 import { computed, reactive, ref } from 'vue'
+import EmailAccountSelect from './EmailAccountSelect.vue'
 
 const props = defineProps<{
   gate: EmailGate
@@ -183,7 +169,10 @@ const TRIGGERS: Record<EmailGate, string> = {
   invoice: 'E-mail s fakturou odešlete kdykoli tlačítkem na stránce faktury.',
 }
 
-const rules = { notEmpty: (v: string) => !!v?.trim() || 'Povinné pole' }
+const rules = {
+  notEmpty: (v: string) => !!v?.trim() || 'Povinné pole',
+  selected: (v: number | null) => v !== null || 'Povinné pole',
+}
 
 const draft = ref<EmailDraftSchema | null>(null)
 const loading = ref(false)
@@ -191,7 +180,11 @@ const sending = ref(false)
 const previewing = ref(false)
 const sendEmail = ref(true)
 const to = ref('')
-const form = reactive({ from_name: '', from_email: '', subject: '', body: '' })
+const form = reactive({
+  account_id: null as number | null,
+  subject: '',
+  body: '',
+})
 
 const trigger = computed(() => TRIGGERS[props.gate])
 const title = computed(() => {
@@ -222,8 +215,7 @@ const load = async () => {
     const data = response.data
     draft.value = data
     to.value = data.to.join(', ')
-    form.from_name = data.from_name
-    form.from_email = data.from_email
+    form.account_id = data.account_id
     form.subject = data.subject
     form.body = data.body
     // a gate that does not apply only confirms
@@ -261,8 +253,7 @@ const submit = async () => {
                 .filter(Boolean),
               subject: form.subject,
               body: form.body,
-              from_email: form.from_email,
-              from_name: form.from_name,
+              account_id: form.account_id,
             }
           : { send_email: false },
       }),

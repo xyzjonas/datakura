@@ -1,8 +1,26 @@
 <template>
-  <section>
-    <h2 class="text-lg font-semibold uppercase mb-3">Poštovní server</h2>
+  <section data-test="email-account">
     <q-card flat bordered class="rounded-md">
       <q-form class="p-4 flex flex-col gap-3" @submit="save">
+        <div class="flex items-center gap-3">
+          <q-input
+            v-model.trim="form.name"
+            outlined
+            dense
+            label="Název účtu"
+            class="flex-1"
+            hide-bottom-space
+            :rules="[rules.notEmpty]"
+            data-test="email-name"
+          />
+          <q-badge v-if="model?.is_default" color="primary" label="výchozí" />
+          <q-checkbox
+            v-else
+            v-model="form.is_default"
+            label="nastavit jako výchozí"
+            data-test="email-is-default"
+          />
+        </div>
         <div class="flex gap-3">
           <q-input
             v-model.trim="form.host"
@@ -11,7 +29,6 @@
             label="Server (SMTP)"
             class="flex-1"
             hide-bottom-space
-            :loading="loading"
             :rules="[rules.notEmpty]"
             data-test="email-host"
           />
@@ -115,15 +132,35 @@
             data-test="email-timeout"
           />
         </div>
-        <div>
+        <div class="flex gap-2">
           <q-btn
             type="submit"
             unelevated
             color="primary"
-            label="uložit"
+            :label="model ? 'uložit' : 'vytvořit'"
             :loading="saving"
             :disable="!changed"
             data-test="email-save"
+          />
+          <q-btn
+            v-if="model"
+            outline
+            color="primary"
+            label="otestovat připojení"
+            :loading="testing"
+            :disable="!model.is_configured || changed"
+            data-test="email-test-connection"
+            @click="testConnection"
+          />
+          <q-btn
+            v-if="model"
+            flat
+            color="negative"
+            label="smazat"
+            class="ml-auto"
+            :loading="deleting"
+            data-test="email-delete"
+            @click="remove"
           />
         </div>
       </q-form>
@@ -133,9 +170,12 @@
 
 <script setup lang="ts">
 import {
-  warehouseApiRoutesEmailUpdateEmailSettings,
-  type EmailSettingsSchema,
-  type EmailSettingsUpdateSchema,
+  warehouseApiRoutesEmailCreateEmailAccount,
+  warehouseApiRoutesEmailDeleteEmailAccount,
+  warehouseApiRoutesEmailTestEmailConnection,
+  warehouseApiRoutesEmailUpdateEmailAccount,
+  type EmailAccountSchema,
+  type EmailAccountCreateSchema,
 } from '@/client'
 import { useApi } from '@/composables/use-api'
 import { rules } from '@/utils/rules'
@@ -148,13 +188,16 @@ const SECURITY_OPTIONS = [
   { label: 'Žádné', value: 'none' },
 ]
 
-const model = defineModel<EmailSettingsSchema | null>({ required: true })
-defineProps<{ loading?: boolean }>()
+// null = a new account that does not exist yet
+const model = defineModel<EmailAccountSchema | null>({ required: true })
+// any change the siblings have to know about (the default moves, an account is gone)
+const emit = defineEmits<{ changed: [] }>()
 
 const { onResponse } = useApi()
 const $q = useQuasar()
 
 const FIELDS = [
+  'name',
   'host',
   'port',
   'username',
@@ -166,25 +209,30 @@ const FIELDS = [
 ] as const
 
 const form = reactive({
+  name: '',
   host: '',
   port: 587,
   username: '',
-  security: 'starttls' as EmailSettingsSchema['security'],
+  security: 'starttls' as EmailAccountSchema['security'],
   timeout: 30,
   from_email: '',
   from_name: '',
   reply_to: '',
+  is_default: false,
 })
 // never filled from the server - empty = keep the stored one
 const password = ref('')
 const clearPassword = ref(false)
 const saving = ref(false)
+const testing = ref(false)
+const deleting = ref(false)
 
 watch(
   model,
-  (settings) => {
-    if (!settings) return
-    for (const field of FIELDS) Object.assign(form, { [field]: settings[field] })
+  (account) => {
+    if (!account) return
+    for (const field of FIELDS) Object.assign(form, { [field]: account[field] })
+    form.is_default = account.is_default
     password.value = ''
     clearPassword.value = false
   },
@@ -201,22 +249,61 @@ const changed = computed(
     !model.value ||
     password.value !== '' ||
     clearPassword.value ||
+    form.is_default !== model.value.is_default ||
     FIELDS.some((field) => form[field] !== model.value?.[field]),
 )
 
 const save = async () => {
   saving.value = true
   try {
-    const body: EmailSettingsUpdateSchema = { ...form }
+    const body: EmailAccountCreateSchema = { ...form }
     if (clearPassword.value) body.password = ''
     else if (password.value) body.password = password.value
-    const response = onResponse(await warehouseApiRoutesEmailUpdateEmailSettings({ body }))
+    const accountId = model.value?.id
+    const response = onResponse(
+      accountId === undefined
+        ? await warehouseApiRoutesEmailCreateEmailAccount({ body })
+        : await warehouseApiRoutesEmailUpdateEmailAccount({
+            path: { account_id: accountId },
+            body,
+          }),
+    )
     if (response?.data) {
-      model.value = response.data
-      $q.notify({ type: 'positive', message: 'Nastavení e-mailu uloženo' })
+      if (accountId !== undefined) model.value = response.data
+      $q.notify({ type: 'positive', message: 'E-mailový účet uložen' })
+      emit('changed')
     }
   } finally {
     saving.value = false
+  }
+}
+
+const testConnection = async () => {
+  if (!model.value) return
+  testing.value = true
+  try {
+    const ok = onResponse(
+      await warehouseApiRoutesEmailTestEmailConnection({ path: { account_id: model.value.id } }),
+    )
+    if (ok) $q.notify({ type: 'positive', message: 'Připojení k serveru je v pořádku.' })
+  } finally {
+    testing.value = false
+  }
+}
+
+const remove = async () => {
+  if (!model.value) return
+  deleting.value = true
+  try {
+    const ok = onResponse(
+      await warehouseApiRoutesEmailDeleteEmailAccount({ path: { account_id: model.value.id } }),
+    )
+    if (ok) {
+      $q.notify({ type: 'positive', message: 'E-mailový účet smazán' })
+      emit('changed')
+    }
+  } finally {
+    deleting.value = false
   }
 }
 </script>

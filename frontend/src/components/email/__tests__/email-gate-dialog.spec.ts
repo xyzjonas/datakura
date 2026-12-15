@@ -55,6 +55,12 @@ const stubs = {
     props: ['label', 'type'],
     template: '<button :type="type || \'button\'" @click="$emit(\'click\')">{{ label }}</button>',
   },
+  EmailAccountSelect: {
+    props: ['modelValue'],
+    emits: ['update:modelValue'],
+    template:
+      '<select data-test="email-gate-account" :value="modelValue" @change="$emit(\'update:modelValue\', Number($event.target.value))"><option :value="4">4</option><option :value="9">9</option></select>',
+  },
   'q-input': {
     props: ['modelValue'],
     emits: ['update:modelValue'],
@@ -78,8 +84,7 @@ const draft = (overrides: Record<string, unknown> = {}) => ({
       to: ['buyer@example.com'],
       subject: 'Potvrzení objednávky OP1',
       body: 'Dobrý den',
-      from_email: 'shop@example.com',
-      from_name: 'Shop',
+      account_id: 4,
       attachment: { filename: 'OP1.pdf', label: 'Potvrzení (OP1.pdf)' },
       ...overrides,
     },
@@ -137,11 +142,28 @@ describe('EmailGateDialog', () => {
         send_email: true,
         to: ['a@example.com', 'b@example.com'],
         subject: 'Potvrzení objednávky OP1',
-        from_email: 'shop@example.com',
+        account_id: 4,
       }),
     })
     expect(wrapper.emitted('done')).toHaveLength(1)
     expect(wrapper.emitted('update:show')?.at(-1)).toEqual([false])
+  })
+
+  it('lets the user override the account for this send only', async () => {
+    mocks.draft.mockResolvedValue(draft())
+    mocks.send.mockResolvedValue({
+      data: { data: { confirmed: true, email: { execution: 'queue', job_id: 'j' } } },
+    })
+    const wrapper = await mountDialog()
+
+    const select = wrapper.find('[data-test="email-gate-account"]')
+    // starts with the account of the draft (template / default)
+    expect((select.element as HTMLSelectElement).value).toBe('4')
+    await select.setValue(9)
+    await wrapper.find('form').trigger('submit')
+    await flushPromises()
+
+    expect(mocks.send.mock.calls[0]![0].body.account_id).toBe(9)
   })
 
   it('confirms without a mail when the user unticks sending', async () => {
