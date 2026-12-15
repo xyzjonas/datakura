@@ -11,10 +11,7 @@
         <OrderProgress :order="order" class="h-6 w-full" />
         <DocumentHeaderActions>
           <template #print>
-            <PrintRecordMenu
-              :record-code="order.code"
-              :documents="[{ target: 'issue_note', label: 'Výdejka' }]"
-            />
+            <PrintRecordMenu :record-code="order.code" :documents="printDocuments" />
           </template>
           <template #more>
             <DocumentActionsMenu v-if="deliveryNoteAvailable">
@@ -196,6 +193,20 @@ const visibleItems = computed(() => [
 const replaceOrder = (nextOrder: OutboundWarehouseOrderSchema) => {
   order.value = nextOrder
 }
+
+// manufacturing výdejky have no parent sales order, hence no delivery note
+const printDocuments = computed(() => [
+  { target: 'issue_note' as const, label: 'Výdejka' },
+  ...(order.value?.order_items.some((item) => item.source_order_item_id != null)
+    ? [
+        {
+          target: 'delivery_note' as const,
+          label: 'Dodací list',
+          recordCode: order.value.order.code,
+        },
+      ]
+    : []),
+])
 
 const auditDialog = ref(false)
 const deliveryNoteAvailable = ref(false)
