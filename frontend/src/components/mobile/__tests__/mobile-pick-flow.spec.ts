@@ -218,6 +218,22 @@ describe('MobilePickFlow', () => {
       expect((w.get('input[data-test="amount-input"]').element as HTMLInputElement).value).toBe('3')
     })
 
+    it.each([
+      ['6', true], // above requested 5 although stock is 9
+      ['5.01', true],
+      ['5', false],
+      ['2', false], // partial pick stays valid
+    ])('caps amount %s at the requested 5 (blocked: %s)', async (value, blocked) => {
+      const w = await mountIt(candidates())
+      await scan(w, 'PRODUCT', productScan)
+      await scan(w, 'B-2', { found: false })
+      await w.get('input[data-test="amount-input"]').setValue(value)
+      await flushPromises()
+      const disabled = w.get('[data-test="confirm-bulk"]').attributes('disabled') !== undefined
+      expect(disabled).toBe(blocked)
+      expect(w.find('[data-test="amount-error"]').exists()).toBe(blocked)
+    })
+
     it.each([['0'], ['4'], ['-1']])('validates amount %s against stock 3', async (value) => {
       const w = await mountIt(candidates())
       await scan(w, 'PRODUCT', productScan)

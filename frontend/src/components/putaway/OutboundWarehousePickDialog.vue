@@ -212,6 +212,7 @@
                     (val) =>
                       val <= (lookupResult?.warehouse_item?.amount ?? 0) ||
                       'Překročeno dostupné množství',
+                    (val) => val <= Number(item.amount) || 'Překročeno požadované množství',
                   ]"
                   outlined
                   dense
@@ -470,7 +471,7 @@
                 step="0.01"
                 :rules="[
                   (val) => val > 0 || 'Množství musí být kladné',
-                  (val) => val <= maxAvailableInLocation || `Max: ${maxAvailableInLocation}`,
+                  (val) => val <= maxPickAmount || `Max: ${maxPickAmount}`,
                 ]"
                 outlined
                 dense
@@ -653,7 +654,7 @@
                 step="0.01"
                 :rules="[
                   (val) => val > 0 || 'Množství musí být kladné',
-                  (val) => val <= maxAvailableInLocation || `Max: ${maxAvailableInLocation}`,
+                  (val) => val <= maxPickAmount || `Max: ${maxPickAmount}`,
                 ]"
                 outlined
                 dense
@@ -855,14 +856,23 @@ const hasSerializedItems = computed(() => {
   )
 })
 
+/** never pick more than requested, nor more than is available */
+const maxPickAmount = computed(() =>
+  Math.min(Number(props.item.amount), maxAvailableInLocation.value),
+)
+
 // Validation computed
 const isPickAmountValid = computed(() => {
-  return pickAmount.value > 0 && pickAmount.value <= maxAvailableInLocation.value
+  return pickAmount.value > 0 && pickAmount.value <= maxPickAmount.value
 })
 
 const isSerializedPickAmountValid = computed(() => {
   const maxAvailable = lookupResult.value?.warehouse_item?.amount ?? 0
-  return pickAmount.value > 0 && pickAmount.value <= maxAvailable
+  return (
+    pickAmount.value > 0 &&
+    pickAmount.value <= maxAvailable &&
+    pickAmount.value <= Number(props.item.amount)
+  )
 })
 
 // Certified goods picked for an order that does not request them
@@ -1070,7 +1080,7 @@ const confirmFungiblePick = async () => {
   if (!itemInLocation) return
 
   // Double-check amount doesn't exceed the chosen item's stock (backend enforces this too)
-  if (pickAmount.value > itemInLocation.amount) {
+  if (pickAmount.value > itemInLocation.amount || pickAmount.value > Number(props.item.amount)) {
     return
   }
 
@@ -1113,7 +1123,7 @@ const confirmLocationPick = async () => {
     if (!itemInLocation) return
 
     // Double-check amount doesn't exceed available
-    if (pickAmount.value > maxAvailableInLocation.value) {
+    if (pickAmount.value > maxPickAmount.value) {
       return
     }
 

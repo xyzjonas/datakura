@@ -1333,6 +1333,12 @@ class WarehouseService:
                 f"Requested amount must be positive, got {requested_amount}."
             )
 
+        # Picking less than requested is fine; picking more is not
+        if requested_amount > Decimal(str(order_item.amount)):
+            raise WarehouseGenericError(
+                f"Cannot pick {requested_amount} units - only {order_item.amount} requested."
+            )
+
         # stock reserved by other rows is off limits (own reservation counts as free)
         reserved_elsewhere = picking_reservations_service.reserved_by_others(
             order_item
