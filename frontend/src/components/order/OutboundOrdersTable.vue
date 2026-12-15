@@ -460,8 +460,11 @@ const toggleVisibleSelection = (checked: boolean) => {
 
 const primaryWarehouseOrder = (order: OutboundOrderSchema) => {
   const warehouseOrders = order.warehouse_orders ?? []
+  // a cancelled V is never the "open" one
+  const activeOrders = warehouseOrders.filter((warehouseOrder) => warehouseOrder.state !== 'cancelled')
   return (
-    warehouseOrders.find((warehouseOrder) => warehouseOrder.state !== 'completed') ??
+    activeOrders.find((warehouseOrder) => warehouseOrder.state !== 'completed') ??
+    activeOrders[0] ??
     warehouseOrders[0]
   )
 }
