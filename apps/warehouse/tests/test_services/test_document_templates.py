@@ -500,6 +500,50 @@ def test_logo_top_right_is_in_the_title_row_only_with_flag_and_logo(
     assert "<h1" in body  # the title is always printed
 
 
+@pytest.mark.parametrize("border", [True, False])
+@pytest.mark.parametrize("has_logo", [True, False])
+@pytest.mark.parametrize("logo_left", [True, False])
+@pytest.mark.parametrize("title", ["Nabidka", ""])
+def test_title_row_classes_follow_logo_left_and_border(
+    records, logo_left, has_logo, border, title
+) -> None:
+    target = DocumentTarget.OFFER
+    layout = default_layout(target)
+    layout.header.title = title
+    layout.header.logo_top_right = True
+    layout.header.logo_left = logo_left
+    layout.header.title_border = border
+    layout.page.logo = PIXEL if has_logo else None
+
+    html = service.render_record_html(target, records[target], layout)
+    body = html.split("</style>")[1]
+
+    assert ('class="title-row' in body) is (has_logo or border)
+    assert ("title-row logo-left" in body) is (logo_left and has_logo)
+    assert ("title-border" in body) is border
+    assert (f'src="{PIXEL}"' in body) is has_logo
+
+
+def test_new_header_flags_default_to_off() -> None:
+    header = default_layout(DocumentTarget.OFFER).header
+
+    assert header.logo_left is False
+    assert header.title_border is False
+
+
+@pytest.mark.parametrize("field", ["logo_left", "title_border"])
+def test_new_header_flags_survive_export_and_import(records, field) -> None:
+    layout = default_layout(DocumentTarget.OFFER)
+    setattr(layout.header, field, True)
+    service.save_template(DocumentTarget.OFFER, layout)
+
+    archive = service.export_archive()
+    service.reset_template(DocumentTarget.OFFER)
+    service.import_archive(archive)
+
+    assert getattr(service.get_layout(DocumentTarget.OFFER)[0].header, field)
+
+
 def test_logo_top_right_survives_export_and_import(records) -> None:
     layout = default_layout(DocumentTarget.OFFER)
     layout.header.logo_top_right = True

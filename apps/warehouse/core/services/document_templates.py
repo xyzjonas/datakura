@@ -1108,6 +1108,8 @@ class DocumentTemplateService:
                 # a report prints the title below the customer, see `report`
                 "title": "" if spec.is_manufacturing_document else _title(header, data),
                 "logo": layout.page.logo if header.logo_top_right else None,
+                "logo_left": header.logo_left,
+                "title_border": header.title_border,
                 "has_middle": bool(header_sections["middle"]),
                 "sections": [
                     {"name": name, "rows": rows}

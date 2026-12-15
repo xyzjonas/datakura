@@ -105,6 +105,10 @@ class HeaderBlockSchema(Schema):
     show_code_in_title: bool = False
     # print the page logo in the title row, right edge (needs an uploaded logo)
     logo_top_right: bool = False
+    # swap the title row: logo left, title right (only with a logo in the row)
+    logo_left: bool = False
+    # full content width rule under the title row
+    title_border: bool = False
     # three sections side by side, each a list of attributes (one per line)
     left: list[LayoutFieldSchema] = Field(default_factory=list, max_length=20)
     middle: list[LayoutFieldSchema] = Field(default_factory=list, max_length=20)

@@ -12,6 +12,8 @@ const layout = (): DocumentLayout =>
       title_multi: '',
       show_code_in_title: false,
       logo_top_right: false,
+      logo_left: false,
+      title_border: false,
       left: [],
       middle: [],
       right: [],
@@ -121,6 +123,25 @@ describe('LayoutEditor', () => {
     await toggle.trigger('click')
 
     expect(wrapper.props('modelValue').header.logo_top_right).toBe(true)
+  })
+
+  it('logo left toggle is only shown with the logo toggle on and writes into the layout', async () => {
+    const wrapper = mountEditor(false)
+    expect(wrapper.find('[data-test="header-logo-left"]').exists()).toBe(false)
+
+    await wrapper.find('[data-test="header-logo-top-right"]').trigger('click')
+    await wrapper.setProps({ modelValue: wrapper.props('modelValue') })
+    await wrapper.find('[data-test="header-logo-left"]').trigger('click')
+
+    expect(wrapper.props('modelValue').header.logo_left).toBe(true)
+  })
+
+  it('title border toggle writes into the layout', async () => {
+    const wrapper = mountEditor(false)
+
+    await wrapper.find('[data-test="header-title-border"]').trigger('click')
+
+    expect(wrapper.props('modelValue').header.title_border).toBe(true)
   })
 
   it('code in title toggle writes into the layout', async () => {

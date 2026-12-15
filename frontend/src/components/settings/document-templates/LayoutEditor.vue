@@ -20,7 +20,15 @@
       </div>
       <div class="flex items-center gap-2">
         <q-toggle v-model="model.header.logo_top_right" dense data-test="header-logo-top-right" />
-        <div class="text-sm">Logo vpravo nahoře (v řádku s nadpisem)</div>
+        <div class="text-sm">Logo v řádku s nadpisem</div>
+      </div>
+      <div v-if="model.header.logo_top_right" class="flex items-center gap-2">
+        <q-toggle v-model="model.header.logo_left" dense data-test="header-logo-left" />
+        <div class="text-sm">Logo vlevo, nadpis vpravo</div>
+      </div>
+      <div class="flex items-center gap-2">
+        <q-toggle v-model="model.header.title_border" dense data-test="header-title-border" />
+        <div class="text-sm">Čára pod řádkem s nadpisem</div>
       </div>
       <q-input
         v-if="hasOrderHeader"
