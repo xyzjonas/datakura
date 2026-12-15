@@ -30,7 +30,7 @@ def set_coefficient(value: str) -> None:
 
 
 def product(purchase: str, base: str = "1.00", **kwargs) -> StockProduct:
-    return StockProductFactory(
+    return StockProductFactory.it(
         purchase_price=Decimal(purchase), base_price=Decimal(base), **kwargs
     )
 
