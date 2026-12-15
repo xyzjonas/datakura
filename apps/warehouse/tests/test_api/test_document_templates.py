@@ -362,41 +362,76 @@ def _row_count(html: str, product) -> int:
     return html.count(product.code)
 
 
-@pytest.mark.parametrize("target", ["issue_note", "delivery_note"])
-@pytest.mark.parametrize("split", [True, False])
-def test_rows_split_on_the_parent_order_print_as_distinct_rows(
-    admin_client, target, split
-) -> None:
-    product = StockProductFactory()
-    order = OutboundOrderFactory.it(currency="CZK")
-    note = WarehouseOrderOutFactory.it(order=order)
-    parents = [
-        OutboundOrderItemFactory(order=order, stock_product=product, index=i)
-        for i in range(2 if split else 1)
-    ]
-    for i in range(2):
-        OutboundWarehouseOrderItemFactory(
-            warehouse_order=note,
-            stock_product=product,
-            source_order_item=parents[i % len(parents)],
-            index=i,
-        )
-    # the delivery note is the parent order's: one row per order item
-    if target == "delivery_note" and not split:
-        OutboundOrderItemFactory(order=order, stock_product=product, index=1)
-    record = note.code if target == "issue_note" else order.code
-
+def _rendered(admin_client, target: str, record: str) -> str:
     response = _send(
         admin_client,
         "post",
         f"{URL}/{target}/preview",
         {"record_code": record, "layout": _layout(target)},
     )
-
     assert response.status_code == 200
-    assert _row_count(response.json()["data"], product) == (
-        2 if split or target == "delivery_note" else 1
+    return response.json()["data"]
+
+
+@pytest.mark.parametrize("target", ["issue_note", "delivery_note"])
+@pytest.mark.parametrize("parent_rows", [1, 2, 3])
+def test_rows_split_on_the_parent_order_print_as_distinct_rows(
+    admin_client, target, parent_rows
+) -> None:
+    product = StockProductFactory()
+    order = OutboundOrderFactory.it(currency="CZK")
+    note = WarehouseOrderOutFactory.it(order=order)
+    parents = [
+        OutboundOrderItemFactory(order=order, stock_product=product, index=i)
+        for i in range(parent_rows)
+    ]
+    for i in range(3):
+        OutboundWarehouseOrderItemFactory(
+            warehouse_order=note,
+            stock_product=product,
+            source_order_item=parents[i % parent_rows],
+            index=i,
+        )
+
+    html = _rendered(admin_client, target, note.code)
+
+    assert _row_count(html, product) == parent_rows
+
+
+def test_delivery_note_has_only_items_still_on_the_vydejka(admin_client) -> None:
+    kept, moved = StockProductFactory(), StockProductFactory()
+    order = OutboundOrderFactory.it(currency="CZK")
+    note = WarehouseOrderOutFactory.it(order=order)
+    second_note = WarehouseOrderOutFactory.it(order=order)
+    kept_item = OutboundOrderItemFactory(order=order, stock_product=kept, index=0)
+    moved_item = OutboundOrderItemFactory(order=order, stock_product=moved, index=1)
+    OutboundWarehouseOrderItemFactory(
+        warehouse_order=note, stock_product=kept, source_order_item=kept_item, index=0
     )
+    OutboundWarehouseOrderItemFactory(
+        warehouse_order=second_note,
+        stock_product=moved,
+        source_order_item=moved_item,
+        index=0,
+    )
+
+    first = _rendered(admin_client, "delivery_note", note.code)
+    second = _rendered(admin_client, "delivery_note", second_note.code)
+
+    assert (_row_count(first, kept), _row_count(first, moved)) == (1, 0)
+    assert (_row_count(second, kept), _row_count(second, moved)) == (0, 1)
+
+
+def test_delivery_note_of_an_order_code_has_all_rows(admin_client) -> None:
+    """The pickup e-mail prints the delivery note of the whole order."""
+    order = OutboundOrderFactory.it(currency="CZK")
+    products = [StockProductFactory() for _ in range(2)]
+    for i, product in enumerate(products):
+        OutboundOrderItemFactory(order=order, stock_product=product, index=i)
+
+    html = _rendered(admin_client, "delivery_note", order.code)
+
+    assert all(_row_count(html, product) == 1 for product in products)
 
 
 def test_issue_note_with_requirement_columns_renders(admin_client) -> None:

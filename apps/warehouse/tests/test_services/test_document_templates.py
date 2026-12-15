@@ -741,7 +741,11 @@ def test_code_that_cannot_be_a_barcode_is_still_printed(records) -> None:
 def test_list_records(records, target) -> None:
     codes = [r.code for r in service.list_records(target)]
 
-    assert records[target] in codes
+    # delivery notes are listed (and printed) per výdejka
+    expected = records[
+        DocumentTarget.ISSUE_NOTE if target == DocumentTarget.DELIVERY_NOTE else target
+    ]
+    assert expected in codes
     assert service.list_records(target, "zzz-no-such-record") == []
 
 
