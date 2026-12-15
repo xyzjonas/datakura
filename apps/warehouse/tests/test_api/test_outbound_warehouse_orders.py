@@ -4,6 +4,7 @@ import pytest
 from decimal import Decimal
 from ninja.testing import TestClient
 
+from apps.warehouse.api.app import api
 from apps.warehouse.api.routes.warehouse import routes
 from apps.warehouse.core.exceptions import WarehouseGenericError
 from apps.warehouse.core.schemas.context import RequestContext
@@ -535,6 +536,87 @@ def test_outbound_warehouse_order_item_exposes_the_scan_barcode(
     assert res.status_code == 200
     (item,) = res.json()["data"]["order_items"]
     assert item["item_barcode"] == expected
+
+
+@pytest.mark.parametrize(
+    "mismatch, expected_code",
+    [
+        ("product", "WAR_0005"),
+        ("package", "WAR_0005"),
+        ("batch", "WAR_0005"),
+        ("not_found", "WAR_0000"),
+        ("already_assigned", "WAR_0000"),
+    ],
+)
+def test_assign_outbound_item_mismatch_error_codes(
+    db, mismatch: str, expected_code: str
+) -> None:
+    client = TestClient(api)
+    product = StockProductFactory()
+    package = PackageTypeFactory(unit_of_measure=product.unit_of_measure, amount=2)
+    other_package = PackageTypeFactory(
+        unit_of_measure=product.unit_of_measure, amount=3
+    )
+    batch = Batch.objects.create()
+    batch.attach_barcode("MISM-BATCH-001", is_primary=True)
+    other_batch = Batch.objects.create()
+    other_batch.attach_barcode("MISM-BATCH-002", is_primary=True)
+
+    outbound_order = OutboundOrderFactory.it()
+    source_order_item = OutboundOrderItemFactory.it(
+        order=outbound_order,
+        stock_product=product,
+        amount=4,
+        desired_package_type=package,
+        desired_batch=batch,
+    )
+    warehouse_order: OutboundWarehouseOrder = WarehouseOrderOutFactory.it(
+        order=outbound_order, state=OutboundWarehouseOrderState.PENDING
+    )
+    requirement: OutboundWarehouseOrderItem = OutboundWarehouseOrderItemFactory.it(
+        warehouse_order=warehouse_order,
+        source_order_item=source_order_item,
+        stock_product=product,
+        amount=4,
+        desired_package_type=package,
+        desired_batch=batch,
+    )
+    source_inbound = InboundWarehouseOrderFactory(
+        state=InboundWarehouseOrderState.PENDING
+    )
+    location = WarehouseLocationFactory(is_putaway=False)
+    kwargs = dict(
+        order_in=source_inbound,
+        stock_product=product,
+        amount=4,
+        package_type=package,
+        batch=batch,
+        location=location,
+    )
+    if mismatch == "product":
+        kwargs["stock_product"] = StockProductFactory()
+    elif mismatch == "package":
+        kwargs["package_type"] = other_package
+    elif mismatch == "batch":
+        kwargs["batch"] = other_batch
+    item: WarehouseItem = WarehouseItemFactory.it(**kwargs)
+    item_id = item.pk
+    if mismatch == "not_found":
+        item_id = 999_999_999
+    elif mismatch == "already_assigned":
+        first = client.post(
+            f"/warehouse/orders-outgoing/{warehouse_order.code}/order-items/{requirement.pk}/assign",
+            json={"warehouse_item_id": item.pk},
+        )
+        assert first.status_code == 200
+
+    res = client.post(
+        f"/warehouse/orders-outgoing/{warehouse_order.code}/order-items/{requirement.pk}/assign",
+        json={"warehouse_item_id": item_id},
+    )
+
+    assert res.status_code == 400
+    assert res.json()["error"]["error_code"] == expected_code
 
 
 @pytest.mark.parametrize(

@@ -21,6 +21,11 @@ class ErrorCode(enum.Enum):
     WAREHOUSE_ITEM_NOT_FOUND = ("WAR_0002", "WarehouseItem: not found")
     WAREHOUSE_ITEM_NOT_EDITABLE = ("WAR_0003", "WarehouseOrder: read only")
 
+    OUTBOUND_ITEM_REQUIREMENT_MISMATCH = (
+        "WAR_0005",
+        "WarehouseItem: does not match order item requirements",
+    )
+
     MISSING_PRODUCT_WEIGHT = ("WAR_0004", "Products without weight")
 
     DATA_IMPORT_FAILED = ("IMPORT_0001", "Data import failed")
@@ -78,6 +83,10 @@ class SelfNotFoundException(ApiBaseException):
 class WarehouseGenericError(ApiBaseException):
     code = ErrorCode.GENERIC_WAREHOUSE_ERROR
     http_status = 400
+
+
+class OutboundItemRequirementMismatchError(WarehouseGenericError):
+    code = ErrorCode.OUTBOUND_ITEM_REQUIREMENT_MISMATCH
 
 
 class WarehouseItemBadRequestError(ApiBaseException):

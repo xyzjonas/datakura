@@ -17,9 +17,16 @@ vi.mock('@/client', () => ({
   warehouseApiRoutesWarehouseAssignOutboundWarehouseOrderItem: (...a: unknown[]) =>
     assignMock(...a),
 }))
-vi.mock('@/composables/use-api', () => ({
-  useApi: () => ({ onResponse: (r: { data: unknown }) => r.data }),
+const onResponseMock = vi.hoisted(() => vi.fn((r: { data: unknown }) => r.data))
+vi.mock('@/composables/use-api', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/composables/use-api')>()),
+  useApi: () => ({ onResponse: onResponseMock }),
 }))
+
+const mismatchResponse = (code: string) => ({
+  data: undefined,
+  error: { error: { error_code: code, message: 'm', exception: 'e' } },
+})
 vi.mock('@/composables/use-print', () => ({
   usePrint: () => ({ printBarcode: vi.fn() }),
 }))
@@ -171,6 +178,39 @@ describe('MobilePickFlow', () => {
     expect(assignMock).not.toHaveBeenCalled()
     expect(w.find('[data-test="unrequested-certification-warning"]').exists()).toBe(true)
     expect(w.get('[data-test="confirm-serialized"]').attributes('disabled')).toBeDefined()
+  })
+
+  describe('assign errors', () => {
+    it('shows an inline error without a toast for a requirement mismatch', async () => {
+      const w = await mountIt([])
+      assignMock.mockResolvedValue(mismatchResponse('WAR_0005'))
+      await scan(w, 'BC-1', asItem(stock(1, 5, 'SERIALIZED_PACKAGE', 'A-1')))
+      expect(onResponseMock).toHaveBeenCalledWith(expect.anything(), { hideNotification: true })
+      expect(w.get('[data-test="scan-error"]').text()).toContain('nesplňuje požadavky')
+      expect(w.emitted('confirm')).toBeUndefined()
+      expect(w.find('input[data-test="scan-input"]').exists()).toBe(true)
+    })
+
+    it('clears the inline error on the next scan', async () => {
+      const w = await mountIt([])
+      assignMock.mockResolvedValue(mismatchResponse('WAR_0005'))
+      await scan(w, 'BC-1', asItem(stock(1, 5, 'SERIALIZED_PACKAGE', 'A-1')))
+      assignMock.mockResolvedValue({ data: { ok: true } })
+      await scan(w, 'BC-2', asItem(stock(2, 5, 'SERIALIZED_PACKAGE', 'A-1')))
+      expect(w.find('[data-test="scan-error"]').exists()).toBe(false)
+      expect(w.emitted('confirm')).toHaveLength(1)
+    })
+
+    it.each([['WAR_0000'], ['WAR_0001']])('keeps the toast for error %s', async (code) => {
+      const w = await mountIt([])
+      assignMock.mockResolvedValue(mismatchResponse(code))
+      await scan(w, 'BC-1', asItem(stock(1, 5, 'SERIALIZED_PACKAGE', 'A-1')))
+      expect(onResponseMock).toHaveBeenCalledWith(expect.anything())
+      expect(onResponseMock).not.toHaveBeenCalledWith(expect.anything(), {
+        hideNotification: true,
+      })
+      expect(w.find('[data-test="scan-error"]').exists()).toBe(false)
+    })
   })
 
   describe('bulk goods', () => {

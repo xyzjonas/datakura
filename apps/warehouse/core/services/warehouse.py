@@ -15,6 +15,7 @@ from apps.warehouse.core.exceptions import (
     WarehouseItemNotFoundError,
     WarehouseOrderNotEditableError,
     MissingProductWeightError,
+    OutboundItemRequirementMismatchError,
     WarehouseGenericError,
 )
 from apps.warehouse.core.amounts import AMOUNT_STEP, quantize_amount
@@ -1309,7 +1310,7 @@ class WarehouseService:
                 )
             # Check product match
             if warehouse_item_exists.stock_product != order_item.stock_product:
-                raise WarehouseGenericError(
+                raise OutboundItemRequirementMismatchError(
                     f"Warehouse item '{warehouse_item_id}' product '{warehouse_item_exists.stock_product.code}' does not match order requirement '{order_item.stock_product.code}'."
                 )
             # Check package type match
@@ -1318,7 +1319,7 @@ class WarehouseService:
                 and warehouse_item_exists.package_type
                 != order_item.desired_package_type
             ):
-                raise WarehouseGenericError(
+                raise OutboundItemRequirementMismatchError(
                     f"Warehouse item '{warehouse_item_id}' package type '{warehouse_item_exists.package_type}' does not match order requirement '{order_item.desired_package_type}'."
                 )
             # Check batch match
@@ -1326,11 +1327,11 @@ class WarehouseService:
                 order_item.desired_batch is not None
                 and warehouse_item_exists.batch != order_item.desired_batch
             ):
-                raise WarehouseGenericError(
+                raise OutboundItemRequirementMismatchError(
                     f"Warehouse item '{warehouse_item_id}' batch '{warehouse_item_exists.batch}' does not match order requirement '{order_item.desired_batch}'."
                 )
             # Generic fallback
-            raise WarehouseGenericError(
+            raise OutboundItemRequirementMismatchError(
                 f"Warehouse item '{warehouse_item_id}' does not match outbound requirement."
             )
 

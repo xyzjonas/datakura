@@ -24,6 +24,15 @@ const ERROR_CODES: { [key: string]: { title: string; caption?: string } } = {
   TEMPLATE_0002: { title: 'Neplatný archiv šablon' },
 }
 
+export const REQUIREMENT_MISMATCH_CODE = 'WAR_0005'
+
+export const REQUIREMENT_MISMATCH_MESSAGE =
+  'Tato položka nesplňuje požadavky řádku (šarže/certifikát/obal). Naskenujte jinou.'
+
+/** backend error code (e.g. WAR_0005) of a failed response, if it carries one */
+export const getErrorCode = (response: { error?: unknown }): string | undefined =>
+  containsCustomError(response.error) ? response.error.error.error_code : undefined
+
 type ResponseStub<D> = (
   | {
       data: undefined
