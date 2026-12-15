@@ -234,8 +234,7 @@ import {
 } from '@/client'
 import {
   getErrorCode,
-  REQUIREMENT_MISMATCH_CODE,
-  REQUIREMENT_MISMATCH_MESSAGE,
+  getPickErrorMessage,
   UNPACKING_DISABLED_CODE,
   unpackingDisabledMessage,
   useApi,
@@ -387,10 +386,11 @@ const assign = async (warehouseItemId: number, amount: number | null) => {
       path: { code: props.warehouseOrderCode, item_id: props.item.id },
       body: { warehouse_item_id: warehouseItemId, amount: amount !== null ? String(amount) : null },
     })
-    if (getErrorCode(response) === REQUIREMENT_MISMATCH_CODE) {
+    const pickError = getPickErrorMessage(response)
+    if (pickError) {
       onResponse(response, { hideNotification: true })
       resetToScan()
-      error.value = REQUIREMENT_MISMATCH_MESSAGE
+      error.value = pickError
       return
     }
     if (getErrorCode(response) === UNPACKING_DISABLED_CODE) {

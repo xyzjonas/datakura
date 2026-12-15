@@ -542,10 +542,10 @@ def test_outbound_warehouse_order_item_exposes_the_scan_barcode(
     "mismatch, expected_code",
     [
         ("product", "WAR_0005"),
-        ("package", "WAR_0005"),
-        ("batch", "WAR_0005"),
+        ("package", "WAR_0010"),
+        ("batch", "WAR_0011"),
         ("not_found", "WAR_0000"),
-        ("already_assigned", "WAR_0000"),
+        ("already_assigned", "WAR_0000"),  # the row itself is taken
     ],
 )
 def test_assign_outbound_item_mismatch_error_codes(
@@ -613,6 +613,112 @@ def test_assign_outbound_item_mismatch_error_codes(
     res = client.post(
         f"/warehouse/orders-outgoing/{warehouse_order.code}/order-items/{requirement.pk}/assign",
         json={"warehouse_item_id": item_id},
+    )
+
+    assert res.status_code == 400
+    assert res.json()["error"]["error_code"] == expected_code
+
+
+@pytest.mark.parametrize(
+    "scenario, expected_code",
+    [
+        ("not_suggested", "WAR_0007"),
+        ("reserved_elsewhere", "WAR_0008"),
+        ("assigned_to_other_row", "WAR_0009"),
+        # the most specific reason wins over "not the suggested item"
+        ("wrong_batch_with_suggestion", "WAR_0011"),
+        ("wrong_package_with_suggestion", "WAR_0010"),
+    ],
+)
+def test_assign_outbound_item_specific_pick_errors(
+    db, scenario: str, expected_code: str
+) -> None:
+    client = TestClient(api)
+    product = StockProductFactory()
+    package = PackageTypeFactory(unit_of_measure=product.unit_of_measure, amount=2)
+    other_package = PackageTypeFactory(
+        unit_of_measure=product.unit_of_measure, amount=3
+    )
+    batch = Batch.objects.create()
+    other_batch = Batch.objects.create()
+    outbound_order = OutboundOrderFactory.it()
+    source_order_item = OutboundOrderItemFactory.it(
+        order=outbound_order,
+        stock_product=product,
+        amount=2,
+        desired_package_type=package,
+        desired_batch=batch,
+    )
+    warehouse_order = WarehouseOrderOutFactory.it(
+        order=outbound_order, state=OutboundWarehouseOrderState.PENDING
+    )
+    requirement = OutboundWarehouseOrderItemFactory.it(
+        warehouse_order=warehouse_order,
+        source_order_item=source_order_item,
+        stock_product=product,
+        amount=2,
+        desired_package_type=package,
+        desired_batch=batch,
+    )
+    source_inbound = InboundWarehouseOrderFactory(
+        state=InboundWarehouseOrderState.PENDING
+    )
+    location = WarehouseLocationFactory(is_putaway=False)
+
+    def make_item(**overrides) -> WarehouseItem:
+        kwargs = dict(
+            order_in=source_inbound,
+            stock_product=product,
+            amount=2,
+            package_type=package,
+            batch=batch,
+            location=location,
+        )
+        kwargs.update(overrides)
+        return WarehouseItemFactory.it(**kwargs)
+
+    if scenario == "reserved_elsewhere":
+        scanned = make_item()
+        other_order = OutboundOrderFactory.it()
+        other_warehouse_order = WarehouseOrderOutFactory.it(
+            order=other_order, state=OutboundWarehouseOrderState.PENDING
+        )
+        OutboundWarehouseOrderItemFactory.it(
+            warehouse_order=other_warehouse_order,
+            source_order_item=OutboundOrderItemFactory.it(
+                order=other_order, stock_product=product, amount=2
+            ),
+            stock_product=product,
+            amount=2,
+            reserved_item=scanned,
+            reserved_amount=2,
+        )
+    elif scenario == "assigned_to_other_row":
+        scanned = make_item()
+        OutboundWarehouseOrderItemFactory.it(
+            warehouse_order=warehouse_order,
+            source_order_item=OutboundOrderItemFactory.it(
+                order=outbound_order, stock_product=product, amount=2
+            ),
+            stock_product=product,
+            amount=2,
+            warehouse_item=scanned,
+        )
+    else:
+        suggested = make_item()
+        requirement.reserved_item = suggested
+        requirement.reserved_amount = 2
+        requirement.save()
+        if scenario == "not_suggested":
+            scanned = make_item()
+        elif scenario == "wrong_batch_with_suggestion":
+            scanned = make_item(batch=other_batch)
+        else:
+            scanned = make_item(package_type=other_package)
+
+    res = client.post(
+        f"/warehouse/orders-outgoing/{warehouse_order.code}/order-items/{requirement.pk}/assign",
+        json={"warehouse_item_id": scanned.pk},
     )
 
     assert res.status_code == 400
