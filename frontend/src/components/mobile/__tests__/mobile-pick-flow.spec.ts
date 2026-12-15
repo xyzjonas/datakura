@@ -194,6 +194,21 @@ describe('MobilePickFlow', () => {
       expect(w.find('input[data-test="amount-input"]').exists()).toBe(false)
     })
 
+    it('resolves a location alias scan to the stocked location', async () => {
+      const w = await mountIt(candidates())
+      await scan(w, 'PRODUCT', productScan)
+      await scan(w, 'C-A-1', { found: true, entity_type: 'location', location: { code: 'A-1' } })
+      expect(w.find('input[data-test="amount-input"]').exists()).toBe(true)
+    })
+
+    it('rejects a location alias without stock of the product', async () => {
+      const w = await mountIt(candidates())
+      await scan(w, 'PRODUCT', productScan)
+      await scan(w, 'C-Z-9', { found: true, entity_type: 'location', location: { code: 'Z-9' } })
+      expect(w.get('[data-test="scan-error"]').text()).toContain('Na lokaci Z-9')
+      expect(w.find('input[data-test="amount-input"]').exists()).toBe(false)
+    })
+
     it('resolves a location barcode that differs from the code', async () => {
       const w = await mountIt(candidates())
       await scan(w, 'PRODUCT', productScan)

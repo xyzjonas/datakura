@@ -706,6 +706,7 @@ import { useApi } from '@/composables/use-api'
 import { useAppSettings } from '@/composables/use-app-settings'
 import { useBarcodeLookup } from '@/composables/use-barcode-lookup'
 import { computed, ref, watch } from 'vue'
+import { locationMatchesCode } from '@/utils/scan-classifier'
 import PackageTypeBadge from '../PackageTypeBadge.vue'
 import BatchCertificationBadges from '../warehouse/BatchCertificationBadges.vue'
 import CountryBadge from '../CountryBadge.vue'
@@ -799,6 +800,7 @@ const canPickPartial = computed(() => {
 // Computed - Fungible location groups
 type FungibleLocation = {
   code: string
+  codeAlias: string | null
   warehouseName: string
   totalAmount: number
   unit: string
@@ -816,6 +818,7 @@ const fungibleLocations = computed<FungibleLocation[]>(() => {
     } else {
       map.set(key, {
         code: key,
+        codeAlias: item.location.code_alias ?? null,
         warehouseName: item.location.warehouse_name,
         totalAmount: item.amount,
         unit: item.unit_of_measure,
@@ -987,23 +990,13 @@ const onLocationScanForProduct = async (locationCode: string | number | null) =>
 
   lookupError.value = null
 
-  // Search for location by code in the available locations
-  const matchingLocation = fungibleLocations.value.find(
-    (loc) => loc.code.toLowerCase() === locationCode.trim().toLowerCase(),
+  // Search for the location by code or alias in the available locations
+  const matchingLocation = fungibleLocations.value.find((loc) =>
+    locationMatchesCode({ code: loc.code, code_alias: loc.codeAlias }, locationCode.trim()),
   )
 
   if (!matchingLocation) {
-    // Location code not found in available locations
-    return
-  }
-
-  // Filter matching items to only those in this location
-  const itemsInLocation =
-    lookupResult.value?.matching_items?.filter(
-      (item) => item.location?.code.toLowerCase() === locationCode.trim().toLowerCase(),
-    ) ?? []
-
-  if (itemsInLocation.length === 0) {
+    lookupError.value = `Na lokaci ${locationCode.trim()} není tento produkt k dispozici`
     return
   }
 
