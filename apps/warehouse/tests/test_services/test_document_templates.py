@@ -2380,7 +2380,7 @@ def test_credit_note_header_has_invoice_and_external_code(
 @pytest.mark.parametrize(
     "target, note_factory, item_factory, order_factory", CREDIT_NOTE_TARGETS
 )
-def test_credit_note_prints_negative_quantities_and_positive_prices(
+def test_credit_note_prints_negative_amounts_and_totals_and_positive_unit_prices(
     target, note_factory, item_factory, order_factory
 ) -> None:
     note = note_factory.it(order=order_factory.it())
@@ -2394,17 +2394,60 @@ def test_credit_note_prints_negative_quantities_and_positive_prices(
     data = SPECS[target].build(note.code)
 
     assert [i["amount"] for i in data.items] == [-2, -3]
-    assert [i["total_price"] for i in data.items] == [Decimal("200"), Decimal("150")]
+    assert [i["total_price"] for i in data.items] == [Decimal("-200"), Decimal("-150")]
     assert [i["total_price_with_tax"] for i in data.items] == [
-        Decimal("242.00"),
-        Decimal("168.00"),
+        Decimal("-242.00"),
+        Decimal("-168.00"),
     ]
     # unit prices and rates stay positive
     assert [i["unit_price"] for i in data.items] == [Decimal("100"), Decimal("50")]
     assert [i["tax_rate"] for i in data.items] == [Decimal("21"), Decimal("12")]
     assert data.summaries["total_quantity"] == Decimal("-5")
-    assert data.summaries["total_amount"] == Decimal("350")
-    assert data.summaries["total_amount_with_tax"] == Decimal("410.00")
+    assert data.summaries["total_amount"] == Decimal("-350")
+    assert data.summaries["total_amount_with_tax"] == Decimal("-410.00")
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "target, note_factory, item_factory, order_factory", CREDIT_NOTE_TARGETS
+)
+@pytest.mark.parametrize(
+    ("rows", "expected"),
+    [
+        # (amount, unit_price, tax_rate) per row -> (rate, base, tax, total) per rate
+        ([("2", "100", 21)], [(21, "-200", "-42.00", "-242.00")]),
+        (
+            [("2", "100", 21), ("3", "50", 12), ("1", "10", 21)],
+            [(12, "-150", "-18.00", "-168.00"), (21, "-210", "-44.10", "-254.10")],
+        ),
+        # half-cent: 0.5 * 1.21 = 0.605 -> rounds away from zero, symmetric to positive
+        ([("1", "0.50", 21)], [(21, "-0.50", "-0.11", "-0.61")]),
+        ([("0", "100", 21)], [(21, "0", "0.00", "0.00")]),
+    ],
+)
+def test_credit_note_tax_summary_is_negative_per_rate(
+    target, note_factory, item_factory, order_factory, rows, expected
+) -> None:
+    note = note_factory.it(order=order_factory.it())
+    for amount, unit_price, rate in rows:
+        item_factory.it(
+            credit_note=note,
+            amount=Decimal(amount),
+            unit_price=Decimal(unit_price),
+            tax_rate=rate,
+        )
+
+    data = SPECS[target].build(note.code)
+
+    assert SPECS[target].has_tax_summary
+    *per_rate, total = data.tax_summary
+    assert [(r["tax_rate"], r["base"], r["tax"], r["total"]) for r in per_rate] == [
+        (Decimal(r), Decimal(b), Decimal(t), Decimal(g)) for r, b, t, g in expected
+    ]
+    assert total["tax_rate"] is None
+    for key in ("base", "tax", "total"):
+        assert total[key] == sum((r[key] for r in per_rate), Decimal("0"))
+    assert total["total"] == data.summaries["total_amount_with_tax"]
 
 
 @pytest.mark.django_db
@@ -2429,6 +2472,7 @@ def test_credit_note_zero_amounts_do_not_print_negative_zero(
         data.summaries["total_quantity"],
         data.summaries["total_amount"],
         data.summaries["total_amount_with_tax"],
+        *(v for r in data.tax_summary for v in (r["base"], r["tax"], r["total"])),
     ):
         assert not str(value).startswith("-")
 
