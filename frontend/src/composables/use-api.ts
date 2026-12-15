@@ -26,6 +26,7 @@ const ERROR_CODES: { [key: string]: { title: string; caption?: string } } = {
   // the caption is the specific reason sent by the backend
   TEMPLATE_0001: { title: 'Neplatný vzhled dokladu' },
   TEMPLATE_0002: { title: 'Neplatný archiv šablon' },
+  BACKUP_0001: { title: 'Neplatný soubor zálohy nastavení' },
 }
 
 export const REQUIREMENT_MISMATCH_CODE = 'WAR_0005'
