@@ -1,11 +1,12 @@
 from decimal import Decimal
 
+import factory
 from factory.django import DjangoModelFactory
 
 from apps.warehouse.models.settings import (
     CurrencyRate,
     EmailGate,
-    EmailSettings,
+    EmailAccount,
     EmailTemplate,
     GlobalSettings,
 )
@@ -32,12 +33,11 @@ class CurrencyRateFactory(DjangoModelFactory):
     rate = Decimal("25")
 
 
-class EmailSettingsFactory(DjangoModelFactory):
+class EmailAccountFactory(DjangoModelFactory):
     class Meta:
-        model = EmailSettings
-        django_get_or_create = ("pk",)
+        model = EmailAccount
 
-    pk = 1
+    name = factory.Sequence(lambda n: f"Account {n}")
     host = "smtp.example.com"
     port = 587
     username = "mailer"
@@ -47,6 +47,10 @@ class EmailSettingsFactory(DjangoModelFactory):
     from_email = "datakura@example.com"
     from_name = "Datakura"
     reply_to = ""
+    is_default = False
+
+    class Params:
+        default = factory.Trait(is_default=True)
 
 
 class EmailTemplateFactory(DjangoModelFactory):
@@ -58,5 +62,4 @@ class EmailTemplateFactory(DjangoModelFactory):
     enabled = True
     subject = "Custom {code}"
     body = "Hello {customer}"
-    from_email = ""
-    from_name = ""
+    account = None

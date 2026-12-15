@@ -26,7 +26,7 @@ from apps.warehouse.tests.factories.order import (
     ShippingTypeFactory,
 )
 from apps.warehouse.tests.factories.settings import (
-    EmailSettingsFactory,
+    EmailAccountFactory,
     EmailTemplateFactory,
 )
 from apps.warehouse.tests.factories.user import UserFactory
@@ -50,7 +50,9 @@ def client(celery_inline) -> Client:
 
 @pytest.fixture
 def smtp(db):
-    return EmailSettingsFactory(from_email="shop@example.com", from_name="Shop")
+    return EmailAccountFactory(
+        name="Shop", from_email="shop@example.com", from_name="Shop", default=True
+    )
 
 
 def send_body(**overrides) -> dict:
@@ -105,13 +107,13 @@ def test_templates_require_superuser(method, celery_inline):
 def test_update_template_is_partial_and_persisted(client):
     response = client.put(
         f"{URL}/templates/offer",
-        {"subject": "Offer {code}", "from_name": "Sales"},
+        {"subject": "Offer {code}"},
         content_type="application/json",
     )
 
     data = response.json()["data"]
     assert data["subject"] == "Offer {code}"
-    assert data["from_name"] == "Sales"
+    assert data["account_id"] is None
     # untouched fields keep the defaults
     assert data["body"].startswith("Dobrý den")
     assert data["enabled"] is True
@@ -132,16 +134,42 @@ def test_update_template_toggle_off(client):
     assert {t["gate"]: t["enabled"] for t in data}["outbound_order"] is False
 
 
-@pytest.mark.django_db
-def test_update_template_rejects_bad_sender(client):
-    response = client.put(
-        f"{URL}/templates/offer",
-        {"from_email": "not-an-address"},
-        content_type="application/json",
-    )
+def put_template(client, gate: str, data: dict):
+    return client.put(f"{URL}/templates/{gate}", data, content_type="application/json")
 
-    assert response.status_code >= 400
-    assert response.json()["success"] is False
+
+@pytest.mark.django_db
+def test_update_template_sets_keeps_and_clears_account(client):
+    account = EmailAccountFactory(name="Sales")
+
+    data = put_template(client, "offer", {"account_id": account.pk}).json()["data"]
+    assert data["account_id"] == account.pk
+
+    # not mentioned = kept
+    data = put_template(client, "offer", {"subject": "S"}).json()["data"]
+    assert data["account_id"] == account.pk
+
+    # explicit null = back to the default account
+    data = put_template(client, "offer", {"account_id": None}).json()["data"]
+    assert data["account_id"] is None
+
+
+@pytest.mark.django_db
+def test_update_template_rejects_unknown_account(client):
+    response = put_template(client, "offer", {"account_id": 999})
+
+    assert response.status_code == 404
+
+
+@pytest.mark.django_db
+def test_template_falls_back_when_its_account_is_deleted(client):
+    account = EmailAccountFactory()
+    put_template(client, "offer", {"account_id": account.pk})
+
+    account.delete()
+
+    data = client.get(f"{URL}/templates").json()["data"]
+    assert {t["gate"]: t["account_id"] for t in data}["offer"] is None
 
 
 @pytest.mark.django_db
@@ -165,11 +193,12 @@ def test_unknown_gate_is_rejected(client):
 def test_offer_draft_is_prefilled(client, smtp):
     customer = CustomerFactory(email="buyer@example.com", name="ACME")
     offer = OutboundCalculationFactory(customer=customer)
+    sales = EmailAccountFactory(name="Sales")
     EmailTemplateFactory(
         gate="offer",
         subject="Offer {code} for {customer}",
         body="Dear {customer}, {unknown} {",
-        from_name="Sales",
+        account=sales,
     )
 
     data = client.get(f"{URL}/offer/{offer.code}/draft").json()["data"]
@@ -180,8 +209,7 @@ def test_offer_draft_is_prefilled(client, smtp):
     assert data["subject"] == f"Offer {offer.code} for ACME"
     # unknown placeholders / stray braces survive instead of failing
     assert data["body"] == "Dear ACME, {unknown} {"
-    assert data["from_email"] == "shop@example.com"
-    assert data["from_name"] == "Sales"
+    assert data["account_id"] == sales.pk
     assert data["attachment"]["filename"] == f"{offer.code}.pdf"
     assert data["smtp_configured"] is True
 
@@ -285,7 +313,7 @@ def test_inbound_order_gate_needs_customer_toggle_and_setting(
     client, requires, enabled, configured, applies
 ):
     if configured:
-        EmailSettingsFactory()
+        EmailAccountFactory(default=True)
     EmailTemplateFactory(gate="inbound_order", enabled=enabled)
     order = InboundOrderFactory(
         supplier=CustomerFactory(requires_order_email=requires, email="s@example.com"),
@@ -372,15 +400,19 @@ def test_document_preview_of_unknown_record_is_404(client):
 # --------------------------------------------------------------------- dispatch
 
 
+def send(client, gate: str, record, **overrides):
+    return client.post(
+        f"{URL}/{gate}/{record.code}/send",
+        send_body(**overrides),
+        content_type="application/json",
+    )
+
+
 @pytest.mark.django_db
 def test_offer_send_mails_pdf_and_audits(client, smtp):
     offer = OutboundCalculationFactory()
 
-    response = client.post(
-        f"{URL}/offer/{offer.code}/send",
-        send_body(from_email="sales@example.com", from_name="Sales"),
-        content_type="application/json",
-    )
+    response = send(client, "offer", offer)
 
     data = response.json()["data"]
     assert data["confirmed"] is False
@@ -389,23 +421,51 @@ def test_offer_send_mails_pdf_and_audits(client, smtp):
     assert message.to == ["buyer@example.com"]
     assert message.subject == "Hi"
     assert message.body == "Body"
-    assert message.from_email == "Sales <sales@example.com>"
+    assert message.from_email == "Shop <shop@example.com>"
     assert [a[0] for a in message.attachments] == [f"{offer.code}.pdf"]
     (entry,) = trail(offer)
     assert "buyer@example.com" in entry.reason
 
 
 @pytest.mark.django_db
-def test_sender_defaults_to_smtp_settings(client, smtp):
-    invoice = InvoiceFactory()
+def test_send_uses_default_template_and_override_account_in_that_order(client, smtp):
+    sales = EmailAccountFactory(from_email="sales@example.com", from_name="Sales")
+    ad_hoc = EmailAccountFactory(from_email="adhoc@example.com", from_name="Ad hoc")
+    offer = OutboundCalculationFactory()
 
-    client.post(
-        f"{URL}/invoice/{invoice.code}/send",
-        send_body(),
-        content_type="application/json",
-    )
+    send(client, "offer", offer)  # no template -> the default account
+    EmailTemplateFactory(gate="offer", account=sales)
+    send(client, "offer", offer)  # the account of the template
+    send(client, "offer", offer, account_id=ad_hoc.pk)  # ad hoc override
 
-    assert mail.outbox[0].from_email == "Shop <shop@example.com>"
+    assert [m.from_email for m in mail.outbox] == [
+        "Shop <shop@example.com>",
+        "Sales <sales@example.com>",
+        "Ad hoc <adhoc@example.com>",
+    ]
+
+
+@pytest.mark.django_db
+def test_draft_offers_default_account_when_template_has_none(client, smtp):
+    offer = OutboundCalculationFactory()
+
+    data = client.get(f"{URL}/offer/{offer.code}/draft").json()["data"]
+
+    assert data["account_id"] == smtp.pk
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("unusable", ["unknown", "unconfigured"])
+def test_send_with_bad_account_is_refused_and_does_not_confirm(client, smtp, unusable):
+    order = OutboundOrderFactory(state=OutboundOrderState.SUBMITTED)
+    account_id = 999 if unusable == "unknown" else EmailAccountFactory(host="").pk
+
+    response = send(client, "outbound_order", order, account_id=account_id)
+
+    assert response.status_code == 400
+    assert mail.outbox == []
+    order.refresh_from_db()
+    assert order.state == OutboundOrderState.SUBMITTED
 
 
 @pytest.mark.django_db
@@ -414,7 +474,6 @@ def test_sender_defaults_to_smtp_settings(client, smtp):
     [
         {"to": []},
         {"to": ["not-an-address"]},
-        {"from_email": "nope"},
         {"send_email": False},  # an offer cannot be "confirmed" without a mail
     ],
 )

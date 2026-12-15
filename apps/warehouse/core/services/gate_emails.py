@@ -3,7 +3,7 @@ E-mails sent at the milestones ("gates") of the order flow: the confirmation of 
 inbound order (OV), an offer, the confirmation of a sales order (OP), the delivery
 note of a picked up OP and an invoice.
 
-Every gate has a template (subject, body, sender - see `EmailTemplate`), the user sees
+Every gate has a template (subject, body, account - see `EmailTemplate`), the user sees
 it prefilled in a dialog (`prepare`), may edit it and confirms (`dispatch`): the record
 is confirmed first (OV / OP) and the mail with the PDF of the record goes out via
 Celery. The e-mail lands on the audit trail of the record (see `EmailService`).
@@ -35,7 +35,6 @@ from apps.warehouse.core.schemas.gate_emails import (
 from apps.warehouse.core.services.audit import audit_service
 from apps.warehouse.core.services.email import (
     EmailAttachment,
-    EmailSender,
     email_service,
 )
 from apps.warehouse.models.customer import Customer
@@ -48,7 +47,7 @@ from apps.warehouse.models.orders import (
     OutboundOrder,
     OutboundOrderState,
 )
-from apps.warehouse.models.settings import EmailGate, EmailSettings, EmailTemplate
+from apps.warehouse.models.settings import EmailGate, EmailTemplate
 
 _COMMON_PLACEHOLDERS = {
     "code": "Číslo dokumentu",
@@ -192,8 +191,7 @@ class GateEmailService:
             enabled=template.enabled,
             subject=template.subject,
             body=template.body,
-            from_email=template.from_email,
-            from_name=template.from_name,
+            account_id=template.account_id,
             placeholders=spec.placeholders,
         )
 
@@ -219,8 +217,16 @@ class GateEmailService:
                 enabled=current.enabled,
                 subject=current.subject,
                 body=current.body,
+                account=current.account,
             )
-        for name in ("enabled", "subject", "body", "from_email", "from_name"):
+        if "account_id" in params.model_fields_set:
+            # existence check - blank (null) = the default account
+            template.account = (
+                email_service.get_account(params.account_id)
+                if params.account_id is not None
+                else None
+            )
+        for name in ("enabled", "subject", "body"):
             value = getattr(params, name)
             if value is None:
                 continue
@@ -229,8 +235,6 @@ class GateEmailService:
                 name,
                 value.strip() if isinstance(value, str) and name != "body" else value,
             )
-        if template.from_email:
-            email_service.assert_valid_address(template.from_email)
         template.save()
         return cls._template_schema(spec)
 
@@ -309,7 +313,7 @@ class GateEmailService:
                 return "Zákazník si zboží nevyzvedává osobně."
         if spec.confirms and not cls._effective(spec).enabled:
             return "Odesílání je v nastavení e-mailových šablon vypnuté."
-        if spec.confirms and not EmailSettings.load().is_configured:
+        if spec.confirms and not email_service.any_configured():
             return "E-mailový server není nastaven."
         return None
 
@@ -336,13 +340,19 @@ class GateEmailService:
 
     # ------------------------------------------------------------------- dialogs
 
+    @staticmethod
+    def _default_account_id(template: EmailTemplate) -> int | None:
+        if template.account_id is not None:
+            return template.account_id
+        default = email_service.get_default_account()
+        return default.pk if default else None
+
     @classmethod
     def prepare(cls, gate: EmailGate, code: str) -> EmailDraftSchema:
         """What the dialog starts with: the template filled in for the record"""
         spec = cls._spec(gate)
         context = cls._context(spec, code)
         template = cls._effective(spec)
-        settings = EmailSettings.load()
         values = cls._placeholder_values(context)
         reason = cls._applies(spec, context)
         return EmailDraftSchema(
@@ -352,13 +362,12 @@ class GateEmailService:
             applies=reason is None,
             reason=reason,
             confirms=spec.confirms,
-            smtp_configured=settings.is_configured,
+            smtp_configured=email_service.any_configured(),
             # invoices go to all billing addresses, the rest to the main one only
             to=context.emails if spec.gate == EmailGate.INVOICE else context.emails[:1],
             subject=fill_placeholders(template.subject, values),
             body=fill_placeholders(template.body, values),
-            from_email=template.from_email or settings.from_email,
-            from_name=template.from_name or settings.from_name,
+            account_id=cls._default_account_id(template),
             attachment=EmailAttachmentInfoSchema(
                 filename=f"{code}.pdf", label=f"{spec.label} ({code}.pdf)"
             ),
@@ -383,7 +392,7 @@ class GateEmailService:
             raise WarehouseItemBadRequestError("Nothing to do - no e-mail requested.")
 
         attachments: list[EmailAttachment] = []
-        sender = EmailSender(params.from_email.strip(), params.from_name.strip())
+        account_id = params.account_id or cls._effective(spec).account_id
         if params.send_email:
             attachments = [
                 EmailAttachment(
@@ -392,7 +401,7 @@ class GateEmailService:
                     mimetype="application/pdf",
                 )
             ]
-            email_service.assert_can_send(params.to, attachments, sender)
+            email_service.assert_can_send(params.to, attachments, account_id)
 
         confirmed = False
         if spec.confirms:
@@ -412,7 +421,7 @@ class GateEmailService:
                 body=params.body,
                 attachments=attachments,
                 audit=audit_service.encode_ref(record_context.record, user),
-                sender=sender,
+                account_id=account_id,
             )
             logger.info("Gate e-mail '{}' of '{}' queued", spec.gate, code)
         return EmailGateDispatchSchema(confirmed=confirmed, email=result)

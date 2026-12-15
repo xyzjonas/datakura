@@ -18,8 +18,8 @@ class EmailTemplateSchema(Schema):
     enabled: bool
     subject: str
     body: str
-    from_email: str
-    from_name: str
+    # blank = the default account
+    account_id: int | None
     # `{name}` -> what it stands for
     placeholders: dict[str, str]
 
@@ -29,8 +29,8 @@ class EmailTemplateUpdateSchema(Schema):
     enabled: bool | None = None
     subject: str | None = Field(default=None, max_length=255)
     body: str | None = Field(default=None, max_length=10_000)
-    from_email: str | None = Field(default=None, max_length=254)
-    from_name: str | None = Field(default=None, max_length=255)
+    # None: keep the current value, unless sent explicitly (null = the default account)
+    account_id: int | None = None
 
 
 class EmailAttachmentInfoSchema(Schema):
@@ -52,8 +52,8 @@ class EmailDraftSchema(Schema):
     to: list[str]
     subject: str
     body: str
-    from_email: str
-    from_name: str
+    # the account to send with: the one of the template, else the default one
+    account_id: int | None
     attachment: EmailAttachmentInfoSchema
 
 
@@ -63,8 +63,8 @@ class EmailGateSendSchema(Schema):
     to: list[str] = Field(default_factory=list, max_length=20)
     subject: str = Field(default="", max_length=255)
     body: str = Field(default="", max_length=10_000)
-    from_email: str = Field(default="", max_length=254)
-    from_name: str = Field(default="", max_length=255)
+    # blank = the account of the template, else the default one
+    account_id: int | None = None
 
 
 class EmailGateDispatchSchema(Schema):
