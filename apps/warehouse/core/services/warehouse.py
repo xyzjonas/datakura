@@ -398,6 +398,37 @@ class WarehouseService:
         )
 
     @staticmethod
+    def _location_lookup_response(
+        location: WarehouseLocation, product_code: str | None
+    ) -> BarcodeLookupResponse:
+        # use physical_stock to include putaway
+        items_qs = WarehouseItem.physical_stock.select_related(
+            "source_order_item",
+            "stock_product",
+            "stock_product__unit_of_measure",
+            "location",
+            "location__warehouse",
+            "batch",
+            "package_type",
+            "package_type__unit_of_measure",
+        ).filter(location=location)
+
+        if product_code:
+            items_qs = items_qs.filter(stock_product__code=product_code)
+
+        return BarcodeLookupResponse(
+            found=True,
+            entity_type="location",
+            warehouse_item=None,
+            batch=None,
+            location=location_orm_to_schema(location),
+            product=None,
+            matching_items=[
+                warehouse_item_orm_to_schema(item) for item in items_qs[:20]
+            ],
+        )
+
+    @staticmethod
     def barcode_lookup(
         barcode: str, product_code: str | None = None
     ) -> BarcodeLookupResponse:
@@ -411,6 +442,12 @@ class WarehouseService:
         )
 
         if not barcode_obj:
+            # No Barcode row: the scan may be a location code or alias
+            location = warehouse_location_service.find(barcode)
+            if location is not None:
+                return WarehouseService._location_lookup_response(
+                    location, product_code
+                )
             return BarcodeLookupResponse(
                 found=False,
                 entity_type=None,
@@ -516,27 +553,7 @@ class WarehouseService:
             ]
 
         elif isinstance(entity, WarehouseLocation):
-            response.entity_type = "location"
-            response.location = location_orm_to_schema(entity)
-
-            # Find available warehouse items at this location (use physical_stock to include putaway)
-            items_qs = WarehouseItem.physical_stock.select_related(
-                "source_order_item",
-                "stock_product",
-                "stock_product__unit_of_measure",
-                "location",
-                "location__warehouse",
-                "batch",
-                "package_type",
-                "package_type__unit_of_measure",
-            ).filter(location=entity)
-
-            if product_code:
-                items_qs = items_qs.filter(stock_product__code=product_code)
-
-            response.matching_items = [
-                warehouse_item_orm_to_schema(item) for item in items_qs[:20]
-            ]
+            return WarehouseService._location_lookup_response(entity, product_code)
 
         elif isinstance(entity, StockProduct):
             response.entity_type = "product"
