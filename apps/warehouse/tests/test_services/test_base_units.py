@@ -99,23 +99,25 @@ def test_label_prints_the_base_amount(uoms) -> None:
     product = StockProductFactory(code="BASE-2", unit_of_measure=hundred)
     code = InboundWarehouseOrderFactory.create_complete(product=product, amount=5).code
     layout = default_layout(LabelTarget.GOODS_RECEIPT)
-    layout.bottom = [
-        LayoutFieldSchema(
-            show_label=False,
-            separator=" ",
-            parts=[
-                LayoutPartSchema(key="base_amount", show_label=False),
-                LayoutPartSchema(key="base_unit", show_label=False),
-            ],
-        ),
-        LayoutFieldSchema(
-            show_label=False,
-            separator=" x ",
-            parts=[
-                LayoutPartSchema(key="amount", show_label=False),
-                LayoutPartSchema(key="unit", show_label=False),
-            ],
-        ),
+    layout.sections[2].columns = [
+        [
+            LayoutFieldSchema(
+                show_label=False,
+                separator=" ",
+                parts=[
+                    LayoutPartSchema(key="base_amount", show_label=False),
+                    LayoutPartSchema(key="base_unit", show_label=False),
+                ],
+            ),
+            LayoutFieldSchema(
+                show_label=False,
+                separator=" x ",
+                parts=[
+                    LayoutPartSchema(key="amount", show_label=False),
+                    LayoutPartSchema(key="unit", show_label=False),
+                ],
+            ),
+        ]
     ]
 
     zpl = label_template_service.render_preview(
@@ -131,15 +133,17 @@ def test_label_of_a_unit_without_base_prints_the_plain_amount(uoms) -> None:
     product = StockProductFactory(code="BASE-3", unit_of_measure=ks)
     code = InboundWarehouseOrderFactory.create_complete(product=product, amount=5).code
     layout = default_layout(LabelTarget.GOODS_RECEIPT)
-    layout.bottom = [
-        LayoutFieldSchema(
-            show_label=False,
-            separator=" ",
-            parts=[
-                LayoutPartSchema(key="base_amount", show_label=False),
-                LayoutPartSchema(key="base_unit", show_label=False),
-            ],
-        )
+    layout.sections[2].columns = [
+        [
+            LayoutFieldSchema(
+                show_label=False,
+                separator=" ",
+                parts=[
+                    LayoutPartSchema(key="base_amount", show_label=False),
+                    LayoutPartSchema(key="base_unit", show_label=False),
+                ],
+            )
+        ]
     ]
 
     zpl = label_template_service.render_preview(

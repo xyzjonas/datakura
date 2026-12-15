@@ -45,6 +45,11 @@ def _send(client: Client, method: str, url: str, body: dict | None = None):
     )
 
 
+def _lines(layout: dict, section: int, column: int = 0) -> list:
+    """The lines of a column of a section of the (JSON) layout, to be edited in place."""
+    return layout["sections"][section]["columns"][column]
+
+
 def _layout(target: str = "goods_receipt") -> dict:
     return default_layout(LabelTarget(target)).model_dump(mode="json")
 
@@ -134,7 +139,9 @@ def test_create_returns_default_layout_and_catalog(admin_client, target) -> None
     assert {"product_code", "product_name", "norm", "origin_country"} <= offered
     # the default layout only uses attributes the catalog offers
     used = {
-        field["key"] for line in ("top", "middle") for field in data["layout"][line]
+        field["key"]
+        for section in data["layout"]["sections"][:2]
+        for field in section["columns"][0]
     }
     assert used <= offered
 
@@ -202,7 +209,7 @@ def test_get_unknown_label_is_404(admin_client) -> None:
 def test_save_get_and_delete(admin_client, label_id) -> None:
     layout = _layout()
     layout["page"]["width_mm"] = 76
-    layout["bottom"] = []
+    _lines(layout, 2)[:] = []
     printer = PrinterFactory()
 
     saved = _save(
@@ -219,7 +226,7 @@ def test_save_get_and_delete(admin_client, label_id) -> None:
     loaded = admin_client.get(f"{URL}/{label_id}").json()["data"]
     assert loaded["name"] == "Renamed"
     assert loaded["layout"]["page"]["width_mm"] == 76
-    assert loaded["layout"]["bottom"] == []
+    assert _lines(loaded["layout"], 2) == []
 
     deleted = admin_client.delete(f"{URL}/{label_id}")
 
@@ -267,18 +274,28 @@ def test_save_unknown_label_is_404(admin_client) -> None:
 @pytest.mark.parametrize(
     "mutate, status",
     [
-        (lambda lay: lay["top"][0].update(key="nope"), 422),  # unknown attribute
+        (lambda lay: _lines(lay, 0)[0].update(key="nope"), 422),  # unknown attribute
         (lambda lay: lay["page"].update(width_mm=5), 422),
         (lambda lay: lay["page"].update(dpi=100), 422),
         (lambda lay: lay["page"].update(margin_mm=30), 422),  # no room left
-        (lambda lay: lay["top"][0].update(barcode=True), 422),  # barcode on a text line
-        (lambda lay: lay["middle"][0].update(parts=[{"key": "norm"}], key=""), 422),
-        (lambda lay: lay["top"][0].update(font_size=2), 422),
-        (lambda lay: lay["top"][0].update(text="x" * 201), 422),
+        (  # barcode inside a composite
+            lambda lay: _lines(lay, 0).__setitem__(
+                0, {"parts": [{"key": "norm", "barcode": True}]}
+            ),
+            422,
+        ),
+        (lambda lay: _lines(lay, 1)[0].update(parts=[{"key": "norm"}], key=""), 422),
+        (lambda lay: _lines(lay, 0)[0].update(font_size=2), 422),
+        (lambda lay: _lines(lay, 0)[0].update(text="x" * 201), 422),
         (
-            lambda lay: lay.update(top=[{"key": "", "text": ""}]),
+            lambda lay: _lines(lay, 0).__setitem__(0, {"key": "", "text": ""}),
             422,
         ),  # neither key nor text
+        (lambda lay: lay["sections"].extend([{"columns": [[]]}] * 10), 422),  # 13
+        (lambda lay: lay["sections"][0].update(columns=[[], [], []]), 422),  # 3 cols
+        (lambda lay: lay["sections"][0].update(columns=[]), 422),
+        (lambda lay: lay["sections"][0].update(align="justify"), 422),
+        (lambda lay: lay["page"].update(valign="center"), 422),
     ],
 )
 def test_save_rejects_invalid_layouts(admin_client, label_id, mutate, status) -> None:
@@ -292,7 +309,7 @@ def test_save_rejects_invalid_layouts(admin_client, label_id, mutate, status) ->
 
 
 def test_save_accepts_a_label_without_lines(admin_client, label_id) -> None:
-    layout = {"page": _layout()["page"], "top": [], "middle": [], "bottom": []}
+    layout = {"page": _layout()["page"], "sections": []}
 
     response = _save(admin_client, label_id, layout)
 
@@ -350,7 +367,7 @@ def test_preview_of_the_saved_layout(admin_client, receipt_code) -> None:
 def test_preview_of_a_draft_layout(admin_client, receipt_code) -> None:
     layout = _layout()
     layout["page"].update(width_mm=50, height_mm=30, dpi=300)
-    layout["top"] = [{"text": "Draft", "show_label": False}]
+    _lines(layout, 0)[:] = [{"text": "Draft", "show_label": False}]
 
     response = _send(
         admin_client,
@@ -368,7 +385,7 @@ def test_preview_of_a_draft_layout(admin_client, receipt_code) -> None:
 def test_preview_reports_problems_without_failing(admin_client, receipt_code) -> None:
     layout = _layout()
     layout["page"].update(width_mm=20, height_mm=15)  # too small
-    layout["top"] = [{"text": "x" * 150, "show_label": False}]
+    _lines(layout, 0)[:] = [{"text": "x" * 150, "show_label": False}]
 
     data = _send(
         admin_client,
@@ -406,7 +423,7 @@ def test_preview_input_errors(admin_client, receipt_code, body, status) -> None:
 
 def test_preview_with_an_invalid_draft_is_rejected(admin_client, receipt_code) -> None:
     layout = _layout()
-    layout["top"] = [{"key": "nope"}]
+    _lines(layout, 0)[:] = [{"key": "nope"}]
 
     response = _send(
         admin_client,
@@ -427,7 +444,7 @@ def test_test_print_sends_the_draft_layout_once(admin_client, receipt_code) -> N
     printer = PrinterFactory(ip="10.1.1.1", defaults={"copies": 5})
     layout = _layout()
     layout["page"].update(width_mm=60, height_mm=30, dpi=203)
-    layout["top"] = [{"text": "Draft", "show_label": False}]
+    _lines(layout, 0)[:] = [{"text": "Draft", "show_label": False}]
 
     with patch(RAW_SEND) as send:
         response = _send(
@@ -534,8 +551,8 @@ def test_save_and_preview_several_lines_per_section(
     admin_client, label_id, receipt_code
 ) -> None:
     layout = _layout()
-    layout["top"] = [{"text": "One", "show_label": False}, {"text": "Two"}]
-    layout["bottom"] = [{"text": "Three"}]
+    _lines(layout, 0)[:] = [{"text": "One", "show_label": False}, {"text": "Two"}]
+    _lines(layout, 2)[:] = [{"text": "Three"}]
 
     saved = _save(admin_client, label_id, layout, gate="goods_receipt")
     preview = _send(
@@ -546,32 +563,40 @@ def test_save_and_preview_several_lines_per_section(
     )
 
     assert saved.status_code == 200, saved.json()
-    assert [f["text"] for f in saved.json()["data"]["layout"]["top"]] == ["One", "Two"]
+    assert [f["text"] for f in _lines(saved.json()["data"]["layout"], 0)] == [
+        "One",
+        "Two",
+    ]
     zpl = preview.json()["data"]["zpl"]
     assert zpl.index("One") < zpl.index("Two") < zpl.index("Three")
 
 
 def test_legacy_single_line_layout_is_accepted(admin_client, label_id) -> None:
     layout = _layout()
-    layout["top"] = {"text": "Old style"}
-    layout["bottom"] = None
+    layout = {"page": layout["page"]}
+    layout.update(top={"text": "Old style"}, bottom=None)
 
     response = _save(admin_client, label_id, layout)
 
     assert response.status_code == 200, response.json()
     saved = response.json()["data"]["layout"]
-    assert [f["text"] for f in saved["top"]] == ["Old style"]
-    assert saved["bottom"] == []
+    assert [f["text"] for f in _lines(saved, 0)] == ["Old style"]
+    assert len(saved["sections"]) == 1
 
 
 @pytest.mark.parametrize(
     "mutate",
     [
-        lambda lay: lay.update(top=[{"text": "x"}] * 7),  # too many lines
-        lambda lay: lay.update(top=[{"text": "ok"}, {"key": "x", "barcode": True}]),
-        lambda lay: lay.update(middle=[{"key": "norm"}, {"parts": [{"key": "norm"}]}]),
+        lambda lay: _lines(lay, 0).__iadd__([{"text": "x"}] * 7),  # too many lines
+        lambda lay: _lines(lay, 0).extend([{"key": "x", "barcode": True}] * 2),
+        lambda lay: _lines(lay, 1).append(
+            {"parts": [{"key": "norm"}], "barcode": True}
+        ),
+        lambda lay: lay["sections"].append(
+            {"columns": [[{"key": "product_code", "barcode": True}], []]}
+        ),
     ],
-    ids=["too many", "barcode outside the middle", "composite in the middle"],
+    ids=["too many", "bad barcode key", "barcoded composite", "barcode in 2 columns"],
 )
 def test_save_rejects_bad_lines_among_several(admin_client, label_id, mutate) -> None:
     layout = _layout()
@@ -608,7 +633,9 @@ def logo(settings, tmp_path) -> None:
 
 def _with_logo_line(section: str = "top", **options) -> dict:
     layout = _layout()
-    layout[section] = [{"key": "logo", "show_label": False, **options}]
+    _lines(layout, {"top": 0, "middle": 1, "bottom": 2}[section])[:] = [
+        {"key": "logo", "show_label": False, **options}
+    ]
     return layout
 
 
@@ -629,23 +656,26 @@ def test_save_accepts_the_logo_in_any_section(admin_client, label_id, section) -
     response = _save(admin_client, label_id, layout)
 
     assert response.status_code == 200
-    assert response.json()["data"]["layout"][section][0]["key"] == "logo"
+    saved = response.json()["data"]["layout"]
+    assert (
+        _lines(saved, {"top": 0, "middle": 1, "bottom": 2}[section])[0]["key"] == "logo"
+    )
 
 
 @pytest.mark.parametrize(
     "mutate",
     [
-        lambda layout: layout["top"].__setitem__(
+        lambda layout: _lines(layout, 0).__setitem__(
             0,
             {
                 "show_label": False,
                 "parts": [{"key": "logo"}, {"key": "amount"}],
             },
         ),
-        lambda layout: layout["middle"].__setitem__(
+        lambda layout: _lines(layout, 1).__setitem__(
             0, {"key": "logo", "barcode": True, "show_label": False}
         ),
-        lambda layout: layout["top"].__setitem__(
+        lambda layout: _lines(layout, 0).__setitem__(
             0, {"key": "logo", "barcode": True, "show_label": False}
         ),
     ],
@@ -739,12 +769,14 @@ def test_test_print_sends_the_logo(admin_client, receipt_code, logo) -> None:
 
 def _columns_layout() -> dict:
     layout = _layout()
-    layout.update(
-        top_columns=True,
-        top_right=[{"text": "R1"}, {"key": "product_code"}],
-        bottom_columns=True,
-        bottom_right=[{"key": "external_code"}],
-    )
+    layout["sections"][0] = {
+        "columns": [
+            layout["sections"][0]["columns"][0],
+            [{"text": "R1"}, {"key": "product_code"}],
+        ],
+        "align": "between",
+    }
+    layout["sections"][2]["columns"].append([{"key": "external_code"}])
     return layout
 
 
@@ -755,44 +787,63 @@ def test_two_column_layout_round_trips(admin_client, label_id) -> None:
 
     assert saved.status_code == 200, saved.json()
     loaded = admin_client.get(f"{URL}/{label_id}").json()["data"]["layout"]
-    assert loaded["top_columns"] is True and loaded["bottom_columns"] is True
-    assert [line["text"] for line in loaded["top_right"]][0] == "R1"
-    assert loaded["bottom_right"][0]["key"] == "external_code"
+    assert loaded["sections"][0]["align"] == "between"
+    assert [line["text"] for line in _lines(loaded, 0, 1)][0] == "R1"
+    assert _lines(loaded, 2, 1)[0]["key"] == "external_code"
 
 
-def test_legacy_layout_without_the_new_fields_is_saved_with_defaults(
-    admin_client, label_id
-) -> None:
-    legacy = {
-        k: v for k, v in _layout().items() if k in ("page", "top", "middle", "bottom")
+def _legacy_layout() -> dict:
+    """A layout as saved before the sections: fixed top / middle / bottom."""
+    layout = _layout()
+    top, middle, bottom = (_lines(layout, i) for i in range(3))
+    return {
+        "page": {**layout["page"], "align": "left"},
+        "top": top,
+        "middle": middle,
+        "bottom": bottom,
     }
+
+
+def test_legacy_layout_is_converted_to_sections(admin_client, label_id) -> None:
+    legacy = _legacy_layout()
 
     assert _save(admin_client, label_id, legacy).status_code == 200
 
     loaded = admin_client.get(f"{URL}/{label_id}").json()["data"]["layout"]
-    assert loaded["top_columns"] is False and loaded["top_right"] == []
-    assert loaded["bottom_columns"] is False and loaded["bottom_right"] == []
+    assert [s["align"] for s in loaded["sections"]] == ["left"] * 3
+    assert [len(s["columns"]) for s in loaded["sections"]] == [1, 1, 1]
+    assert _lines(loaded, 1) == _lines(_layout(), 1)
+    assert loaded["page"]["valign"] == "between"
+
+
+def test_legacy_two_column_layout_is_converted(admin_client, label_id) -> None:
+    legacy = _legacy_layout()
+    legacy.update(
+        top_columns=True,
+        top_right=[{"text": "R1"}],
+        bottom_columns=False,
+        bottom_right=[{"text": "ignored"}],
+    )
+
+    assert _save(admin_client, label_id, legacy).status_code == 200
+
+    loaded = admin_client.get(f"{URL}/{label_id}").json()["data"]["layout"]
+    assert [len(s["columns"]) for s in loaded["sections"]] == [2, 1, 1]
+    assert _lines(loaded, 0, 1)[0]["text"] == "R1"
 
 
 @pytest.mark.parametrize(
     "mutate",
     [
-        # a right column while the columns are off
-        lambda lay: lay.update(top_columns=False),
-        lambda lay: lay.update(bottom_columns=False),
-        # barcode in a right column
-        lambda lay: lay["top_right"].append({"key": "product_code", "barcode": True}),
-        lambda lay: lay["bottom_right"].append(
-            {"key": "product_code", "barcode": True}
-        ),
+        # barcode in a two column section
+        lambda lay: _lines(lay, 0, 1).append({"key": "product_code", "barcode": True}),
         # more lines than a column may have
-        lambda lay: lay.update(top_right=[{"text": "x"}] * 7),
-        lambda lay: lay.update(bottom_right=[{"text": "x"}] * 7),
+        lambda lay: _lines(lay, 0, 1).extend([{"text": "x"}] * 7),
         # unknown attribute
-        lambda lay: lay.update(top_right=[{"key": "nope"}]),
+        lambda lay: _lines(lay, 0, 1).__setitem__(0, {"key": "nope"}),
         # logo inside a composite of a right column
-        lambda lay: lay.update(
-            top_right=[{"key": "", "parts": [{"key": "logo"}, {"key": "norm"}]}]
+        lambda lay: _lines(lay, 0, 1).__setitem__(
+            0, {"key": "", "parts": [{"key": "logo"}, {"key": "norm"}]}
         ),
     ],
 )
@@ -810,7 +861,7 @@ def test_invalid_two_column_layouts_are_rejected(
 
 def test_a_full_right_column_is_accepted(admin_client, label_id) -> None:
     layout = _columns_layout()
-    layout["top_right"] = [{"text": "x"}] * 6
+    _lines(layout, 0, 1)[:] = [{"text": "x"}] * 6
 
     assert _save(admin_client, label_id, layout).status_code == 200
 
@@ -828,6 +879,24 @@ def test_preview_of_a_two_column_draft(admin_client, receipt_code) -> None:
     assert "R1" in data["zpl"] and "R1" in data["svg"]
 
 
+@pytest.mark.parametrize("valign", ["top", "middle", "bottom", "between"])
+def test_preview_honours_the_vertical_alignment(
+    admin_client, receipt_code, valign
+) -> None:
+    layout = _layout()
+    layout["page"]["valign"] = valign
+
+    response = _send(
+        admin_client,
+        "post",
+        f"{URL}/goods_receipt/preview",
+        {"record_code": receipt_code, "item_index": 1, "layout": layout},
+    )
+
+    assert response.status_code == 200, response.json()
+    assert "Šroub" in response.json()["data"]["zpl"]
+
+
 @pytest.mark.parametrize("target", ["goods_receipt", "issue_note"])
 def test_catalog_offers_external_code_and_certification(admin_client, target) -> None:
     created = _create(admin_client, name="Cat", target=target)
@@ -835,3 +904,16 @@ def test_catalog_offers_external_code_and_certification(admin_client, target) ->
     keys = {f["key"] for f in created.json()["data"]["catalog"]["fields"]}
 
     assert {"external_code", "certification"} <= keys
+
+
+def test_save_accepts_a_barcode_in_any_single_column_section(
+    admin_client, label_id
+) -> None:
+    layout = _layout()
+    _lines(layout, 0)[:] = [{"key": "product_code", "barcode": True}]
+    layout["sections"].append({"columns": [[{"key": "product_name", "barcode": True}]]})
+    layout["sections"].append({"columns": [[{"text": "x"}], [{"text": "y"}]]})
+
+    response = _save(admin_client, label_id, layout)
+
+    assert response.status_code == 200, response.json()

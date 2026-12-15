@@ -1,4 +1,5 @@
 import re
+from typing import Any
 
 import pytest
 from django.core.exceptions import ObjectDoesNotExist
@@ -15,6 +16,7 @@ from apps.warehouse.core.schemas.document_templates import (
 from apps.warehouse.core.schemas.label_templates import (
     LabelLayoutSchema,
     LabelPageSchema,
+    LabelSectionSchema,
 )
 from apps.warehouse.core.services.label_renderer import mm_to_dots
 from apps.warehouse.core.services.label_templates import (
@@ -85,35 +87,96 @@ def test_default_layouts_are_valid_and_use_known_attributes() -> None:
         service.validate(target, default_layout(target))
 
 
-def test_barcode_is_only_allowed_on_the_middle_line() -> None:
-    with pytest.raises(ValidationError, match="middle"):
-        LabelLayoutSchema(top=[LayoutFieldSchema(key="product_code", barcode=True)])
-    with pytest.raises(ValidationError, match="middle"):
-        LabelLayoutSchema(
-            bottom=[
+def _section(*columns: list[LayoutFieldSchema], align: str = "center") -> dict:
+    return {"columns": list(columns), "align": align}
+
+
+def _layout(*sections: dict) -> LabelLayoutSchema:
+    return LabelLayoutSchema.model_validate({"sections": list(sections)})
+
+
+def test_barcode_is_allowed_in_any_single_column_section() -> None:
+    barcode = LayoutFieldSchema(key="product_code", barcode=True)
+
+    layout = _layout(_section([barcode]), _section([barcode]), _section([barcode]))
+
+    assert len(layout.sections) == 3
+
+
+@pytest.mark.parametrize(
+    "section",
+    [
+        # two columns
+        _section(
+            [LayoutFieldSchema(key="product_code", barcode=True)],
+            [LayoutFieldSchema(text="x")],
+        ),
+        _section(
+            [LayoutFieldSchema(text="x")],
+            [LayoutFieldSchema(key="product_code", barcode=True)],
+        ),
+        # inside a composite
+        _section(
+            [
                 LayoutFieldSchema(
                     parts=[LayoutPartSchema(key="product_code", barcode=True)]
                 )
             ]
-        )
-
-
-def test_middle_line_cannot_be_a_composite() -> None:
-    with pytest.raises(ValidationError, match="single value"):
-        LabelLayoutSchema(
-            middle=[LayoutFieldSchema(parts=[LayoutPartSchema(key="product_code")])]
-        )
+        ),
+        # the logo
+        _section([LayoutFieldSchema(key="logo", barcode=True)]),
+    ],
+    ids=["left of two", "right of two", "composite", "logo"],
+)
+def test_barcode_needs_a_single_column_plain_value(section) -> None:
+    with pytest.raises(ValidationError):
+        _layout(section)
 
 
 def test_a_line_is_a_single_row() -> None:
     with pytest.raises(ValidationError, match="row"):
-        LabelLayoutSchema(
-            top=[
-                LayoutFieldSchema(
-                    direction="column", parts=[LayoutPartSchema(key="product_code")]
-                )
-            ]
+        _layout(
+            _section(
+                [
+                    LayoutFieldSchema(
+                        direction="column",
+                        parts=[LayoutPartSchema(key="product_code")],
+                    )
+                ]
+            )
         )
+
+
+@pytest.mark.parametrize(
+    "sections",
+    [
+        [_section([], [], [])],  # three columns
+        [{"columns": []}],  # no column
+        [_section([], align="justify")],
+        [_section([LayoutFieldSchema(text="x")] * 7)],  # too many lines
+        [_section([])] * 11,  # too many sections
+    ],
+    ids=["3 columns", "0 columns", "bad align", "7 lines", "11 sections"],
+)
+def test_section_bounds(sections) -> None:
+    with pytest.raises(ValidationError):
+        _layout(*sections)
+
+
+@pytest.mark.parametrize("count", [0, 1, 10])
+def test_any_number_of_sections_up_to_the_limit(count) -> None:
+    assert len(_layout(*[_section([])] * count).sections) == count
+
+
+@pytest.mark.parametrize("valign", ["top", "middle", "bottom", "between"])
+def test_vertical_alignment_choices(valign) -> None:
+    assert LabelPageSchema(valign=valign).valign == valign
+
+
+def test_vertical_alignment_defaults_to_between_and_rejects_others() -> None:
+    assert LabelPageSchema().valign == "between"
+    with pytest.raises(ValidationError):
+        LabelPageSchema(valign="center")  # type: ignore[arg-type]
 
 
 @pytest.mark.parametrize(
@@ -125,7 +188,7 @@ def test_a_line_is_a_single_row() -> None:
         dict(dpi=250),
         dict(margin_mm=-1),
         dict(barcode_height_mm=2),
-        dict(align="justify"),
+        dict(valign="justify"),
     ],
 )
 def test_page_bounds(page) -> None:
@@ -143,14 +206,19 @@ def test_margins_must_leave_room() -> None:
 
 def test_unknown_attribute_is_rejected_also_inside_a_composite() -> None:
     layout = default_layout(LabelTarget.GOODS_RECEIPT)
-    layout.top = [LayoutFieldSchema(key="nope")]
+    layout.sections[0].columns = [[LayoutFieldSchema(key="nope")]]
     with pytest.raises(InvalidLabelLayoutError, match="nope"):
         service.validate(LabelTarget.GOODS_RECEIPT, layout)
 
-    layout.top = [
-        LayoutFieldSchema(
-            parts=[LayoutPartSchema(key="product_code"), LayoutPartSchema(key="zzz")]
-        )
+    layout.sections[0].columns = [
+        [
+            LayoutFieldSchema(
+                parts=[
+                    LayoutPartSchema(key="product_code"),
+                    LayoutPartSchema(key="zzz"),
+                ]
+            )
+        ]
     ]
     with pytest.raises(InvalidLabelLayoutError, match="zzz"):
         service.validate(LabelTarget.GOODS_RECEIPT, layout)
@@ -158,7 +226,7 @@ def test_unknown_attribute_is_rejected_also_inside_a_composite() -> None:
 
 def test_static_text_needs_no_catalog_entry() -> None:
     layout = default_layout(LabelTarget.GOODS_RECEIPT)
-    layout.top = [LayoutFieldSchema(text="Interní")]
+    layout.sections[0].columns = [[LayoutFieldSchema(text="Interní")]]
 
     service.validate(LabelTarget.GOODS_RECEIPT, layout)
 
@@ -186,7 +254,7 @@ def test_create_update_and_delete(db) -> None:
     )
     layout = default_layout(LabelTarget.ISSUE_NOTE)
     layout.page.width_mm = 76
-    layout.bottom = []
+    layout.sections[2].columns = [[]]
     printer = create_printer()
 
     updated = service.update_template(
@@ -331,7 +399,7 @@ def test_save_rejects_an_invalid_layout_and_keeps_the_old_one(db) -> None:
     target = LabelTarget.GOODS_RECEIPT
     label = create_label(target=target)
     layout = default_layout(target)
-    layout.top = [LayoutFieldSchema(key="nope")]
+    layout.sections[0].columns = [[LayoutFieldSchema(key="nope")]]
 
     with pytest.raises(InvalidLabelLayoutError):
         service.update_template(
@@ -407,7 +475,9 @@ def test_issue_label_barcodes_the_customers_code(issue_note) -> None:
 def test_preview_of_a_draft_layout_does_not_touch_the_saved_one(receipt) -> None:
     code, product = receipt
     layout = default_layout(LabelTarget.GOODS_RECEIPT)
-    layout.middle = [LayoutFieldSchema(key="product_name", barcode=False)]
+    layout.sections[1].columns = [
+        [LayoutFieldSchema(key="product_name", barcode=False)]
+    ]
 
     zpl = service.render_preview(LabelTarget.GOODS_RECEIPT, code, 1, layout).zpl
 
@@ -417,7 +487,7 @@ def test_preview_of_a_draft_layout_does_not_touch_the_saved_one(receipt) -> None
 
 def test_preview_validates_a_draft_layout(receipt) -> None:
     layout = default_layout(LabelTarget.GOODS_RECEIPT)
-    layout.top = [LayoutFieldSchema(key="nope")]
+    layout.sections[0].columns = [[LayoutFieldSchema(key="nope")]]
 
     with pytest.raises(InvalidLabelLayoutError):
         service.render_preview(LabelTarget.GOODS_RECEIPT, receipt[0], 1, layout)
@@ -426,7 +496,7 @@ def test_preview_validates_a_draft_layout(receipt) -> None:
 def test_saved_layout_is_what_gets_rendered(receipt) -> None:
     code, _ = receipt
     layout = default_layout(LabelTarget.GOODS_RECEIPT)
-    layout.top = [LayoutFieldSchema(text="Interní sklad")]
+    layout.sections[0].columns = [[LayoutFieldSchema(text="Interní sklad")]]
     create_label(layout=layout.model_dump(mode="json"))
 
     zpl = service.render_zpl(LabelTarget.GOODS_RECEIPT, code, 1)
@@ -448,16 +518,18 @@ def test_unknown_record_is_not_found(db) -> None:
 def test_composite_line_joins_filled_values_and_skips_empty_ones(receipt) -> None:
     code, _ = receipt
     layout = default_layout(LabelTarget.GOODS_RECEIPT)
-    layout.top = [
-        LayoutFieldSchema(
-            show_label=False,
-            separator=" / ",
-            parts=[
-                LayoutPartSchema(key="product_code", show_label=False),
-                LayoutPartSchema(key="batch", show_label=False),  # empty
-                LayoutPartSchema(text="CZ", show_label=False),
-            ],
-        )
+    layout.sections[0].columns = [
+        [
+            LayoutFieldSchema(
+                show_label=False,
+                separator=" / ",
+                parts=[
+                    LayoutPartSchema(key="product_code", show_label=False),
+                    LayoutPartSchema(key="batch", show_label=False),  # empty
+                    LayoutPartSchema(text="CZ", show_label=False),
+                ],
+            )
+        ]
     ]
 
     zpl = service.render_preview(LabelTarget.GOODS_RECEIPT, code, 1, layout).zpl
@@ -469,13 +541,17 @@ def test_captions_are_printed_only_when_shown(receipt) -> None:
     code, _ = receipt
     layout = default_layout(LabelTarget.GOODS_RECEIPT)
 
-    layout.top = [LayoutFieldSchema(key="product_code", label="Kód:", show_label=True)]
+    layout.sections[0].columns = [
+        [LayoutFieldSchema(key="product_code", label="Kód:", show_label=True)]
+    ]
     assert (
         "Kód: SCR-100"
         in service.render_preview(LabelTarget.GOODS_RECEIPT, code, 1, layout).zpl
     )
 
-    layout.top = [LayoutFieldSchema(key="product_code", label="Kód:", show_label=False)]
+    layout.sections[0].columns = [
+        [LayoutFieldSchema(key="product_code", label="Kód:", show_label=False)]
+    ]
     zpl = service.render_preview(LabelTarget.GOODS_RECEIPT, code, 1, layout).zpl
     assert "Kód:" not in zpl
 
@@ -483,10 +559,12 @@ def test_captions_are_printed_only_when_shown(receipt) -> None:
 def test_barcode_never_carries_the_caption(receipt) -> None:
     code, _ = receipt
     layout = default_layout(LabelTarget.GOODS_RECEIPT)
-    layout.middle = [
-        LayoutFieldSchema(
-            key="product_code", label="Kód:", show_label=True, barcode=True
-        )
+    layout.sections[1].columns = [
+        [
+            LayoutFieldSchema(
+                key="product_code", label="Kód:", show_label=True, barcode=True
+            )
+        ]
     ]
 
     zpl = service.render_preview(LabelTarget.GOODS_RECEIPT, code, 1, layout).zpl
@@ -497,8 +575,8 @@ def test_barcode_never_carries_the_caption(receipt) -> None:
 def test_quantity_and_norm_are_formatted_like_in_documents(receipt) -> None:
     code, _ = receipt
     layout = default_layout(LabelTarget.GOODS_RECEIPT)
-    layout.top = [LayoutFieldSchema(key="amount")]
-    layout.bottom = [LayoutFieldSchema(key="norm")]
+    layout.sections[0].columns = [[LayoutFieldSchema(key="amount")]]
+    layout.sections[2].columns = [[LayoutFieldSchema(key="norm")]]
 
     zpl = service.render_preview(LabelTarget.GOODS_RECEIPT, code, 1, layout).zpl
 
@@ -550,7 +628,7 @@ def test_layout_without_lines_is_an_empty_label(receipt) -> None:
 
 def test_line_with_only_empty_values_is_left_out(receipt) -> None:
     layout = default_layout(LabelTarget.GOODS_RECEIPT)
-    layout.bottom = [LayoutFieldSchema(key="batch")]  # empty on this receipt
+    layout.sections[2].columns = [[LayoutFieldSchema(key="batch")]]
 
     zpl = service.render_preview(LabelTarget.GOODS_RECEIPT, receipt[0], 1, layout).zpl
 
@@ -583,12 +661,18 @@ def _text_y(zpl: str, text: str) -> int:
 def test_every_section_may_have_several_lines(receipt) -> None:
     code, _ = receipt
     layout = default_layout(LabelTarget.GOODS_RECEIPT)
-    layout.top = [LayoutFieldSchema(text="T1"), LayoutFieldSchema(text="T2")]
-    layout.middle = [
-        LayoutFieldSchema(key="product_code", barcode=True),
-        LayoutFieldSchema(text="M2"),
+    layout.sections[0].columns = [
+        [LayoutFieldSchema(text="T1"), LayoutFieldSchema(text="T2")]
     ]
-    layout.bottom = [LayoutFieldSchema(text="B1"), LayoutFieldSchema(text="B2")]
+    layout.sections[1].columns = [
+        [
+            LayoutFieldSchema(key="product_code", barcode=True),
+            LayoutFieldSchema(text="M2"),
+        ]
+    ]
+    layout.sections[2].columns = [
+        [LayoutFieldSchema(text="B1"), LayoutFieldSchema(text="B2")]
+    ]
 
     preview = service.render_preview(LabelTarget.GOODS_RECEIPT, code, 1, layout)
 
@@ -599,9 +683,11 @@ def test_every_section_may_have_several_lines(receipt) -> None:
 
 def test_lines_keep_their_own_font_size(receipt) -> None:
     layout = default_layout(LabelTarget.GOODS_RECEIPT)
-    layout.top = [
-        LayoutFieldSchema(text="Big", font_size=20),
-        LayoutFieldSchema(text="Small", font_size=6),
+    layout.sections[0].columns = [
+        [
+            LayoutFieldSchema(text="Big", font_size=20),
+            LayoutFieldSchema(text="Small", font_size=6),
+        ]
     ]
 
     zpl = service.render_preview(LabelTarget.GOODS_RECEIPT, receipt[0], 1, layout).zpl
@@ -611,9 +697,11 @@ def test_lines_keep_their_own_font_size(receipt) -> None:
 
 def test_only_the_middle_section_may_hold_more_barcodes(receipt) -> None:
     layout = default_layout(LabelTarget.GOODS_RECEIPT)
-    layout.middle = [
-        LayoutFieldSchema(key="product_code", barcode=True),
-        LayoutFieldSchema(key="product_code", barcode=True),
+    layout.sections[1].columns = [
+        [
+            LayoutFieldSchema(key="product_code", barcode=True),
+            LayoutFieldSchema(key="product_code", barcode=True),
+        ]
     ]
 
     zpl = service.render_preview(LabelTarget.GOODS_RECEIPT, receipt[0], 1, layout).zpl
@@ -625,7 +713,9 @@ def test_overflowing_lines_only_warn_and_are_still_printed(receipt) -> None:
     """The user decides: too many lines for a small label is a warning, not an error."""
     layout = default_layout(LabelTarget.GOODS_RECEIPT)
     layout.page.height_mm = 20
-    layout.top = [LayoutFieldSchema(text=f"Line {i}", font_size=14) for i in range(5)]
+    layout.sections[0].columns = [
+        [LayoutFieldSchema(text=f"Line {i}", font_size=14) for i in range(5)]
+    ]
 
     preview = service.render_preview(LabelTarget.GOODS_RECEIPT, receipt[0], 1, layout)
 
@@ -636,7 +726,9 @@ def test_overflowing_lines_only_warn_and_are_still_printed(receipt) -> None:
 
 def test_too_long_line_among_others_is_cut_with_a_warning(receipt) -> None:
     layout = default_layout(LabelTarget.GOODS_RECEIPT)
-    layout.top = [LayoutFieldSchema(text="ok"), LayoutFieldSchema(text="x" * 150)]
+    layout.sections[0].columns = [
+        [LayoutFieldSchema(text="ok"), LayoutFieldSchema(text="x" * 150)]
+    ]
 
     preview = service.render_preview(LabelTarget.GOODS_RECEIPT, receipt[0], 1, layout)
 
@@ -645,7 +737,7 @@ def test_too_long_line_among_others_is_cut_with_a_warning(receipt) -> None:
 
 def test_section_has_a_limit_of_lines() -> None:
     with pytest.raises(ValidationError, match="at most"):
-        LabelLayoutSchema(top=[LayoutFieldSchema(text="x")] * 7)
+        LabelLayoutSchema.model_validate({"top": [{"text": "x"}] * 7})
 
 
 @pytest.mark.parametrize(
@@ -655,7 +747,7 @@ def test_section_has_a_limit_of_lines() -> None:
 def test_layout_saved_with_single_line_sections_still_loads(legacy, expected) -> None:
     layout = LabelLayoutSchema.model_validate({"top": legacy})
 
-    assert len(layout.top) == expected
+    assert len(layout.lines) == expected
 
 
 # --- external code + certification attributes ------------------------------------
@@ -772,9 +864,15 @@ def test_issue_label_carries_the_certification_of_the_batch(
 def test_new_attributes_are_printed_and_blank_when_missing(receipt) -> None:
     code, _ = receipt
     layout = default_layout(LabelTarget.GOODS_RECEIPT)
-    layout.top = [
-        LayoutFieldSchema(key="external_code", label="Externí číslo", show_label=True),
-        LayoutFieldSchema(key="certification", label="Certifikace", show_label=True),
+    layout.sections[0].columns = [
+        [
+            LayoutFieldSchema(
+                key="external_code", label="Externí číslo", show_label=True
+            ),
+            LayoutFieldSchema(
+                key="certification", label="Certifikace", show_label=True
+            ),
+        ]
     ]
 
     preview = service.render_preview(LabelTarget.GOODS_RECEIPT, code, 1, layout)
@@ -786,26 +884,46 @@ def test_new_attributes_are_printed_and_blank_when_missing(receipt) -> None:
 # --- two columns -----------------------------------------------------------------
 
 
-def _two_columns(**kwargs) -> LabelLayoutSchema:
+def _two_columns(
+    left: list[LayoutFieldSchema] | None = None,
+    right: list[LayoutFieldSchema] | None = None,
+    align: Any = "center",
+) -> LabelLayoutSchema:
     layout = default_layout(LabelTarget.GOODS_RECEIPT)
-    layout.top = [LayoutFieldSchema(text="L1"), LayoutFieldSchema(text="L2")]
-    layout.top_right = [LayoutFieldSchema(text="R1")]
-    layout.top_columns = True
-    for name, value in kwargs.items():
-        setattr(layout, name, value)
+    layout.sections[0] = LabelSectionSchema(
+        columns=[
+            [LayoutFieldSchema(text="L1"), LayoutFieldSchema(text="L2")]
+            if left is None
+            else left,
+            [LayoutFieldSchema(text="R1")] if right is None else right,
+        ],
+        align=align,
+    )
     return layout
 
 
-def _field_x(zpl: str, text: str) -> int:
-    match = re.search(rf"\^FO(\d+),\d+\^A0N[^\n]*\^FD{re.escape(text)}\^FS", zpl)
+def _field(zpl: str, text: str) -> tuple[int, int, int, str]:
+    """(x, y, block width, alignment) of the text field."""
+    match = re.search(
+        rf"\^FO(\d+),(\d+)\^A0N,\d+\^FB(\d+),1,0,(\w),0\^FH_\^FD{re.escape(text)}\^FS",
+        zpl,
+    )
     assert match, text
-    return int(match[1])
+    return int(match[1]), int(match[2]), int(match[3]), match[4]
+
+
+def _field_x(zpl: str, text: str) -> int:
+    return _field(zpl, text)[0]
+
+
+def _render(code: str, layout: LabelLayoutSchema):
+    return service.render_preview(LabelTarget.GOODS_RECEIPT, code, 1, layout)
 
 
 def test_two_column_section_prints_the_columns_side_by_side(receipt) -> None:
     code, _ = receipt
 
-    preview = service.render_preview(LabelTarget.GOODS_RECEIPT, code, 1, _two_columns())
+    preview = _render(code, _two_columns())
 
     assert _field_x(preview.zpl, "L1") == _field_x(preview.zpl, "L2")
     assert _field_x(preview.zpl, "R1") > _field_x(preview.zpl, "L1")
@@ -817,11 +935,12 @@ def test_two_column_section_prints_the_columns_side_by_side(receipt) -> None:
 def test_two_column_bottom_section_works_too(receipt) -> None:
     code, _ = receipt
     layout = default_layout(LabelTarget.GOODS_RECEIPT)
-    layout.bottom = [LayoutFieldSchema(text="BL")]
-    layout.bottom_right = [LayoutFieldSchema(text="BR")]
-    layout.bottom_columns = True
+    layout.sections[2].columns = [
+        [LayoutFieldSchema(text="BL")],
+        [LayoutFieldSchema(text="BR")],
+    ]
 
-    zpl = service.render_preview(LabelTarget.GOODS_RECEIPT, code, 1, layout).zpl
+    zpl = _render(code, layout).zpl
 
     assert _field_x(zpl, "BR") > _field_x(zpl, "BL")
     assert _text_y(zpl, "BR") == _text_y(zpl, "BL")
@@ -830,75 +949,265 @@ def test_two_column_bottom_section_works_too(receipt) -> None:
 def test_empty_right_column_leaves_the_left_in_its_half(receipt) -> None:
     code, _ = receipt
 
-    zpl = service.render_preview(
-        LabelTarget.GOODS_RECEIPT, code, 1, _two_columns(top_right=[])
-    ).zpl
+    zpl = _render(code, _two_columns(right=[])).zpl
 
     assert "L1" in zpl and "R1" not in zpl
 
 
 def test_both_columns_empty_prints_no_row(receipt) -> None:
     code, _ = receipt
-    layout = _two_columns(top=[], top_right=[])
 
-    preview = service.render_preview(LabelTarget.GOODS_RECEIPT, code, 1, layout)
+    preview = _render(code, _two_columns(left=[], right=[]))
 
     assert "L1" not in preview.zpl and preview.warnings == []
 
 
 def test_long_text_is_cut_to_the_column_with_a_warning(receipt) -> None:
     code, _ = receipt
-    layout = _two_columns(top_right=[LayoutFieldSchema(text="W" * 40)])
+    layout = _two_columns(right=[LayoutFieldSchema(text="W" * 40)])
 
-    preview = service.render_preview(LabelTarget.GOODS_RECEIPT, code, 1, layout)
+    preview = _render(code, layout)
 
     assert any("zkrácen" in w for w in preview.warnings)
     assert "W" * 40 not in preview.zpl
 
 
-def test_right_column_needs_the_columns_switched_on() -> None:
-    with pytest.raises(ValidationError):
-        LabelLayoutSchema(top_right=[LayoutFieldSchema(text="x")])
-
-
-@pytest.mark.parametrize("section", ["top_right", "bottom_right"])
-def test_no_barcode_in_a_right_column(section) -> None:
-    flag = section.replace("_right", "_columns")
-
-    with pytest.raises(ValidationError):
-        LabelLayoutSchema.model_validate(
-            {flag: True, section: [{"key": "product_code", "barcode": True}]}
-        )
-
-
-@pytest.mark.parametrize("section", ["top_right", "bottom_right"])
-def test_right_column_has_a_limit_of_lines(section) -> None:
-    flag = section.replace("_right", "_columns")
-
-    with pytest.raises(ValidationError):
-        LabelLayoutSchema.model_validate({flag: True, section: [{"text": "x"}] * 7})
-
-
-def test_lines_include_the_right_columns() -> None:
-    layout = LabelLayoutSchema(
-        top_columns=True,
-        top_right=[LayoutFieldSchema(text="r")],
-        bottom=[LayoutFieldSchema(text="b")],
+def test_lines_include_all_the_columns() -> None:
+    layout = _layout(
+        _section([LayoutFieldSchema(text="l")], [LayoutFieldSchema(text="r")]),
+        _section([LayoutFieldSchema(text="b")]),
     )
 
-    assert [name for name, _ in layout.lines] == ["top_right", "bottom"]
+    assert [name for name, _ in layout.lines] == [
+        "section 1",
+        "section 1",
+        "section 2",
+    ]
 
 
 def test_unknown_attribute_in_a_right_column_is_rejected(receipt) -> None:
     code, _ = receipt
-    layout = _two_columns(top_right=[LayoutFieldSchema(key="nope")])
+    layout = _two_columns(right=[LayoutFieldSchema(key="nope")])
 
     with pytest.raises(InvalidLabelLayoutError):
-        service.render_preview(LabelTarget.GOODS_RECEIPT, code, 1, layout)
+        _render(code, layout)
 
 
-def test_layout_without_the_new_fields_still_loads() -> None:
-    layout = LabelLayoutSchema.model_validate({"top": [{"text": "x"}]})
+# --- horizontal alignment ----------------------------------------------------
 
-    assert not layout.top_columns and not layout.bottom_columns
-    assert layout.top_right == [] and layout.bottom_right == []
+
+@pytest.mark.parametrize(
+    "align, expected",
+    [("left", "L"), ("center", "C"), ("right", "R"), ("between", "L")],
+)
+def test_single_column_section_aligns_its_lines(receipt, align, expected) -> None:
+    code, _ = receipt
+    layout = _layout(_section([LayoutFieldSchema(text="Hello")], align=align))
+
+    zpl = _render(code, layout).zpl
+
+    assert _field(zpl, "Hello")[3] == expected
+
+
+@pytest.mark.parametrize("align", ["left", "center", "right"])
+def test_two_columns_follow_the_section_alignment(receipt, align) -> None:
+    code, _ = receipt
+
+    zpl = _render(code, _two_columns(align=align)).zpl
+
+    assert _field(zpl, "L1")[3] == _field(zpl, "R1")[3] == align[0].upper()
+
+
+def test_between_aligns_the_left_column_left_and_the_right_one_right(receipt) -> None:
+    code, _ = receipt
+
+    preview = _render(code, _two_columns(align="between"))
+
+    left, right = _field(preview.zpl, "L1"), _field(preview.zpl, "R1")
+    assert (left[3], right[3]) == ("L", "R")
+    assert left[0] == 24  # the margin (3 mm at 203 dpi)
+    assert right[0] + right[2] == 799 - 24  # ends at the right margin
+    assert left[0] + left[2] < right[0]  # no overlap
+    assert preview.warnings == []
+
+
+def test_between_with_overlapping_texts_cuts_the_wider_one(receipt) -> None:
+    code, _ = receipt
+    layout = _two_columns(
+        left=[LayoutFieldSchema(text="Short")],
+        right=[LayoutFieldSchema(text="W" * 60)],
+        align="between",
+    )
+
+    preview = _render(code, layout)
+
+    left, right = _field(preview.zpl, "Short"), None
+    assert left[2] < 200  # the short one keeps its own width
+    assert any("zkrácen" in w for w in preview.warnings)
+    assert "W" * 60 not in preview.zpl
+    assert right is None
+
+
+def test_between_with_both_texts_too_wide_cuts_both(receipt) -> None:
+    code, _ = receipt
+    layout = _two_columns(
+        left=[LayoutFieldSchema(text="A" * 60)],
+        right=[LayoutFieldSchema(text="B" * 60)],
+        align="between",
+    )
+
+    preview = _render(code, layout)
+
+    assert len([w for w in preview.warnings if "zkrácen" in w]) == 2
+
+
+def test_empty_section_is_skipped_without_reserving_space(receipt) -> None:
+    code, _ = receipt
+    with_empty = default_layout(LabelTarget.GOODS_RECEIPT)
+    with_empty.sections.insert(1, LabelSectionSchema(columns=[[], []]))
+
+    base = _render(code, default_layout(LabelTarget.GOODS_RECEIPT)).zpl
+    assert _render(code, with_empty).zpl == base
+
+
+# --- vertical alignment ------------------------------------------------------
+
+
+def _ys(zpl: str, *texts: str) -> list[int]:
+    return [_field(zpl, t)[1] for t in texts]
+
+
+def _stack(valign: str) -> LabelLayoutSchema:
+    layout = _layout(
+        _section([LayoutFieldSchema(text="A")]),
+        _section([LayoutFieldSchema(text="B")]),
+    )
+    layout.page.valign = valign  # type: ignore[assignment]
+    return layout
+
+
+def test_vertical_alignment_positions_the_stack(receipt) -> None:
+    code, _ = receipt
+    ys = {
+        valign: _ys(_render(code, _stack(valign)).zpl, "A", "B")
+        for valign in ("top", "middle", "bottom", "between")
+    }
+
+    margin, height, text = 24, 400, 28
+    assert ys["top"][0] == margin == ys["between"][0]
+    assert ys["bottom"][1] + text == height - margin == ys["between"][1] + text
+    assert ys["top"][0] < ys["middle"][0] < ys["bottom"][0]
+    # top / middle / bottom keep the blocks together, between spreads them
+    gaps = {k: v[1] - v[0] for k, v in ys.items()}
+    assert gaps["top"] == gaps["middle"] == gaps["bottom"] < gaps["between"]
+
+
+def test_a_single_block_is_centered_for_between_and_middle(receipt) -> None:
+    code, _ = receipt
+    ys = []
+    for valign in ("between", "middle"):
+        layout = _layout(_section([LayoutFieldSchema(text="A")]))
+        layout.page.valign = valign
+        ys.append(_field(_render(code, layout).zpl, "A")[1])
+
+    assert ys[0] == ys[1] > 24
+
+
+@pytest.mark.parametrize("valign", ["top", "middle", "bottom", "between"])
+def test_overflowing_stack_only_warns_whatever_the_alignment(receipt, valign) -> None:
+    code, _ = receipt
+    layout = _layout(*[_section([LayoutFieldSchema(text="x", font_size=30)])] * 9)
+    layout.page.valign = valign
+
+    assert any("nevejde" in w for w in _render(code, layout).warnings)
+
+
+# --- legacy layouts ----------------------------------------------------------
+
+
+def test_default_layout_renders_exactly_like_the_legacy_one(receipt) -> None:
+    code, _ = receipt
+    default = default_layout(LabelTarget.GOODS_RECEIPT)
+    legacy = LabelLayoutSchema.model_validate(
+        {
+            "page": {"align": "center"},
+            "top": [{"key": "product_name", "bold": True, "show_label": False}],
+            "middle": [
+                {
+                    "key": "product_code",
+                    "barcode": True,
+                    "barcode_text": True,
+                    "show_label": False,
+                }
+            ],
+            "bottom": [
+                {
+                    "show_label": False,
+                    "separator": " ",
+                    "parts": [
+                        {"key": "amount", "show_label": False},
+                        {"key": "unit", "show_label": False},
+                    ],
+                }
+            ],
+        }
+    )
+
+    assert legacy == default
+    assert _render(code, legacy).zpl == _render(code, default).zpl
+
+
+@pytest.mark.parametrize("align", ["left", "center", "right"])
+def test_legacy_page_alignment_moves_to_every_section(align) -> None:
+    layout = LabelLayoutSchema.model_validate(
+        {
+            "page": {"align": align},
+            "top": [{"text": "t"}],
+            "bottom": [{"text": "b"}],
+        }
+    )
+
+    assert [s.align for s in layout.sections] == [align, align]
+
+
+def test_legacy_columns_become_two_column_sections() -> None:
+    layout = LabelLayoutSchema.model_validate(
+        {
+            "top": [{"text": "L"}],
+            "top_columns": True,
+            "top_right": [{"text": "R"}],
+            "bottom": [{"text": "b"}],
+            "bottom_columns": False,
+            "bottom_right": [{"text": "dropped"}],
+        }
+    )
+
+    assert [len(s.columns) for s in layout.sections] == [2, 1]
+    assert layout.sections[0].columns[1][0].text == "R"
+
+
+def test_legacy_layout_survives_a_save_round_trip(db) -> None:
+    legacy: dict = {"page": {}, "top": [{"text": "x"}], "middle": None}
+    label = service.create_template(
+        "Old",
+        LabelTarget.GOODS_RECEIPT,
+        layout=LabelLayoutSchema.model_validate(legacy),
+    )
+
+    stored = LabelTemplate.objects.get(pk=label.id).layout
+
+    assert "top" not in stored
+    assert stored["sections"][0]["columns"][0][0]["text"] == "x"
+    assert LabelLayoutSchema.model_validate(stored) == label.layout
+
+
+def test_rows_saved_in_the_legacy_shape_still_render(receipt) -> None:
+    code, _ = receipt
+    create_label(
+        gate="goods_receipt",
+        layout={"page": {}, "top": [{"text": "Legacy row", "show_label": False}]},
+    )
+
+    layout, _ = service.get_layout(LabelTarget.GOODS_RECEIPT)
+
+    assert layout.sections[0].columns[0][0].text == "Legacy row"

@@ -1,7 +1,7 @@
 """Customisable label layouts: storage, validation and rendering over a real item.
 
-A label has three sections (text / main section with optional barcodes / text), each with any number of lines, picked from the
-same attributes as the printed documents. The drawing itself is `label_renderer`; this
+A label is an ordered list of sections (a row of one or two columns), each column with any
+number of lines, picked from the same attributes as the printed documents. The drawing itself is `label_renderer`; this
 service only decides what is on each line. The saved layout is also what the printing
 flow renders to ZPL (`render_zpl`), so the editor preview and the printed label match.
 """
@@ -32,6 +32,7 @@ from apps.warehouse.core.schemas.label_templates import (
     LabelPageSchema,
     LabelGateSchema,
     LabelPreviewSchema,
+    LabelSectionSchema,
     LabelTargetSchema,
     LabelTemplateListItemSchema,
     LabelTemplateSchema,
@@ -50,7 +51,12 @@ from apps.warehouse.core.services.document_data import (
     FieldDef,
 )
 from apps.warehouse.core.services.document_templates import LOGO_KEY, format_value
-from apps.warehouse.core.services.label_renderer import Label, TextLine
+from apps.warehouse.core.services.label_renderer import (
+    Align,
+    Label,
+    SectionAlign,
+    TextLine,
+)
 from apps.warehouse.core.services.settings import settings_service
 from apps.warehouse.core.services.printing.backends import ZplJob
 from apps.warehouse.core.services.printing.service import printing_service
@@ -59,7 +65,8 @@ from apps.warehouse.models.label_template import LabelGate, LabelTarget, LabelTe
 from apps.warehouse.models.printer import Printer, PrinterType
 from apps.warehouse.models.warehouse import InboundWarehouseOrder
 
-DEFAULT_PT = {"top": 12, "middle": 10, "bottom": 10}
+DEFAULT_PT = 10  # the first section (the heading) is a bit bigger
+HEADING_PT = 12
 
 
 def _spec(target: LabelTarget | str) -> DocumentSpec:
@@ -76,8 +83,9 @@ def _page(page: LabelPageSchema) -> label_renderer.Page:
         height_mm=page.height_mm,
         dpi=page.dpi,
         margin_mm=page.margin_mm,
-        align=page.align,
+        align="center",
         barcode_height_mm=page.barcode_height_mm,
+        valign=page.valign,
     )
 
 
@@ -117,9 +125,13 @@ def default_layout(target: LabelTarget | str) -> LabelLayoutSchema:
         bottom = _composite(" | ", "amount", "unit", "origin_country")
     return LabelLayoutSchema(
         page=LabelPageSchema(),
-        top=[top],
-        middle=[_attr(code, barcode=True, barcode_text=True)],
-        bottom=[bottom],
+        sections=[
+            LabelSectionSchema(columns=[[top]]),
+            LabelSectionSchema(
+                columns=[[_attr(code, barcode=True, barcode_text=True)]]
+            ),
+            LabelSectionSchema(columns=[[bottom]]),
+        ],
     )
 
 
@@ -397,16 +409,21 @@ class LabelTemplateService:
         defs = _defs(spec)
         logo = None
 
-        def text_line(name: str, line: LayoutFieldSchema) -> TextLine | None:
+        def text_line(
+            first: bool, line: LayoutFieldSchema, single: bool, align: SectionAlign
+        ) -> TextLine | None:
             nonlocal logo
-            pt = line.font_size or DEFAULT_PT[name.split("_")[0]]
+            pt = line.font_size or (HEADING_PT if first else DEFAULT_PT)
+            line_align: Align = "left" if align == "between" else align
             if _is_logo(line):
                 logo = logo or settings_service.get_logo_image()
-                return TextLine(text="", pt=pt, kind="logo", image=logo)
+                return TextLine(
+                    text="", pt=pt, kind="logo", image=logo, align=line_align
+                )
             text = _line_text(line, values, defs, data.currency)
             if not text:
                 return None
-            is_barcode = name == "middle" and line.barcode
+            is_barcode = single and line.barcode
             if is_barcode:
                 # the barcode carries the bare value, never a caption
                 text = _line_text(
@@ -418,26 +435,29 @@ class LabelTemplateService:
                 bold=line.bold,
                 kind="barcode" if is_barcode else "text",
                 barcode_text=line.barcode_text,
+                align=line_align,
             )
 
-        def section(name: str, source: list[LayoutFieldSchema]) -> list[TextLine]:
-            found = (text_line(name, line) for line in source)
-            return [line for line in found if line]
-
         lines: list[TextLine | label_renderer.Columns] = []
-        for name, columns, left, right in (
-            ("top", layout.top_columns, layout.top, layout.top_right),
-            ("middle", False, layout.middle, []),
-            ("bottom", layout.bottom_columns, layout.bottom, layout.bottom_right),
-        ):
-            if columns:
-                row = label_renderer.Columns(
-                    section(name, left), section(f"{name}_right", right)
+        for index, section in enumerate(layout.sections):
+            single = len(section.columns) == 1
+            built = [
+                [
+                    line
+                    for line in (
+                        text_line(index == 0, source, single, section.align)
+                        for source in column
+                    )
+                    if line
+                ]
+                for column in section.columns
+            ]
+            if single:
+                lines.extend(built[0])
+            elif any(built):
+                lines.append(
+                    label_renderer.Columns(built[0], built[1], align=section.align)
                 )
-                if row.left or row.right:
-                    lines.append(row)
-            else:
-                lines.extend(section(name, left))
         label = label_renderer.layout(_page(layout.page), lines)
         if not lines:
             label.warnings.append("Štítek je prázdný.")
@@ -473,23 +493,40 @@ class LabelTemplateService:
         is the same for all of them), so the printer is never told a different size
         than the one set in the label editor."""
         layout, _ = cls.get_layout(LabelTarget.GOODS_RECEIPT)
-        top = layout.top[0] if layout.top else None
-        middle = layout.middle[0] if layout.middle else None
+        text_lines = [
+            line
+            for section in layout.sections
+            for column in section.columns
+            for line in column
+            if not line.barcode
+        ]
+        barcodes = [
+            (section, line)
+            for section in layout.sections
+            for column in section.columns
+            for line in column
+            if line.barcode
+        ]
+        top = text_lines[0] if text_lines else None
+        section, middle = barcodes[0] if barcodes else (None, None)
+        align = section.align if section and section.align != "between" else "left"
         lines = []
         if text:
             lines.append(
                 TextLine(
                     text=text,
-                    pt=(top and top.font_size) or DEFAULT_PT["top"],
+                    pt=(top and top.font_size) or HEADING_PT,
                     bold=top.bold if top else True,
+                    align=align if section else None,
                 )
             )
         lines.append(
             TextLine(
                 text=barcode,
-                pt=(middle and middle.font_size) or DEFAULT_PT["middle"],
+                pt=(middle and middle.font_size) or DEFAULT_PT,
                 kind="barcode",
                 barcode_text=True,
+                align=align if section else None,
             )
         )
         return label_renderer.to_zpl(label_renderer.layout(_page(layout.page), lines))

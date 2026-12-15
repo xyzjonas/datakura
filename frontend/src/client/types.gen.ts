@@ -9424,53 +9424,21 @@ export type LabelCatalogSchema = {
 
 /**
  * LabelLayoutSchema
- * The three sections of a label, top to bottom, each a list of lines (may be empty).
+ * The label: its page and an ordered list of sections, top to bottom.
  *
- * A line of `top` / `bottom` is one line of text - an attribute, a static text or a
- * composite (parts chained in a row, no barcode). A line of `middle` is an attribute or
- * a static text which may be printed as a Code 128 barcode (`barcode`), with its plain
- * value under it (`barcode_text`). `font_size` is in points, `bold` is double-struck.
  * Whether it all fits is not enforced - the preview / print only warns.
- *
- * `top` / `bottom` may be split in two columns (`top_columns` / `bottom_columns`): then
- * `top` / `bottom` is the left column and `top_right` / `bottom_right` the right one,
- * each its own list of lines printed side by side.
  */
 export type LabelLayoutSchema = {
   page?: LabelPageSchema
   /**
-   * Top
+   * Sections
    */
-  top?: Array<LayoutFieldSchema>
-  /**
-   * Middle
-   */
-  middle?: Array<LayoutFieldSchema>
-  /**
-   * Bottom
-   */
-  bottom?: Array<LayoutFieldSchema>
-  /**
-   * Top Columns
-   */
-  top_columns?: boolean
-  /**
-   * Top Right
-   */
-  top_right?: Array<LayoutFieldSchema>
-  /**
-   * Bottom Columns
-   */
-  bottom_columns?: boolean
-  /**
-   * Bottom Right
-   */
-  bottom_right?: Array<LayoutFieldSchema>
+  sections?: Array<LabelSectionSchema>
 }
 
 /**
  * LabelPageSchema
- * Physical label: size (mm), printer resolution, margin and text alignment.
+ * Physical label: size (mm), printer resolution, margin and vertical alignment.
  *
  * All the drawing is computed in printer dots (`mm * dpi / 25.4`), the preview and the
  * ZPL come from the very same computation.
@@ -9493,13 +9461,35 @@ export type LabelPageSchema = {
    */
   margin_mm?: number
   /**
-   * Align
+   * Valign
    */
-  align?: 'left' | 'center' | 'right'
+  valign?: 'top' | 'middle' | 'bottom' | 'between'
   /**
    * Barcode Height Mm
    */
   barcode_height_mm?: number
+}
+
+/**
+ * LabelSectionSchema
+ * A row of the label: one or two columns, each a list of lines (may be empty).
+ *
+ * A line is an attribute, a static text, the logo or a composite (parts chained in a
+ * row, no barcode). A line of a single-column section which is an attribute or a static
+ * text may be printed as a Code 128 barcode (`barcode`), with its plain value under it
+ * (`barcode_text`). `font_size` is in points, `bold` is double-struck.
+ * `align` places the content horizontally; "between" of two columns = the left column
+ * left-aligned, the right one right-aligned (of a single column = left).
+ */
+export type LabelSectionSchema = {
+  /**
+   * Columns
+   */
+  columns: Array<Array<LayoutFieldSchema>>
+  /**
+   * Align
+   */
+  align?: 'left' | 'center' | 'right' | 'between'
 }
 
 /**

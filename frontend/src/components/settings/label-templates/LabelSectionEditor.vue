@@ -16,7 +16,7 @@
     <AddValueBar
       v-else
       :options="options"
-      :composite="!barcode"
+      composite
       @attribute="addAttribute"
       @static="addStatic"
       @composite="addComposite"
@@ -36,22 +36,19 @@ const MAX_LINES = 6
 
 const props = defineProps<{
   options: CatalogFieldSchema[]
-  /** The main section: its lines are single values that may be printed as barcodes. */
+  /** A line may be printed as a barcode (a single column section). */
   barcode?: boolean
 }>()
 const model = defineModel<LayoutFieldSchema[]>({ required: true })
 
 const full = computed(() => model.value.length >= MAX_LINES)
 
-// a main line starts as a barcode with its value under it
-const barcodeDefaults = () => (props.barcode ? { barcode: true, barcode_text: true } : {})
-
 const append = (line: LayoutFieldSchema) => {
   model.value = [...model.value, line]
 }
 const addAttribute = (option: CatalogFieldSchema) =>
-  append({ key: option.key, label: option.label, show_label: false, ...barcodeDefaults() })
-const addStatic = () => append({ text: 'text', show_label: false, ...barcodeDefaults() })
+  append({ key: option.key, label: option.label, show_label: false })
+const addStatic = () => append({ text: 'text', show_label: false })
 // the first two attributes as a start, joined by a space (the pickers change them)
 const addComposite = () =>
   append({

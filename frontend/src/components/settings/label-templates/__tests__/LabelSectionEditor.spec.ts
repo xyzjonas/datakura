@@ -112,21 +112,21 @@ describe('LabelSectionEditor', () => {
     expect(wrapper.text()).toContain('nelze')
   })
 
-  describe('main (barcode) section', () => {
-    it('starts every line as a barcode with its value under it', async () => {
+  describe('single column section (barcodes allowed)', () => {
+    it('still starts every line as plain text', async () => {
       const wrapper = mountEditor([], true)
 
       await wrapper.findAll('.option')[1]!.trigger('click')
       await wrapper.find('[data-test="add-static"]').trigger('click')
 
       expect(value(wrapper)).toEqual([
-        { key: 'product_code', label: 'Kód', show_label: false, barcode: true, barcode_text: true },
-        { text: 'text', show_label: false, barcode: true, barcode_text: true },
+        { key: 'product_code', label: 'Kód', show_label: false },
+        { text: 'text', show_label: false },
       ])
     })
 
-    it('has no composite option', () => {
-      expect(has(mountEditor([], true), 'add-composite')).toBe(false)
+    it('offers the composite too', () => {
+      expect(has(mountEditor([], true), 'add-composite')).toBe(true)
     })
   })
 })

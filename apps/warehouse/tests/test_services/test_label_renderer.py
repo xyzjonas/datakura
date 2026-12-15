@@ -548,3 +548,94 @@ def test_column_barcode_falls_back_to_text() -> None:
 
     assert not any(isinstance(i, DrawBarcode) for i in label.items)
     assert "12345" in _texts(label)
+
+
+# --- per-line alignment, "between" columns, vertical alignment ------------------
+
+
+def _texts_by_value(label) -> dict[str, DrawText]:
+    return {i.text: i for i in label.items if isinstance(i, DrawText)}
+
+
+@pytest.mark.parametrize("align", ["left", "center", "right"])
+def test_a_line_overrides_the_page_alignment(align) -> None:
+    label = layout(page(align="center"), [TextLine("x", 10, align=align)])
+
+    assert _texts_by_value(label)["x"].align == align
+
+
+@pytest.mark.parametrize("align", ["left", "center", "right"])
+def test_aligned_barcode_sits_by_its_line_alignment(align) -> None:
+    p = page()
+
+    label = layout(p, [TextLine("12345", 10, kind="barcode", align=align)])
+
+    (bars,) = [i for i in label.items if isinstance(i, DrawBarcode)]
+    _, modules = barcode_svg.bars("12345")
+    width = modules * bars.module
+    left_free, right_free = bars.x - p.margin, p.width - p.margin - (bars.x + width)
+    if align == "left":
+        assert left_free == 0
+    elif align == "right":
+        assert right_free == 0
+    else:
+        assert abs(left_free - right_free) <= 1
+
+
+@pytest.mark.parametrize("align", ["left", "center", "right"])
+def test_columns_align_the_text_in_their_halves(align) -> None:
+    label = layout(
+        page(), [Columns([TextLine("L", 10)], [TextLine("R", 10)], align=align)]
+    )
+
+    texts = _texts_by_value(label)
+    assert texts["L"].align == texts["R"].align == align
+    assert abs(texts["L"].width - texts["R"].width) <= 1  # halves
+
+
+def test_between_columns_hug_the_opposite_margins() -> None:
+    p = page()
+
+    label = layout(
+        p, [Columns([TextLine("L", 10)], [TextLine("R", 10)], align="between")]
+    )
+
+    texts = _texts_by_value(label)
+    assert (texts["L"].align, texts["R"].align) == ("left", "right")
+    assert texts["L"].x == p.margin
+    assert texts["R"].x + texts["R"].width == p.width - p.margin
+    assert texts["L"].width < p.width // 4  # its own width, not a half
+
+
+def test_between_with_a_single_filled_column() -> None:
+    label = layout(page(), [Columns([], [TextLine("R", 10)], align="between")])
+
+    assert _texts_by_value(label)["R"].align == "right"
+
+
+def test_between_cuts_only_the_wider_column() -> None:
+    label = layout(
+        page(),
+        [Columns([TextLine("ok", 10)], [TextLine("W" * 80, 10)], align="between")],
+    )
+
+    assert _texts_by_value(label)["ok"].text == "ok"
+    assert len(label.warnings) == 1
+
+
+@pytest.mark.parametrize("valign", ["top", "middle", "bottom", "between"])
+def test_vertical_alignment_of_a_stack(valign) -> None:
+    p = page(valign=valign)
+
+    label = layout(p, [TextLine("A", 10), TextLine("B", 10)])
+
+    a, b = (_texts_by_value(label)[t] for t in "AB")
+    height = a.height
+    if valign in ("top", "between"):
+        assert a.y == p.margin
+    if valign in ("bottom", "between"):
+        assert b.y + height == p.height - p.margin
+    if valign == "middle":
+        assert a.y - p.margin == (p.height - p.margin) - (b.y + height)
+    if valign != "between":
+        assert b.y - a.y == height  # stacked tight
