@@ -26,6 +26,8 @@ class ErrorCode(enum.Enum):
         "WarehouseItem: does not match order item requirements",
     )
 
+    UNPACKING_DISABLED = ("WAR_0006", "WarehouseItem: unpacking disabled")
+
     MISSING_PRODUCT_WEIGHT = ("WAR_0004", "Products without weight")
 
     DATA_IMPORT_FAILED = ("IMPORT_0001", "Data import failed")
@@ -87,6 +89,10 @@ class WarehouseGenericError(ApiBaseException):
 
 class OutboundItemRequirementMismatchError(WarehouseGenericError):
     code = ErrorCode.OUTBOUND_ITEM_REQUIREMENT_MISMATCH
+
+
+class UnpackingDisabledError(WarehouseGenericError):
+    code = ErrorCode.UNPACKING_DISABLED
 
 
 class WarehouseItemBadRequestError(ApiBaseException):

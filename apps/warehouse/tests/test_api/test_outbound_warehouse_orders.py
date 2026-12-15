@@ -670,3 +670,52 @@ def test_assign_outbound_item_amount_capped_by_requested(
         warehouse_item.refresh_from_db()
         assert warehouse_item.amount == Decimal(stock)
         assert WarehouseItem.objects.count() == 1
+
+
+@pytest.mark.parametrize(
+    "disallow_unpacking, pick, expected_status, expected_code",
+    [
+        (True, "4", 400, "WAR_0006"),  # partial pick of a non-unpackable package
+        (True, "1", 400, "WAR_0006"),  # smallest partial amount
+        (True, "10", 200, None),  # full package needs no unpacking
+        (True, "0", 400, "WAR_0000"),  # zero is rejected before unpacking
+        (False, "4", 200, None),  # unpacking allowed
+    ],
+)
+def test_assign_outbound_item_unpacking_disabled_error_code(
+    db, disallow_unpacking, pick, expected_status, expected_code
+) -> None:
+    client = TestClient(api)
+    product = StockProductFactory(disallow_unpacking=disallow_unpacking)
+    outbound_order = OutboundOrderFactory.it()
+    source_order_item = OutboundOrderItemFactory.it(
+        order=outbound_order, stock_product=product, amount=Decimal("10")
+    )
+    warehouse_order = WarehouseOrderOutFactory.it(
+        order=outbound_order, state=OutboundWarehouseOrderState.PENDING
+    )
+    requirement = OutboundWarehouseOrderItemFactory.it(
+        warehouse_order=warehouse_order,
+        source_order_item=source_order_item,
+        stock_product=product,
+        amount=Decimal("10"),
+    )
+    package = WarehouseItemFactory.it(
+        order_in=InboundWarehouseOrderFactory(state=InboundWarehouseOrderState.PENDING),
+        stock_product=product,
+        amount=Decimal("10"),
+        tracking_level=TrackingLevel.SERIALIZED_PACKAGE,
+        location=WarehouseLocationFactory(is_putaway=False),
+    )
+
+    res = client.post(
+        f"/warehouse/orders-outgoing/{warehouse_order.code}/order-items/{requirement.pk}/assign",
+        json={"warehouse_item_id": package.pk, "amount": pick},
+    )
+
+    assert res.status_code == expected_status
+    if expected_code:
+        assert res.json()["error"]["error_code"] == expected_code
+        package.refresh_from_db()
+        assert package.amount == Decimal("10")
+        assert WarehouseItem.objects.count() == 1

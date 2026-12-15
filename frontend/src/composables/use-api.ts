@@ -19,6 +19,10 @@ const ERROR_CODES: { [key: string]: { title: string; caption?: string } } = {
     caption:
       'Jednoho ze zákazníků můžete označit jako „vlastní firmu“. Její údaje se pak automaticky předvyplní v objednávkách a na fakturách. Označíte ji na stránce detailu zákazníka.',
   },
+  WAR_0006: {
+    title: 'Produkt nelze rozbalit',
+    caption: 'Vyberte celé balení.',
+  },
   // the caption is the specific reason sent by the backend
   TEMPLATE_0001: { title: 'Neplatný vzhled dokladu' },
   TEMPLATE_0002: { title: 'Neplatný archiv šablon' },
@@ -28,6 +32,11 @@ export const REQUIREMENT_MISMATCH_CODE = 'WAR_0005'
 
 export const REQUIREMENT_MISMATCH_MESSAGE =
   'Tato položka nesplňuje požadavky řádku (šarže/certifikát/obal). Naskenujte jinou.'
+
+export const UNPACKING_DISABLED_CODE = 'WAR_0006'
+
+export const unpackingDisabledMessage = (productCode: string): string =>
+  `Produkt ${productCode} nelze rozbalit - vyberte celé balení.`
 
 /** backend error code (e.g. WAR_0005) of a failed response, if it carries one */
 export const getErrorCode = (response: { error?: unknown }): string | undefined =>

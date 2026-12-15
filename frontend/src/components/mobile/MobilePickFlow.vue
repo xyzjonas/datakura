@@ -236,6 +236,8 @@ import {
   getErrorCode,
   REQUIREMENT_MISMATCH_CODE,
   REQUIREMENT_MISMATCH_MESSAGE,
+  UNPACKING_DISABLED_CODE,
+  unpackingDisabledMessage,
   useApi,
 } from '@/composables/use-api'
 import { useBarcodeLookup } from '@/composables/use-barcode-lookup'
@@ -389,6 +391,12 @@ const assign = async (warehouseItemId: number, amount: number | null) => {
       onResponse(response, { hideNotification: true })
       resetToScan()
       error.value = REQUIREMENT_MISMATCH_MESSAGE
+      return
+    }
+    if (getErrorCode(response) === UNPACKING_DISABLED_CODE) {
+      onResponse(response, { hideNotification: true })
+      resetToScan()
+      error.value = unpackingDisabledMessage(props.item.product.code)
       return
     }
     if (onResponse(response)) {
