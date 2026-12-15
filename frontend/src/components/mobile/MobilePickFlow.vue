@@ -176,7 +176,7 @@
       </div>
       <MobileAmountInput
         v-model="pickAmount"
-        :max="maxAtLocation"
+        :max="maxPickAmount"
         :suggested="Math.min(Number(item.amount), maxAtLocation)"
         :unit="item.unit_of_measure"
       />
@@ -297,6 +297,9 @@ const maxAtLocation = computed(() =>
   itemsAtSelectedLocation.value.reduce((sum, i) => sum + i.amount, 0),
 )
 
+/** never pick more than requested, nor more than is available */
+const maxPickAmount = computed(() => Math.min(requestedAmount.value, maxAtLocation.value))
+
 /** the stock item the bulk pick takes from: one covering the amount, else the largest */
 const bulkItem = computed(() => {
   const items = itemsAtSelectedLocation.value
@@ -316,7 +319,7 @@ const isPartialSerialized = computed(
 
 const isAmountValid = computed(() => {
   const amount = Number(pickAmount.value)
-  return amount > 0 && amount <= (bulkItem.value?.amount ?? 0) && amount <= maxAtLocation.value
+  return amount > 0 && amount <= (bulkItem.value?.amount ?? 0) && amount <= maxPickAmount.value
 })
 
 const labelItem = computed(() => serializedItem.value)
