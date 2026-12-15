@@ -182,7 +182,7 @@
         unelevated
         color="positive"
         icon="sym_o_mail"
-        label="poptat"
+        label="potvrdit"
         data-test="cta-inquire"
         :disable="order.items?.length === 0"
         @click="confirmDialog = true"

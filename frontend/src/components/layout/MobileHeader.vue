@@ -13,15 +13,15 @@
       <AppLogoImage>SKLAD</AppLogoImage>
     </router-link>
     <q-space />
-    <IncognitoToggleButton size="lg" />
-    <q-btn
+    <!-- <IncognitoToggleButton size="lg" /> -->
+    <!-- <q-btn
       flat
       round
       size="lg"
       icon="sym_o_swap_horiz"
       aria-label="Přesun zboží"
       :to="{ name: 'warehouseTransfer' }"
-    />
+    /> -->
     <q-btn
       flat
       round

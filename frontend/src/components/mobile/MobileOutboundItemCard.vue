@@ -14,7 +14,7 @@
       <span class="text-xs font-bold text-muted flex-none pt-1">#{{ index + 1 }}</span>
       <div class="min-w-0 flex-1">
         <div class="text-base font-bold leading-tight break-words">{{ item.product.name }}</div>
-        <div class="text-xs text-muted break-all">{{ item.product.code }}</div>
+        <div class="text-md text-muted break-all">{{ item.product.code }}</div>
       </div>
       <div class="flex-none text-right">
         <div class="text-2xl font-bold leading-none">{{ Number(item.amount) }}</div>

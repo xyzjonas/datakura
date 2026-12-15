@@ -25,7 +25,9 @@
         <slot name="header-side" />
       </div>
 
-      <div class="flex-1 min-h-0 overflow-y-auto overflow-x-hidden p-3 flex flex-col gap-3">
+      <div
+        class="flex-1 min-h-0 overflow-y-auto overflow-x-auto p-3 flex flex-col gap-3 flex-nowrap"
+      >
         <slot />
       </div>
 

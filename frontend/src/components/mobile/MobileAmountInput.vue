@@ -29,7 +29,7 @@
         input-class="text-center text-3xl font-bold"
         data-test="amount-input"
       >
-        <template v-if="unit" #append>
+        <template v-if="unit" #hint>
           <span class="text-base text-gray-6">{{ unit }}</span>
         </template>
       </q-input>
