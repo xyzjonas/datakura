@@ -36,6 +36,18 @@ describe('ProductSpreadsheetMenu', () => {
     expect(wrapper.find('[data-test="export-total"]').exists()).toBe(false)
   })
 
+  it.each([0, 1, 1234])('shows the base price recalculation total (%i)', (total) => {
+    const wrapper = mountMenu({ total })
+
+    expect(wrapper.find('[data-test="base-price-total"]').text()).toBe(`(${total})`)
+  })
+
+  it('hides the base price recalculation total when unknown', () => {
+    const wrapper = mountMenu({})
+
+    expect(wrapper.find('[data-test="base-price-total"]').exists()).toBe(false)
+  })
+
   it('offers the base price recalculation', () => {
     const wrapper = mountMenu({})
 

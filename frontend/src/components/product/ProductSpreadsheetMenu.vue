@@ -16,7 +16,11 @@
         </q-item>
         <q-item v-close-popup clickable data-test="base-price" @click="basePriceOpen = true">
           <q-item-section avatar><q-icon name="sym_o_calculate" /></q-item-section>
-          <q-item-section>Přepočítat základní prodejní ceny</q-item-section>
+          <q-item-section>
+            Přepočítat základní prodejní ceny<span v-if="total !== undefined" data-test="base-price-total">
+              ({{ total }})</span
+            >
+          </q-item-section>
         </q-item>
       </q-list>
     </q-menu>
