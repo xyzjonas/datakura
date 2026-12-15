@@ -429,6 +429,91 @@ def test_setup_tracking_for_inbound_order_item_remaining(db, context):
         assert item.product.code == product.code
 
 
+def _fungible_split_items(product, amounts):
+    return [
+        WarehouseItemSchema(
+            id=-1,
+            unit_of_measure=product.unit_of_measure.name,
+            created=timezone.now(),
+            changed=timezone.now(),
+            product=product_orm_to_schema(product),
+            location=location_orm_to_schema(WarehouseLocationFactory()),
+            amount=amount,
+            package=None,
+            tracking_level=TrackingLevel.FUNGIBLE,
+        )
+        for amount in amounts
+    ]
+
+
+@pytest.mark.parametrize(
+    ("source", "parts", "expected_parts", "expected_remaining"),
+    [
+        ("0.3", [0.15, 0.15], ["0.15", "0.15"], None),
+        ("0.3", [0.1, 0.1, 0.1], ["0.1", "0.1", "0.1"], None),
+        ("1", [0.7, 0.3], ["0.7", "0.3"], None),
+        ("5", [2, 3], ["2", "3"], None),
+        ("0.3", [0.1, 0.1], ["0.1", "0.1"], "0.1"),
+        ("1", [0.4], ["0.4"], "0.6"),
+        # below stored precision -> dust, discarded
+        ("0.30005", [0.15, 0.15], ["0.15", "0.15"], None),
+        # exactly one step -> real remainder, kept
+        ("0.3001", [0.15, 0.15], ["0.15", "0.15"], "0.0001"),
+    ],
+)
+def test_setup_tracking_for_inbound_order_item_float_dust(
+    db, context, source, parts, expected_parts, expected_remaining
+):
+    order = InboundWarehouseOrderFactory()
+    product = StockProductFactory()
+    order_item = InboundWarehouseOrderItemFactory(
+        warehouse_order=order,
+        stock_product=product,
+        amount=Decimal(source),
+        tracking_level=TrackingLevel.FUNGIBLE,
+    )
+
+    warehouse_service.setup_tracking_for_inbound_order_item(
+        order.code,
+        order_item.pk,
+        _fungible_split_items(product, parts),
+        context=context,
+    )
+
+    amounts = sorted(
+        i.amount
+        for i in InboundWarehouseOrderItem.objects.filter(warehouse_order=order)
+    )
+    expected = list(expected_parts)
+    if expected_remaining is not None:
+        expected.append(expected_remaining)
+    assert amounts == sorted(Decimal(a) for a in expected)
+    assert all(a > 0 for a in amounts)
+    source_exists = InboundWarehouseOrderItem.objects.filter(pk=order_item.pk).exists()
+    assert source_exists is (expected_remaining is not None)
+
+
+def test_setup_tracking_for_inbound_order_item_oversplit_keeps_behaviour(db, context):
+    order = InboundWarehouseOrderFactory()
+    product = StockProductFactory()
+    order_item = InboundWarehouseOrderItemFactory(
+        warehouse_order=order,
+        stock_product=product,
+        amount=Decimal("1"),
+        tracking_level=TrackingLevel.FUNGIBLE,
+    )
+
+    warehouse_service.setup_tracking_for_inbound_order_item(
+        order.code,
+        order_item.pk,
+        _fungible_split_items(product, [0.6, 0.6]),
+        context=context,
+    )
+
+    assert not InboundWarehouseOrderItem.objects.filter(pk=order_item.pk).exists()
+    assert InboundWarehouseOrderItem.objects.filter(warehouse_order=order).count() == 2
+
+
 def test_get_or_create_batch_creates_new_batch_with_primary_barcode(db):
     batch_barcode = "05BM0000983"
 

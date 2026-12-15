@@ -17,7 +17,7 @@ from apps.warehouse.core.exceptions import (
     MissingProductWeightError,
     WarehouseGenericError,
 )
-from apps.warehouse.core.amounts import quantize_amount
+from apps.warehouse.core.amounts import AMOUNT_STEP, quantize_amount
 from apps.warehouse.core.packaging import get_package_amount_in_product_uom
 from apps.warehouse.core.schemas.barcode import BarcodeSchema
 from apps.warehouse.core.query_optimization import (
@@ -2056,8 +2056,10 @@ class WarehouseService:
             tracking_level=TrackingLevel.FUNGIBLE,
         )
 
-        remaining_amount = source_item.amount - Decimal(
-            sum(item.amount for item in to_be_added)
+        # Quantize each part: summing raw floats leaves ~1e-17 dust that would
+        # create a bogus zero-looking leftover row.
+        remaining_amount = source_item.amount - sum(
+            (quantize_amount(item.amount) for item in to_be_added), Decimal(0)
         )
         try:
             with transaction.atomic():
@@ -2080,7 +2082,7 @@ class WarehouseService:
                         stock_product=StockProduct.objects.get(
                             code=new_item.product.code
                         ),
-                        amount=Decimal(str(new_item.amount)),
+                        amount=quantize_amount(new_item.amount),
                         tracking_level=new_item.tracking_level,
                         package_type=package_type,
                         unit_price_at_receipt=source_item.unit_price_at_receipt,
@@ -2098,7 +2100,7 @@ class WarehouseService:
                             tracking_level=new_item.tracking_level,
                         ),
                     )
-                if remaining_amount > 0:
+                if remaining_amount >= AMOUNT_STEP:
                     source_item.amount = remaining_amount
                     source_item.save(update_fields=["amount"])
                 else:

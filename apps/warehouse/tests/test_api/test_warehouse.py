@@ -1,3 +1,4 @@
+import json
 from datetime import timedelta
 from decimal import Decimal
 from typing import cast
@@ -15,11 +16,17 @@ from apps.warehouse.core.exceptions import (
     WarehouseItemNotFoundError,
 )
 from apps.warehouse.core.audit_messages import AuditMessages
+from apps.warehouse.core.schemas.warehouse import WarehouseItemSchema
+from apps.warehouse.core.transformation import (
+    location_orm_to_schema,
+    product_orm_to_schema,
+)
 from apps.warehouse.core.services.audit import audit_service
 from apps.warehouse.core.services.warehouse import warehouse_service
 from apps.warehouse.models.audit import AuditAction, AuditLog
 from apps.warehouse.models.product import StockProduct
 from apps.warehouse.models.warehouse import (
+    InboundWarehouseOrderItem,
     InboundWarehouseOrderState,
     OutboundWarehouseOrderState,
     TrackingLevel,
@@ -885,3 +892,50 @@ def test_transition_inbound_order_arrival_by_location_alias(db, client, scanned)
     warehouse_order.refresh_from_db()
     assert warehouse_order.state == InboundWarehouseOrderState.DRAFT
     assert warehouse_order.order_items.count() == 1
+
+
+@pytest.mark.parametrize(
+    ("source", "parts"),
+    [
+        ("0.3", [0.15, 0.15]),
+        ("0.3", [0.1, 0.1, 0.1]),
+    ],
+)
+def test_track_inbound_order_item_leaves_no_float_dust_row(
+    db, client, source, parts
+) -> None:
+    order = InboundWarehouseOrderFactory.it()
+    product = StockProductFactory.it()
+    order_item = InboundWarehouseOrderItemFactory.it(
+        warehouse_order=order,
+        stock_product=product,
+        amount=Decimal(source),
+        tracking_level=TrackingLevel.FUNGIBLE,
+    )
+    to_be_added = [
+        json.loads(
+            WarehouseItemSchema(
+                id=-1,
+                unit_of_measure=product.unit_of_measure.name,
+                created=timezone.now(),
+                changed=timezone.now(),
+                product=product_orm_to_schema(product),
+                location=location_orm_to_schema(WarehouseLocationFactory.it()),
+                amount=amount,
+                package=None,
+                tracking_level=TrackingLevel.FUNGIBLE,
+            ).model_dump_json()
+        )
+        for amount in parts
+    ]
+
+    res = client.post(
+        f"orders-incoming/{order.code}/order-items/{order_item.pk}/track",
+        json={"to_be_added": to_be_added},
+    )
+
+    assert res.status_code == 200, res.content
+    items = res.json()["data"]["order_items"]
+    assert len(items) == len(parts)
+    assert all(Decimal(str(i["amount"])) > 0 for i in items)
+    assert not InboundWarehouseOrderItem.objects.filter(pk=order_item.pk).exists()
