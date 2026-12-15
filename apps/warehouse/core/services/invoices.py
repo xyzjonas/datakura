@@ -27,6 +27,7 @@ from apps.warehouse.core.schemas.invoice import (
 from apps.warehouse.core.services.ordering import OrderingMap, lower, ordering_service
 from apps.warehouse.core.services import audit_service
 from apps.warehouse.core.services.bank_accounts import bank_account_service
+from apps.warehouse.core.services.outbound_common import has_completed_warehouse_order
 from apps.warehouse.core.services.settings import settings_service
 from apps.warehouse.core.services.order_returns import order_returns_service
 from apps.warehouse.core.transformation import invoice_orm_to_detail_schema
@@ -41,7 +42,6 @@ from apps.warehouse.models.orders import (
     OutboundOrder,
     OutboundOrderState,
 )
-from apps.warehouse.models.warehouse import OutboundWarehouseOrderState
 
 
 def _get_end_of_month(date: datetime) -> datetime:
@@ -280,26 +280,6 @@ class InvoicesService:
         return ordering_service.apply(qs, ordering, INVOICES_ORDERING, ("-created",))
 
     @staticmethod
-    def _has_completed_warehouse_order(order: OutboundOrder) -> bool:
-        warehouse_orders = [
-            warehouse_order
-            for warehouse_order in order.warehouse_orders.all()
-            if warehouse_order.state != OutboundWarehouseOrderState.CANCELLED
-        ]
-        if not warehouse_orders:
-            # nothing to pick at all (non-physical items only) - nothing to wait for
-            return (
-                order.items.exists()
-                and not order.items.filter(
-                    stock_product__type__non_physical=False, is_returned=False
-                ).exists()
-            )
-        return all(
-            warehouse_order.state == OutboundWarehouseOrderState.COMPLETED
-            for warehouse_order in warehouse_orders
-        )
-
-    @staticmethod
     def _get_self_customer() -> Customer:
         try:
             return Customer.objects.get(is_self=True, is_deleted=False)
@@ -474,7 +454,7 @@ class InvoicesService:
         orders_without_completed_warehouse = [
             order.code
             for order in ordered_orders
-            if not cls._has_completed_warehouse_order(order)
+            if not has_completed_warehouse_order(order)
         ]
         if orders_without_completed_warehouse:
             raise WarehouseItemBadRequestError(

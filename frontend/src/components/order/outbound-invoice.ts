@@ -16,7 +16,10 @@ const addDays = (date: Date, days: number) => {
 }
 
 const hasCompletedWarehouseOrder = (order: OutboundOrderSchema) => {
-  const warehouseOrders = order.warehouse_orders ?? []
+  // cancelled V never block invoicing (mirrors the backend rule)
+  const warehouseOrders = (order.warehouse_orders ?? []).filter(
+    (warehouseOrder) => warehouseOrder.state !== 'cancelled',
+  )
   return (
     warehouseOrders.length > 0 &&
     warehouseOrders.every((warehouseOrder) => warehouseOrder.state === 'completed')
