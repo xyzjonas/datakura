@@ -9477,7 +9477,7 @@ export type LabelSectionSchema = {
   /**
    * Columns
    */
-  columns?: Array<Array<LayoutFieldSchema>>
+  columns: Array<Array<LayoutFieldSchema>>
   /**
    * Align
    */

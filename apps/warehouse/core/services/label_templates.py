@@ -51,7 +51,12 @@ from apps.warehouse.core.services.document_data import (
     FieldDef,
 )
 from apps.warehouse.core.services.document_templates import LOGO_KEY, format_value
-from apps.warehouse.core.services.label_renderer import Label, TextLine
+from apps.warehouse.core.services.label_renderer import (
+    Align,
+    Label,
+    SectionAlign,
+    TextLine,
+)
 from apps.warehouse.core.services.settings import settings_service
 from apps.warehouse.core.services.printing.backends import ZplJob
 from apps.warehouse.core.services.printing.service import printing_service
@@ -405,11 +410,11 @@ class LabelTemplateService:
         logo = None
 
         def text_line(
-            first: bool, line: LayoutFieldSchema, single: bool, align: str
+            first: bool, line: LayoutFieldSchema, single: bool, align: SectionAlign
         ) -> TextLine | None:
             nonlocal logo
             pt = line.font_size or (HEADING_PT if first else DEFAULT_PT)
-            line_align = "left" if align == "between" else align
+            line_align: Align = "left" if align == "between" else align
             if _is_logo(line):
                 logo = logo or settings_service.get_logo_image()
                 return TextLine(

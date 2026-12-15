@@ -48,9 +48,7 @@ class LabelSectionSchema(Schema):
     left-aligned, the right one right-aligned (of a single column = left).
     """
 
-    columns: Annotated[list[LabelLines], Field(min_length=1, max_length=2)] = Field(
-        default_factory=lambda: [[]]
-    )
+    columns: Annotated[list[LabelLines], Field(min_length=1, max_length=2)]
     align: Literal["left", "center", "right", "between"] = "center"
 
 
@@ -77,8 +75,8 @@ class LabelLayoutSchema(Schema):
             for key in ("top", "middle", "bottom", "top_columns", "bottom_columns")
         ):
             return data
-        page = data.get("page") if isinstance(data.get("page"), dict) else {}
-        align = page.get("align") or "center"
+        page = data.get("page")
+        align = (page.get("align") if isinstance(page, dict) else None) or "center"
 
         def lines(value: Any) -> list[Any]:
             if value is None:

@@ -1,4 +1,5 @@
 import re
+from typing import Any
 
 import pytest
 from django.core.exceptions import ObjectDoesNotExist
@@ -175,7 +176,7 @@ def test_vertical_alignment_choices(valign) -> None:
 def test_vertical_alignment_defaults_to_between_and_rejects_others() -> None:
     assert LabelPageSchema().valign == "between"
     with pytest.raises(ValidationError):
-        LabelPageSchema(valign="center")
+        LabelPageSchema(valign="center")  # type: ignore[arg-type]
 
 
 @pytest.mark.parametrize(
@@ -736,7 +737,7 @@ def test_too_long_line_among_others_is_cut_with_a_warning(receipt) -> None:
 
 def test_section_has_a_limit_of_lines() -> None:
     with pytest.raises(ValidationError, match="at most"):
-        LabelLayoutSchema(top=[LayoutFieldSchema(text="x")] * 7)
+        LabelLayoutSchema.model_validate({"top": [{"text": "x"}] * 7})
 
 
 @pytest.mark.parametrize(
@@ -886,7 +887,7 @@ def test_new_attributes_are_printed_and_blank_when_missing(receipt) -> None:
 def _two_columns(
     left: list[LayoutFieldSchema] | None = None,
     right: list[LayoutFieldSchema] | None = None,
-    align: str = "center",
+    align: Any = "center",
 ) -> LabelLayoutSchema:
     layout = default_layout(LabelTarget.GOODS_RECEIPT)
     layout.sections[0] = LabelSectionSchema(
@@ -1081,7 +1082,7 @@ def _stack(valign: str) -> LabelLayoutSchema:
         _section([LayoutFieldSchema(text="A")]),
         _section([LayoutFieldSchema(text="B")]),
     )
-    layout.page.valign = valign
+    layout.page.valign = valign  # type: ignore[assignment]
     return layout
 
 
@@ -1186,7 +1187,7 @@ def test_legacy_columns_become_two_column_sections() -> None:
 
 
 def test_legacy_layout_survives_a_save_round_trip(db) -> None:
-    legacy = {"page": {}, "top": [{"text": "x"}], "middle": None}
+    legacy: dict = {"page": {}, "top": [{"text": "x"}], "middle": None}
     label = service.create_template(
         "Old",
         LabelTarget.GOODS_RECEIPT,
