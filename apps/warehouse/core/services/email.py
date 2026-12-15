@@ -317,9 +317,21 @@ class EmailService:
         logger.info("Email '{}' sent to {} recipient(s)", subject, len(to))
 
     @staticmethod
+    def _record_invoice_status(audit: dict | None, status: str) -> None:
+        """Flags the delivery outcome on the invoice (no-op for other records)"""
+        from apps.warehouse.core.services.invoices import invoice_service
+        from apps.warehouse.models.orders import InvoiceEmailStatus
+
+        try:
+            invoice_service.record_email_status(audit, InvoiceEmailStatus(status))
+        except Exception:  # never break the mail job over a status flag
+            logger.exception("Could not record the e-mail status for {}", audit)
+
+    @staticmethod
     def _log_sent(
         audit: dict | None, to: Sequence[str], subject: str, filenames: list[str]
     ) -> None:
+        EmailService._record_invoice_status(audit, "sent")
         document = ", ".join(filenames) or subject
         recipients = ", ".join(to)
         audit_service.add_entry_for_ref(
@@ -342,6 +354,7 @@ class EmailService:
         """A failed delivery leaves an error entry on the record's trail"""
         if not audit:
             return
+        EmailService._record_invoice_status(audit, "failed")
         document = ", ".join(filenames) or subject
         recipients = ", ".join(to)
         audit_service.add_entry_for_ref(

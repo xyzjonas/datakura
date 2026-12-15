@@ -36,6 +36,7 @@ from apps.warehouse.models.customer import Customer
 from apps.warehouse.models.document_template import DocumentTarget
 from apps.warehouse.models.orders import (
     Invoice,
+    InvoiceEmailStatus,
     InvoiceItem,
     BankAccount,
     InvoicePaymentMethod,
@@ -717,6 +718,23 @@ class InvoicesService:
 
         paid_invoice = cls._get_invoice_queryset().get(pk=invoice.pk)
         return invoice_orm_to_detail_schema(paid_invoice)
+
+    @staticmethod
+    def record_email_status(audit_ref: dict | None, status: InvoiceEmailStatus) -> bool:
+        """
+        Stores the outcome of an e-mail delivery on the invoice the `audit_ref`
+        points to (last attempt wins). Other records are ignored. Best effort - a
+        vanished invoice must never break the e-mail job. Returns whether it was set.
+        """
+        if not audit_ref or (audit_ref.get("app_label"), audit_ref.get("model")) != (
+            Invoice._meta.app_label,
+            Invoice._meta.model_name,
+        ):
+            return False
+        pk = audit_ref.get("pk")
+        if pk is None:
+            return False
+        return bool(Invoice.objects.filter(pk=pk).update(email_status=status))
 
 
 invoice_service = InvoicesService()
