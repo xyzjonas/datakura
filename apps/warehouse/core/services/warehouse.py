@@ -16,6 +16,7 @@ from apps.warehouse.core.exceptions import (
     WarehouseOrderNotEditableError,
     MissingProductWeightError,
     OutboundItemRequirementMismatchError,
+    UnpackingDisabledError,
     WarehouseGenericError,
 )
 from apps.warehouse.core.amounts import AMOUNT_STEP, quantize_amount
@@ -854,7 +855,7 @@ class WarehouseService:
 
         # 1. Check disallow_unpacking
         if package_item.stock_product.disallow_unpacking:
-            raise WarehouseGenericError(
+            raise UnpackingDisabledError(
                 f"Cannot unpack package: Product '{package_item.stock_product.code}' "
                 "has unpacking disabled."
             )
