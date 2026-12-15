@@ -635,3 +635,144 @@ def test_revoke_rejects_rows_without_reservation(
     )
 
     assert res.status_code == 400
+
+
+# --- picking less than the row asks for ------------------------------------
+
+
+def revoke(v, row) -> None:
+    admin_client(superuser=True).post(
+        f"{BASE}/orders-outgoing/{v.code}/order-items/{row.pk}/revoke-reservation"
+    )
+
+
+@pytest.mark.parametrize(
+    ("item_amount", "picked", "remainder"),
+    [(10, 10, 5), (14, 14, 1), (15, 15, 0), (30, 15, 0)],
+)
+def test_blank_row_picks_all_free_stock_when_item_is_smaller(
+    product, inbound, client, context, item_amount, picked, remainder
+) -> None:
+    stock(product, inbound, 15)
+    v = make_v(product, 15, context)
+    (row,) = rows(v)
+    revoke(v, row)
+    other = stock(product, inbound, item_amount)
+
+    res = assign(client, v, row, other)
+
+    assert res.status_code == 200
+    all_rows = rows(v)
+    done = [r for r in all_rows if r.warehouse_item_id is not None]
+    open_ = [r for r in all_rows if r.warehouse_item_id is None]
+    assert [r.amount for r in done] == [picked]
+    assert sum(r.amount for r in open_) == remainder
+    assert len(open_) == (1 if remainder else 0)
+
+
+def test_remainder_can_be_picked_from_second_item(
+    product, inbound, client, context
+) -> None:
+    stock(product, inbound, 15)
+    v = make_v(product, 15, context)
+    (row,) = rows(v)
+    revoke(v, row)
+    small = stock(product, inbound, 10)
+    big = stock(product, inbound, 20)
+    assert assign(client, v, row, small).status_code == 200
+    (remainder,) = [r for r in rows(v) if r.warehouse_item_id is None]
+
+    res = assign(client, v, remainder, big)
+
+    assert res.status_code == 200
+    assert sorted(r.amount for r in rows(v)) == [5, 10]
+    assert all(r.warehouse_item_id is not None for r in rows(v))
+
+
+def test_serialized_item_smaller_than_row_gives_partial_pick(
+    product, inbound, client, context
+) -> None:
+    package = PackageTypeFactory(
+        name="ITIN-10", unit_of_measure=product.unit_of_measure, amount=10
+    )
+    stock(product, inbound, 15)
+    v = make_v(product, 15, context)
+    (row,) = rows(v)
+    revoke(v, row)
+    box = stock(
+        product,
+        inbound,
+        10,
+        package_type=package,
+        tracking_level=TrackingLevel.SERIALIZED_PACKAGE,
+    )
+
+    res = assign(client, v, row, box)
+
+    assert res.status_code == 200
+    assert sorted(r.amount for r in rows(v)) == [5, 10]
+
+
+@pytest.mark.parametrize("amount", [16, 11, 0, -1])
+def test_explicit_amount_stays_strict(
+    product, inbound, client, context, amount
+) -> None:
+    stock(product, inbound, 15)
+    v = make_v(product, 15, context)
+    (row,) = rows(v)
+    revoke(v, row)
+    other = stock(product, inbound, 10)
+
+    res = assign(client, v, row, other, amount=amount)
+
+    assert res.status_code == 400
+    assert all(r.warehouse_item_id is None for r in rows(v))
+
+
+def test_default_amount_is_capped_by_stock_reserved_elsewhere(
+    product, inbound, client, context
+) -> None:
+    item = stock(product, inbound, 10)
+    first = make_v(product, 6, context)
+    second = make_v(product, 9, context)  # 4 reserved, 5 unavailable
+    reserved_row, open_row = sorted(rows(second), key=lambda r: not r.reserved_item_id)
+    revoke(second, reserved_row)
+
+    res = assign(client, second, open_row, item)
+
+    assert res.status_code == 200
+    picked = OutboundWarehouseOrderItem.objects.get(
+        warehouse_order=second, warehouse_item__isnull=False
+    )
+    assert picked.amount == 4
+    (first_row,) = rows(first)
+    assert first_row.reserved_item == item
+    assert first_row.reserved_amount == 6
+
+
+def test_default_amount_with_fully_reserved_item_is_rejected(
+    product, inbound, client, context
+) -> None:
+    item = stock(product, inbound, 10)
+    make_v(product, 10, context)
+    second = make_v(product, 4, context)
+    (row,) = rows(second)
+
+    res = assign(client, second, row, item)
+
+    assert res.status_code == 400
+    assert row.warehouse_item_id is None
+
+
+def test_reserved_row_still_rejects_other_item_when_smaller(
+    product, inbound, client, context
+) -> None:
+    stock(product, inbound, 15)
+    v = make_v(product, 15, context)
+    (row,) = rows(v)
+    small = stock(product, inbound, 10)
+
+    res = assign(client, v, row, small)
+
+    assert res.status_code == 400
+    assert all(r.warehouse_item_id is None for r in rows(v))
