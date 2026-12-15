@@ -14907,6 +14907,10 @@ export type WarehouseApiRoutesManufacturingOrdersGetManufacturingOrdersData = {
      */
     outbound_order_code?: string | null
     /**
+     * Include All
+     */
+    include_all?: boolean
+    /**
      * Page
      */
     page?: number
