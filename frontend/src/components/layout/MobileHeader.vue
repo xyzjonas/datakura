@@ -58,7 +58,6 @@
 <script setup lang="ts">
 import { useAuth } from '@/composables/use-auth'
 import AppLogoImage from './AppLogoImage.vue'
-import IncognitoToggleButton from './IncognitoToggleButton.vue'
 import { useDrawer } from '@/composables/use-drawer'
 
 const { mobileOpened } = useDrawer()
