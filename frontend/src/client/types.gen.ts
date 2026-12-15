@@ -9013,6 +9013,14 @@ export type HeaderBlockSchema = {
    */
   logo_top_right?: boolean
   /**
+   * Logo Left
+   */
+  logo_left?: boolean
+  /**
+   * Title Border
+   */
+  title_border?: boolean
+  /**
    * Left
    */
   left?: Array<LayoutFieldSchema>
