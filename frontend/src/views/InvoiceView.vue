@@ -21,7 +21,10 @@
     <div class="flex items-center justify-between gap-3">
       <div>
         <span class="flex items-center gap-1 text-muted">FAKTURA</span>
-        <h1 class="mb-1 h1">{{ invoice.code }}</h1>
+        <h1 class="mb-1 h1 flex items-center gap-2">
+          {{ invoice.code }}
+          <InvoiceEmailStatusIcon :status="invoice.email_status" />
+        </h1>
         <div class="flex flex-wrap items-center gap-2 text-muted">
           <span v-if="invoice.issued_date">{{ invoice.issued_date }}</span>
           <span v-if="invoice.issued_date && invoice.due_date">/</span>
@@ -232,6 +235,7 @@ import {
 } from '@/client'
 import { formDataBodySerializer } from '@/client/client'
 import { client } from '@/client/client.gen'
+import InvoiceEmailStatusIcon from '@/components/invoice/InvoiceEmailStatusIcon.vue'
 import InvoiceDetailsListCard from '@/components/invoice/InvoiceDetailsListCard.vue'
 import CommentCard from '@/components/CommentCard.vue'
 import PaymentQrWarnings from '@/components/invoice/PaymentQrWarnings.vue'

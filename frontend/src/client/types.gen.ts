@@ -3923,6 +3923,10 @@ export type InvoiceSchema = {
    * Is Manually Edited
    */
   is_manually_edited?: boolean
+  /**
+   * Email Status
+   */
+  email_status?: 'sent' | 'failed' | null
 }
 
 /**
@@ -6273,6 +6277,10 @@ export type InvoiceDetailSchema = {
    * Is Manually Edited
    */
   is_manually_edited?: boolean
+  /**
+   * Email Status
+   */
+  email_status?: 'sent' | 'failed' | null
   /**
    * Items
    */
