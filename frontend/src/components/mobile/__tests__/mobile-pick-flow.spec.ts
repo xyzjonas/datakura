@@ -201,6 +201,19 @@ describe('MobilePickFlow', () => {
       expect(w.emitted('confirm')).toHaveLength(1)
     })
 
+    it('shows an inline Czech error without a toast when unpacking is disabled', async () => {
+      const w = await mountIt([])
+      assignMock.mockResolvedValue(mismatchResponse('WAR_0006'))
+      await scan(w, 'BC-1', asItem(stock(1, 20, 'SERIALIZED_PACKAGE', 'A-1')))
+      await w.get('[data-test="confirm-serialized"]').trigger('click')
+      await flushPromises()
+      expect(onResponseMock).toHaveBeenCalledWith(expect.anything(), { hideNotification: true })
+      expect(w.get('[data-test="scan-error"]').text()).toContain(
+        `Produkt ${product.code} nelze rozbalit - vyberte celé balení.`,
+      )
+      expect(w.emitted('confirm')).toBeUndefined()
+    })
+
     it.each([['WAR_0000'], ['WAR_0001']])('keeps the toast for error %s', async (code) => {
       const w = await mountIt([])
       assignMock.mockResolvedValue(mismatchResponse(code))
