@@ -48,7 +48,11 @@ def reset_email_template(request: HttpRequest, gate: EmailGate):
 @routes.get("/{gate}/{record_code}/draft", response={200: GetEmailDraftResponse})
 def get_email_draft(request: HttpRequest, gate: EmailGate, record_code: str):
     """The e-mail of the gate prefilled from its template for the record"""
-    return GetEmailDraftResponse(data=gate_email_service.prepare(gate, record_code))
+    return GetEmailDraftResponse(
+        data=gate_email_service.prepare(
+            gate, record_code, RequestContext.from_django_request(request)
+        )
+    )
 
 
 @routes.get("/{gate}/{record_code}/document")
