@@ -43,6 +43,16 @@ from apps.warehouse.core.schemas.product_spreadsheet import (
     ProductSpreadsheetJobStartedResponse,
     ProductSpreadsheetJobStatusResponse,
 )
+from apps.warehouse.core.schemas.product_base_price import (
+    ProductBasePriceJobStartedResponse,
+    ProductBasePriceJobStatusResponse,
+    ProductBasePricePreviewResponse,
+    ProductBasePriceRecalculationSchema,
+)
+from apps.warehouse.core.services.product_base_price import product_base_price_service
+from apps.warehouse.core.services.product_base_price_jobs import (
+    ProductBasePriceJobService,
+)
 from apps.warehouse.core.services.product_spreadsheet import (
     XLSX_CONTENT_TYPE,
     ProductExportService,
@@ -156,6 +166,46 @@ def start_products_import(request: HttpRequest, file: UploadedFile = File(...)):
 def get_products_import_job(request: HttpRequest, job_id: str):
     return ProductSpreadsheetJobStatusResponse(
         data=ProductSpreadsheetJobService().get_status(job_id)
+    )
+
+
+@routes.post(
+    "/base-price-recalculation/preview",
+    response={200: ProductBasePricePreviewResponse},
+)
+def preview_base_price_recalculation(
+    request: HttpRequest, body: ProductBasePriceRecalculationSchema
+):
+    return ProductBasePricePreviewResponse(
+        data=product_base_price_service.preview(body)
+    )
+
+
+@routes.post(
+    "/base-price-recalculation", response={202: ProductBasePriceJobStartedResponse}
+)
+def start_base_price_recalculation(
+    request: HttpRequest, body: ProductBasePriceRecalculationSchema
+):
+    """
+    Queues the recalculation of the base price (purchase price x coefficient) of all
+    products matching the filters. Poll `GET /base-price-recalculation/jobs/{job_id}`.
+    """
+    return Status(
+        202,
+        ProductBasePriceJobStartedResponse(
+            data=ProductBasePriceJobService().start(body)
+        ),
+    )
+
+
+@routes.get(
+    "/base-price-recalculation/jobs/{job_id}",
+    response={200: ProductBasePriceJobStatusResponse},
+)
+def get_base_price_recalculation_job(request: HttpRequest, job_id: str):
+    return ProductBasePriceJobStatusResponse(
+        data=ProductBasePriceJobService().get_status(job_id)
     )
 
 

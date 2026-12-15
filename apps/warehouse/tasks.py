@@ -4,6 +4,8 @@ from typing import Any
 from celery import shared_task
 from django.utils import timezone
 
+from apps.warehouse.core.exceptions import WarehouseGenericError
+
 from apps.warehouse.core.services.data_import.progress import (
     ImportProgress,
     ProgressSnapshot,
@@ -16,6 +18,10 @@ from apps.warehouse.core.services.product_spreadsheet import (
     ProductSpreadsheetError,
     ProductSpreadsheetImportService,
 )
+from apps.warehouse.core.schemas.product_base_price import (
+    ProductBasePriceRecalculationSchema,
+)
+from apps.warehouse.core.services.product_base_price import product_base_price_service
 from apps.warehouse.core.services.norm_backfill import norm_backfill_service
 from apps.warehouse.core.services.inventory_snapshots import inventory_snapshot_service
 from apps.warehouse.core.services.printing.service import (
@@ -71,6 +77,24 @@ def run_product_spreadsheet_import(self, path: str) -> dict[str, Any]:
         return {"status": "failed", "error": str(exc)}
     finally:
         discard_staged([path])
+
+
+@shared_task(bind=True, name="products.base_price_recalculation", time_limit=60 * 60)
+def run_product_base_price_recalculation(
+    self, params: dict[str, Any]
+) -> dict[str, Any]:
+    """Reprices all products matching the filters (see `ProductBasePriceRecalculationService`)"""
+
+    def publish(snapshot: ProgressSnapshot) -> None:
+        self.update_state(state=PROGRESS_STATE, meta=asdict(snapshot))
+
+    try:
+        result = product_base_price_service.run(
+            ProductBasePriceRecalculationSchema(**params), ImportProgress(publish)
+        )
+        return {"status": "succeeded", "result": result.model_dump()}
+    except WarehouseGenericError as exc:
+        return {"status": "failed", "error": str(exc)}
 
 
 @shared_task(bind=True, name="norms.backfill", time_limit=60 * 60)
