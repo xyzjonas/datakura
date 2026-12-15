@@ -2,6 +2,7 @@ import { installQuasarPlugin } from '@quasar/quasar-app-extension-testing-unit-v
 import { mount } from '@vue/test-utils'
 import { describe, expect, it } from 'vitest'
 import type { OutboundWarehouseOrderSchema } from '@/client'
+import IncludeAllToggle from '../../common/IncludeAllToggle.vue'
 import MobilePager from '../MobilePager.vue'
 import MobileWarehouseOrderCard from '../MobileWarehouseOrderCard.vue'
 import MobileWarehouseOrderList from '../MobileWarehouseOrderList.vue'
@@ -75,5 +76,13 @@ describe('MobileWarehouseOrderList', () => {
     const wrapper = mountList({ pages: 3, page: 1 })
     await wrapper.findComponent(MobilePager).findAll('button')[1].trigger('click')
     expect(wrapper.emitted('update:page')).toEqual([[2]])
+  })
+
+  it('toggles include-all through the model', async () => {
+    const wrapper = mountList({ includeAll: false })
+    const toggle = wrapper.findComponent(IncludeAllToggle)
+    expect(toggle.props('modelValue')).toBe(false)
+    await toggle.find('[data-test="include-all"]').trigger('click')
+    expect(wrapper.emitted('update:includeAll')).toEqual([[true]])
   })
 })

@@ -164,6 +164,8 @@ export function useQueryProducts() {
     },
     set(val: boolean) {
       const query = { ...route.query }
+      // a different result set - start from the first page again
+      delete query.page
       if (val) {
         query.include_all = '1'
       } else {
