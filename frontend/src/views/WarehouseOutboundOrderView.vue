@@ -199,11 +199,7 @@ const printDocuments = computed(() => [
   { target: 'issue_note' as const, label: 'Výdejka' },
   ...(order.value?.order_items.some((item) => item.source_order_item_id != null)
     ? [
-        {
-          target: 'delivery_note' as const,
-          label: 'Dodací list',
-          recordCode: order.value.order.code,
-        },
+        { target: 'delivery_note' as const, label: 'Dodací list' },
       ]
     : []),
 ])

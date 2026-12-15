@@ -75,14 +75,14 @@ const mountView = async (sourceIds: (number | null)[]) => {
 describe('WarehouseOutboundOrderView print menu', () => {
   beforeEach(() => vi.clearAllMocks())
 
-  it('offers the issue note and the delivery note of the parent order', async () => {
+  it('offers the issue note and the delivery note of the výdejka itself', async () => {
     const wrapper = await mountView([10, 11])
 
     const menu = wrapper.getComponent(PrintRecordMenu)
     expect(menu.props('recordCode')).toBe('V202600001')
     expect(menu.props('documents')).toEqual([
       { target: 'issue_note', label: 'Výdejka' },
-      { target: 'delivery_note', label: 'Dodací list', recordCode: 'OP202600001' },
+      { target: 'delivery_note', label: 'Dodací list' },
     ])
   })
 
