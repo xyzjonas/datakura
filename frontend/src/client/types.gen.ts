@@ -1722,6 +1722,10 @@ export type OutboundWarehouseOrderItemSchema = {
    */
   index: number
   /**
+   * Source Order Item Id
+   */
+  source_order_item_id?: number | null
+  /**
    * Price At Shipment
    */
   price_at_shipment?: string | null

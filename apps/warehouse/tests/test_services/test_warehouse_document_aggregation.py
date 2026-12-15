@@ -7,7 +7,10 @@ import pytest
 from apps.warehouse.core.services.document_data import SPECS
 from apps.warehouse.models.document_template import DocumentTarget
 from apps.warehouse.tests.factories.certification import CertificationFactory
-from apps.warehouse.tests.factories.order import OutboundOrderItemFactory
+from apps.warehouse.tests.factories.order import (
+    OutboundOrderFactory,
+    OutboundOrderItemFactory,
+)
 from apps.warehouse.tests.factories.packaging import BatchFactory, PackageTypeFactory
 from apps.warehouse.tests.factories.product import StockProductFactory
 from apps.warehouse.tests.factories.warehouse import (
@@ -19,15 +22,23 @@ from apps.warehouse.tests.factories.warehouse import (
 
 
 def _issue_note(*lines):
-    """lines: (product, amount, index, origin) -> the built document's rows"""
+    """lines: (product, amount, index, origin[, parent]) -> the built document's rows
+
+    Rows of one product share a parent order item unless `parent` (any label) says
+    otherwise; `None` means no parent order item at all.
+    """
     note = WarehouseOrderOutFactory.it()
-    for product, amount, index, origin in lines:
+    parents: dict = {}
+    for product, amount, index, origin, *rest in lines:
+        label = rest[0] if rest else product.code
+        if label is not None and (label not in parents):
+            parents[label] = OutboundOrderItemFactory(
+                order=note.order, stock_product=product
+            )
         OutboundWarehouseOrderItemFactory(
             warehouse_order=note,
             stock_product=product,
-            source_order_item=OutboundOrderItemFactory(
-                order=note.order, stock_product=product
-            ),
+            source_order_item=parents.get(label),
             amount=amount,
             index=index,
             required_origin_country=origin,
@@ -66,6 +77,32 @@ def test_issue_note_merges_same_product_and_requirement(a) -> None:
     assert len(rows) == 1
     assert rows[0]["amount"] == Decimal("10")
     assert rows[0]["index"] == 1
+
+
+@pytest.mark.parametrize(
+    "lines, expected",
+    [
+        # identical product + requirement on two parent items: two rows, as ordered
+        ([(1, 0, "p1"), (2, 1, "p2")], [(1, "1"), (2, "2")]),
+        # parent order decides the numbering, not the creation order
+        ([(2, 5, "p2"), (1, 3, "p1")], [(1, "1"), (2, "2")]),
+        # a row split off one parent item (partial picking) merges back
+        ([(1, 0, "p1"), (2, 1, "p2"), (4, 2, "p1")], [(5, "1"), (2, "2")]),
+        # no parent item: the plain product + requirement merge
+        ([(1, 0, None), (2, 1, None)], [(3, "1")]),
+        # no parent item never merges with a real one
+        ([(1, 0, None), (2, 1, "p1")], [(1, "1"), (2, "2")]),
+    ],
+)
+def test_issue_note_keeps_rows_split_on_the_parent_order_apart(
+    a, lines, expected
+) -> None:
+    rows = _issue_note(
+        *((a, amount, index, None, parent) for amount, index, parent in lines)
+    )
+
+    got = [(r["amount"], str(r["index"])) for r in rows]
+    assert got == [(Decimal(amount), index) for amount, index in expected]
 
 
 def test_issue_note_keeps_different_requirements_apart(a) -> None:
@@ -115,13 +152,14 @@ def test_goods_receipt_keeps_different_lines_apart(a, first, second) -> None:
 
 def test_summaries_count_aggregated_rows(a, b) -> None:
     note = WarehouseOrderOutFactory.it()
+    parents = {
+        p: OutboundOrderItemFactory(order=note.order, stock_product=p) for p in (a, b)
+    }
     for product, index in ((a, 0), (a, 1), (b, 2)):
         OutboundWarehouseOrderItemFactory(
             warehouse_order=note,
             stock_product=product,
-            source_order_item=OutboundOrderItemFactory(
-                order=note.order, stock_product=product
-            ),
+            source_order_item=parents[product],
             amount=2,
             index=index,
         )
@@ -135,13 +173,12 @@ def test_summaries_count_aggregated_rows(a, b) -> None:
 def _requirement_note(product, *lines):
     """lines: (amount, index, package_type_name | None, certification_code | None)"""
     note = WarehouseOrderOutFactory.it()
+    parent = OutboundOrderItemFactory(order=note.order, stock_product=product)
     for amount, index, package_type, cert in lines:
         OutboundWarehouseOrderItemFactory(
             warehouse_order=note,
             stock_product=product,
-            source_order_item=OutboundOrderItemFactory(
-                order=note.order, stock_product=product
-            ),
+            source_order_item=parent,
             amount=amount,
             index=index,
             desired_package_type=(
@@ -203,3 +240,14 @@ def test_issue_note_keeps_lines_with_different_package_types_apart(a) -> None:
         ("B0100", Decimal("5")),
         ("B0200", Decimal("2")),
     ]
+
+
+def test_delivery_note_keeps_identical_parent_rows_apart(a) -> None:
+    order = OutboundOrderFactory.it(currency="CZK")
+    for index in (0, 1):
+        OutboundOrderItemFactory(order=order, stock_product=a, amount=2, index=index)
+
+    rows = SPECS[DocumentTarget.DELIVERY_NOTE].build(order.code).items
+
+    assert [(r["product_code"], r["amount"]) for r in rows] == [(a.code, 2)] * 2
+    assert len({r["index"] for r in rows}) == 2

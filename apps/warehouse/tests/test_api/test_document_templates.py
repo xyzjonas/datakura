@@ -24,6 +24,7 @@ from apps.warehouse.tests.factories.manufacturing import (
     ManufacturingOrderItemInspectionFactory,
 )
 from apps.warehouse.tests.factories.packaging import BatchFactory, PackageTypeFactory
+from apps.warehouse.tests.factories.product import StockProductFactory
 from apps.warehouse.models.orders import BankAccount
 from apps.warehouse.tests.factories.order import (
     BankAccountFactory,
@@ -355,6 +356,47 @@ def test_issue_note_requirement_columns_are_offered(
 
     keys = {f["key"] for f in template["catalog"]["item_columns"]}
     assert ({"certification", "package_type"} <= keys) is offered
+
+
+def _row_count(html: str, product) -> int:
+    return html.count(product.code)
+
+
+@pytest.mark.parametrize("target", ["issue_note", "delivery_note"])
+@pytest.mark.parametrize("split", [True, False])
+def test_rows_split_on_the_parent_order_print_as_distinct_rows(
+    admin_client, target, split
+) -> None:
+    product = StockProductFactory()
+    order = OutboundOrderFactory.it(currency="CZK")
+    note = WarehouseOrderOutFactory.it(order=order)
+    parents = [
+        OutboundOrderItemFactory(order=order, stock_product=product, index=i)
+        for i in range(2 if split else 1)
+    ]
+    for i in range(2):
+        OutboundWarehouseOrderItemFactory(
+            warehouse_order=note,
+            stock_product=product,
+            source_order_item=parents[i % len(parents)],
+            index=i,
+        )
+    # the delivery note is the parent order's: one row per order item
+    if target == "delivery_note" and not split:
+        OutboundOrderItemFactory(order=order, stock_product=product, index=1)
+    record = note.code if target == "issue_note" else order.code
+
+    response = _send(
+        admin_client,
+        "post",
+        f"{URL}/{target}/preview",
+        {"record_code": record, "layout": _layout(target)},
+    )
+
+    assert response.status_code == 200
+    assert _row_count(response.json()["data"], product) == (
+        2 if split or target == "delivery_note" else 1
+    )
 
 
 def test_issue_note_with_requirement_columns_renders(admin_client) -> None:

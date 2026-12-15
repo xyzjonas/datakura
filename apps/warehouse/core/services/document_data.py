@@ -1028,8 +1028,10 @@ def _aggregate(rows: list[dict[str, Any]], *keys: str) -> list[dict[str, Any]]:
     """Merge rows that are the same thing to pick / put away.
 
     Rows sharing the product and the requirement (`keys`, e.g. batch, origin) become
-    one with summed amounts. The order follows the first (parent order) index of each
-    group and the rows are numbered anew.
+    one with summed amounts. Issue notes also key on the parent order item, so rows
+    deliberately split on the parent order stay distinct (rows split off one parent
+    item, e.g. by partial picking, still merge). The order follows the first (parent
+    order) index of each group and the rows are numbered anew.
     """
     groups: dict[tuple, dict[str, Any]] = {}
     for row in sorted(rows, key=lambda r: r["index"]):
@@ -1092,13 +1094,20 @@ def _build_issue_note(code: str, *, aggregate: bool = True) -> DocumentData:
             package_type=item.desired_package_type_name,
             external_code=external_code,
             certification=_issued_certification(item),
+            source_item_id=item.source_order_item_id,
         )
         for position, item in enumerate(
             sorted(note.order_items, key=lambda i: i.index), 1
         )
     ]
     rows = _aggregate_if(
-        aggregate, items, "batch", "origin_country", "package_type", "certification"
+        aggregate,
+        items,
+        "source_item_id",
+        "batch",
+        "origin_country",
+        "package_type",
+        "certification",
     )
     return DocumentData(
         code=note.code,

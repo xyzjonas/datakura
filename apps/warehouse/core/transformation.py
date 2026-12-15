@@ -1587,6 +1587,7 @@ def warehouse_outbound_order_orm_to_schema(
             warehouse_item=assigned_item_schema,
             pending=item.warehouse_item is None,
             index=item.index,
+            source_order_item_id=item.source_order_item_id,
             price_at_shipment=item.price_at_shipment,
             suggested_item=warehouse_item_orm_to_schema(item.reserved_item)
             if item.reserved_item and not item.warehouse_item
