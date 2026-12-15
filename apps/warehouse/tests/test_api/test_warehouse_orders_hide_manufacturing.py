@@ -2,11 +2,16 @@ import pytest
 from ninja.testing import TestClient
 
 from apps.warehouse.api.routes.warehouse import routes
+from apps.warehouse.models.orders import InboundOrderState, OutboundOrderState
 from apps.warehouse.models.warehouse import (
     InboundWarehouseOrderState,
     OutboundWarehouseOrderState,
 )
 from apps.warehouse.tests.factories.manufacturing import ManufacturingOrderFactory
+from apps.warehouse.tests.factories.order import (
+    InboundOrderFactory,
+    OutboundOrderFactory,
+)
 from apps.warehouse.tests.factories.warehouse import (
     InboundWarehouseOrderFactory,
     WarehouseOrderOutFactory,
@@ -97,3 +102,55 @@ def test_hide_manufacturing_with_include_all(client, outbound):
     res = client.get("orders-outgoing?hide_manufacturing=true&include_all=true")
 
     assert _codes(res) == {regular.code}
+
+
+@pytest.mark.parametrize("hide", [False, True])
+@pytest.mark.parametrize("include_all", [False, True])
+@pytest.mark.parametrize(
+    "parent_state", [OutboundOrderState.COMPLETED, OutboundOrderState.CANCELLED]
+)
+def test_outbound_include_all_combines_with_hide_manufacturing(
+    client, outbound, parent_state, include_all, hide
+):
+    regular, linked = outbound
+    finished = WarehouseOrderOutFactory.it(
+        order=OutboundOrderFactory.it(state=parent_state)
+    )
+
+    res = client.get(
+        f"orders-outgoing?include_all={str(include_all).lower()}"
+        f"&hide_manufacturing={str(hide).lower()}"
+    )
+
+    expected = {regular.code}
+    if not hide:
+        expected.add(linked.code)
+    if include_all:
+        expected.add(finished.code)
+    assert _codes(res) == expected
+
+
+@pytest.mark.parametrize("hide", [False, True])
+@pytest.mark.parametrize("include_all", [False, True])
+@pytest.mark.parametrize(
+    "parent_state", [InboundOrderState.COMPLETED, InboundOrderState.CANCELLED]
+)
+def test_inbound_include_all_combines_with_hide_manufacturing(
+    client, inbound, parent_state, include_all, hide
+):
+    regular, linked = inbound
+    finished = InboundWarehouseOrderFactory.it(
+        order=InboundOrderFactory.it(state=parent_state)
+    )
+
+    res = client.get(
+        f"orders-incoming?include_all={str(include_all).lower()}"
+        f"&hide_manufacturing={str(hide).lower()}"
+    )
+
+    expected = {regular.code}
+    if not hide:
+        expected.add(linked.code)
+    if include_all:
+        expected.add(finished.code)
+    assert _codes(res) == expected

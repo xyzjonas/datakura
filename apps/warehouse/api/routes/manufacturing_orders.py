@@ -34,11 +34,13 @@ def get_manufacturing_orders(
     search_term: str | None = None,
     state: str | None = None,
     outbound_order_code: str | None = None,
+    include_all: bool = False,
 ):
     return manufacturing_orders_service.get_manufacturing_orders(
         search_term=search_term,
         state=state,
         outbound_order_code=outbound_order_code,
+        include_all=include_all,
     )
 
 

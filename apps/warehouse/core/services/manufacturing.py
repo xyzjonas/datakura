@@ -80,15 +80,19 @@ class ManufacturingOrdersService:
         search_term: str | None = None,
         state: str | None = None,
         outbound_order_code: str | None = None,
+        include_all: bool = False,
     ) -> QuerySet[ManufacturingOrder]:
+        """Completed / cancelled orders only with `include_all`, a search or a state filter."""
         qs = ManufacturingOrder.objects.select_related(
             "customer", "outbound_order__customer"
-        ).exclude(
-            state__in=[
-                ManufacturingOrderState.CANCELLED,
-                ManufacturingOrderState.COMPLETED,
-            ]
         )
+        if not (include_all or search_term or state):
+            qs = qs.exclude(
+                state__in=[
+                    ManufacturingOrderState.CANCELLED,
+                    ManufacturingOrderState.COMPLETED,
+                ]
+            )
         if search_term:
             qs = qs.filter(code__icontains=search_term)
         if outbound_order_code:
