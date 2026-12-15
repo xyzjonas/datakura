@@ -24,11 +24,14 @@ import ReleaseNotesDialog from '@/components/ReleaseNotesDialog.vue'
 import { useVersion } from './utils/version'
 import { useAppSettings } from '@/composables/use-app-settings'
 import { useRouter } from 'vue-router'
+import { useNativeBackButton } from '@/composables/use-native-back-button'
 
 const showWhatsNewDialog = ref(false)
 const { pendingChangelogEntries } = useVersion()
 const { scannerMode } = useAppSettings()
 const { currentRoute } = useRouter()
+
+useNativeBackButton()
 
 const showOrNotToShow = () => {
   // the release notes dialog is a desktop affair - never block a handheld scanner with it
