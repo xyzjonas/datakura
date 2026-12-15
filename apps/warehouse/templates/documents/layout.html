@@ -45,6 +45,9 @@
         .title-row { display: flex; justify-content: space-between; align-items: flex-start; gap: 20px; margin-bottom: 8px; }
         .title-row .title { margin: 0; min-width: 0; flex: 1 1 auto; }
         .title-row .title-logo { flex: 0 0 auto; margin-left: auto; }
+        .title-row.logo-left { flex-direction: row-reverse; }
+        .title-row.logo-left .title { text-align: right; }
+        .title-row.title-border { border-bottom: 1px solid var(--separator-colour, #d7dee7); padding-bottom: 8px; margin-bottom: 12px; }
         .title { margin: 0 0 8px 0; font-size: 24px; line-height: 1.1; }
         .report-title { text-align: center; }
         .report-title .title { margin: 0 0 4px; font-size: 22px; font-weight: 700; }
@@ -104,10 +107,10 @@
 {% if page_header %}<div class="page-header">{% for row in page_header %}<span class="line">{% if row.label %}<span class="muted">{{ row.label }}</span> {% endif %}{% include "documents/_value.html" with value=row.value %}</span>{% endfor %}</div>{% endif %}
 <div class="page">
     <section class="header">
-        {% if header.logo %}
-        <div class="title-row">
+        {% if header.logo or header.title_border %}
+        <div class="title-row{% if header.logo and header.logo_left %} logo-left{% endif %}{% if header.title_border %} title-border{% endif %}">
             {% if header.title %}<h1 class="title">{{ header.title }}</h1>{% endif %}
-            <img class="logo-img title-logo" src="{{ header.logo }}" alt="">
+            {% if header.logo %}<img class="logo-img title-logo" src="{{ header.logo }}" alt="">{% endif %}
         </div>
         {% elif header.title %}<h1 class="title">{{ header.title }}</h1>{% endif %}
         <div class="header-sections{% if header.has_middle %} has-middle{% endif %}">

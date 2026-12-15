@@ -196,6 +196,33 @@ def test_logo_top_right_defaults_to_false_and_roundtrips(admin_client) -> None:
     assert got["layout"]["header"]["logo_top_right"] is True
 
 
+@pytest.mark.parametrize("field", ["logo_left", "title_border"])
+def test_new_header_flags_default_to_false_and_roundtrip(admin_client, field) -> None:
+    got = admin_client.get(f"{URL}/offer").json()["data"]
+    assert got["layout"]["header"][field] is False
+
+    layout = _layout()
+    layout["header"][field] = True
+    assert (
+        _send(admin_client, "put", f"{URL}/offer", {"layout": layout}).status_code
+        == 200
+    )
+
+    got = admin_client.get(f"{URL}/offer").json()["data"]
+    assert got["layout"]["header"][field] is True
+
+
+@pytest.mark.parametrize("field", ["logo_left", "title_border"])
+@pytest.mark.parametrize("value", ["nope", [], {}, 5])
+def test_new_header_flags_must_be_boolean(admin_client, field, value) -> None:
+    layout = _layout()
+    layout["header"][field] = value
+
+    response = _send(admin_client, "put", f"{URL}/offer", {"layout": layout})
+
+    assert response.status_code == 422
+
+
 @pytest.mark.parametrize("value", ["nope", [], {}, 5])
 def test_logo_top_right_must_be_boolean(admin_client, value) -> None:
     layout = _layout()
