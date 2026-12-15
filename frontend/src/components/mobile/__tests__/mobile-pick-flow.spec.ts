@@ -141,6 +141,15 @@ describe('MobilePickFlow', () => {
     expect(w.emitted('confirm')).toHaveLength(1)
   })
 
+  it('auto-confirms a serialized item smaller than the request (partial pick, no prompt)', async () => {
+    const w = await mountIt([])
+    await scan(w, 'BC-1', asItem(stock(1, 3, 'SERIALIZED_PACKAGE', 'A-1')))
+    expect(assignMock).toHaveBeenCalledWith(
+      expect.objectContaining({ body: { warehouse_item_id: 1, amount: null } }),
+    )
+    expect(w.emitted('confirm')).toHaveLength(1)
+  })
+
   it('prompts for unpacking when the package is larger than requested', async () => {
     const w = await mountIt([])
     await scan(w, 'BC-1', asItem(stock(1, 20, 'SERIALIZED_PACKAGE', 'A-1')))

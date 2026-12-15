@@ -1334,15 +1334,18 @@ class WarehouseService:
                 f"Warehouse item '{warehouse_item_id}' does not match outbound requirement."
             )
 
-        requested_amount = (
-            amount if amount is not None else Decimal(str(order_item.amount))
-        )
+        # stock reserved by other rows is off limits (own reservation counts as free)
+        reserved_elsewhere = picking_reservations_service.reserved_by_others(
+            order_item
+        ).get(candidate.pk, Decimal("0"))
+        row_amount = Decimal(str(order_item.amount))
+        free_amount = Decimal(str(candidate.amount)) - reserved_elsewhere
 
-        # CRITICAL VALIDATION: Ensure requested amount doesn't exceed available
-        if requested_amount > candidate.amount:
-            raise WarehouseGenericError(
-                f"Cannot pick {requested_amount} units - only {candidate.amount} available in warehouse item '{warehouse_item_id}'."
-            )
+        if amount is None:
+            # default: the whole row, or all the free stock if that is less (partial pick)
+            requested_amount = min(row_amount, free_amount)
+        else:
+            requested_amount = amount
 
         # CRITICAL VALIDATION: Ensure requested amount is positive
         if requested_amount <= 0:
@@ -1350,17 +1353,19 @@ class WarehouseService:
                 f"Requested amount must be positive, got {requested_amount}."
             )
 
+        # CRITICAL VALIDATION: Ensure requested amount doesn't exceed available
+        if requested_amount > candidate.amount:
+            raise WarehouseGenericError(
+                f"Cannot pick {requested_amount} units - only {candidate.amount} available in warehouse item '{warehouse_item_id}'."
+            )
+
         # Picking less than requested is fine; picking more is not
-        if requested_amount > Decimal(str(order_item.amount)):
+        if requested_amount > row_amount:
             raise WarehouseGenericError(
                 f"Cannot pick {requested_amount} units - only {order_item.amount} requested."
             )
 
-        # stock reserved by other rows is off limits (own reservation counts as free)
-        reserved_elsewhere = picking_reservations_service.reserved_by_others(
-            order_item
-        ).get(candidate.pk, Decimal("0"))
-        if requested_amount > Decimal(str(candidate.amount)) - reserved_elsewhere:
+        if requested_amount > free_amount:
             raise WarehouseGenericError(
                 f"Cannot pick {requested_amount} units - part of warehouse item "
                 f"'{warehouse_item_id}' is reserved for other orders."
