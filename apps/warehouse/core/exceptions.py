@@ -36,6 +36,7 @@ class ErrorCode(enum.Enum):
     INVALID_DOCUMENT_LAYOUT = ("TEMPLATE_0001", "Invalid document layout")
     INVALID_LABEL_LAYOUT = ("TEMPLATE_0003", "Invalid label layout")
     INVALID_TEMPLATE_ARCHIVE = ("TEMPLATE_0002", "Invalid document templates archive")
+    INVALID_SETTINGS_BACKUP = ("BACKUP_0001", "Invalid settings backup file")
 
     @property
     def code(self):
@@ -138,6 +139,13 @@ class InvalidTemplateArchiveError(ApiBaseException):
     """The uploaded zip is not a valid export of document templates."""
 
     code = ErrorCode.INVALID_TEMPLATE_ARCHIVE
+    http_status = 422
+
+
+class InvalidSettingsBackupError(ApiBaseException):
+    """The uploaded settings backup is malformed, of an unknown version or inconsistent."""
+
+    code = ErrorCode.INVALID_SETTINGS_BACKUP
     http_status = 422
 
 
