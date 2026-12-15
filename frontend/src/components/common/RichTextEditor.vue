@@ -18,12 +18,23 @@ const editor = ref<QEditor | null>(null)
 
 const toolbar = [
   ['bold', 'italic', 'underline'],
-  ['h2', 'h3', 'unordered', 'ordered'],
+  [
+    {
+      label: 'Styl textu',
+      icon: 'format_size',
+      fixedLabel: true,
+      fixedIcon: true,
+      list: 'no-icons',
+      options: ['p', 'h2', 'h3'],
+    },
+  ],
+  ['unordered', 'ordered'],
   ['link', 'removeFormat'],
 ]
 const definitions = {
-  h2: { tip: 'Nadpis', label: 'H2', cmd: 'formatBlock', param: 'H2' },
-  h3: { tip: 'Podnadpis', label: 'H3', cmd: 'formatBlock', param: 'H3' },
+  p: { tip: 'Odstavec', label: 'Odstavec' },
+  h2: { tip: 'Nadpis', label: 'Nadpis' },
+  h3: { tip: 'Podnadpis', label: 'Podnadpis' },
 }
 
 /** Inserts text (e.g. a `{placeholder}`) at the caret */
