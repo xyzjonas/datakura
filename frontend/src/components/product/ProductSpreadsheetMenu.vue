@@ -25,6 +25,16 @@
           <q-item-section avatar><q-icon name="sym_o_upload" /></q-item-section>
           <q-item-section>Import z Excelu</q-item-section>
         </q-item>
+        <q-item
+          v-close-popup
+          clickable
+          :disable="backingUp"
+          data-test="backup"
+          @click="backUpCatalog"
+        >
+          <q-item-section avatar><q-icon name="sym_o_backup" /></q-item-section>
+          <q-item-section>Zálohovat katalog</q-item-section>
+        </q-item>
       </q-list>
     </q-menu>
   </q-btn>
@@ -38,12 +48,14 @@
 
 <script setup lang="ts">
 import {
+  warehouseApiRoutesProductBackupsCreateProductBackup,
   warehouseApiRoutesProductExportProducts,
   type WarehouseApiRoutesProductExportProductsData,
 } from '@/client'
 import ProductBasePriceRecalculationDialog from '@/components/product/ProductBasePriceRecalculationDialog.vue'
 import ProductImportDialog from '@/components/product/ProductImportDialog.vue'
 import { useApi } from '@/composables/use-api'
+import { useQuasar } from 'quasar'
 import { ref } from 'vue'
 
 const props = defineProps<{
@@ -54,10 +66,27 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{ imported: [] }>()
 
+const $q = useQuasar()
 const { onResponse } = useApi()
+const backingUp = ref(false)
 const exporting = ref(false)
 const importOpen = ref(false)
 const basePriceOpen = ref(false)
+
+const backUpCatalog = async () => {
+  backingUp.value = true
+  try {
+    if (onResponse(await warehouseApiRoutesProductBackupsCreateProductBackup())) {
+      $q.notify({
+        type: 'info',
+        message: 'Záloha katalogu byla zařazena do fronty',
+        caption: 'Najdete ji v Nastavení → Zálohy',
+      })
+    }
+  } finally {
+    backingUp.value = false
+  }
+}
 
 const exportXlsx = async () => {
   exporting.value = true
