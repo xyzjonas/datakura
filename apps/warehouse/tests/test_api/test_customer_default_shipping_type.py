@@ -37,7 +37,7 @@ def _payload(customer: Customer, **extra) -> dict:
     }
 
 
-def _shipping_type_id(order) -> int:
+def _shipping_type_id(order) -> int | None:
     return OutboundOrderShipping.objects.get(order=order).shipping_type_id
 
 
