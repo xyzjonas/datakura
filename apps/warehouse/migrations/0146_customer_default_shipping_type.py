@@ -5,15 +5,20 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
-        ('warehouse', '0145_outbound_order_is_quick'),
+        ("warehouse", "0145_outbound_order_is_quick"),
     ]
 
     operations = [
         migrations.AddField(
-            model_name='customer',
-            name='default_shipping_type',
-            field=models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.SET_NULL, related_name='default_for_customers', to='warehouse.shippingtype'),
+            model_name="customer",
+            name="default_shipping_type",
+            field=models.ForeignKey(
+                blank=True,
+                null=True,
+                on_delete=django.db.models.deletion.SET_NULL,
+                related_name="default_for_customers",
+                to="warehouse.shippingtype",
+            ),
         ),
     ]

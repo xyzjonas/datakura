@@ -114,6 +114,7 @@ const openEditor = (tab: CustomerDialogTab) => {
     requires_order_email: c.requires_order_email,
     currency: c.currency,
     default_payment_method_name: c.default_payment_method?.name,
+    default_shipping_type_id: c.default_shipping_type?.id,
     data_collection_agreement: c.data_collection_agreement,
     marketing_data_use_agreement: c.marketing_data_use_agreement,
     is_valid: c.is_valid,

@@ -1315,6 +1315,7 @@ export type CustomerBaseSchema = {
   group: CustomerGroupSchema
   discount_group?: DiscountGroupSchema | null
   default_payment_method?: CustomerDefaultPaymentMethodSchema | null
+  default_shipping_type?: ShippingTypeSchema | null
   /**
    * Invoice Due Days
    */
@@ -1595,6 +1596,32 @@ export type InboundWarehouseOrderSchema = {
  * OrderType
  */
 export type OrderType = 'Manufacturing' | 'Inbound' | 'Outbound'
+
+/**
+ * ShippingTypeSchema
+ */
+export type ShippingTypeSchema = {
+  /**
+   * Created
+   */
+  created: string
+  /**
+   * Changed
+   */
+  changed: string
+  /**
+   * Id
+   */
+  id: number
+  /**
+   * Name
+   */
+  name: string
+  /**
+   * Is Personal Pickup
+   */
+  is_personal_pickup?: boolean
+}
 
 /**
  * WarehouseMovementSchema
@@ -3312,6 +3339,7 @@ export type CustomerSchema = {
   group: CustomerGroupSchema
   discount_group?: DiscountGroupSchema | null
   default_payment_method?: CustomerDefaultPaymentMethodSchema | null
+  default_shipping_type?: ShippingTypeSchema | null
   /**
    * Invoice Due Days
    */
@@ -3585,6 +3613,10 @@ export type CustomerCreateOrUpdateSchema = {
    * Default Payment Method Name
    */
   default_payment_method_name?: string | null
+  /**
+   * Default Shipping Type Id
+   */
+  default_shipping_type_id?: number | null
   /**
    * Data Collection Agreement
    */
