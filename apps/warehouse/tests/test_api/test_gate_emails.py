@@ -759,6 +759,7 @@ def test_draft_escapes_customer_name_and_keeps_logo_placeholder(client, smtp):
 @pytest.mark.django_db
 def test_html_send_is_multipart_with_inline_logo(client, smtp, logo):
     offer = OutboundCalculationFactory()
+    CustomerFactory(is_self=True, name='Acme "&" Co')
 
     response = client.post(
         f"{URL}/offer/{offer.code}/send",
@@ -771,8 +772,13 @@ def test_html_send_is_multipart_with_inline_logo(client, smtp, logo):
     assert message.body == "Hi you"
     html_body, mimetype = message.alternatives[0]
     assert mimetype == "text/html"
-    assert '<img src="cid:logo"' in html_body
+    assert (
+        '<img src="cid:logo" alt="Acme &quot;&amp;&quot; Co" height="80"' in html_body
+    )
+    assert 'style="height:80px; width:auto;"' in html_body
+    assert "max-height" not in html_body
     assert "{logo}" not in html_body
+    assert "<title>Hi</title>" in html_body
     assert html_body.startswith("<!DOCTYPE html>")
     assert "<html" in html_body and "<head>" in html_body and "<body" in html_body
     assert html_body.rstrip().endswith("</html>")
@@ -845,10 +851,46 @@ def test_html_to_text(value, expected):
 
 @pytest.mark.parametrize("fragment", ["<p>x</p>", "", "plain <b>b</b>"])
 def test_wrap_html_document_is_complete(fragment):
-    document = wrap_html_document(fragment)
+    document = wrap_html_document(fragment, "Subj")
 
     assert document.startswith("<!DOCTYPE html>")
+    assert '<html lang="cs">' in document
     assert 'charset="utf-8"' in document
+    assert 'name="viewport"' in document
+    assert "<title>Subj</title>" in document
+    assert '<body style="margin:0; padding:0;">' in document
     assert fragment in document
-    assert document.index("<body") < document.index(fragment) if fragment else True
+    assert document.index("<td") < document.index("</td>")
     assert document.rstrip().endswith("</html>")
+
+
+def test_wrap_html_document_layout_table_and_h2():
+    document = wrap_html_document("<h2>Head</h2><p>x</p>", "S")
+
+    assert (
+        '<table role="presentation" width="100%" cellpadding="0" '
+        'cellspacing="0" border="0">'
+    ) in document
+    assert document.count("<td") == 1
+    assert (
+        '<td style="padding:16px; font-family:Arial, Helvetica, sans-serif; '
+        'font-size:14px;">'
+    ) in document
+    assert '<h2 style="font-size:20px;">Head</h2>' in document
+
+
+@pytest.mark.parametrize(
+    "subject, title",
+    [
+        ("", "E-mail"),
+        ("   ", "E-mail"),
+        ("A & B <x>", "A &amp; B &lt;x&gt;"),
+    ],
+)
+def test_wrap_html_document_title_escaped(subject, title):
+    assert f"<title>{title}</title>" in wrap_html_document("<p>x</p>", subject)
+
+
+def test_wrap_html_document_lang_escaped():
+    assert '<html lang="en">' in wrap_html_document("", "s", lang="en")
+    assert 'lang="x&quot;y"' in wrap_html_document("", "s", lang='x"y')

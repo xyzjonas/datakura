@@ -343,7 +343,7 @@ class EmailService:
         message: EmailMessage
         if html:
             message = _HtmlEmail(body=html_to_text(body), **options)
-            message.attach_alternative(wrap_html_document(body), "text/html")
+            message.attach_alternative(wrap_html_document(body, subject), "text/html")
         else:
             message = EmailMessage(body=body, **options)
         for attachment in attachments:

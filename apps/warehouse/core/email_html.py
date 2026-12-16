@@ -53,17 +53,30 @@ def sanitize_html(value: str) -> str:
     )
 
 
-def wrap_html_document(fragment: str) -> str:
-    """The body fragment as a complete HTML document (doctype, html, head, body)"""
+def wrap_html_document(fragment: str, subject: str = "", lang: str = "cs") -> str:
+    """
+    The body fragment as a complete, table based HTML document (robust across mail
+    clients). The fragment is intentionally HTML, subject / lang are plain text -> escaped.
+    """
+    title = html.escape(subject.strip() or "E-mail")
+    # sanitised headings carry no attributes; clients differ in the default size
+    fragment = re.sub(r"<h2>", '<h2 style="font-size:20px;">', fragment)
     return (
         "<!DOCTYPE html>\n"
-        '<html lang="cs">\n'
+        f'<html lang="{html.escape(lang, quote=True)}">\n'
         "<head>\n"
         '<meta charset="utf-8">\n'
         '<meta name="viewport" content="width=device-width, initial-scale=1">\n'
+        f"<title>{title}</title>\n"
         "</head>\n"
-        '<body style="font-family: Arial, Helvetica, sans-serif; font-size: 14px;">\n'
+        '<body style="margin:0; padding:0;">\n'
+        '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">\n'
+        "<tr>\n"
+        '<td style="padding:16px; font-family:Arial, Helvetica, sans-serif; font-size:14px;">\n'
         f"{fragment}\n"
+        "</td>\n"
+        "</tr>\n"
+        "</table>\n"
         "</body>\n"
         "</html>\n"
     )

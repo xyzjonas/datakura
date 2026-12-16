@@ -470,7 +470,12 @@ class GateEmailService:
         if logo is None:
             return body.replace("{logo}", ""), []
         content, mimetype = logo
-        image = f'<img src="cid:{_LOGO_CID}" alt="" style="max-height:80px">'
+        company = Customer.objects.filter(is_self=True, is_deleted=False).first()
+        alt = html.escape(company.name if company else "", quote=True)
+        image = (
+            f'<img src="cid:{_LOGO_CID}" alt="{alt}" height="80" '
+            'style="height:80px; width:auto;">'
+        )
         return body.replace("{logo}", image), [
             EmailAttachment(
                 filename=f"logo.{mimetype.split('/')[-1]}",
