@@ -1,6 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { MAX_POLLS, POLL_INTERVAL_MS, useEmailJobWatcher } from '@/composables/use-email-job-watcher'
+import {
+  MAX_POLLS,
+  POLL_INTERVAL_MS,
+  useEmailJobWatcher,
+} from '@/composables/use-email-job-watcher'
 
 const mocks = vi.hoisted(() => ({
   getJob: vi.fn(),
@@ -35,8 +39,9 @@ describe('useEmailJobWatcher', () => {
     expect(await result).toBe(true)
     expect(mocks.getJob).toHaveBeenCalledTimes(3)
     expect(mocks.getJob).toHaveBeenCalledWith({ path: { job_id: 'j' } })
-    expect(mocks.notify).toHaveBeenCalledOnce()
-    expect(mocks.notify).toHaveBeenCalledWith(expect.objectContaining({ type: 'positive' }))
+    expect(mocks.notify).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ type: 'positive' }),
+    )
   })
 
   it('toasts the error when the job fails', async () => {

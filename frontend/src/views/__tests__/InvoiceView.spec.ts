@@ -523,7 +523,11 @@ describe('InvoiceView', () => {
       })
 
     it.each([
-      ['queued mail: waits for the job, then reloads', { execution: 'queue', job_id: 'job-1' }, true],
+      [
+        'queued mail: waits for the job, then reloads',
+        { execution: 'queue', job_id: 'job-1' },
+        true,
+      ],
       ['in-process mail: reloads right away', { execution: 'in_process', job_id: null }, false],
     ])('%s', async (_name, email, watches) => {
       mocks.warehouseApiRoutesInvoicesGetInvoice.mockResolvedValue(ok(baseInvoice))
@@ -531,7 +535,9 @@ describe('InvoiceView', () => {
       await flushPromises()
       expect(mocks.warehouseApiRoutesInvoicesGetInvoice).toHaveBeenCalledTimes(1)
 
-      wrapper.getComponent({ name: 'EmailGateDialog' }).vm.$emit('done', { confirmed: false, email })
+      wrapper
+        .getComponent({ name: 'EmailGateDialog' })
+        .vm.$emit('done', { confirmed: false, email })
       await flushPromises()
 
       expect(mocks.watchEmailJob).toHaveBeenCalledTimes(watches ? 1 : 0)

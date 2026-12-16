@@ -33,8 +33,10 @@ export const REQUIREMENT_MISMATCH_CODE = 'WAR_0005'
 
 /** inline (Czech) messages for scan-driven pick errors, by backend error code */
 export const PICK_ERROR_MESSAGES: Record<string, string> = {
-  WAR_0005: 'Tato položka nesplňuje požadavky řádku (produkt/šarže/certifikát/obal). Naskenujte jinou.',
-  WAR_0007: 'Tato položka není navržená pro tento řádek (pořadí vychystávání). Naskenujte navrženou.',
+  WAR_0005:
+    'Tato položka nesplňuje požadavky řádku (produkt/šarže/certifikát/obal). Naskenujte jinou.',
+  WAR_0007:
+    'Tato položka není navržená pro tento řádek (pořadí vychystávání). Naskenujte navrženou.',
   WAR_0008: 'Tato položka je rezervována pro jinou objednávku. Naskenujte jinou.',
   WAR_0009: 'Tato položka je již přiřazena k jinému řádku. Naskenujte jinou.',
   WAR_0010: 'Tato položka má jiný typ obalu, než řádek vyžaduje. Naskenujte jinou.',
