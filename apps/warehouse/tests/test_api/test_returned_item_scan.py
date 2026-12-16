@@ -175,6 +175,27 @@ def test_confirmed_receipt_puts_the_very_same_item_back_with_full_history(
     )
 
 
+@pytest.mark.parametrize("new_price", ["5", "10", "15"])
+def test_scanned_return_keeps_the_shipment_cost_when_average_price_moves(
+    shipped, warehouse, new_price
+):
+    _, receipt, boxes, _ = shipped
+    product = boxes[0].stock_product
+    _claim(warehouse, receipt, receipt.order_items.get().pk, boxes[1].pk)
+    # average purchase price moves between the arrival and the confirmation
+    product.purchase_price = Decimal(new_price)
+    product.save(update_fields=["purchase_price"])
+
+    res = warehouse.post(f"/orders-incoming/{receipt.code}/transition", json={})
+
+    assert res.status_code == 200, res.content
+    receipt.refresh_from_db()
+    lines = list(receipt.order_items.all())
+    assert len(lines) == 2  # scanned box + the other unit
+    # boxes left at 10 per unit
+    assert {line.unit_price_at_receipt for line in lines} == {Decimal("10")}
+
+
 @pytest.mark.parametrize(
     "barcode",
     ["NOPE", ""],

@@ -17,7 +17,7 @@ from apps.warehouse.tests.factories.order import (
     InvoiceFactory,
     OutboundOrderFactory,
 )
-from apps.warehouse.tests.factories.settings import EmailSettingsFactory
+from apps.warehouse.tests.factories.settings import EmailAccountFactory
 from apps.warehouse.tests.factories.user import UserFactory
 
 URL = "/api/v1/gate-emails"
@@ -40,7 +40,9 @@ def client(celery_inline) -> Client:
 
 @pytest.fixture
 def smtp(db):
-    return EmailSettingsFactory(from_email="shop@example.com", from_name="Shop")
+    return EmailAccountFactory(
+        default=True, from_email="shop@example.com", from_name="Shop"
+    )
 
 
 def status_of(invoice: Invoice) -> str | None:
