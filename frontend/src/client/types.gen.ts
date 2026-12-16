@@ -1621,6 +1621,10 @@ export type ShippingTypeSchema = {
    * Is Personal Pickup
    */
   is_personal_pickup?: boolean
+  /**
+   * Delivery Days
+   */
+  delivery_days?: number | null
 }
 
 /**
@@ -4897,36 +4901,6 @@ export type PagedOutboundOrderSchema = {
    * Previous
    */
   previous: number | null
-}
-
-/**
- * ShippingTypeSchema
- */
-export type ShippingTypeSchema = {
-  /**
-   * Created
-   */
-  created: string
-  /**
-   * Changed
-   */
-  changed: string
-  /**
-   * Id
-   */
-  id: number
-  /**
-   * Name
-   */
-  name: string
-  /**
-   * Is Personal Pickup
-   */
-  is_personal_pickup?: boolean
-  /**
-   * Delivery Days
-   */
-  delivery_days?: number | null
 }
 
 /**
