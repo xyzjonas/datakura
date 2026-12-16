@@ -1,4 +1,5 @@
 from datetime import date
+from typing import Literal
 
 from ninja import Schema
 from pydantic import Field
@@ -76,6 +77,8 @@ class InvoiceSchema(BaseSchema):
     document: MediaFileSchema | None = None
     # item rows were corrected by hand, they may differ from the invoiced orders
     is_manually_edited: bool = False
+    # outcome of the last e-mail delivery, null = never attempted
+    email_status: Literal["sent", "failed"] | None = None
 
 
 class InvoiceStoreBaseSchema(Schema):

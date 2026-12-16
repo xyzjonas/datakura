@@ -161,6 +161,11 @@ class InvoicePaymentMethod(BaseModel):
         return cls.objects.get_or_create(name=normalized_name)[0]
 
 
+class InvoiceEmailStatus(models.TextChoices):
+    SENT = "sent", "Sent"
+    FAILED = "failed", "Failed"
+
+
 class Invoice(BaseModel):
     customer = models.ForeignKey(
         Customer,
@@ -209,6 +214,10 @@ class Invoice(BaseModel):
     )
     # the item rows were corrected by hand, i.e. they may differ from the orders
     is_manually_edited = models.BooleanField(default=False)
+    # outcome of the last e-mail delivery, null = never attempted
+    email_status = models.CharField(
+        max_length=10, choices=InvoiceEmailStatus.choices, null=True, blank=True
+    )
 
     class Meta(BaseModel.Meta):
         ordering = ["-issued_date", "-created"]

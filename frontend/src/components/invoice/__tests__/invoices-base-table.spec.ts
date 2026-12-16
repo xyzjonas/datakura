@@ -31,7 +31,14 @@ const mountTable = async (direction: 'inbound' | 'outbound', notes: (string | nu
   const rows = notes.map((n, i) => invoice(i + 1, n))
   const wrapper = mount(InvoicesBaseTable, {
     props: { direction, fetchInvoices: () => Promise.resolve(rows as never) },
-    global: { stubs: { CustomerLink: true, InvoiceGridCard: true, InvoiceManualEditIcon: true } },
+    global: {
+      stubs: {
+        CustomerLink: true,
+        InvoiceGridCard: true,
+        InvoiceManualEditIcon: true,
+        InvoiceEmailStatusIcon: true,
+      },
+    },
   })
   await flushPromises()
   return wrapper

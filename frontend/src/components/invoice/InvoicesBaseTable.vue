@@ -22,6 +22,7 @@
     <template #body-cell-code="props">
       <q-td>
         <a class="link" @click="goToInvoice(props.row.code)">{{ props.row.code }}</a>
+        <InvoiceEmailStatusIcon :status="props.row.email_status" size="14px" class="ml-1" />
         <InvoiceManualEditIcon v-if="props.row.is_manually_edited" class="ml-1" />
       </q-td>
     </template>
@@ -72,6 +73,7 @@ import { type QTableColumn, type QTableProps, useQuasar } from 'quasar'
 import { computed, onMounted, ref, watch, type Ref } from 'vue'
 import { useRouter } from 'vue-router'
 import InvoiceGridCard from './InvoiceGridCard.vue'
+import InvoiceEmailStatusIcon from './InvoiceEmailStatusIcon.vue'
 import InvoiceManualEditIcon from './InvoiceManualEditIcon.vue'
 import CustomerLink from '../links/CustomerLink.vue'
 

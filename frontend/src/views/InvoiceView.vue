@@ -21,7 +21,10 @@
     <div class="flex items-center justify-between gap-3">
       <div>
         <span class="flex items-center gap-1 text-muted">FAKTURA</span>
-        <h1 class="mb-1 h1">{{ invoice.code }}</h1>
+        <h1 class="mb-1 h1 flex items-center gap-2">
+          {{ invoice.code }}
+          <InvoiceEmailStatusIcon :status="invoice.email_status" />
+        </h1>
         <div class="flex flex-wrap items-center gap-2 text-muted">
           <span v-if="invoice.issued_date">{{ invoice.issued_date }}</span>
           <span v-if="invoice.issued_date && invoice.due_date">/</span>
@@ -202,6 +205,7 @@
     v-model:show="emailDialog"
     gate="invoice"
     :record-code="invoice.code"
+    @done="onEmailDispatched"
   />
 
   <InvoiceUpsertDialog
@@ -220,6 +224,7 @@
 
 <script setup lang="ts">
 import {
+  type EmailGateDispatchSchema,
   type GetInvoiceResponse,
   type InvoiceStoreSchema,
   warehouseApiRoutesInvoicesGetInvoice,
@@ -232,6 +237,7 @@ import {
 } from '@/client'
 import { formDataBodySerializer } from '@/client/client'
 import { client } from '@/client/client.gen'
+import InvoiceEmailStatusIcon from '@/components/invoice/InvoiceEmailStatusIcon.vue'
 import InvoiceDetailsListCard from '@/components/invoice/InvoiceDetailsListCard.vue'
 import CommentCard from '@/components/CommentCard.vue'
 import PaymentQrWarnings from '@/components/invoice/PaymentQrWarnings.vue'
@@ -252,6 +258,7 @@ import InvoiceUpsertDialog from '@/components/order/InvoiceUpsertDialog.vue'
 import OutboundOrderStateBadge from '@/components/order/OutboundOrderStateBadge.vue'
 import AuditLogDialog from '@/components/warehouse/AuditLogDialog.vue'
 import PrintDropdownButton from '@/components/PrintDropdownButton.vue'
+import { useEmailJobWatcher } from '@/composables/use-email-job-watcher'
 import { usePrint } from '@/composables/use-print'
 import { useApi } from '@/composables/use-api'
 import { useAppRouter } from '@/composables/use-app-router'
@@ -296,6 +303,7 @@ const { onResponse } = useApi()
 const { goToInvoice, goToOrderIn, goToOrderOut } = useAppRouter()
 const $q = useQuasar()
 const { printRecord } = usePrint()
+const { watchEmailJob } = useEmailJobWatcher()
 
 const toInvoiceForm = (currentInvoice?: InvoiceDetailModel): InvoiceStoreSchema => ({
   code: currentInvoice?.code ?? '',
@@ -337,6 +345,13 @@ const loadInvoice = async (invoiceCode: string) => {
   if (data) {
     setInvoice(data.data)
   }
+}
+
+// the mail goes out in the background: follow the job, then refresh the e-mail status icon
+const onEmailDispatched = async (result: EmailGateDispatchSchema) => {
+  if (!result.email) return
+  if (result.email.job_id) await watchEmailJob(result.email.job_id)
+  await loadInvoice(props.code)
 }
 
 watch(
