@@ -39,7 +39,7 @@ def stored_backup(content: bytes = b"x", **kwargs) -> ProductBackup:
 
 def codes(path: str) -> list[str]:
     with default_storage.open(path, "rb") as f:
-        sheet = load_workbook(io.BytesIO(f.read())).active
+        sheet = load_workbook(io.BytesIO(f.read())).worksheets[0]
     return [row[0] for row in list(sheet.iter_rows(values_only=True))[1:]]
 
 
