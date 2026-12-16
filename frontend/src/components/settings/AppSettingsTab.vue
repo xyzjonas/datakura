@@ -51,6 +51,11 @@
       </section>
 
       <section>
+        <h2 class="text-lg font-semibold uppercase mb-3">Výchozí doba doručení</h2>
+        <DefaultDeliveryDaysSetting />
+      </section>
+
+      <section>
         <h2 class="text-lg font-semibold uppercase mb-3">Minimální zisk objednávky</h2>
         <MinimumProfitSetting />
       </section>
@@ -88,6 +93,7 @@ import AutoPrintGoodsReceiptSetting from '@/components/settings/AutoPrintGoodsRe
 import DashboardLayoutSetting from '@/components/settings/DashboardLayoutSetting.vue'
 import CompanyLogoSetting from '@/components/settings/CompanyLogoSetting.vue'
 import CodeSequenceSetting from '@/components/settings/CodeSequenceSetting.vue'
+import DefaultDeliveryDaysSetting from '@/components/settings/DefaultDeliveryDaysSetting.vue'
 import MinimumItemValueSetting from '@/components/settings/MinimumItemValueSetting.vue'
 import MinimumProfitSetting from '@/components/settings/MinimumProfitSetting.vue'
 import SettingsBackupCard from '@/components/settings/SettingsBackupCard.vue'

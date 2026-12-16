@@ -48,6 +48,14 @@
         <q-item-section>Požadovaný termín dodání</q-item-section>
         <q-item-section avatar>{{ formatDateLong(order.requested_delivery_date) }}</q-item-section>
       </q-item>
+      <q-item v-if="'expedition_date' in order" clickable>
+        <q-item-section>
+          {{ order.expedition_date_actual ? 'Datum expedice' : 'Plánovaná expedice' }}
+        </q-item-section>
+        <q-item-section avatar>
+          <ExpeditionDate :date="order.expedition_date" :actual="order.expedition_date_actual" />
+        </q-item-section>
+      </q-item>
       <template v-if="'fulfilled_date' in order">
         <q-item clickable>
           <q-item-section>Objednávka splněna</q-item-section>
@@ -64,6 +72,7 @@
 
 <script setup lang="ts">
 import DuplicateCodeBadge from './DuplicateCodeBadge.vue'
+import ExpeditionDate from './ExpeditionDate.vue'
 import type { OutboundDocument } from '@/composables/use-outbound-document-api'
 import ForegroundPanel from '../ForegroundPanel.vue'
 import { formatDateLong } from '@/utils/date'
