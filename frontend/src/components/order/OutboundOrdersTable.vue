@@ -51,7 +51,7 @@
           />
           <DateRangeFilter v-model="shippedRange" placeholder="Datum expedice" />
         </template>
-        <q-toggle v-model="includeAll" label="Zobrazit vše" color="primary" />
+        <IncludeAllToggle v-model="includeAll" />
       </div>
     </template>
 
@@ -189,6 +189,7 @@ import OutboundOrderGridCard from '@/components/order/OutboundOrderGridCard.vue'
 import OutboundOrderStateBadge from '@/components/order/OutboundOrderStateBadge.vue'
 import OutboundWarehouseOrderStateBadge from '@/components/putaway/OutboundWarehouseOrderStateBadge.vue'
 import DateRangeFilter from '@/components/common/DateRangeFilter.vue'
+import IncludeAllToggle from '@/components/common/IncludeAllToggle.vue'
 import SearchInput from '@/components/SearchInput.vue'
 import CustomerSearchSelect from '@/components/selects/CustomerSearchSelect.vue'
 import StockProductSearchSelect from '@/components/selects/StockProductSearchSelect.vue'
@@ -461,7 +462,9 @@ const toggleVisibleSelection = (checked: boolean) => {
 const primaryWarehouseOrder = (order: OutboundOrderSchema) => {
   const warehouseOrders = order.warehouse_orders ?? []
   // a cancelled V is never the "open" one
-  const activeOrders = warehouseOrders.filter((warehouseOrder) => warehouseOrder.state !== 'cancelled')
+  const activeOrders = warehouseOrders.filter(
+    (warehouseOrder) => warehouseOrder.state !== 'cancelled',
+  )
   return (
     activeOrders.find((warehouseOrder) => warehouseOrder.state !== 'completed') ??
     activeOrders[0] ??

@@ -38,7 +38,7 @@
             hint=""
             class="min-w-[300px] flex-1"
           />
-          <q-toggle v-model="includeAll" label="Zobrazit vše" color="primary" />
+          <IncludeAllToggle v-model="includeAll" />
         </div>
       </template>
       <template #body-cell-code="props">
@@ -66,28 +66,32 @@
           <router-link
             v-if="
               props.row.warehouse_orders.filter(
-                (order: InboundOrderSchema) => order.state !== 'completed' && order.state !== 'cancelled',
+                (order: InboundOrderSchema) =>
+                  order.state !== 'completed' && order.state !== 'cancelled',
               ).length > 0
             "
             :to="{
               name: warehouseDetailRouteName,
               params: {
                 code: props.row.warehouse_orders.filter(
-                  (order: { state: string; code: string }) => order.state !== 'completed' && order.state !== 'cancelled',
+                  (order: { state: string; code: string }) =>
+                    order.state !== 'completed' && order.state !== 'cancelled',
                 )[0].code,
               },
             }"
             class="link"
             >{{
               props.row.warehouse_orders.filter(
-                (order: { state: string; code: string }) => order.state !== 'completed' && order.state !== 'cancelled',
+                (order: { state: string; code: string }) =>
+                  order.state !== 'completed' && order.state !== 'cancelled',
               )[0].code
             }}
             <component
               :is="warehouseOrderStateBadgeComponent"
               :state="
                 props.row.warehouse_orders.filter(
-                  (order: { state: string; code: string }) => order.state !== 'completed' && order.state !== 'cancelled',
+                  (order: { state: string; code: string }) =>
+                    order.state !== 'completed' && order.state !== 'cancelled',
                 )[0].state
               "
               class="ml-1"
@@ -106,6 +110,7 @@
 <script setup lang="ts">
 import DuplicateCodeBadge from './DuplicateCodeBadge.vue'
 import { type InboundOrderSchema, type OutboundOrderSchema } from '@/client'
+import IncludeAllToggle from '@/components/common/IncludeAllToggle.vue'
 import InboundOrderGridCard from '@/components/order/InboundOrderGridCard.vue'
 import InboundOrderStateBadge from '@/components/order/InboundOrderStateBadge.vue'
 import OutboundOrderGridCard from '@/components/order/OutboundOrderGridCard.vue'

@@ -677,9 +677,10 @@ def _build_credit_note(direction: CreditNoteDirection):
             )
             for position, item in enumerate(note.items)
         ]
-        # a credit note prints negative quantities only; all prices stay positive
+        # a credit note prints negative amounts and totals; unit prices stay positive
         for row in items:
-            row["amount"] = _negate(row["amount"])
+            for key in ("amount", "total_price", "total_price_with_tax"):
+                row[key] = _negate(row[key])
         return DocumentData(
             code=note.code,
             currency=note.order.currency,
@@ -698,6 +699,7 @@ def _build_credit_note(direction: CreditNoteDirection):
             supplier=_party(note.order.supplier.code),
             items=items,
             summaries=_priced_summaries(items),
+            tax_summary=tax_summary_rows(items),
             hide_origin_country=_hides_origin(note.order.customer.code),
         )
 
@@ -1257,6 +1259,7 @@ SPECS: dict[DocumentTarget, DocumentSpec] = {
         item_columns=_PRICED_ITEMS,
         summaries=_PRICED_SUMMARIES,
         list_records=_list_credit_notes(CreditNoteDirection.ISSUED),
+        has_tax_summary=True,
         build=_build_credit_note(CreditNoteDirection.ISSUED),
         get_record=_record_getter(CreditNoteToCustomer),
     ),
@@ -1266,6 +1269,7 @@ SPECS: dict[DocumentTarget, DocumentSpec] = {
         item_columns=_PRICED_ITEMS,
         summaries=_PRICED_SUMMARIES,
         list_records=_list_credit_notes(CreditNoteDirection.RECEIVED),
+        has_tax_summary=True,
         build=_build_credit_note(CreditNoteDirection.RECEIVED),
         get_record=_record_getter(CreditNoteToSupplier),
     ),

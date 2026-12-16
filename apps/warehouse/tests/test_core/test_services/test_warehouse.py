@@ -5,6 +5,7 @@ from django.utils import timezone
 
 from apps.warehouse.core.exceptions import (
     MissingProductWeightError,
+    UnpackingDisabledError,
     WarehouseGenericError,
     ApiBaseException,
     ErrorCode,
@@ -1325,7 +1326,7 @@ def test_unpack_disallow_unpacking_raises_error(db, context):
     product = StockProductFactory(disallow_unpacking=True)
     pkg = _make_serialized_package(stock_product=product)
 
-    with pytest.raises(WarehouseGenericError, match="unpacking disabled"):
+    with pytest.raises(UnpackingDisabledError, match="unpacking disabled"):
         WarehouseService._unpack_package(pkg, Decimal("1"), context)
 
 

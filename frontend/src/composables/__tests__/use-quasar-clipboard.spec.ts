@@ -33,7 +33,9 @@ describe('useQuasarClipboard', () => {
     expect(ok).toBe(true)
     expect(writeText).toHaveBeenCalledWith('8590001234567')
     expect(execCommand).not.toHaveBeenCalled()
-    expect(mocks.notify).toHaveBeenCalledWith(expect.objectContaining({ type: 'positive', message: '8590001234567' }))
+    expect(mocks.notify).toHaveBeenCalledWith(
+      expect.objectContaining({ type: 'positive', message: '8590001234567' }),
+    )
   })
 
   it('falls back to execCommand when the clipboard API is missing', async () => {
@@ -63,7 +65,13 @@ describe('useQuasarClipboard', () => {
 
   it.each([
     ['execCommand returns false', () => execCommand.mockReturnValue(false)],
-    ['execCommand throws', () => execCommand.mockImplementation(() => { throw new Error('nope') })],
+    [
+      'execCommand throws',
+      () =>
+        execCommand.mockImplementation(() => {
+          throw new Error('nope')
+        }),
+    ],
   ])('notifies negative when everything fails (%s)', async (_name, arrange) => {
     setClipboard({ writeText: vi.fn().mockRejectedValue(new Error('denied')) })
     arrange()

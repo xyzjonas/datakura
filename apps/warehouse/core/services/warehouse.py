@@ -15,7 +15,13 @@ from apps.warehouse.core.exceptions import (
     WarehouseItemNotFoundError,
     WarehouseOrderNotEditableError,
     MissingProductWeightError,
+    OutboundItemBatchMismatchError,
+    OutboundItemNotSuggestedError,
+    OutboundItemPackageMismatchError,
+    WarehouseItemAlreadyAssignedError,
+    WarehouseItemReservedError,
     OutboundItemRequirementMismatchError,
+    UnpackingDisabledError,
     WarehouseGenericError,
 )
 from apps.warehouse.core.amounts import AMOUNT_STEP, quantize_amount
@@ -854,7 +860,7 @@ class WarehouseService:
 
         # 1. Check disallow_unpacking
         if package_item.stock_product.disallow_unpacking:
-            raise WarehouseGenericError(
+            raise UnpackingDisabledError(
                 f"Cannot unpack package: Product '{package_item.stock_product.code}' "
                 "has unpacking disabled."
             )
@@ -1289,24 +1295,8 @@ class WarehouseService:
                 )
             # Check if it's already assigned
             if warehouse_item_exists.live_outbound_assignment:
-                raise WarehouseGenericError(
+                raise WarehouseItemAlreadyAssignedError(
                     f"Warehouse item '{warehouse_item_id}' is already assigned to order item '{warehouse_item_exists.live_outbound_assignment.pk}'."
-                )
-            # Picking itinerary: only the suggested item (or an interchangeable sealed box)
-            if (
-                order_item.reserved_item_id is not None
-                and warehouse_item_exists.stock_product == order_item.stock_product
-            ):
-                raise WarehouseGenericError(
-                    f"Warehouse item '{warehouse_item_id}' is not the suggested item "
-                    f"'{order_item.reserved_item_id}' for this row."
-                )
-            if (
-                warehouse_item_exists.stock_product == order_item.stock_product
-                and warehouse_item_exists.reserved_amount > 0
-            ):
-                raise WarehouseGenericError(
-                    f"Warehouse item '{warehouse_item_id}' is reserved for another order."
                 )
             # Check product match
             if warehouse_item_exists.stock_product != order_item.stock_product:
@@ -1319,7 +1309,7 @@ class WarehouseService:
                 and warehouse_item_exists.package_type
                 != order_item.desired_package_type
             ):
-                raise OutboundItemRequirementMismatchError(
+                raise OutboundItemPackageMismatchError(
                     f"Warehouse item '{warehouse_item_id}' package type '{warehouse_item_exists.package_type}' does not match order requirement '{order_item.desired_package_type}'."
                 )
             # Check batch match
@@ -1327,8 +1317,24 @@ class WarehouseService:
                 order_item.desired_batch is not None
                 and warehouse_item_exists.batch != order_item.desired_batch
             ):
-                raise OutboundItemRequirementMismatchError(
+                raise OutboundItemBatchMismatchError(
                     f"Warehouse item '{warehouse_item_id}' batch '{warehouse_item_exists.batch}' does not match order requirement '{order_item.desired_batch}'."
+                )
+            # Picking itinerary: only the suggested item (or an interchangeable sealed box)
+            if (
+                order_item.reserved_item_id is not None
+                and warehouse_item_exists.stock_product == order_item.stock_product
+            ):
+                raise OutboundItemNotSuggestedError(
+                    f"Warehouse item '{warehouse_item_id}' is not the suggested item "
+                    f"'{order_item.reserved_item_id}' for this row."
+                )
+            if (
+                warehouse_item_exists.stock_product == order_item.stock_product
+                and warehouse_item_exists.reserved_amount > 0
+            ):
+                raise WarehouseItemReservedError(
+                    f"Warehouse item '{warehouse_item_id}' is reserved for another order."
                 )
             # Generic fallback
             raise OutboundItemRequirementMismatchError(

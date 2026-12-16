@@ -1643,7 +1643,7 @@ def test_credit_note_offers_invoice_and_external_code(admin_client, target) -> N
         ),
     ],
 )
-def test_credit_note_preview_prints_references_and_negative_quantity_only(
+def test_credit_note_preview_prints_references_negative_totals_and_vat_recap(
     admin_client, target, note_factory, item_factory, order_factory
 ) -> None:
     invoice = InvoiceFactory.it()
@@ -1662,9 +1662,11 @@ def test_credit_note_preview_prints_references_and_negative_quantity_only(
     html = response.json()["data"]
     assert invoice.code in html
     assert "CUST-4711" in html
-    assert "300" in html
-    assert "-300" not in html  # prices stay positive
     assert "-3" in html  # quantity prints negative
+    assert "-300" in html  # row total and base negative
+    assert "-363" in html  # total with tax negative
+    assert TAX_TABLE in html  # VAT recap of the default layout
+    assert "-63" in html  # VAT of the recap
 
 
 @pytest.mark.parametrize("direction", ["row", "column"])
@@ -2215,9 +2217,16 @@ def _with_tax_summary(target: str, enabled: bool) -> dict:
     return layout
 
 
-def test_tax_summary_is_on_in_the_default_invoice_layout_only(admin_client) -> None:
+def test_tax_summary_is_on_in_the_default_invoice_and_credit_note_layouts_only(
+    admin_client,
+) -> None:
     flags = {}
-    for target in ("outbound_invoice", "offer", "credit_note_issued"):
+    for target in (
+        "outbound_invoice",
+        "offer",
+        "credit_note_issued",
+        "credit_note_received",
+    ):
         data = admin_client.get(f"{URL}/{target}").json()["data"]
         flags[target] = (
             data["layout"]["items"]["tax_summary"],
@@ -2227,7 +2236,8 @@ def test_tax_summary_is_on_in_the_default_invoice_layout_only(admin_client) -> N
     assert flags == {
         "outbound_invoice": (True, True),
         "offer": (False, False),
-        "credit_note_issued": (False, False),
+        "credit_note_issued": (True, True),
+        "credit_note_received": (True, True),
     }
 
 

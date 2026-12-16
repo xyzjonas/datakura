@@ -2,6 +2,17 @@
   <q-btn flat round dense icon="sym_o_more_vert" data-test="menu">
     <q-menu>
       <q-list dense class="min-w-[200px]">
+        <q-item v-close-popup clickable data-test="base-price" @click="basePriceOpen = true">
+          <q-item-section avatar><q-icon name="sym_o_calculate" /></q-item-section>
+          <q-item-section class="text-nowrap">
+            Přepočítat základní prodejní ceny<span
+              v-if="total !== undefined"
+              data-test="base-price-total"
+            >
+              ({{ total }})</span
+            >
+          </q-item-section>
+        </q-item>
         <q-item v-close-popup clickable :disable="exporting" data-test="export" @click="exportXlsx">
           <q-item-section avatar><q-icon name="sym_o_download" /></q-item-section>
           <q-item-section>
@@ -18,6 +29,11 @@
     </q-menu>
   </q-btn>
   <ProductImportDialog v-model="importOpen" @imported="emit('imported')" />
+  <ProductBasePriceRecalculationDialog
+    v-model="basePriceOpen"
+    :filters="filters"
+    @recalculated="emit('imported')"
+  />
 </template>
 
 <script setup lang="ts">
@@ -25,12 +41,13 @@ import {
   warehouseApiRoutesProductExportProducts,
   type WarehouseApiRoutesProductExportProductsData,
 } from '@/client'
+import ProductBasePriceRecalculationDialog from '@/components/product/ProductBasePriceRecalculationDialog.vue'
 import ProductImportDialog from '@/components/product/ProductImportDialog.vue'
 import { useApi } from '@/composables/use-api'
 import { ref } from 'vue'
 
 const props = defineProps<{
-  // the active list filters - the export respects them
+  // the active list filters - the export and the base price recalculation respect them
   filters: NonNullable<WarehouseApiRoutesProductExportProductsData['query']>
   // number of products matching the filters (= rows that will be exported)
   total?: number
@@ -40,6 +57,7 @@ const emit = defineEmits<{ imported: [] }>()
 const { onResponse } = useApi()
 const exporting = ref(false)
 const importOpen = ref(false)
+const basePriceOpen = ref(false)
 
 const exportXlsx = async () => {
   exporting.value = true

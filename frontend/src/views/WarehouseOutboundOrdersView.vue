@@ -4,6 +4,7 @@
     v-model:page="page"
     v-model:search="search"
     v-model:hide-manufacturing="hideManufacturing"
+    v-model:include-all="includeAll"
     kind="outbound"
     title="Výdejky"
     search-placeholder="Vyhledat výdejku"
@@ -16,7 +17,7 @@
     <div class="mb-2 flex justify-between items-center">
       <div>
         <h1>Výdejky</h1>
-        <h5 class="text-gray-5 mt-2">Soupis aktivních výdejek</h5>
+        <h5 class="text-gray-5 mt-2">Soupis výdejek</h5>
       </div>
     </div>
     <q-table
@@ -47,6 +48,7 @@
           class="min-w-[260px] flex-1"
         ></SearchInput>
         <HideManufacturingToggle v-model="hideManufacturing" class="ml-4" />
+        <IncludeAllToggle v-model="includeAll" class="ml-4" />
       </template>
       <template #body-cell-code="props">
         <q-td>
@@ -110,6 +112,7 @@ import OrderProgress from '@/components/OrderProgress.vue'
 import OutboundWarehouseOrderGridCard from '@/components/putaway/OutboundWarehouseOrderGridCard.vue'
 import OutboundWarehouseOrderStateBadge from '@/components/putaway/OutboundWarehouseOrderStateBadge.vue'
 import SearchInput from '@/components/SearchInput.vue'
+import IncludeAllToggle from '@/components/common/IncludeAllToggle.vue'
 import HideManufacturingToggle from '@/components/warehouse/HideManufacturingToggle.vue'
 import MobileWarehouseOrderList from '@/components/mobile/MobileWarehouseOrderList.vue'
 import { useQueryProducts } from '@/composables/query/use-products-query'
@@ -119,7 +122,7 @@ import { type QTableColumn, type QTableProps } from 'quasar'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 
-const { page, pageSize, search, hideManufacturing } = useQueryProducts()
+const { page, pageSize, search, hideManufacturing, includeAll } = useQueryProducts()
 const { scannerMode } = useAppSettings()
 
 const pagination = ref<NonNullable<QTableProps['pagination']>>({
@@ -144,6 +147,7 @@ const fetchOrders = async () => {
         page_size: pageSize.value,
         search_term: search.value,
         hide_manufacturing: hideManufacturing.value,
+        include_all: includeAll.value || undefined,
         ordering: ordering.value,
       },
     })
@@ -190,7 +194,7 @@ const pages = computed(() =>
   Math.max(1, Math.ceil(Number(pagination.value.rowsNumber ?? 0) / pageSize.value)),
 )
 
-watch([search, hideManufacturing], () => {
+watch([search, hideManufacturing, includeAll], () => {
   // a new search starts on the first page (the route watcher above then refetches)
   if (scannerMode.value && page.value !== 1) {
     page.value = 1

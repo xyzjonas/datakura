@@ -19,15 +19,38 @@ const ERROR_CODES: { [key: string]: { title: string; caption?: string } } = {
     caption:
       'Jednoho ze zákazníků můžete označit jako „vlastní firmu“. Její údaje se pak automaticky předvyplní v objednávkách a na fakturách. Označíte ji na stránce detailu zákazníka.',
   },
+  WAR_0006: {
+    title: 'Produkt nelze rozbalit',
+    caption: 'Vyberte celé balení.',
+  },
   // the caption is the specific reason sent by the backend
   TEMPLATE_0001: { title: 'Neplatný vzhled dokladu' },
   TEMPLATE_0002: { title: 'Neplatný archiv šablon' },
+  BACKUP_0001: { title: 'Neplatný soubor zálohy nastavení' },
 }
 
 export const REQUIREMENT_MISMATCH_CODE = 'WAR_0005'
 
-export const REQUIREMENT_MISMATCH_MESSAGE =
-  'Tato položka nesplňuje požadavky řádku (šarže/certifikát/obal). Naskenujte jinou.'
+/** inline (Czech) messages for scan-driven pick errors, by backend error code */
+export const PICK_ERROR_MESSAGES: Record<string, string> = {
+  WAR_0005: 'Tato položka nesplňuje požadavky řádku (produkt/šarže/certifikát/obal). Naskenujte jinou.',
+  WAR_0007: 'Tato položka není navržená pro tento řádek (pořadí vychystávání). Naskenujte navrženou.',
+  WAR_0008: 'Tato položka je rezervována pro jinou objednávku. Naskenujte jinou.',
+  WAR_0009: 'Tato položka je již přiřazena k jinému řádku. Naskenujte jinou.',
+  WAR_0010: 'Tato položka má jiný typ obalu, než řádek vyžaduje. Naskenujte jinou.',
+  WAR_0011: 'Tato položka má jinou šarži, než řádek vyžaduje. Naskenujte jinou.',
+}
+
+/** Czech inline message for a failed pick response, undefined for unrelated errors (toast them) */
+export const getPickErrorMessage = (response: { error?: unknown }): string | undefined => {
+  const code = getErrorCode(response)
+  return code ? PICK_ERROR_MESSAGES[code] : undefined
+}
+
+export const UNPACKING_DISABLED_CODE = 'WAR_0006'
+
+export const unpackingDisabledMessage = (productCode: string): string =>
+  `Produkt ${productCode} nelze rozbalit - vyberte celé balení.`
 
 /** backend error code (e.g. WAR_0005) of a failed response, if it carries one */
 export const getErrorCode = (response: { error?: unknown }): string | undefined =>

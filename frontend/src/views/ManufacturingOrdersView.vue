@@ -15,19 +15,22 @@
       />
     </div>
 
-    <q-input
-      v-model="search"
-      outlined
-      dense
-      debounce="300"
-      placeholder="Hledat..."
-      class="mb-4"
-      clearable
-    >
-      <template #prepend>
-        <q-icon name="search" />
-      </template>
-    </q-input>
+    <div class="flex items-center gap-4 mb-4">
+      <q-input
+        v-model="search"
+        outlined
+        dense
+        debounce="300"
+        placeholder="Hledat..."
+        class="flex-1"
+        clearable
+      >
+        <template #prepend>
+          <q-icon name="search" />
+        </template>
+      </q-input>
+      <IncludeAllToggle v-model="includeAll" />
+    </div>
     <q-table
       :rows="orders"
       :columns="columns"
@@ -77,8 +80,10 @@ import {
   type ManufacturingOrderCreateOrUpdateSchema,
   type ManufacturingOrderSchema,
 } from '@/client'
+import IncludeAllToggle from '@/components/common/IncludeAllToggle.vue'
 import ManufacturingOrderStateBadge from '@/components/manufacturing/ManufacturingOrderStateBadge.vue'
 import ManufacturingOrderUpdateOrCreateDialog from '@/components/manufacturing/ManufacturingOrderUpdateOrCreateDialog.vue'
+import { useQueryProducts } from '@/composables/query/use-products-query'
 import { useApi } from '@/composables/use-api'
 import router from '@/router'
 import type { QTableColumn } from 'quasar'
@@ -88,6 +93,7 @@ import { ref, watch } from 'vue'
 const { onResponse } = useApi()
 const $q = useQuasar()
 
+const { includeAll } = useQueryProducts()
 const search = ref('')
 const orders = ref<ManufacturingOrderSchema[]>([])
 const loading = ref(false)
@@ -96,7 +102,7 @@ const fetchOrders = async () => {
   loading.value = true
   try {
     const res = await warehouseApiRoutesManufacturingOrdersGetManufacturingOrders({
-      query: { search_term: search.value || undefined },
+      query: { search_term: search.value || undefined, include_all: includeAll.value || undefined },
     })
     const data = onResponse(res)
     if (data) {
@@ -109,7 +115,7 @@ const fetchOrders = async () => {
 
 await fetchOrders()
 
-watch(search, fetchOrders)
+watch([search, includeAll], fetchOrders)
 
 const columns: QTableColumn[] = [
   { name: 'code', field: 'code', label: 'Číslo', align: 'left', sortable: true },
