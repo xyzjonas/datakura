@@ -48,7 +48,7 @@ from apps.warehouse.models.product import (
 from apps.warehouse.models.customer import CustomerGroup
 from apps.warehouse.models.settings import (
     CurrencyRate,
-    EmailSettings,
+    EmailAccount,
     EmailTemplate,
     GlobalSettings,
 )
@@ -185,9 +185,9 @@ SECTIONS: tuple[Section, ...] = (
     ),
     # the password is a secret: never exported, never imported
     Section(
-        "email_settings",
-        EmailSettings,
-        ("pk",),
+        "email_accounts",
+        EmailAccount,
+        ("name",),
         (
             "host",
             "port",
@@ -197,14 +197,15 @@ SECTIONS: tuple[Section, ...] = (
             "from_email",
             "from_name",
             "reply_to",
+            "is_default",
         ),
-        singleton=True,
     ),
     Section(
         "email_templates",
         EmailTemplate,
         ("gate",),
-        ("enabled", "subject", "body", "from_email", "from_name"),
+        ("enabled", "subject", "body", "body_is_html", "account"),
+        refs={"account": "name"},
     ),
 )
 SECTION_KEYS = [s.key for s in SECTIONS] + [SCHEDULES_KEY]
@@ -489,6 +490,9 @@ class SettingsBackupService:
             obj.full_clean(validate_unique=False, validate_constraints=False)
         except ValidationError as exc:
             raise _bad(f"{obj.__class__.__name__} '{obj}': {exc}") from None
+        if isinstance(obj, EmailAccount) and obj.is_default:
+            # exactly one default account
+            EmailAccount.objects.exclude(pk=obj.pk).update(is_default=False)
         obj.save()
 
     @classmethod

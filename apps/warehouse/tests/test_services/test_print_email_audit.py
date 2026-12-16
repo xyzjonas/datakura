@@ -18,7 +18,7 @@ from apps.warehouse.models.audit import AuditAction, AuditLog
 from apps.warehouse.tasks import print_job
 from apps.warehouse.tests.factories.order import InvoiceFactory
 from apps.warehouse.tests.factories.printer import DocumentPrinterFactory
-from apps.warehouse.tests.factories.settings import EmailSettingsFactory
+from apps.warehouse.tests.factories.settings import EmailAccountFactory
 
 RAW_SEND = "apps.warehouse.core.zebra_printer.send_to_printer"
 RENDER = (
@@ -190,7 +190,7 @@ def test_print_audit_of_deleted_record_does_not_break_print(invoice, printer):
 
 @pytest.fixture
 def mail_settings(db):
-    return EmailSettingsFactory()
+    return EmailAccountFactory(default=True)
 
 
 PDF = EmailAttachment("INV-1.pdf", b"%PDF")

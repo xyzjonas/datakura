@@ -2,42 +2,76 @@ from __future__ import annotations
 
 from django.http import HttpRequest
 from ninja import File, Form, Router
+from ninja.security import django_auth
 from ninja.files import UploadedFile
 
 from apps.warehouse.core.auth import superuser_auth
 from apps.warehouse.core.schemas.base import EmptyResponse
 from apps.warehouse.core.schemas.email import (
+    EmailAccountCreateSchema,
+    EmailAccountUpdateSchema,
     EmailExecution,
     EmailJobStatusResponse,
     EmailSendResponse,
-    EmailSettingsUpdateSchema,
-    GetEmailSettingsResponse,
+    GetEmailAccountOptionsResponse,
+    GetEmailAccountResponse,
+    GetEmailAccountsResponse,
 )
 from apps.warehouse.core.services.email import EmailAttachment, email_service
-from apps.warehouse.core.transformation import email_settings_orm_to_schema
+from apps.warehouse.core.transformation import (
+    email_account_orm_to_option,
+    email_account_orm_to_schema,
+)
 
 # server credentials + the ability to mail anybody - superusers only
-routes = Router(tags=["email-settings"], auth=superuser_auth)
+routes = Router(tags=["email-accounts"], auth=superuser_auth)
 
 
-@routes.get("", response={200: GetEmailSettingsResponse})
-def get_email_settings(request: HttpRequest):
-    return GetEmailSettingsResponse(
-        data=email_settings_orm_to_schema(email_service.get_settings())
+@routes.get("", response={200: GetEmailAccountsResponse})
+def get_email_accounts(request: HttpRequest):
+    return GetEmailAccountsResponse(
+        data=[email_account_orm_to_schema(a) for a in email_service.list_accounts()]
     )
 
 
-@routes.put("", response={200: GetEmailSettingsResponse})
-def update_email_settings(request: HttpRequest, body: EmailSettingsUpdateSchema):
-    return GetEmailSettingsResponse(
-        data=email_settings_orm_to_schema(email_service.update_settings(body))
+# for the dropdowns of the send dialogs - no secrets, any signed in user
+@routes.get(
+    "/options",
+    response={200: GetEmailAccountOptionsResponse},
+    auth=django_auth,
+)
+def get_email_account_options(request: HttpRequest):
+    return GetEmailAccountOptionsResponse(
+        data=[email_account_orm_to_option(a) for a in email_service.list_accounts()]
     )
 
 
-@routes.post("/test-connection", response={200: EmptyResponse})
-def test_email_connection(request: HttpRequest):
-    """Connects + logs in to the saved server, sends nothing"""
-    email_service.test_connection()
+@routes.post("", response={200: GetEmailAccountResponse})
+def create_email_account(request: HttpRequest, body: EmailAccountCreateSchema):
+    return GetEmailAccountResponse(
+        data=email_account_orm_to_schema(email_service.create_account(body))
+    )
+
+
+@routes.put("/{int:account_id}", response={200: GetEmailAccountResponse})
+def update_email_account(
+    request: HttpRequest, account_id: int, body: EmailAccountUpdateSchema
+):
+    return GetEmailAccountResponse(
+        data=email_account_orm_to_schema(email_service.update_account(account_id, body))
+    )
+
+
+@routes.delete("/{int:account_id}", response={200: EmptyResponse})
+def delete_email_account(request: HttpRequest, account_id: int):
+    email_service.delete_account(account_id)
+    return EmptyResponse()
+
+
+@routes.post("/{int:account_id}/test-connection", response={200: EmptyResponse})
+def test_email_connection(request: HttpRequest, account_id: int):
+    """Connects + logs in to the saved server of the account, sends nothing"""
+    email_service.test_connection(account_id)
     return EmptyResponse()
 
 
@@ -48,10 +82,11 @@ def test_email_send(
     subject: str = Form(...),
     body: str = Form(""),
     execution: EmailExecution = Form("queue"),
+    account_id: int | None = Form(None),
     files: list[UploadedFile] = File([]),
 ):
     """
-    Sends an arbitrary e-mail using the saved configuration. `queue` goes through
+    Sends an arbitrary e-mail with the given account (blank = the default). `queue` goes through
     Celery (poll `/jobs/{job_id}`), `in_process` sends right in this request.
     """
     return EmailSendResponse(
@@ -68,6 +103,7 @@ def test_email_send(
                 for file in files
             ],
             execution=execution,
+            account_id=account_id,
         )
     )
 

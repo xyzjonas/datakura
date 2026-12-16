@@ -25,7 +25,7 @@ from apps.warehouse.models.printer import Printer
 from apps.warehouse.models.product import Norm, PriceGroup, ProductGroup, ProductType
 from apps.warehouse.models.settings import (
     CurrencyRate,
-    EmailSettings,
+    EmailAccount,
     EmailTemplate,
     GlobalSettings,
 )
@@ -47,7 +47,7 @@ from apps.warehouse.tests.factories.product import (
 )
 from apps.warehouse.tests.factories.settings import (
     CurrencyRateFactory,
-    EmailSettingsFactory,
+    EmailAccountFactory,
     EmailTemplateFactory,
     GlobalSettingsFactory,
 )
@@ -147,8 +147,14 @@ def fill() -> None:
     printer = PrinterFactory(code="zebra-1", dpi=300)
     LabelTemplateFactory(name="Receipt label", printer=printer)
     DocumentTemplate.objects.create(target="offer", layout={"blocks": ["x"]})
-    EmailSettingsFactory(host="smtp.example.com", from_email="a@b.cz", password="s3")
-    EmailTemplateFactory(gate="offer", subject="Hello {code}")
+    account = EmailAccountFactory(
+        name="Main",
+        host="smtp.example.com",
+        from_email="a@b.cz",
+        password="s3",
+        default=True,
+    )
+    EmailTemplateFactory(gate="offer", subject="Hello {code}", account=account)
     SnapshotScheduleFactory(name="Monthly")
 
 
@@ -176,7 +182,7 @@ def wipe() -> None:
     UnitOfMeasure.objects.exclude(base_uom=None).delete()
     UnitOfMeasure.objects.all().delete()
     GlobalSettings.objects.all().delete()
-    EmailSettings.objects.all().delete()
+    EmailAccount.objects.all().delete()
 
 
 @pytest.mark.parametrize("method, action", ENDPOINTS)
@@ -200,10 +206,12 @@ def test_export_has_version_and_all_sections(client) -> None:
 
 
 def test_smtp_password_never_exported(client) -> None:
-    EmailSettingsFactory(host="smtp.example.com", password="topsecret")
+    EmailAccountFactory(host="smtp.example.com", password="topsecret")
     response = client.get(f"{URL}/export")
     assert "topsecret" not in response.content.decode()
-    assert "password" not in export(client)["sections"]["email_settings"]
+    assert all(
+        "password" not in a for a in export(client)["sections"]["email_accounts"]
+    )
 
 
 def test_round_trip_into_empty_instance(client) -> None:
@@ -318,16 +326,34 @@ def test_upsert_updates_and_keeps_extras(client) -> None:
 
 
 def test_smtp_password_preserved_on_import(client) -> None:
-    EmailSettingsFactory(host="old", password="keepme")
+    EmailAccountFactory(name="Main", host="old", password="keepme")
     bundle = export(client)
-    bundle["sections"]["email_settings"]["host"] = "new.example.com"
-    bundle["sections"]["email_settings"]["password"] = ""
+    bundle["sections"]["email_accounts"][0]["host"] = "new.example.com"
+    bundle["sections"]["email_accounts"][0]["password"] = ""
 
     post(client, "import", bundle)
 
-    settings = EmailSettings.load()
-    assert settings.host == "new.example.com"
-    assert settings.password == "keepme"
+    account = EmailAccount.objects.get(name="Main")
+    assert account.host == "new.example.com"
+    assert account.password == "keepme"
+
+
+def test_imported_default_account_replaces_the_current_one(client) -> None:
+    EmailAccountFactory(name="Old", default=True)
+    bundle = {
+        "format_version": 1,
+        "exported_at": "2026-01-01T00:00:00Z",
+        "sections": {
+            "email_accounts": [{"name": "New", "host": "mx", "is_default": True}],
+            "email_templates": [{"gate": "offer", "account": "New"}],
+        },
+    }
+
+    assert post(client, "import", bundle).status_code == 200
+
+    assert EmailAccount.objects.get(name="Old").is_default is False
+    assert EmailAccount.objects.get(name="New").is_default is True
+    assert EmailTemplate.objects.get(gate="offer").account.name == "New"  # type: ignore[union-attr]
 
 
 def test_foreign_key_resolved_by_natural_key(client) -> None:
