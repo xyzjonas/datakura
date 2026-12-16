@@ -60,7 +60,7 @@ onMounted(async () => {
   loading.value = true
   try {
     const response = onResponse(await warehouseApiRoutesSettingsGetGlobalSettings())
-    if (response?.data) apply(response.data.default_delivery_days)
+    if (response?.data) apply(response.data.default_delivery_days ?? 1)
   } finally {
     loading.value = false
   }
@@ -75,7 +75,7 @@ const save = async () => {
       }),
     )
     if (response?.data) {
-      apply(response.data.default_delivery_days)
+      apply(response.data.default_delivery_days ?? 1)
       $q.notify({ type: 'positive', message: 'Výchozí doba doručení uložena' })
     }
   } finally {
