@@ -5,7 +5,7 @@ from django.db import migrations, models
 
 class Migration(migrations.Migration):
     dependencies = [
-        ("warehouse", "0142_email_template_body_is_html"),
+        ("warehouse", "0143_email_accounts"),
     ]
 
     operations = [
