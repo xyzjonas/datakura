@@ -59,6 +59,7 @@ def celery_inline(settings, tmp_path, monkeypatch):
     from apps.warehouse.tasks import (
         run_data_import,
         run_norm_backfill,
+        run_product_base_price_recalculation,
         run_product_spreadsheet_import,
         send_email_task,
     )
@@ -66,6 +67,7 @@ def celery_inline(settings, tmp_path, monkeypatch):
     for task in (
         run_data_import,
         run_norm_backfill,
+        run_product_base_price_recalculation,
         run_product_spreadsheet_import,
         send_email_task,
     ):

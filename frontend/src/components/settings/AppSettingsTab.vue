@@ -74,6 +74,11 @@
         <h2 class="text-lg font-semibold uppercase mb-3">Logo firmy</h2>
         <CompanyLogoSetting />
       </section>
+
+      <section v-if="user.is_superuser">
+        <h2 class="text-lg font-semibold uppercase mb-3">Záloha a obnova nastavení</h2>
+        <SettingsBackupCard />
+      </section>
     </div>
   </div>
 </template>
@@ -85,10 +90,13 @@ import CompanyLogoSetting from '@/components/settings/CompanyLogoSetting.vue'
 import CodeSequenceSetting from '@/components/settings/CodeSequenceSetting.vue'
 import MinimumItemValueSetting from '@/components/settings/MinimumItemValueSetting.vue'
 import MinimumProfitSetting from '@/components/settings/MinimumProfitSetting.vue'
+import SettingsBackupCard from '@/components/settings/SettingsBackupCard.vue'
 import SellingPriceCoefficientSetting from '@/components/settings/SellingPriceCoefficientSetting.vue'
 import { useAppSettings } from '@/composables/use-app-settings'
+import { useAuth } from '@/composables/use-auth'
 import { useDarkmode } from '@/composables/use-dark-mode'
 
 const { scannerMode } = useAppSettings()
 const { isDark } = useDarkmode()
+const { user } = useAuth()
 </script>

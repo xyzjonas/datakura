@@ -1,12 +1,18 @@
 """E-mails sent at the gates of the order flow: templates, dialog drafts, dispatch"""
 
+from io import BytesIO
 from typing import cast
 from unittest.mock import patch
 
 import pytest
 from django.contrib.auth.models import User
 from django.core import mail
+from django.core.files.base import ContentFile
 from django.test import Client
+from PIL import Image
+
+from apps.warehouse.core.email_html import html_to_text, wrap_html_document
+from apps.warehouse.models.settings import EmailTemplate, GlobalSettings
 
 from apps.warehouse.models.audit import AuditLog
 from apps.warehouse.models.orders import (
@@ -115,7 +121,7 @@ def test_update_template_is_partial_and_persisted(client):
     assert data["subject"] == "Offer {code}"
     assert data["account_id"] is None
     # untouched fields keep the defaults
-    assert data["body"].startswith("Dobrý den")
+    assert data["body"].startswith("<p>Dobrý den")
     assert data["enabled"] is True
     assert client.get(f"{URL}/templates").json()["data"][1]["subject"] == (
         "Offer {code}"
@@ -134,7 +140,7 @@ def test_update_template_toggle_off(client):
     assert {t["gate"]: t["enabled"] for t in data}["outbound_order"] is False
 
 
-def put_template(client, gate: str, data: dict):
+def put_gate_template(client, gate: str, data: dict):
     return client.put(f"{URL}/templates/{gate}", data, content_type="application/json")
 
 
@@ -142,21 +148,21 @@ def put_template(client, gate: str, data: dict):
 def test_update_template_sets_keeps_and_clears_account(client):
     account = EmailAccountFactory(name="Sales")
 
-    data = put_template(client, "offer", {"account_id": account.pk}).json()["data"]
+    data = put_gate_template(client, "offer", {"account_id": account.pk}).json()["data"]
     assert data["account_id"] == account.pk
 
     # not mentioned = kept
-    data = put_template(client, "offer", {"subject": "S"}).json()["data"]
+    data = put_gate_template(client, "offer", {"subject": "S"}).json()["data"]
     assert data["account_id"] == account.pk
 
     # explicit null = back to the default account
-    data = put_template(client, "offer", {"account_id": None}).json()["data"]
+    data = put_gate_template(client, "offer", {"account_id": None}).json()["data"]
     assert data["account_id"] is None
 
 
 @pytest.mark.django_db
 def test_update_template_rejects_unknown_account(client):
-    response = put_template(client, "offer", {"account_id": 999})
+    response = put_gate_template(client, "offer", {"account_id": 999})
 
     assert response.status_code == 404
 
@@ -164,7 +170,7 @@ def test_update_template_rejects_unknown_account(client):
 @pytest.mark.django_db
 def test_template_falls_back_when_its_account_is_deleted(client):
     account = EmailAccountFactory()
-    put_template(client, "offer", {"account_id": account.pk})
+    put_gate_template(client, "offer", {"account_id": account.pk})
 
     account.delete()
 
@@ -208,7 +214,7 @@ def test_offer_draft_is_prefilled(client, smtp):
     assert data["to"] == ["buyer@example.com"]
     assert data["subject"] == f"Offer {offer.code} for ACME"
     # unknown placeholders / stray braces survive instead of failing
-    assert data["body"] == "Dear ACME, {unknown} {"
+    assert data["body"] == "<p>Dear ACME, {unknown} {</p>"
     assert data["account_id"] == sales.pk
     assert data["attachment"]["filename"] == f"{offer.code}.pdf"
     assert data["smtp_configured"] is True
@@ -693,3 +699,257 @@ def test_external_code_placeholder_empty_when_missing(client, smtp):
     data = client.get(f"{URL}/offer/{record.code}/draft").json()["data"]
 
     assert data["subject"] == "[]"
+
+
+# ------------------------------------------------------------------ HTML e-mails
+
+
+def put_template(client, **body):
+    return client.put(f"{URL}/templates/offer", body, content_type="application/json")
+
+
+@pytest.fixture
+def logo(db, tmp_path, settings):
+    settings.MEDIA_ROOT = tmp_path
+    buffer = BytesIO()
+    Image.new("RGB", (20, 10), "red").save(buffer, "PNG")
+    global_settings = GlobalSettings.load()
+    global_settings.logo.save("logo.png", ContentFile(buffer.getvalue()))
+    return buffer.getvalue()
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "sent, expected",
+    [
+        ("<p>Hi <b>there</b></p>", "<p>Hi <b>there</b></p>"),
+        ("<p>x</p><script>alert(1)</script>", "<p>x</p>"),
+        ('<p onclick="evil()">x</p>', "<p>x</p>"),
+        (
+            '<a href="javascript:alert(1)">x</a>',
+            '<a rel="noopener noreferrer">x</a>',
+        ),
+        ('<img src="https://evil.example/t.png"><p>x</p>', "<p>x</p>"),
+        ('<p style="color:red" class="a">x</p>', "<p>x</p>"),
+        ("", ""),
+    ],
+)
+def test_update_template_sanitises_html(client, sent, expected):
+    data = put_template(client, body=sent).json()["data"]
+
+    assert data["body"] == expected
+    assert EmailTemplate.objects.get(gate="offer").body_is_html is True
+
+
+@pytest.mark.django_db
+def test_update_template_keeps_safe_links(client):
+    data = put_template(client, body='<a href="https://example.com">x</a>').json()[
+        "data"
+    ]
+
+    assert 'href="https://example.com"' in data["body"]
+
+
+@pytest.mark.django_db
+def test_update_template_rejects_oversized_body(client):
+    response = put_template(client, body="x" * 50_001)
+
+    assert response.status_code == 422
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "legacy, expected",
+    [
+        ("Line1\nLine2", "<p>Line1<br>Line2</p>"),
+        ("A\n\nB", "<p>A</p><p>B</p>"),
+        ("<b>x</b> & y", "<p>&lt;b&gt;x&lt;/b&gt; &amp; y</p>"),
+        ("", ""),
+    ],
+)
+def test_legacy_plain_text_template_is_converted(client, legacy, expected):
+    EmailTemplateFactory(gate="offer", body=legacy, body_is_html=False)
+
+    data = client.get(f"{URL}/templates").json()["data"]
+
+    assert {t["gate"]: t["body"] for t in data}["offer"] == expected
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "first_name, last_name, username, expected",
+    [
+        ("Jana", "Nováková", "jana", "Jana Nováková"),
+        ("", "", "jana", "jana"),
+        ("Jana", "", "jana", "Jana"),
+        ("<b>Jo</b>", "", "jo", "&lt;b&gt;Jo&lt;/b&gt;"),
+    ],
+)
+def test_draft_fills_full_name_of_the_sender(
+    first_name, last_name, username, expected, smtp
+):
+    user = UserFactory(
+        username=username, first_name=first_name, last_name=last_name, superuser=True
+    )
+    client = Client()
+    client.force_login(cast(User, user))
+    offer = OutboundCalculationFactory()
+    EmailTemplateFactory(
+        gate="offer", body="<p>Bye, {full_name}</p>", body_is_html=True
+    )
+
+    data = client.get(f"{URL}/offer/{offer.code}/draft").json()["data"]
+
+    assert data["body"] == f"<p>Bye, {expected}</p>"
+
+
+@pytest.mark.django_db
+def test_draft_escapes_customer_name_and_keeps_logo_placeholder(client, smtp):
+    offer = OutboundCalculationFactory(customer=CustomerFactory(name="A&B <i>"))
+    EmailTemplateFactory(
+        gate="offer", body="<p>{customer}</p>{logo}", body_is_html=True
+    )
+
+    data = client.get(f"{URL}/offer/{offer.code}/draft").json()["data"]
+
+    assert data["body"] == "<p>A&amp;B &lt;i&gt;</p>{logo}"
+
+
+@pytest.mark.django_db
+def test_html_send_is_multipart_with_inline_logo(client, smtp, logo):
+    offer = OutboundCalculationFactory()
+    CustomerFactory(is_self=True, name='Acme "&" Co')
+
+    response = client.post(
+        f"{URL}/offer/{offer.code}/send",
+        send_body(body="<p>Hi <b>you</b></p>{logo}", body_is_html=True),
+        content_type="application/json",
+    )
+
+    assert response.status_code == 200
+    (message,) = mail.outbox
+    assert message.body == "Hi you"
+    html_body, mimetype = message.alternatives[0]
+    assert mimetype == "text/html"
+    assert (
+        '<img src="cid:logo" alt="Acme &quot;&amp;&quot; Co" height="80"' in html_body
+    )
+    assert 'style="height:80px; width:auto;"' in html_body
+    assert "max-height" not in html_body
+    assert "{logo}" not in html_body
+    assert "<title>Hi</title>" in html_body
+    assert html_body.startswith("<!DOCTYPE html>")
+    assert "<html" in html_body and "<head>" in html_body and "<body" in html_body
+    assert html_body.rstrip().endswith("</html>")
+    raw = message.message().as_string()
+    assert "Content-ID: <logo>" in raw
+    assert f"{offer.code}.pdf" in raw
+
+
+@pytest.mark.django_db
+def test_html_send_without_logo_renders_it_empty(client, smtp):
+    offer = OutboundCalculationFactory()
+
+    client.post(
+        f"{URL}/offer/{offer.code}/send",
+        send_body(body="<p>Hi</p>{logo}", body_is_html=True),
+        content_type="application/json",
+    )
+
+    (message,) = mail.outbox
+    assert "<p>Hi</p>" in message.alternatives[0][0]
+    assert "Content-ID" not in message.message().as_string()
+
+
+@pytest.mark.django_db
+def test_html_send_sanitises_the_body(client, smtp):
+    offer = OutboundCalculationFactory()
+
+    client.post(
+        f"{URL}/offer/{offer.code}/send",
+        send_body(
+            body='<p onclick="x()">Hi</p><script>1</script><img src="http://e.x/a.png">',
+            body_is_html=True,
+        ),
+        content_type="application/json",
+    )
+
+    (message,) = mail.outbox
+    assert "<p>Hi</p>" in message.alternatives[0][0]
+
+
+@pytest.mark.django_db
+def test_plain_send_stays_plain_text(client, smtp):
+    offer = OutboundCalculationFactory()
+
+    client.post(
+        f"{URL}/offer/{offer.code}/send",
+        send_body(body="<b>literal</b> {logo}"),
+        content_type="application/json",
+    )
+
+    (message,) = mail.outbox
+    assert message.body == "<b>literal</b> {logo}"
+    assert not getattr(message, "alternatives", [])
+
+
+@pytest.mark.parametrize(
+    "value, expected",
+    [
+        ("<p>A</p><p>B</p>", "A\n\nB"),
+        ("A<br>B", "A\nB"),
+        ("<ul><li>x</li><li>y</li></ul>", "- x\n- y"),
+        ('<a href="https://e.x">link</a>', "link (https://e.x)"),
+        ("<p>a &amp; b</p>", "a & b"),
+        ("", ""),
+    ],
+)
+def test_html_to_text(value, expected):
+    assert html_to_text(value) == expected
+
+
+@pytest.mark.parametrize("fragment", ["<p>x</p>", "", "plain <b>b</b>"])
+def test_wrap_html_document_is_complete(fragment):
+    document = wrap_html_document(fragment, "Subj")
+
+    assert document.startswith("<!DOCTYPE html>")
+    assert '<html lang="cs">' in document
+    assert 'charset="utf-8"' in document
+    assert 'name="viewport"' in document
+    assert "<title>Subj</title>" in document
+    assert '<body style="margin:0; padding:0;">' in document
+    assert fragment in document
+    assert document.index("<td") < document.index("</td>")
+    assert document.rstrip().endswith("</html>")
+
+
+def test_wrap_html_document_layout_table_and_h2():
+    document = wrap_html_document("<h2>Head</h2><p>x</p>", "S")
+
+    assert (
+        '<table role="presentation" width="100%" cellpadding="0" '
+        'cellspacing="0" border="0">'
+    ) in document
+    assert document.count("<td") == 1
+    assert (
+        '<td style="padding:16px; font-family:Arial, Helvetica, sans-serif; '
+        'font-size:14px;">'
+    ) in document
+    assert '<h2 style="font-size:20px;">Head</h2>' in document
+
+
+@pytest.mark.parametrize(
+    "subject, title",
+    [
+        ("", "E-mail"),
+        ("   ", "E-mail"),
+        ("A & B <x>", "A &amp; B &lt;x&gt;"),
+    ],
+)
+def test_wrap_html_document_title_escaped(subject, title):
+    assert f"<title>{title}</title>" in wrap_html_document("<p>x</p>", subject)
+
+
+def test_wrap_html_document_lang_escaped():
+    assert '<html lang="en">' in wrap_html_document("", "s", lang="en")
+    assert 'lang="x&quot;y"' in wrap_html_document("", "s", lang='x"y')

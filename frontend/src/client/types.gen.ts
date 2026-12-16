@@ -2401,6 +2401,191 @@ export type ProductSpreadsheetResultSchema = {
 }
 
 /**
+ * ProductBasePriceExampleSchema
+ */
+export type ProductBasePriceExampleSchema = {
+  /**
+   * Code
+   */
+  code: string
+  /**
+   * Name
+   */
+  name: string
+  /**
+   * Purchase Price
+   */
+  purchase_price: number
+  /**
+   * Old Base Price
+   */
+  old_base_price: number
+  /**
+   * New Base Price
+   */
+  new_base_price: number
+}
+
+/**
+ * ProductBasePricePreviewResponse
+ */
+export type ProductBasePricePreviewResponse = {
+  /**
+   * Success
+   */
+  success?: boolean
+  error?: ErrorInformation | null
+  data: ProductBasePricePreviewSchema
+}
+
+/**
+ * ProductBasePricePreviewSchema
+ */
+export type ProductBasePricePreviewSchema = {
+  /**
+   * Count
+   */
+  count: number
+  /**
+   * Coefficient
+   */
+  coefficient: number
+  example?: ProductBasePriceExampleSchema | null
+}
+
+/**
+ * ProductBasePriceRecalculationSchema
+ * List filters (same as `GET /products`) selecting the products to reprice
+ */
+export type ProductBasePriceRecalculationSchema = {
+  /**
+   * Search Term
+   */
+  search_term?: string | null
+  /**
+   * Product Type
+   */
+  product_type?: string | null
+  /**
+   * Product Group
+   */
+  product_group?: string | null
+  /**
+   * Coefficient
+   */
+  coefficient?: number | null
+}
+
+/**
+ * ProductBasePriceJobStartedResponse
+ */
+export type ProductBasePriceJobStartedResponse = {
+  /**
+   * Success
+   */
+  success?: boolean
+  error?: ErrorInformation | null
+  data: ProductBasePriceJobStartedSchema
+}
+
+/**
+ * ProductBasePriceJobStartedSchema
+ */
+export type ProductBasePriceJobStartedSchema = {
+  /**
+   * Job Id
+   */
+  job_id: string
+}
+
+/**
+ * ProductBasePriceErrorSchema
+ */
+export type ProductBasePriceErrorSchema = {
+  /**
+   * Code
+   */
+  code: string
+  /**
+   * Message
+   */
+  message: string
+}
+
+/**
+ * ProductBasePriceJobStatusResponse
+ */
+export type ProductBasePriceJobStatusResponse = {
+  /**
+   * Success
+   */
+  success?: boolean
+  error?: ErrorInformation | null
+  data: ProductBasePriceJobStatusSchema
+}
+
+/**
+ * ProductBasePriceJobStatusSchema
+ */
+export type ProductBasePriceJobStatusSchema = {
+  /**
+   * Job Id
+   */
+  job_id: string
+  /**
+   * State
+   */
+  state: 'pending' | 'running' | 'succeeded' | 'failed'
+  /**
+   * Phase
+   */
+  phase?: string | null
+  /**
+   * Stage Done
+   */
+  stage_done?: number
+  /**
+   * Stage Total
+   */
+  stage_total?: number
+  /**
+   * Percent
+   */
+  percent?: number
+  result?: ProductBasePriceResultSchema | null
+  /**
+   * Error
+   */
+  error?: string | null
+}
+
+/**
+ * ProductBasePriceResultSchema
+ */
+export type ProductBasePriceResultSchema = {
+  /**
+   * Updated
+   */
+  updated: number
+  /**
+   * Unchanged
+   */
+  unchanged: number
+  /**
+   * Skipped
+   */
+  skipped: number
+  /**
+   * Failed
+   */
+  failed: number
+  /**
+   * Errors
+   */
+  errors: Array<ProductBasePriceErrorSchema>
+}
+
+/**
  * GetSellingPriceLookupResponse
  */
 export type GetSellingPriceLookupResponse = {
@@ -7926,6 +8111,87 @@ export type DeleteNormResponse = {
 }
 
 /**
+ * GetSettingsBackupResponse
+ */
+export type GetSettingsBackupResponse = {
+  /**
+   * Success
+   */
+  success?: boolean
+  error?: ErrorInformation | null
+  data: SettingsBackupBundleSchema
+}
+
+/**
+ * SettingsBackupBundleSchema
+ * The whole exported file: versioned, one entry per settings section
+ */
+export type SettingsBackupBundleSchema = {
+  /**
+   * Format Version
+   */
+  format_version: number
+  /**
+   * Exported At
+   */
+  exported_at: string
+  /**
+   * Sections
+   */
+  sections: {
+    [key: string]: unknown
+  }
+}
+
+/**
+ * GetSettingsBackupSummaryResponse
+ */
+export type GetSettingsBackupSummaryResponse = {
+  /**
+   * Success
+   */
+  success?: boolean
+  error?: ErrorInformation | null
+  data: SettingsBackupSummarySchema
+}
+
+/**
+ * SettingsBackupSectionSummarySchema
+ */
+export type SettingsBackupSectionSummarySchema = {
+  /**
+   * Key
+   */
+  key: string
+  /**
+   * Created
+   */
+  created?: number
+  /**
+   * Updated
+   */
+  updated?: number
+  /**
+   * Unchanged
+   */
+  unchanged?: number
+}
+
+/**
+ * SettingsBackupSummarySchema
+ */
+export type SettingsBackupSummarySchema = {
+  /**
+   * Sections
+   */
+  sections: Array<SettingsBackupSectionSummarySchema>
+  /**
+   * Warnings
+   */
+  warnings: Array<string>
+}
+
+/**
  * CodeSequence
  * How often the sequential part of generated document codes restarts
  */
@@ -8554,6 +8820,10 @@ export type EmailGateSendSchema = {
    * Body
    */
   body?: string
+  /**
+   * Body Is Html
+   */
+  body_is_html?: boolean
   /**
    * Account Id
    */
@@ -10894,6 +11164,62 @@ export type WarehouseApiRoutesProductGetProductsImportJobResponses = {
 
 export type WarehouseApiRoutesProductGetProductsImportJobResponse =
   WarehouseApiRoutesProductGetProductsImportJobResponses[keyof WarehouseApiRoutesProductGetProductsImportJobResponses]
+
+export type WarehouseApiRoutesProductPreviewBasePriceRecalculationData = {
+  body: ProductBasePriceRecalculationSchema
+  path?: never
+  query?: never
+  url: '/api/v1/products/base-price-recalculation/preview'
+}
+
+export type WarehouseApiRoutesProductPreviewBasePriceRecalculationResponses = {
+  /**
+   * OK
+   */
+  200: ProductBasePricePreviewResponse
+}
+
+export type WarehouseApiRoutesProductPreviewBasePriceRecalculationResponse =
+  WarehouseApiRoutesProductPreviewBasePriceRecalculationResponses[keyof WarehouseApiRoutesProductPreviewBasePriceRecalculationResponses]
+
+export type WarehouseApiRoutesProductStartBasePriceRecalculationData = {
+  body: ProductBasePriceRecalculationSchema
+  path?: never
+  query?: never
+  url: '/api/v1/products/base-price-recalculation'
+}
+
+export type WarehouseApiRoutesProductStartBasePriceRecalculationResponses = {
+  /**
+   * Accepted
+   */
+  202: ProductBasePriceJobStartedResponse
+}
+
+export type WarehouseApiRoutesProductStartBasePriceRecalculationResponse =
+  WarehouseApiRoutesProductStartBasePriceRecalculationResponses[keyof WarehouseApiRoutesProductStartBasePriceRecalculationResponses]
+
+export type WarehouseApiRoutesProductGetBasePriceRecalculationJobData = {
+  body?: never
+  path: {
+    /**
+     * Job Id
+     */
+    job_id: string
+  }
+  query?: never
+  url: '/api/v1/products/base-price-recalculation/jobs/{job_id}'
+}
+
+export type WarehouseApiRoutesProductGetBasePriceRecalculationJobResponses = {
+  /**
+   * OK
+   */
+  200: ProductBasePriceJobStatusResponse
+}
+
+export type WarehouseApiRoutesProductGetBasePriceRecalculationJobResponse =
+  WarehouseApiRoutesProductGetBasePriceRecalculationJobResponses[keyof WarehouseApiRoutesProductGetBasePriceRecalculationJobResponses]
 
 export type WarehouseApiRoutesProductGetProductData = {
   body?: never
@@ -15019,6 +15345,10 @@ export type WarehouseApiRoutesManufacturingOrdersGetManufacturingOrdersData = {
      */
     outbound_order_code?: string | null
     /**
+     * Include All
+     */
+    include_all?: boolean
+    /**
      * Page
      */
     page?: number
@@ -15931,6 +16261,73 @@ export type WarehouseApiRoutesNormsUpdateNormResponses = {
 
 export type WarehouseApiRoutesNormsUpdateNormResponse =
   WarehouseApiRoutesNormsUpdateNormResponses[keyof WarehouseApiRoutesNormsUpdateNormResponses]
+
+export type WarehouseApiRoutesSettingsBackupExportSettingsData = {
+  body?: never
+  path?: never
+  query?: never
+  url: '/api/v1/settings/backup/export'
+}
+
+export type WarehouseApiRoutesSettingsBackupExportSettingsResponses = {
+  /**
+   * OK
+   */
+  200: GetSettingsBackupResponse
+}
+
+export type WarehouseApiRoutesSettingsBackupExportSettingsResponse =
+  WarehouseApiRoutesSettingsBackupExportSettingsResponses[keyof WarehouseApiRoutesSettingsBackupExportSettingsResponses]
+
+export type WarehouseApiRoutesSettingsBackupPreviewSettingsImportData = {
+  /**
+   * FileParams
+   */
+  body: {
+    /**
+     * File
+     */
+    file: Blob | File
+  }
+  path?: never
+  query?: never
+  url: '/api/v1/settings/backup/preview'
+}
+
+export type WarehouseApiRoutesSettingsBackupPreviewSettingsImportResponses = {
+  /**
+   * OK
+   */
+  200: GetSettingsBackupSummaryResponse
+}
+
+export type WarehouseApiRoutesSettingsBackupPreviewSettingsImportResponse =
+  WarehouseApiRoutesSettingsBackupPreviewSettingsImportResponses[keyof WarehouseApiRoutesSettingsBackupPreviewSettingsImportResponses]
+
+export type WarehouseApiRoutesSettingsBackupImportSettingsData = {
+  /**
+   * FileParams
+   */
+  body: {
+    /**
+     * File
+     */
+    file: Blob | File
+  }
+  path?: never
+  query?: never
+  url: '/api/v1/settings/backup/import'
+}
+
+export type WarehouseApiRoutesSettingsBackupImportSettingsResponses = {
+  /**
+   * OK
+   */
+  200: GetSettingsBackupSummaryResponse
+}
+
+export type WarehouseApiRoutesSettingsBackupImportSettingsResponse =
+  WarehouseApiRoutesSettingsBackupImportSettingsResponses[keyof WarehouseApiRoutesSettingsBackupImportSettingsResponses]
 
 export type WarehouseApiRoutesSettingsGetGlobalSettingsData = {
   body?: never

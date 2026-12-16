@@ -52,7 +52,7 @@ def settings_to_accounts(apps, schema_editor):
 
 class Migration(migrations.Migration):
     dependencies = [
-        ("warehouse", "0141_mfg_item_order_number"),
+        ("warehouse", "0142_email_template_body_is_html"),
     ]
 
     operations = [

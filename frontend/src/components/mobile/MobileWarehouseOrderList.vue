@@ -2,7 +2,10 @@
   <div class="flex flex-col gap-3 flex-1 min-w-0" data-test="mobile-order-list">
     <div class="flex items-center justify-between gap-2">
       <h1 class="text-2xl font-bold">{{ title }}</h1>
-      <HideManufacturingToggle v-model="hideManufacturing" />
+      <div class="flex items-center gap-2">
+        <IncludeAllToggle v-model="includeAll" />
+        <HideManufacturingToggle v-model="hideManufacturing" />
+      </div>
     </div>
 
     <q-input
@@ -42,6 +45,7 @@
 
 <script setup lang="ts">
 import type { InboundWarehouseOrderSchema, OutboundWarehouseOrderSchema } from '@/client'
+import IncludeAllToggle from '../common/IncludeAllToggle.vue'
 import HideManufacturingToggle from '../warehouse/HideManufacturingToggle.vue'
 import MobilePager from './MobilePager.vue'
 import MobileWarehouseOrderCard from './MobileWarehouseOrderCard.vue'
@@ -59,4 +63,5 @@ defineProps<{
 const page = defineModel<number>('page', { required: true })
 const search = defineModel<string>('search', { required: true })
 const hideManufacturing = defineModel<boolean>('hideManufacturing', { default: false })
+const includeAll = defineModel<boolean>('includeAll', { default: false })
 </script>

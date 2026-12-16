@@ -11,6 +11,7 @@ Celery. The e-mail lands on the audit trail of the record (see `EmailService`).
 
 from __future__ import annotations
 
+import html
 import re
 from dataclasses import dataclass, field
 from typing import Any
@@ -19,6 +20,7 @@ from django.contrib.auth.models import User
 from django.db import models, transaction
 from loguru import logger
 
+from apps.warehouse.core.email_html import plain_to_html, sanitize_html
 from apps.warehouse.core.exceptions import (
     NotFoundException,
     WarehouseItemBadRequestError,
@@ -33,6 +35,7 @@ from apps.warehouse.core.schemas.gate_emails import (
     EmailTemplateUpdateSchema,
 )
 from apps.warehouse.core.services.audit import audit_service
+from apps.warehouse.core.services.settings import settings_service
 from apps.warehouse.core.services.email import (
     EmailAttachment,
     email_service,
@@ -55,6 +58,8 @@ _COMMON_PLACEHOLDERS = {
     "customer": "Název odběratele / dodavatele",
     "contact": "Kontaktní osoba",
     "company": "Název naší firmy",
+    "full_name": "Celé jméno odesílatele (přihlášeného uživatele)",
+    "logo": "Logo firmy (vloží se při odeslání)",
 }
 
 
@@ -78,7 +83,7 @@ class GateSpec:
         return EmailGate(self.gate).label
 
 
-_SIGNATURE = "\n\nS pozdravem\n{company}"
+_SIGNATURE = "\n\nS pozdravem\n{full_name}\n{company}"
 
 GATES: dict[EmailGate, GateSpec] = {
     EmailGate.INBOUND_ORDER: GateSpec(
@@ -139,12 +144,23 @@ for _spec in GATES.values():
     _spec.placeholders.update(_COMMON_PLACEHOLDERS)
 
 
+_LOGO_CID = "logo"
 _PLACEHOLDER = re.compile(r"\{(\w+)\}")
 
 
-def fill_placeholders(text: str, values: dict[str, str]) -> str:
-    """Replaces the known `{placeholder}`s - anything else (typos, braces) stays as typed"""
-    return _PLACEHOLDER.sub(lambda m: values.get(m.group(1), m.group(0)), text)
+def fill_placeholders(text: str, values: dict[str, str], escape: bool = False) -> str:
+    """
+    Replaces the known `{placeholder}`s - anything else (typos, braces) stays as typed.
+    `escape`: the text is HTML, so the values (names typed by users) are escaped.
+    """
+    return _PLACEHOLDER.sub(
+        lambda m: (
+            (html.escape(values[m.group(1)]) if escape else values[m.group(1)])
+            if m.group(1) in values
+            else m.group(0)
+        ),
+        text,
+    )
 
 
 @dataclass
@@ -180,6 +196,11 @@ class GateEmailService:
             body=spec.default_body,
         )
 
+    @staticmethod
+    def _html_body(template: EmailTemplate) -> str:
+        """The body for the editor - legacy plain text is converted"""
+        return template.body if template.body_is_html else plain_to_html(template.body)
+
     @classmethod
     def _template_schema(cls, spec: GateSpec) -> EmailTemplateSchema:
         template = cls._effective(spec)
@@ -190,7 +211,7 @@ class GateEmailService:
             switchable=spec.confirms,
             enabled=template.enabled,
             subject=template.subject,
-            body=template.body,
+            body=cls._html_body(template),
             account_id=template.account_id,
             placeholders=spec.placeholders,
         )
@@ -218,6 +239,7 @@ class GateEmailService:
                 subject=current.subject,
                 body=current.body,
                 account=current.account,
+                body_is_html=current.body_is_html,
             )
         if "account_id" in params.model_fields_set:
             # existence check - blank (null) = the default account
@@ -230,6 +252,10 @@ class GateEmailService:
             value = getattr(params, name)
             if value is None:
                 continue
+            if name == "body":
+                # the editor sends HTML
+                value = sanitize_html(value)
+                template.body_is_html = True
             setattr(
                 template,
                 name,
@@ -285,9 +311,19 @@ class GateEmailService:
         return _Context(record, code, customer, contact_name, emails)
 
     @staticmethod
-    def _placeholder_values(context: _Context) -> dict[str, str]:
+    def _placeholder_values(
+        context: _Context, request: RequestContext | None
+    ) -> dict[str, str]:
         company = Customer.objects.filter(is_self=True, is_deleted=False).first()
+        user = (
+            User.objects.filter(pk=request.user_id).first()
+            if request and request.user_id is not None
+            else None
+        )
         return {
+            "full_name": (user.get_full_name().strip() or user.get_username())
+            if user
+            else "",
             "code": context.code,
             "external_code": getattr(context.record, "external_code", None) or "",
             "customer": context.customer.name if context.customer else "",
@@ -348,12 +384,14 @@ class GateEmailService:
         return default.pk if default else None
 
     @classmethod
-    def prepare(cls, gate: EmailGate, code: str) -> EmailDraftSchema:
+    def prepare(
+        cls, gate: EmailGate, code: str, request: RequestContext | None = None
+    ) -> EmailDraftSchema:
         """What the dialog starts with: the template filled in for the record"""
         spec = cls._spec(gate)
         context = cls._context(spec, code)
         template = cls._effective(spec)
-        values = cls._placeholder_values(context)
+        values = cls._placeholder_values(context, request)
         reason = cls._applies(spec, context)
         return EmailDraftSchema(
             gate=spec.gate,
@@ -366,7 +404,7 @@ class GateEmailService:
             # invoices go to all billing addresses, the rest to the main one only
             to=context.emails if spec.gate == EmailGate.INVOICE else context.emails[:1],
             subject=fill_placeholders(template.subject, values),
-            body=fill_placeholders(template.body, values),
+            body=fill_placeholders(cls._html_body(template), values, escape=True),
             account_id=cls._default_account_id(template),
             attachment=EmailAttachmentInfoSchema(
                 filename=f"{code}.pdf", label=f"{spec.label} ({code}.pdf)"
@@ -393,6 +431,7 @@ class GateEmailService:
 
         attachments: list[EmailAttachment] = []
         account_id = params.account_id or cls._effective(spec).account_id
+        body = params.body
         if params.send_email:
             attachments = [
                 EmailAttachment(
@@ -401,6 +440,10 @@ class GateEmailService:
                     mimetype="application/pdf",
                 )
             ]
+            body = params.body
+            if params.body_is_html:
+                body, logo = cls._with_logo(sanitize_html(body))
+                attachments += logo
             email_service.assert_can_send(params.to, attachments, account_id)
 
         confirmed = False
@@ -418,13 +461,38 @@ class GateEmailService:
             result = email_service.send(
                 to=params.to,
                 subject=params.subject,
-                body=params.body,
+                body=body,
                 attachments=attachments,
                 audit=audit_service.encode_ref(record_context.record, user),
                 account_id=account_id,
+                html=params.body_is_html,
             )
             logger.info("Gate e-mail '{}' of '{}' queued", spec.gate, code)
         return EmailGateDispatchSchema(confirmed=confirmed, email=result)
+
+    @staticmethod
+    def _with_logo(body: str) -> tuple[str, list[EmailAttachment]]:
+        """Fills `{logo}` with the inline company logo (empty without a logo)"""
+        if "{logo}" not in body:
+            return body, []
+        logo = settings_service.get_logo_file()
+        if logo is None:
+            return body.replace("{logo}", ""), []
+        content, mimetype = logo
+        company = Customer.objects.filter(is_self=True, is_deleted=False).first()
+        alt = html.escape(company.name if company else "", quote=True)
+        image = (
+            f'<img src="cid:{_LOGO_CID}" alt="{alt}" height="80" '
+            'style="height:80px; width:auto;">'
+        )
+        return body.replace("{logo}", image), [
+            EmailAttachment(
+                filename=f"logo.{mimetype.split('/')[-1]}",
+                content=content,
+                mimetype=mimetype,
+                content_id=_LOGO_CID,
+            )
+        ]
 
     @staticmethod
     def _confirm(spec: GateSpec, code: str, context: RequestContext) -> None:

@@ -649,7 +649,7 @@ def test_migration_turns_the_singleton_into_the_default_account(transactional_db
     template.objects.create(gate="invoice")
 
     executor = MigrationExecutor(connection)
-    executor.migrate([("warehouse", "0142_email_accounts")])
+    executor.migrate([("warehouse", "0143_email_accounts")])
     try:
         by_gate = {t.gate: t.account for t in EmailTemplate.objects.all()}
         default = EmailAccount.objects.get(is_default=True)

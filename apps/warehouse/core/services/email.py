@@ -14,11 +14,12 @@ import uuid
 from collections.abc import Sequence
 from dataclasses import dataclass
 from email.utils import formataddr
+from typing import Any
 
 from celery.result import AsyncResult
 from django.core.files.base import ContentFile
 from django.core.files.storage import default_storage
-from django.core.mail import EmailMessage, get_connection
+from django.core.mail import EmailMessage, EmailMultiAlternatives, get_connection
 from django.core.mail.backends.base import BaseEmailBackend
 from django.core.validators import validate_email
 from django.core.exceptions import ValidationError
@@ -26,6 +27,7 @@ from django.db import transaction
 from loguru import logger
 
 from apps.warehouse.core.audit_messages import AuditMessages
+from apps.warehouse.core.email_html import html_to_text, wrap_html_document
 from apps.warehouse.core.exceptions import (
     EmailNotConfiguredError,
     EmailSendError,
@@ -58,6 +60,8 @@ class EmailAttachment:
     filename: str
     content: bytes
     mimetype: str | None = None
+    # set = shown inline in the HTML body (`<img src="cid:...">`), not a download
+    content_id: str | None = None
 
     @property
     def resolved_mimetype(self) -> str:
@@ -66,6 +70,29 @@ class EmailAttachment:
             or mimetypes.guess_type(self.filename)[0]
             or "application/octet-stream"
         )
+
+
+class _HtmlEmail(EmailMultiAlternatives):
+    """text + HTML alternative, the inline images are related to the HTML part"""
+
+    def __init__(self, *args, **kwargs) -> None:
+        super().__init__(*args, **kwargs)
+        self.inline_images: list[EmailAttachment] = []
+
+    def _add_bodies(self, msg):
+        msg = super()._add_bodies(msg)
+        html_part = msg.get_body(("html",))
+        for image in self.inline_images:
+            maintype, subtype = image.resolved_mimetype.split("/", 1)
+            html_part.add_related(
+                image.content,
+                maintype,
+                subtype,
+                cid=f"<{image.content_id}>",
+                filename=image.filename,
+                disposition="inline",
+            )
+        return msg
 
 
 class EmailService:
@@ -197,9 +224,11 @@ class EmailService:
         execution: EmailExecution = "queue",
         audit: dict | None = None,
         account_id: int | None = None,
+        html: bool = False,
     ) -> EmailSendResultSchema:
         """
-        Sends the mail (plain text + optional attachments) with an e-mail account
+        Sends the mail (plain text, or an HTML `body` with an auto generated text
+        alternative when `html`; plus optional attachments) with an e-mail account
         (blank = the default one).
 
         queue: returns once the task is queued (`job_id` to poll), errors of the
@@ -215,7 +244,9 @@ class EmailService:
 
         if execution == "in_process":
             try:
-                self._deliver(recipients, subject, body, list(attachments), account)
+                self._deliver(
+                    recipients, subject, body, list(attachments), account, html
+                )
             except EmailSendError as exc:
                 self._log_failed(
                     audit,
@@ -244,6 +275,7 @@ class EmailService:
                         "attachments": staged,
                         "audit": audit,
                         "account_id": account.pk,
+                        "html": html,
                     }
                 ],
                 task_id=job_id,
@@ -283,6 +315,7 @@ class EmailService:
                     filename=item["filename"],
                     content=self._read_staged(item["path"]),
                     mimetype=item.get("mimetype"),
+                    content_id=item.get("content_id"),
                 )
                 for item in staged
             ]
@@ -292,6 +325,7 @@ class EmailService:
                 payload["body"],
                 attachments,
                 self._queued_account(payload.get("account_id")),
+                payload.get("html", False),
             )
             self._log_sent(
                 payload.get("audit"),
@@ -370,20 +404,31 @@ class EmailService:
         body: str,
         attachments: Sequence[EmailAttachment],
         account: EmailAccount,
+        html: bool = False,
     ) -> None:
         self._assert_configured(account)
-        message = EmailMessage(
-            subject=subject,
-            body=body,
-            from_email=formataddr((account.from_name, account.from_email)),
-            to=list(to),
-            reply_to=[account.reply_to] if account.reply_to else None,
-            connection=self._connection(account),
-        )
+        options: dict[str, Any] = {
+            "subject": subject,
+            "from_email": formataddr((account.from_name, account.from_email)),
+            "to": list(to),
+            "reply_to": [account.reply_to] if account.reply_to else None,
+            "connection": self._connection(account),
+        }
+        message: EmailMessage
+        if html:
+            message = _HtmlEmail(body=html_to_text(body), **options)
+            message.attach_alternative(wrap_html_document(body, subject), "text/html")
+        else:
+            message = EmailMessage(body=body, **options)
         for attachment in attachments:
-            message.attach(
-                attachment.filename, attachment.content, attachment.resolved_mimetype
-            )
+            if attachment.content_id and isinstance(message, _HtmlEmail):
+                message.inline_images.append(attachment)
+            else:
+                message.attach(
+                    attachment.filename,
+                    attachment.content,
+                    attachment.resolved_mimetype,
+                )
         try:
             message.send(fail_silently=False)
         except Exception as exc:
@@ -497,6 +542,7 @@ class EmailService:
                         "path": path,
                         "filename": attachment.filename,
                         "mimetype": attachment.resolved_mimetype,
+                        "content_id": attachment.content_id,
                     }
                 )
         except Exception:

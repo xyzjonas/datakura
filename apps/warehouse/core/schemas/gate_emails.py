@@ -17,6 +17,7 @@ class EmailTemplateSchema(Schema):
     switchable: bool
     enabled: bool
     subject: str
+    # always HTML (legacy plain text templates are converted)
     body: str
     # blank = the default account
     account_id: int | None
@@ -28,7 +29,8 @@ class EmailTemplateUpdateSchema(Schema):
     # None = keep the current value
     enabled: bool | None = None
     subject: str | None = Field(default=None, max_length=255)
-    body: str | None = Field(default=None, max_length=10_000)
+    # HTML from the rich text editor (sanitised on save)
+    body: str | None = Field(default=None, max_length=50_000)
     # None: keep the current value, unless sent explicitly (null = the default account)
     account_id: int | None = None
 
@@ -51,6 +53,7 @@ class EmailDraftSchema(Schema):
     smtp_configured: bool
     to: list[str]
     subject: str
+    # HTML; `{logo}` is left in, it is filled in when the mail goes out
     body: str
     # the account to send with: the one of the template, else the default one
     account_id: int | None
@@ -62,7 +65,9 @@ class EmailGateSendSchema(Schema):
     send_email: bool = True
     to: list[str] = Field(default_factory=list, max_length=20)
     subject: str = Field(default="", max_length=255)
-    body: str = Field(default="", max_length=10_000)
+    body: str = Field(default="", max_length=50_000)
+    # True = `body` is HTML (the dialog), False = plain text
+    body_is_html: bool = False
     # blank = the account of the template, else the default one
     account_id: int | None = None
 

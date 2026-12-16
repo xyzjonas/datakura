@@ -26,6 +26,26 @@ class ErrorCode(enum.Enum):
         "WarehouseItem: does not match order item requirements",
     )
 
+    UNPACKING_DISABLED = ("WAR_0006", "WarehouseItem: unpacking disabled")
+
+    OUTBOUND_ITEM_NOT_SUGGESTED = ("WAR_0007", "WarehouseItem: not the suggested item")
+    WAREHOUSE_ITEM_RESERVED = (
+        "WAR_0008",
+        "WarehouseItem: reserved for another order",
+    )
+    WAREHOUSE_ITEM_ALREADY_ASSIGNED = (
+        "WAR_0009",
+        "WarehouseItem: already assigned to another row",
+    )
+    OUTBOUND_ITEM_PACKAGE_MISMATCH = (
+        "WAR_0010",
+        "WarehouseItem: package type does not match order item requirement",
+    )
+    OUTBOUND_ITEM_BATCH_MISMATCH = (
+        "WAR_0011",
+        "WarehouseItem: batch does not match order item requirement",
+    )
+
     MISSING_PRODUCT_WEIGHT = ("WAR_0004", "Products without weight")
 
     DATA_IMPORT_FAILED = ("IMPORT_0001", "Data import failed")
@@ -36,6 +56,7 @@ class ErrorCode(enum.Enum):
     INVALID_DOCUMENT_LAYOUT = ("TEMPLATE_0001", "Invalid document layout")
     INVALID_LABEL_LAYOUT = ("TEMPLATE_0003", "Invalid label layout")
     INVALID_TEMPLATE_ARCHIVE = ("TEMPLATE_0002", "Invalid document templates archive")
+    INVALID_SETTINGS_BACKUP = ("BACKUP_0001", "Invalid settings backup file")
 
     @property
     def code(self):
@@ -89,6 +110,30 @@ class OutboundItemRequirementMismatchError(WarehouseGenericError):
     code = ErrorCode.OUTBOUND_ITEM_REQUIREMENT_MISMATCH
 
 
+class OutboundItemPackageMismatchError(OutboundItemRequirementMismatchError):
+    code = ErrorCode.OUTBOUND_ITEM_PACKAGE_MISMATCH
+
+
+class OutboundItemBatchMismatchError(OutboundItemRequirementMismatchError):
+    code = ErrorCode.OUTBOUND_ITEM_BATCH_MISMATCH
+
+
+class OutboundItemNotSuggestedError(WarehouseGenericError):
+    code = ErrorCode.OUTBOUND_ITEM_NOT_SUGGESTED
+
+
+class WarehouseItemReservedError(WarehouseGenericError):
+    code = ErrorCode.WAREHOUSE_ITEM_RESERVED
+
+
+class WarehouseItemAlreadyAssignedError(WarehouseGenericError):
+    code = ErrorCode.WAREHOUSE_ITEM_ALREADY_ASSIGNED
+
+
+class UnpackingDisabledError(WarehouseGenericError):
+    code = ErrorCode.UNPACKING_DISABLED
+
+
 class WarehouseItemBadRequestError(ApiBaseException):
     code = ErrorCode.INVALID_WAREHOUSE_ITEM
     http_status = 400
@@ -138,6 +183,13 @@ class InvalidTemplateArchiveError(ApiBaseException):
     """The uploaded zip is not a valid export of document templates."""
 
     code = ErrorCode.INVALID_TEMPLATE_ARCHIVE
+    http_status = 422
+
+
+class InvalidSettingsBackupError(ApiBaseException):
+    """The uploaded settings backup is malformed, of an unknown version or inconsistent."""
+
+    code = ErrorCode.INVALID_SETTINGS_BACKUP
     http_status = 422
 
 

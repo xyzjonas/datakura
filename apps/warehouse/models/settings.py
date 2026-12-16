@@ -167,6 +167,8 @@ class EmailTemplate(BaseModel):
     account = models.ForeignKey(
         EmailAccount, null=True, blank=True, on_delete=models.SET_NULL
     )
+    # False = legacy plain text, converted to HTML when read / sent
+    body_is_html = models.BooleanField(default=False)
 
     def __str__(self) -> str:
         return f"E-mail template: {self.gate}"
