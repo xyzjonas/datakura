@@ -9,12 +9,10 @@
 
     <div class="flex flex-col gap-10">
       <EmailAccountsPanel />
-      <EmailTestPanel />
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
 import EmailAccountsPanel from './email/EmailAccountsPanel.vue'
-import EmailTestPanel from './email/EmailTestPanel.vue'
 </script>

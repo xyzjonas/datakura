@@ -10,14 +10,12 @@ const mocks = vi.hoisted(() => ({
   update: vi.fn(),
   create: vi.fn(),
   remove: vi.fn(),
-  testConnection: vi.fn(),
 }))
 
 vi.mock('@/client', () => ({
   warehouseApiRoutesEmailUpdateEmailAccount: mocks.update,
   warehouseApiRoutesEmailCreateEmailAccount: mocks.create,
   warehouseApiRoutesEmailDeleteEmailAccount: mocks.remove,
-  warehouseApiRoutesEmailTestEmailConnection: mocks.testConnection,
 }))
 vi.mock('@/composables/use-api', () => ({
   useApi: () => ({ onResponse: (res: { data?: unknown }) => res }),
@@ -49,9 +47,8 @@ describe('EmailAccountForm', () => {
   beforeEach(() => {
     Object.values(mocks).forEach((mock) => mock.mockReset())
     mocks.update.mockResolvedValue({ data: { data: account } })
-    mocks.create.mockResolvedValue({ data: { data: account } })
+    mocks.create.mockResolvedValue({ data: account })
     mocks.remove.mockResolvedValue({ data: { data: null } })
-    mocks.testConnection.mockResolvedValue({ data: { data: null } })
   })
 
   it.each([
@@ -98,7 +95,7 @@ describe('EmailAccountForm', () => {
     expect(mocks.create).toHaveBeenCalledOnce()
     expect(mocks.create.mock.calls[0]![0].body.name).toBe('New')
     expect(mocks.update).not.toHaveBeenCalled()
-    expect(wrapper.emitted('changed')).toHaveLength(1)
+    expect(wrapper.emitted('created')).toEqual([[7]])
     wrapper.unmount()
   })
 
@@ -112,20 +109,24 @@ describe('EmailAccountForm', () => {
     wrapper.unmount()
   })
 
-  it('does not offer delete / connection test for a new account', () => {
+  it('does not offer delete for a new account', () => {
     const wrapper = mountForm(null)
 
     expect(wrapper.find('[data-test="email-delete"]').exists()).toBe(false)
-    expect(wrapper.find('[data-test="email-test-connection"]').exists()).toBe(false)
     wrapper.unmount()
   })
 
-  it('tests the connection of this very account', async () => {
+  it.each([
+    ['unchanged', {}, 'uloženo', true],
+    ['edited', { name: 'Other' }, 'uložit', false],
+  ])('shows the save button of an %s account', async (_name, edit, label, disabled) => {
     const wrapper = mountForm()
-    await wrapper.find('[data-test="email-test-connection"]').trigger('click')
-    await flushPromises()
+    if ('name' in edit) await wrapper.find('[data-test="email-name"]').setValue('Other')
 
-    expect(mocks.testConnection).toHaveBeenCalledWith({ path: { account_id: 7 } })
+    const button = wrapper.find('[data-test="email-save"]')
+    expect(button.text()).toContain(label)
+    expect(button.attributes('disabled') !== undefined).toBe(disabled)
+    expect(wrapper.emitted('update:dirty')?.at(-1) ?? [false]).toEqual([!disabled])
     wrapper.unmount()
   })
 })
