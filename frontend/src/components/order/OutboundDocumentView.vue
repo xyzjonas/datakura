@@ -329,15 +329,7 @@ const orderDocument = computed<OutboundOrderSchema | undefined>({
 })
 const linkedCalculationCode = computed(() => orderDocument.value?.calculation_code)
 
-const printDocuments = computed(() => [
-  { target: 'delivery_note' as const, label: 'Dodací list' },
-  { target: 'outbound_order' as const, label: 'Objednávka' },
-  ...(orderDocument.value?.warehouse_order_codes ?? []).map((code) => ({
-    target: 'issue_note' as const,
-    label: `Výdejka ${code}`,
-    recordCode: code,
-  })),
-])
+const printDocuments = [{ target: 'outbound_order' as const, label: 'Objednávka' }]
 const linkedOrderCode = computed(() => calculation.value?.order_code)
 
 const response = await api.get(props.code)

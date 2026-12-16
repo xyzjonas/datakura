@@ -191,6 +191,8 @@ class OutboundWarehouseOrderItemSchema(BaseSchema):
     warehouse_item: WarehouseItemSchema | None = None
     pending: bool
     index: int
+    # parent order line this row was planned from (null for manufacturing rows)
+    source_order_item_id: int | None = None
     price_at_shipment: Decimal | None = None
     # code scanned to find the item (see `issued_item_barcode`); drives label printing
     item_barcode: str | None = None
