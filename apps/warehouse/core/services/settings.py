@@ -153,8 +153,8 @@ class SettingsService:
         return image
 
     @staticmethod
-    def get_logo_data_uri() -> str | None:
-        """The logo inlined as a data URI (for documents), None if not uploaded."""
+    def get_logo_file() -> tuple[bytes, str] | None:
+        """The logo as (raw bytes, mime type), None if not uploaded."""
         settings = GlobalSettings.load()
         if not settings.logo:
             return None
@@ -165,6 +165,15 @@ class SettingsService:
             return None
         with Image.open(BytesIO(raw)) as img:
             mime = Image.MIME.get(img.format or "", "image/png")
+        return raw, mime
+
+    @classmethod
+    def get_logo_data_uri(cls) -> str | None:
+        """The logo inlined as a data URI (for documents), None if not uploaded."""
+        logo = cls.get_logo_file()
+        if logo is None:
+            return None
+        raw, mime = logo
         return f"data:{mime};base64,{base64.b64encode(raw).decode()}"
 
     @staticmethod

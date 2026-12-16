@@ -157,6 +157,8 @@ class EmailTemplate(BaseModel):
     enabled = models.BooleanField(default=True)
     subject = models.CharField(max_length=255, blank=True, default="")
     body = models.TextField(blank=True, default="")
+    # False = legacy plain text, converted to HTML when read / sent
+    body_is_html = models.BooleanField(default=False)
     # blank = the sender of the SMTP settings
     from_email = models.CharField(max_length=254, blank=True, default="")
     from_name = models.CharField(max_length=255, blank=True, default="")

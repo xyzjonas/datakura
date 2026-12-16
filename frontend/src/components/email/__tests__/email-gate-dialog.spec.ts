@@ -26,6 +26,12 @@ vi.mock('quasar', async (importOriginal) => ({
 }))
 
 const stubs = {
+  'q-editor': {
+    props: ['modelValue'],
+    emits: ['update:modelValue'],
+    template:
+      '<textarea :value="modelValue" @input="$emit(\'update:modelValue\', $event.target.value)" />',
+  },
   'q-dialog': {
     emits: ['before-show'],
     mounted() {
@@ -137,6 +143,8 @@ describe('EmailGateDialog', () => {
         send_email: true,
         to: ['a@example.com', 'b@example.com'],
         subject: 'Potvrzení objednávky OP1',
+        body: 'Dobrý den',
+        body_is_html: true,
         from_email: 'shop@example.com',
       }),
     })
