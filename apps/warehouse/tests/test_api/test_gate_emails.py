@@ -11,7 +11,7 @@ from django.core.files.base import ContentFile
 from django.test import Client
 from PIL import Image
 
-from apps.warehouse.core.email_html import html_to_text
+from apps.warehouse.core.email_html import html_to_text, wrap_html_document
 from apps.warehouse.models.settings import EmailTemplate, GlobalSettings
 
 from apps.warehouse.models.audit import AuditLog
@@ -773,6 +773,9 @@ def test_html_send_is_multipart_with_inline_logo(client, smtp, logo):
     assert mimetype == "text/html"
     assert '<img src="cid:logo"' in html_body
     assert "{logo}" not in html_body
+    assert html_body.startswith("<!DOCTYPE html>")
+    assert "<html" in html_body and "<head>" in html_body and "<body" in html_body
+    assert html_body.rstrip().endswith("</html>")
     raw = message.message().as_string()
     assert "Content-ID: <logo>" in raw
     assert f"{offer.code}.pdf" in raw
@@ -789,7 +792,7 @@ def test_html_send_without_logo_renders_it_empty(client, smtp):
     )
 
     (message,) = mail.outbox
-    assert message.alternatives[0][0] == "<p>Hi</p>"
+    assert "<p>Hi</p>" in message.alternatives[0][0]
     assert "Content-ID" not in message.message().as_string()
 
 
@@ -807,7 +810,7 @@ def test_html_send_sanitises_the_body(client, smtp):
     )
 
     (message,) = mail.outbox
-    assert message.alternatives[0][0] == "<p>Hi</p>"
+    assert "<p>Hi</p>" in message.alternatives[0][0]
 
 
 @pytest.mark.django_db
@@ -838,3 +841,14 @@ def test_plain_send_stays_plain_text(client, smtp):
 )
 def test_html_to_text(value, expected):
     assert html_to_text(value) == expected
+
+
+@pytest.mark.parametrize("fragment", ["<p>x</p>", "", "plain <b>b</b>"])
+def test_wrap_html_document_is_complete(fragment):
+    document = wrap_html_document(fragment)
+
+    assert document.startswith("<!DOCTYPE html>")
+    assert 'charset="utf-8"' in document
+    assert fragment in document
+    assert document.index("<body") < document.index(fragment) if fragment else True
+    assert document.rstrip().endswith("</html>")

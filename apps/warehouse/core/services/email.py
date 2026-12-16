@@ -27,7 +27,7 @@ from django.db import transaction
 from loguru import logger
 
 from apps.warehouse.core.audit_messages import AuditMessages
-from apps.warehouse.core.email_html import html_to_text
+from apps.warehouse.core.email_html import html_to_text, wrap_html_document
 from apps.warehouse.core.exceptions import (
     EmailNotConfiguredError,
     EmailSendError,
@@ -343,7 +343,7 @@ class EmailService:
         message: EmailMessage
         if html:
             message = _HtmlEmail(body=html_to_text(body), **options)
-            message.attach_alternative(body, "text/html")
+            message.attach_alternative(wrap_html_document(body), "text/html")
         else:
             message = EmailMessage(body=body, **options)
         for attachment in attachments:

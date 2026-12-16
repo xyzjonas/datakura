@@ -53,6 +53,22 @@ def sanitize_html(value: str) -> str:
     )
 
 
+def wrap_html_document(fragment: str) -> str:
+    """The body fragment as a complete HTML document (doctype, html, head, body)"""
+    return (
+        "<!DOCTYPE html>\n"
+        '<html lang="cs">\n'
+        "<head>\n"
+        '<meta charset="utf-8">\n'
+        '<meta name="viewport" content="width=device-width, initial-scale=1">\n'
+        "</head>\n"
+        '<body style="font-family: Arial, Helvetica, sans-serif; font-size: 14px;">\n'
+        f"{fragment}\n"
+        "</body>\n"
+        "</html>\n"
+    )
+
+
 def plain_to_html(value: str) -> str:
     """Legacy plain text -> HTML: escaped, blank line = paragraph, newline = <br>"""
     paragraphs = re.split(r"\n\s*\n", value.replace("\r\n", "\n"))
