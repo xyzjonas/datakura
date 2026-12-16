@@ -15,6 +15,7 @@ from apps.warehouse.core.invoice_money import (
     invoice_total,
     row_total,
 )
+from apps.warehouse.core.services.expedition_dates import expedition_date_service
 from apps.warehouse.core.services.external_code_duplicates import (
     external_code_duplicates_service,
 )
@@ -234,6 +235,7 @@ def shipping_type_orm_to_schema(shipping_type: ShippingType) -> ShippingTypeSche
         id=shipping_type.pk,
         name=shipping_type.name,
         is_personal_pickup=shipping_type.is_personal_pickup,
+        delivery_days=shipping_type.delivery_days,
         created=shipping_type.created,
         changed=shipping_type.changed,
     )
@@ -556,6 +558,7 @@ def global_settings_orm_to_schema(settings: GlobalSettings) -> GlobalSettingsSch
         minimum_item_value=float(settings.minimum_item_value),
         minimum_markup_percent=float(settings.minimum_markup_percent),
         selling_price_coefficient=float(settings.selling_price_coefficient),
+        default_delivery_days=settings.default_delivery_days,
         code_sequence=CodeSequence(settings.code_sequence),
         base_currency=settings.base_currency,
         supported_currencies=list(SUPPORTED_CURRENCIES),
@@ -1104,6 +1107,7 @@ def inbound_order_orm_to_schema(order: InboundOrder) -> InboundOrderSchema:
 
 def outbound_order_orm_to_schema(order: OutboundOrder) -> OutboundOrderSchema:
     duplicates = _duplicate_external_codes(order)
+    expedition_date, expedition_date_actual = expedition_date_service.displayed(order)
 
     def to_outbound_warehouse_base(
         warehouse_order: OutboundWarehouseOrder,
@@ -1240,6 +1244,8 @@ def outbound_order_orm_to_schema(order: OutboundOrder) -> OutboundOrderSchema:
         requested_delivery_date=order.requested_delivery_date,
         cancelled_date=order.cancelled_date,
         fulfilled_date=order.fulfilled_date,
+        expedition_date=expedition_date,
+        expedition_date_actual=expedition_date_actual,
     )
 
 

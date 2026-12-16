@@ -27,6 +27,8 @@ class GlobalSettingsSchema(BaseSchema):
     minimum_markup_percent: float
     # purchase price * coefficient = suggested selling price, 0 = not configured
     selling_price_coefficient: float
+    # carrier lead time (working days) of shipping types without their own
+    default_delivery_days: int = 1
     code_sequence: CodeSequence
     # the currency the company does its taxes in
     base_currency: str
@@ -45,6 +47,7 @@ class GlobalSettingsUpdateSchema(Schema):
     minimum_item_value: float | None = Field(default=None, ge=0)
     minimum_markup_percent: float | None = Field(default=None, ge=0, le=100000)
     selling_price_coefficient: float | None = Field(default=None, ge=0, le=1000)
+    default_delivery_days: int | None = Field(default=None, ge=0, le=365)
     code_sequence: CodeSequence | None = None  # None = keep current
     base_currency: str | None = None  # changing it drops the exchange rates
     # upserts the given rates (other ones are kept)

@@ -24,6 +24,10 @@ class ShippingType(BaseModel):
     # The customer collects the goods in person (no carrier): the delivery note is
     # then e-mailed to them (see `EmailGate.DELIVERY_NOTE`).
     is_personal_pickup = models.BooleanField(default=False)
+    # Carrier lead time in Czech working days (the order must leave the warehouse that
+    # many working days before the delivery date). Null = use
+    # `GlobalSettings.default_delivery_days`.
+    delivery_days = models.PositiveIntegerField(null=True, blank=True)
 
     class Meta(BaseModel.Meta):
         ordering = ["name"]

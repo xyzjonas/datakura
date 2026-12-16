@@ -101,6 +101,11 @@ Walk-in customer takes the goods right away. `OutboundOrder.is_quick` marks the 
 - Credit notes are tax documents detached from the warehouse: PV `confirm_draft` does not confirm them, nor does confirming/rejecting a note change any warehouse document.
 - `CreditNoteState`: `WAITING` (`waiting_for_confirmation`) → `CONFIRMED` (sets `confirmed_date`) / `REJECTED`. Both note models are N:1 to their order; codes `DV` (issued) / `DP` (received). Notes are editable in every state (audited).
 
+## Expedition date (OP)
+
+- `OutboundOrder.planned_expedition_date` (stored for SQL sorting) = Prague-local `requested_delivery_date` minus N Czech working days (`working_days.py`, `holidays.CZ`). N = `ShippingType.delivery_days`, else `GlobalSettings.default_delivery_days`. Kept in sync by `ExpeditionDateService` (pre_save of the order, post_save of its shipping, bulk recompute of open orders when the days settings change).
+- API `expedition_date`: planned date; once `fulfilled_date` is set the actual (local) fulfilment date with `expedition_date_actual = true`; `null` when cancelled / no delivery date.
+
 ## Codes
 
 - Top-level docs: `{prefix}{YYYY}{MM}{NNNN}` (monthly, e.g. `OP2026110003`) or `{prefix}{YYYY}{NNNNN}` (yearly), set by the global `code_sequence` setting (`code_sequence.py`).

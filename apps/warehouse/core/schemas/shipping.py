@@ -8,11 +8,14 @@ class ShippingTypeSchema(BaseSchema):
     id: int
     name: str
     is_personal_pickup: bool = False
+    # carrier lead time in working days, None = the global default applies
+    delivery_days: int | None = None
 
 
 class ShippingTypeCreateOrUpdateSchema(Schema):
     name: str = Field(..., min_length=1)
     is_personal_pickup: bool = False
+    delivery_days: int | None = Field(None, ge=0, le=365)
 
 
 class GetShippingTypeResponse(Response[ShippingTypeSchema]): ...
