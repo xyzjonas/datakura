@@ -456,6 +456,20 @@ import type {
   WarehouseApiRoutesProductAddProductBarcodeResponses,
   WarehouseApiRoutesProductAddProductDynamicPriceData,
   WarehouseApiRoutesProductAddProductDynamicPriceResponses,
+  WarehouseApiRoutesProductBackupsCreateProductBackupData,
+  WarehouseApiRoutesProductBackupsCreateProductBackupResponses,
+  WarehouseApiRoutesProductBackupsDeleteProductBackupData,
+  WarehouseApiRoutesProductBackupsDeleteProductBackupResponses,
+  WarehouseApiRoutesProductBackupsDownloadProductBackupData,
+  WarehouseApiRoutesProductBackupsDownloadProductBackupResponses,
+  WarehouseApiRoutesProductBackupsGetProductBackupScheduleData,
+  WarehouseApiRoutesProductBackupsGetProductBackupScheduleResponses,
+  WarehouseApiRoutesProductBackupsGetProductBackupsData,
+  WarehouseApiRoutesProductBackupsGetProductBackupsResponses,
+  WarehouseApiRoutesProductBackupsRestoreProductBackupData,
+  WarehouseApiRoutesProductBackupsRestoreProductBackupResponses,
+  WarehouseApiRoutesProductBackupsUpdateProductBackupScheduleData,
+  WarehouseApiRoutesProductBackupsUpdateProductBackupScheduleResponses,
   WarehouseApiRoutesProductCreateDiscountGroupData,
   WarehouseApiRoutesProductCreateDiscountGroupResponses,
   WarehouseApiRoutesProductCreateProductData,
@@ -8664,5 +8678,187 @@ export const warehouseApiRoutesLabelTemplatesTestPrintLabel = <
       'Content-Type': 'application/json',
       ...options.headers,
     },
+  })
+}
+
+/**
+ * Get Product Backups
+ */
+export const warehouseApiRoutesProductBackupsGetProductBackups = <
+  ThrowOnError extends boolean = false,
+>(
+  options?: Options<WarehouseApiRoutesProductBackupsGetProductBackupsData, ThrowOnError>,
+) => {
+  return (options?.client ?? client).get<
+    WarehouseApiRoutesProductBackupsGetProductBackupsResponses,
+    unknown,
+    ThrowOnError
+  >({
+    security: [
+      {
+        in: 'cookie',
+        name: 'sessionid',
+        type: 'apiKey',
+      },
+    ],
+    url: '/api/v1/backups/products',
+    ...options,
+  })
+}
+
+/**
+ * Create Product Backup
+ * Queues a manual backup, the new (running) record is returned right away
+ */
+export const warehouseApiRoutesProductBackupsCreateProductBackup = <
+  ThrowOnError extends boolean = false,
+>(
+  options?: Options<WarehouseApiRoutesProductBackupsCreateProductBackupData, ThrowOnError>,
+) => {
+  return (options?.client ?? client).post<
+    WarehouseApiRoutesProductBackupsCreateProductBackupResponses,
+    unknown,
+    ThrowOnError
+  >({
+    security: [
+      {
+        in: 'cookie',
+        name: 'sessionid',
+        type: 'apiKey',
+      },
+    ],
+    url: '/api/v1/backups/products',
+    ...options,
+  })
+}
+
+/**
+ * Get Product Backup Schedule
+ */
+export const warehouseApiRoutesProductBackupsGetProductBackupSchedule = <
+  ThrowOnError extends boolean = false,
+>(
+  options?: Options<WarehouseApiRoutesProductBackupsGetProductBackupScheduleData, ThrowOnError>,
+) => {
+  return (options?.client ?? client).get<
+    WarehouseApiRoutesProductBackupsGetProductBackupScheduleResponses,
+    unknown,
+    ThrowOnError
+  >({
+    security: [
+      {
+        in: 'cookie',
+        name: 'sessionid',
+        type: 'apiKey',
+      },
+    ],
+    url: '/api/v1/backups/products/schedule',
+    ...options,
+  })
+}
+
+/**
+ * Update Product Backup Schedule
+ */
+export const warehouseApiRoutesProductBackupsUpdateProductBackupSchedule = <
+  ThrowOnError extends boolean = false,
+>(
+  options: Options<WarehouseApiRoutesProductBackupsUpdateProductBackupScheduleData, ThrowOnError>,
+) => {
+  return (options.client ?? client).put<
+    WarehouseApiRoutesProductBackupsUpdateProductBackupScheduleResponses,
+    unknown,
+    ThrowOnError
+  >({
+    security: [
+      {
+        in: 'cookie',
+        name: 'sessionid',
+        type: 'apiKey',
+      },
+    ],
+    url: '/api/v1/backups/products/schedule',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  })
+}
+
+/**
+ * Download Product Backup
+ */
+export const warehouseApiRoutesProductBackupsDownloadProductBackup = <
+  ThrowOnError extends boolean = false,
+>(
+  options: Options<WarehouseApiRoutesProductBackupsDownloadProductBackupData, ThrowOnError>,
+) => {
+  return (options.client ?? client).get<
+    WarehouseApiRoutesProductBackupsDownloadProductBackupResponses,
+    unknown,
+    ThrowOnError
+  >({
+    security: [
+      {
+        in: 'cookie',
+        name: 'sessionid',
+        type: 'apiKey',
+      },
+    ],
+    url: '/api/v1/backups/products/{backup_id}/download',
+    ...options,
+  })
+}
+
+/**
+ * Restore Product Backup
+ * Queues the import of the backup (upsert by code, products are never deleted)
+ * after a pre-restore backup. Poll `GET /products/import/jobs/{job_id}`.
+ */
+export const warehouseApiRoutesProductBackupsRestoreProductBackup = <
+  ThrowOnError extends boolean = false,
+>(
+  options: Options<WarehouseApiRoutesProductBackupsRestoreProductBackupData, ThrowOnError>,
+) => {
+  return (options.client ?? client).post<
+    WarehouseApiRoutesProductBackupsRestoreProductBackupResponses,
+    unknown,
+    ThrowOnError
+  >({
+    security: [
+      {
+        in: 'cookie',
+        name: 'sessionid',
+        type: 'apiKey',
+      },
+    ],
+    url: '/api/v1/backups/products/{backup_id}/restore',
+    ...options,
+  })
+}
+
+/**
+ * Delete Product Backup
+ */
+export const warehouseApiRoutesProductBackupsDeleteProductBackup = <
+  ThrowOnError extends boolean = false,
+>(
+  options: Options<WarehouseApiRoutesProductBackupsDeleteProductBackupData, ThrowOnError>,
+) => {
+  return (options.client ?? client).delete<
+    WarehouseApiRoutesProductBackupsDeleteProductBackupResponses,
+    unknown,
+    ThrowOnError
+  >({
+    security: [
+      {
+        in: 'cookie',
+        name: 'sessionid',
+        type: 'apiKey',
+      },
+    ],
+    url: '/api/v1/backups/products/{backup_id}',
+    ...options,
   })
 }

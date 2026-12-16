@@ -22,6 +22,7 @@ from apps.warehouse.models.orders import (
     BankAccount,
     InvoicePaymentMethod,
 )
+from apps.warehouse.models.backup import ProductBackup  # noqa: F401
 from apps.warehouse.models.packaging import PackageType
 from apps.warehouse.models.document_template import DocumentTemplate
 from apps.warehouse.models.label_template import LabelTemplate
