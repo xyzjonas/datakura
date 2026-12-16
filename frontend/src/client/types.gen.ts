@@ -4648,6 +4648,14 @@ export type OutboundOrderSchema = {
    */
   fulfilled_date?: string | null
   /**
+   * Expedition Date
+   */
+  expedition_date?: string | null
+  /**
+   * Expedition Date Actual
+   */
+  expedition_date_actual?: boolean
+  /**
    * Print Warning
    */
   print_warning?: string | null
@@ -4825,6 +4833,10 @@ export type ShippingTypeSchema = {
    * Is Personal Pickup
    */
   is_personal_pickup?: boolean
+  /**
+   * Delivery Days
+   */
+  delivery_days?: number | null
 }
 
 /**
@@ -7069,6 +7081,10 @@ export type ShippingTypeCreateOrUpdateSchema = {
    * Is Personal Pickup
    */
   is_personal_pickup?: boolean
+  /**
+   * Delivery Days
+   */
+  delivery_days?: number | null
 }
 
 /**
@@ -8322,6 +8338,10 @@ export type GlobalSettingsSchema = {
    * Selling Price Coefficient
    */
   selling_price_coefficient: number
+  /**
+   * Default Delivery Days
+   */
+  default_delivery_days?: number
   code_sequence: CodeSequence
   /**
    * Base Currency
@@ -8375,6 +8395,10 @@ export type GlobalSettingsUpdateSchema = {
    * Selling Price Coefficient
    */
   selling_price_coefficient?: number | null
+  /**
+   * Default Delivery Days
+   */
+  default_delivery_days?: number | null
   code_sequence?: CodeSequence | null
   /**
    * Base Currency

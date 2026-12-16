@@ -122,6 +122,15 @@
       </q-td>
     </template>
 
+    <template #body-cell-expeditionDate="props">
+      <q-td :props="props">
+        <ExpeditionDate
+          :date="props.row.expedition_date"
+          :actual="props.row.expedition_date_actual"
+        />
+      </q-td>
+    </template>
+
     <template #body-cell-externalCode="props">
       <q-td class="flex items-center gap-1">
         <span :class="props.row.duplicate_external_codes?.length ? 'text-negative' : ''">{{
@@ -205,6 +214,7 @@ import { calculateTotalPrice } from '@/utils/total-price'
 import { useQuasar, type QTableColumn, type QTableProps } from 'quasar'
 import { computed, onMounted, ref, watch } from 'vue'
 import CustomerLink from '../links/CustomerLink.vue'
+import ExpeditionDate from './ExpeditionDate.vue'
 import {
   canGroupOutboundOrderForInvoice,
   getSelectableOutboundOrders,
@@ -262,6 +272,7 @@ const { ordering, onRequest, withSortable } = useTableSort(
     state: 'state',
     created: 'created',
     customer: 'customer',
+    expeditionDate: 'expedition_date',
     // calculations have no calculation code column
     ...(props.calculations ? {} : { calculationCode: 'calculation' }),
   },
@@ -519,6 +530,16 @@ const columns = computed<QTableColumn[]>(() => {
         `${new Date(val).toLocaleDateString()} - ${new Date(val).toLocaleTimeString()}`,
       align: 'left',
     },
+    ...(props.calculations
+      ? []
+      : [
+          {
+            name: 'expeditionDate',
+            field: 'expedition_date',
+            label: 'Plánovaná expedice',
+            align: 'left',
+          } satisfies QTableColumn,
+        ]),
     {
       name: 'externalCode',
       field: 'external_code',

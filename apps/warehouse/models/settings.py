@@ -39,6 +39,9 @@ class GlobalSettings(BaseModel):
         max_digits=8, decimal_places=4, default=Decimal("0")
     )
 
+    # Carrier lead time (working days) of shipping types that have none of their own
+    default_delivery_days = models.PositiveIntegerField(default=1)
+
     # Numbering schema of newly generated order codes
     code_sequence = models.CharField(
         max_length=10,

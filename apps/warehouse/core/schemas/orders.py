@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import date, datetime
 from typing import Annotated, Literal
 
 from ninja import Schema
@@ -238,6 +238,10 @@ class OutboundOrderSchema(OutboundDocumentSchema):
     manufacturing_order_codes: list[str] = []
     cancelled_date: datetime | None = None
     fulfilled_date: datetime | None = None
+    # when the order should leave the warehouse (delivery date minus the carrier lead
+    # time in working days); the actual (frozen) date once fulfilled; None if cancelled
+    expedition_date: date | None = None
+    expedition_date_actual: bool = False
     # set on a transition when the výdejka could not be auto-printed
     print_warning: str | None = None
     warehouse_orders: list[OutboundWarehouseOrderBaseSchema] = Field(

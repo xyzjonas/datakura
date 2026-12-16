@@ -91,6 +91,7 @@ ORDERS_ORDERING: OrderingMap = {
     "currency": "currency",
     "calculation": "calculation__code",
     "requested_delivery_date": "requested_delivery_date",
+    "expedition_date": "planned_expedition_date",
 }
 
 

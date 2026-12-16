@@ -9,6 +9,16 @@
 
         <q-form class="flex flex-col gap-3" @submit="onSubmit">
           <q-input v-model.trim="form.name" outlined label="Název" :rules="[rules.notEmpty]" />
+          <q-input
+            v-model.number="form.delivery_days"
+            type="number"
+            outlined
+            min="0"
+            clearable
+            data-test="shipping-type-delivery-days"
+            label="Doba doručení (pracovní dny)"
+            hint="Prázdné = výchozí hodnota z Nastavení. Plánovaná expedice = termín dodání minus tyto pracovní dny."
+          />
           <ToggleRow
             v-model="form.is_personal_pickup"
             data-test="shipping-type-personal-pickup"
@@ -58,6 +68,11 @@ const emit = defineEmits<{
 }>()
 
 const onSubmit = () => {
-  emit('submit', { ...form.value })
+  const days = form.value.delivery_days
+  // a cleared number input may leave an empty string behind
+  emit('submit', {
+    ...form.value,
+    delivery_days: typeof days === 'number' ? days : null,
+  })
 }
 </script>

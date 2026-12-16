@@ -14,6 +14,7 @@ from apps.warehouse.core.schemas.shipping import (
     ShippingTypeCreateOrUpdateSchema,
 )
 from apps.warehouse.core.services.audit import audit_service
+from apps.warehouse.core.services.expedition_dates import expedition_date_service
 from apps.warehouse.core.services.outbound_common import (
     outbound_order_schema_with_pricing,
 )
@@ -60,7 +61,11 @@ class ShippingService:
             raise WarehouseItemBadRequestError(f"'{name}' is a reserved name.")
         # idempotent: creating "on the fly" twice must not fail
         shipping_type, created = ShippingType.objects.get_or_create(
-            name=name, defaults={"is_personal_pickup": body.is_personal_pickup}
+            name=name,
+            defaults={
+                "is_personal_pickup": body.is_personal_pickup,
+                "delivery_days": body.delivery_days,
+            },
         )
         return shipping_type
 
@@ -71,7 +76,11 @@ class ShippingService:
         shipping_type = ShippingService._get_editable_type(type_id)
         shipping_type.name = body.name.strip()
         shipping_type.is_personal_pickup = body.is_personal_pickup
+        days_changed = shipping_type.delivery_days != body.delivery_days
+        shipping_type.delivery_days = body.delivery_days
         shipping_type.save()
+        if days_changed:
+            expedition_date_service.recompute_open_orders()
         return shipping_type
 
     @staticmethod

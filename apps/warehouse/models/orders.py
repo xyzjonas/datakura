@@ -471,6 +471,10 @@ class OutboundOrder(BaseModel):
     # walk-in sale ("rychlý prodej"): created + confirmed at once, picked while
     # items are added, closed manually
     is_quick = models.BooleanField(default=False)
+    # When the order should leave the warehouse (delivery date minus the carrier's lead
+    # time in working days). Derived, kept in sync by `ExpeditionDateService`; stored
+    # so that lists can be sorted by it.
+    planned_expedition_date = models.DateField(null=True, blank=True, db_index=True)
 
     class Meta(BaseModel.Meta):
         ordering = ["-created"]

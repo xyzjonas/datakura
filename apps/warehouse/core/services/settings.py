@@ -14,6 +14,7 @@ from django.db import transaction
 from PIL import Image, UnidentifiedImageError
 
 from apps.warehouse.core.schemas.settings import GlobalSettingsUpdateSchema
+from apps.warehouse.core.services.expedition_dates import expedition_date_service
 from apps.warehouse.models.customer import Customer
 from apps.warehouse.core.exceptions import WarehouseItemBadRequestError
 from apps.warehouse.models.settings import (
@@ -68,6 +69,12 @@ class SettingsService:
             settings.selling_price_coefficient = Decimal(
                 str(params.selling_price_coefficient)
             )
+        days_changed = (
+            params.default_delivery_days is not None
+            and params.default_delivery_days != settings.default_delivery_days
+        )
+        if params.default_delivery_days is not None:
+            settings.default_delivery_days = params.default_delivery_days
         if params.code_sequence is not None:
             settings.code_sequence = params.code_sequence
         if params.auto_print_goods_receipt is not None:
@@ -81,6 +88,8 @@ class SettingsService:
             # rates are relative to the base currency - the old ones are meaningless
             CurrencyRate.objects.all().delete()
         settings.save()
+        if days_changed:
+            expedition_date_service.recompute_open_orders()
         for rate in params.exchange_rates or []:
             SettingsService.assert_supported_currency(rate.currency)
             if rate.currency == settings.base_currency:
