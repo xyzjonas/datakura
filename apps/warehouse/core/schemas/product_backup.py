@@ -22,6 +22,8 @@ class ProductBackupSchema(Schema):
     status: str
     error: str
     created: datetime
+    # Celery task of the backup (poll `GET /backups/jobs/{job_id}`), empty for legacy rows
+    job_id: str
 
 
 class GetProductBackupsResponse(BaseResponse):

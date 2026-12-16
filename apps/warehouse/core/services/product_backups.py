@@ -3,8 +3,7 @@
 from __future__ import annotations
 
 import uuid
-from typing import IO
-
+from collections.abc import Iterable, Iterator
 from django.core.files.base import ContentFile
 from django.core.files.storage import default_storage
 from django.utils import timezone
@@ -15,6 +14,8 @@ from apps.warehouse.core.schemas.product_backup import ProductBackupSchema
 from apps.warehouse.core.schemas.product_spreadsheet import (
     ProductSpreadsheetJobStartedSchema,
 )
+from apps.warehouse.core.services.data_import.progress import ImportProgress
+from apps.warehouse.core.services.file_backups import FileBackupsService
 from apps.warehouse.core.services.data_import.staging import (
     discard_staged,
     stage_upload,
@@ -31,17 +32,9 @@ BACKUP_DIR = "backups/products"
 EXPORT_CHUNK_SIZE = 500
 
 
-class ProductBackupsService:
-    @staticmethod
-    def _path(backup: ProductBackup) -> str:
-        return f"{BACKUP_DIR}/{backup.filename}"
-
-    @staticmethod
-    def _get(backup_id: int) -> ProductBackup:
-        try:
-            return ProductBackup.objects.get(pk=backup_id)
-        except ProductBackup.DoesNotExist:
-            raise NotFoundException("Backup not found") from None
+class ProductBackupsService(FileBackupsService[ProductBackup]):
+    model = ProductBackup
+    backup_dir = BACKUP_DIR
 
     @staticmethod
     def to_schema(backup: ProductBackup) -> ProductBackupSchema:
@@ -54,6 +47,7 @@ class ProductBackupsService:
             status=backup.status,
             error=backup.error,
             created=backup.created,
+            job_id=backup.task_id,
         )
 
     @classmethod
@@ -61,9 +55,9 @@ class ProductBackupsService:
         return [cls.to_schema(b) for b in ProductBackup.objects.all()]
 
     @staticmethod
-    def create(trigger: BackupTrigger) -> ProductBackup:
+    def create(trigger: BackupTrigger, task_id: str = "") -> ProductBackup:
         """Registers a running backup, `run` does the work"""
-        return ProductBackup.objects.create(trigger=trigger)
+        return ProductBackup.objects.create(trigger=trigger, task_id=task_id)
 
     @classmethod
     def start(
@@ -72,16 +66,18 @@ class ProductBackupsService:
         """Registers a backup and queues it in the worker"""
         from apps.warehouse.tasks import run_product_backup
 
-        backup = cls.create(trigger)
+        backup = cls.create(trigger, task_id=str(uuid.uuid4()))
         try:
-            run_product_backup.apply_async(args=[backup.pk])
+            run_product_backup.apply_async(args=[backup.pk], task_id=backup.task_id)
         except Exception as exc:
             cls._fail(backup, f"Could not queue the backup: {exc}")
             raise
         return cls.to_schema(backup)
 
     @classmethod
-    def run(cls, backup_id: int) -> ProductBackup | None:
+    def run(
+        cls, backup_id: int, progress: ImportProgress | None = None
+    ) -> ProductBackup | None:
         """Builds the full (unfiltered) export and stores it, failures are recorded"""
         backup = ProductBackup.objects.filter(pk=backup_id).first()
         if backup is None:  # deleted meanwhile
@@ -90,9 +86,15 @@ class ProductBackupsService:
         try:
             products = stock_product_service.filtered()
             count = products.count()
+            if progress:
+                progress.set_total(count)
             content = ProductExportService.build(
-                products.iterator(chunk_size=EXPORT_CHUNK_SIZE)
+                cls._advancing(
+                    products.iterator(chunk_size=EXPORT_CHUNK_SIZE), progress
+                )
             )
+            if progress:
+                progress.set_phase("storing")
             filename = f"products-{timezone.localtime():%Y%m%d-%H%M%S}-{backup.pk}.xlsx"
             path = default_storage.save(
                 f"{BACKUP_DIR}/{filename}", ContentFile(content)
@@ -112,28 +114,19 @@ class ProductBackupsService:
         return backup
 
     @staticmethod
-    def _fail(backup: ProductBackup, error: str) -> ProductBackup:
-        backup.status = BackupStatus.FAILED
-        backup.error = error[:2000]
-        backup.save()
-        return backup
-
-    @classmethod
-    def open_file(cls, backup_id: int) -> tuple[str, IO[bytes]]:
-        backup = cls._get(backup_id)
-        if backup.status != BackupStatus.SUCCEEDED or not default_storage.exists(
-            cls._path(backup)
-        ):
-            raise NotFoundException("Backup file not found")
-        return backup.filename, default_storage.open(cls._path(backup), "rb")
+    def _advancing[T](
+        products: Iterable[T], progress: ImportProgress | None
+    ) -> Iterator[T]:
+        for product in products:
+            yield product
+            if progress:
+                progress.advance()
 
     @classmethod
     def delete(cls, backup_id: int) -> ProductBackupSchema:
         backup = cls._get(backup_id)
         schema = cls.to_schema(backup)
-        if backup.filename:
-            # a file missing on disk is fine, `FileSystemStorage.delete` tolerates it
-            discard_staged([cls._path(backup)])
+        cls._discard_file(backup)
         backup.delete()
         return schema
 
@@ -158,7 +151,7 @@ class ProductBackupsService:
         job_id = str(uuid.uuid4())
         # the import discards its input, hence a staged copy instead of the backup
         staged = stage_upload(job_id, "products", ContentFile(content), suffix="xlsx")
-        pre_restore = cls.create(BackupTrigger.PRE_RESTORE)
+        pre_restore = cls.create(BackupTrigger.PRE_RESTORE, task_id=job_id)
         try:
             run_product_restore.apply_async(
                 args=[pre_restore.pk, staged], task_id=job_id

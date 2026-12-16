@@ -2,9 +2,10 @@ from dataclasses import asdict
 from typing import Any
 
 from celery import shared_task
+from django.core.exceptions import ValidationError
 from django.utils import timezone
 
-from apps.warehouse.core.exceptions import WarehouseGenericError
+from apps.warehouse.core.exceptions import ApiBaseException, WarehouseGenericError
 
 from apps.warehouse.core.services.data_import.progress import (
     ImportProgress,
@@ -24,6 +25,7 @@ from apps.warehouse.core.schemas.product_base_price import (
 from apps.warehouse.core.services.product_base_price import product_base_price_service
 from apps.warehouse.core.services.norm_backfill import norm_backfill_service
 from apps.warehouse.core.services.product_backups import product_backups_service
+from apps.warehouse.core.services.settings_backups import settings_backups_service
 from apps.warehouse.models.backup import BackupStatus, BackupTrigger
 from apps.warehouse.core.services.inventory_snapshots import inventory_snapshot_service
 from apps.warehouse.core.services.printing.service import (
@@ -84,27 +86,74 @@ def run_product_spreadsheet_import(self, path: str) -> dict[str, Any]:
     return _import_staged_spreadsheet(self, path)
 
 
-@shared_task(name="products.backup", time_limit=30 * 60)
-def run_product_backup(backup_id: int | None = None) -> int | None:
+def _progress(task, total_weight: float = 1.0) -> ImportProgress:
+    def publish(snapshot: ProgressSnapshot) -> None:
+        if task.request.id:  # called directly (not by a worker) otherwise
+            task.update_state(state=PROGRESS_STATE, meta=asdict(snapshot))
+
+    return ImportProgress(publish, total_weight=total_weight)
+
+
+@shared_task(bind=True, name="products.backup", time_limit=30 * 60)
+def run_product_backup(self, backup_id: int | None = None) -> int | None:
     """
     Full product catalog backup. Ad hoc runs get the id of the registered record, the
     periodic schedule (django-celery-beat) calls it without one.
     """
     if backup_id is None:
         backup_id = product_backups_service.create(BackupTrigger.SCHEDULED).pk
-    backup = product_backups_service.run(backup_id)
+    progress = _progress(self)
+    progress.begin_stage("backup", 1)
+    backup = product_backups_service.run(backup_id, progress)
+    progress.end_stage()
     return backup.pk if backup else None
 
 
 @shared_task(bind=True, name="products.backup_restore", time_limit=90 * 60)
 def run_product_restore(self, pre_restore_backup_id: int, path: str) -> dict[str, Any]:
     """Backs up the current catalog first, then imports the staged backup file"""
+    progress = _progress(self)
+    progress.begin_stage("pre_restore_backup", 1)
     backup = product_backups_service.run(pre_restore_backup_id)
     if backup is None or backup.status != BackupStatus.SUCCEEDED:
         discard_staged([path])
         error = backup.error if backup else "backup was deleted"
         return {"status": "failed", "error": f"Pre-restore backup failed: {error}"}
     return _import_staged_spreadsheet(self, path)
+
+
+@shared_task(bind=True, name="settings.backup", time_limit=10 * 60)
+def run_settings_backup(self, backup_id: int | None = None) -> int | None:
+    """Export of the whole app configuration into a stored file"""
+    if backup_id is None:
+        backup_id = settings_backups_service.create(BackupTrigger.SCHEDULED).pk
+    progress = _progress(self)
+    progress.begin_stage("backup", 1)
+    backup = settings_backups_service.run(backup_id, progress)
+    progress.end_stage()
+    return backup.pk if backup else None
+
+
+@shared_task(bind=True, name="settings.backup_restore", time_limit=30 * 60)
+def run_settings_restore(
+    self, pre_restore_backup_id: int, backup_id: int
+) -> dict[str, Any]:
+    """Backs up the current settings first, then applies the stored backup"""
+    progress = _progress(self)
+    progress.begin_stage("pre_restore_backup", 0.4)
+    pre_restore = settings_backups_service.run(pre_restore_backup_id, progress)
+    if pre_restore is None or pre_restore.status != BackupStatus.SUCCEEDED:
+        error = pre_restore.error if pre_restore else "backup was deleted"
+        return {"status": "failed", "error": f"Pre-restore backup failed: {error}"}
+    progress.end_stage()
+    progress.begin_stage("restore", 0.6)
+    try:
+        summary = settings_backups_service.apply(backup_id, progress)
+    except (ApiBaseException, ValidationError) as exc:
+        return {"status": "failed", "error": str(exc)}
+    progress.end_stage()
+    progress.finish()
+    return {"status": "succeeded", "result": summary.model_dump()}
 
 
 @shared_task(bind=True, name="products.base_price_recalculation", time_limit=60 * 60)

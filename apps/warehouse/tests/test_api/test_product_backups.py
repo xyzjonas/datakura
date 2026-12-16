@@ -22,6 +22,7 @@ from apps.warehouse.tests.factories.product_backup import ProductBackupFactory
 
 URL = "/api/v1/backups/products"
 IMPORT_JOBS = "/api/v1/products/import/jobs"
+BACKUP_JOBS = "/api/v1/backups/jobs"
 
 
 @pytest.fixture
@@ -361,3 +362,27 @@ def test_schedule_validation(client, body):
 
     assert response.status_code == 422
     assert not PeriodicTask.objects.filter(name=PRODUCT_BACKUP_SCHEDULE_NAME).exists()
+
+
+@pytest.mark.django_db
+def test_create_exposes_a_pollable_job(client):
+    created = client.post(URL).json()["data"]
+
+    assert str(uuid.UUID(created["job_id"])) == created["job_id"]
+    status = client.get(f"{BACKUP_JOBS}/{created['job_id']}").json()["data"]
+    assert status["state"] == "succeeded"
+
+
+@pytest.mark.django_db
+def test_restore_is_traceable_via_the_generic_backup_job(client):
+    StockProductFactory.create(code="KEEP-1")
+    client.post(URL)
+    backup = ProductBackup.objects.get()
+
+    job_id = client.post(f"{URL}/{backup.pk}/restore").json()["data"]["job_id"]
+
+    assert client.get(f"{BACKUP_JOBS}/{job_id}").json()["data"]["state"] == "succeeded"
+    pre = ProductBackup.objects.get(trigger=BackupTrigger.PRE_RESTORE)
+    assert pre.task_id == job_id
+    listed = {b["id"]: b["job_id"] for b in client.get(URL).json()["data"]}
+    assert listed[pre.pk] == job_id

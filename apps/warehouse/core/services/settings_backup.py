@@ -30,6 +30,7 @@ from apps.warehouse.core.schemas.settings_backup import (
 from apps.warehouse.core.schemas.snapshot_schedule import (
     SnapshotScheduleCreateOrUpdateSchema,
 )
+from apps.warehouse.core.services.data_import.progress import ImportProgress
 from apps.warehouse.core.services.settings import settings_service
 from apps.warehouse.core.services.snapshot_schedules import SnapshotSchedulesService
 from apps.warehouse.models.currency import CURRENCY_CHOICES  # noqa: F401
@@ -278,12 +279,23 @@ class SettingsBackupService:
         }
 
     @classmethod
-    def export_bundle(cls) -> SettingsBackupBundleSchema:
-        sections: dict[str, Any] = {s.key: cls._export_section(s) for s in SECTIONS}
+    def export_bundle(
+        cls, progress: ImportProgress | None = None
+    ) -> SettingsBackupBundleSchema:
+        """The whole configuration, `progress` (optional) advances per section"""
+        if progress:
+            progress.set_total(len(SECTIONS) + 1)
+        sections: dict[str, Any] = {}
+        for section in SECTIONS:
+            sections[section.key] = cls._export_section(section)
+            if progress:
+                progress.advance()
         sections[SCHEDULES_KEY] = [
             {name: _plain_enum(getattr(s, name)) for name in _SCHEDULE_FIELDS}
             for s in SnapshotSchedulesService.list_schedules()
         ]
+        if progress:
+            progress.advance()
         return SettingsBackupBundleSchema(
             format_version=SETTINGS_BACKUP_FORMAT_VERSION,
             exported_at=timezone.now(),
@@ -316,31 +328,44 @@ class SettingsBackupService:
         return cls._run(bundle, dry_run=True)
 
     @classmethod
-    def apply(cls, bundle: SettingsBackupBundleSchema) -> SettingsBackupSummarySchema:
+    def apply(
+        cls,
+        bundle: SettingsBackupBundleSchema,
+        progress: ImportProgress | None = None,
+    ) -> SettingsBackupSummarySchema:
         """Imports the bundle, all or nothing"""
-        return cls._run(bundle, dry_run=False)
+        return cls._run(bundle, dry_run=False, progress=progress)
 
     @classmethod
     def _run(
-        cls, bundle: SettingsBackupBundleSchema, *, dry_run: bool
+        cls,
+        bundle: SettingsBackupBundleSchema,
+        *,
+        dry_run: bool,
+        progress: ImportProgress | None = None,
     ) -> SettingsBackupSummarySchema:
         warnings: list[str] = []
         summaries: list[SettingsBackupSectionSummarySchema] = []
         for key in bundle.sections:
             if key not in SECTION_KEYS:
                 warnings.append(f"Unknown section '{key}' ignored.")
+        if progress:
+            progress.set_total(len(SECTIONS) + 1)
         try:
             with transaction.atomic():
                 for section in SECTIONS:
-                    if section.key not in bundle.sections:
-                        continue
-                    counter = cls._import_section(
-                        section, bundle.sections[section.key], warnings, dry_run
-                    )
-                    summaries.append(cls._summary(section.key, counter))
+                    if section.key in bundle.sections:
+                        counter = cls._import_section(
+                            section, bundle.sections[section.key], warnings, dry_run
+                        )
+                        summaries.append(cls._summary(section.key, counter))
+                    if progress:
+                        progress.advance()
                 if SCHEDULES_KEY in bundle.sections:
                     counter = cls._import_schedules(bundle.sections[SCHEDULES_KEY])
                     summaries.append(cls._summary(SCHEDULES_KEY, counter))
+                if progress:
+                    progress.advance()
                 if dry_run:
                     transaction.set_rollback(True)
         except (IntegrityError, ValidationError) as exc:
