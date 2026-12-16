@@ -3,7 +3,7 @@
     v-if="status"
     :name="status === 'sent' ? 'sym_o_mark_email_read' : 'sym_o_warning'"
     :color="status === 'sent' ? 'positive' : 'negative'"
-    size="sm"
+    :size="size"
     class="align-middle"
     :data-test="`invoice-email-${status}`"
   >
@@ -12,7 +12,7 @@
 </template>
 
 <script setup lang="ts">
-defineProps<{ status?: 'sent' | 'failed' | null }>()
+withDefaults(defineProps<{ status?: 'sent' | 'failed' | null; size?: string }>(), { size: 'sm' })
 
 const TOOLTIPS = {
   sent: 'Faktura byla odeslána e-mailem',

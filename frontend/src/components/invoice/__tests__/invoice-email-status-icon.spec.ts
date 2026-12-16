@@ -18,6 +18,15 @@ describe('InvoiceEmailStatusIcon', () => {
     expect(el.text()).toContain(icon)
   })
 
+  it.each([
+    [undefined, '24px'],
+    ['14px', '14px'],
+  ])('size %s renders %s', (size, expected) => {
+    const wrapper = mount(InvoiceEmailStatusIcon, { props: { status: 'sent', size } })
+
+    expect(wrapper.find('.q-icon').attributes('style')).toContain(`font-size: ${expected}`)
+  })
+
   it.each([null, undefined])('renders nothing for %s', (status) => {
     const wrapper = mount(InvoiceEmailStatusIcon, { props: { status } })
 

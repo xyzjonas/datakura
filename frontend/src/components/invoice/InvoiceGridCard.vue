@@ -9,7 +9,7 @@
         >
           {{ invoice.code }}
         </button>
-        <InvoiceEmailStatusIcon :status="invoice.email_status" class="ml-1" />
+        <InvoiceEmailStatusIcon :status="invoice.email_status" size="14px" class="ml-1" />
         <InvoiceManualEditIcon v-if="invoice.is_manually_edited" class="ml-1" />
       </div>
       <div class="text-right text-sm text-gray-6">

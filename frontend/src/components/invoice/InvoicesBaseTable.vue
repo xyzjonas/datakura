@@ -22,7 +22,7 @@
     <template #body-cell-code="props">
       <q-td>
         <a class="link" @click="goToInvoice(props.row.code)">{{ props.row.code }}</a>
-        <InvoiceEmailStatusIcon :status="props.row.email_status" class="ml-1" />
+        <InvoiceEmailStatusIcon :status="props.row.email_status" size="14px" class="ml-1" />
         <InvoiceManualEditIcon v-if="props.row.is_manually_edited" class="ml-1" />
       </q-td>
     </template>
