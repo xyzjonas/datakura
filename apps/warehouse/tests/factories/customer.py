@@ -72,6 +72,7 @@ class CustomerFactory(DjangoModelFactory):
     customer_group = factory.SubFactory(CustomerGroupFactory)
     discount_group = None
     default_payment_method = None
+    default_shipping_type = None
 
     # Additional Fields
     note = factory.Faker("text", max_nb_chars=200)
@@ -97,6 +98,7 @@ class CustomerFactoryMinimal(DjangoModelFactory):
     customer_group = factory.SubFactory(CustomerGroupFactory)
     discount_group = None
     default_payment_method = None
+    default_shipping_type = None
 
 
 class ContactPersonFactory(DjangoModelFactory):

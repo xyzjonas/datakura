@@ -544,6 +544,9 @@ def customer_orm_to_base_schema(customer: Customer) -> CustomerBaseSchema:
         )
         if customer.default_payment_method
         else None,
+        default_shipping_type=shipping_type_orm_to_schema(customer.default_shipping_type)
+        if customer.default_shipping_type
+        else None,
         invoice_due_days=customer.invoice_due_days,
         requires_own_codes=customer.requires_own_codes,
         requires_order_email=customer.requires_order_email,
@@ -627,6 +630,9 @@ def customer_orm_to_schema(customer: Customer) -> CustomerSchema:
             bank_account_id=customer.default_payment_method.bank_account_id,
         )
         if customer.default_payment_method
+        else None,
+        default_shipping_type=shipping_type_orm_to_schema(customer.default_shipping_type)
+        if customer.default_shipping_type
         else None,
         contacts=[
             ContactPersonSchema.from_orm(contact) for contact in customer.contacts.all()

@@ -11,6 +11,7 @@ from pydantic import ConfigDict, Field, field_validator
 from apps.warehouse.core.schemas.base import BaseResponse
 from .base import BaseSchema, PaginatedResponse
 from .product import DiscountGroupSchema
+from .shipping import ShippingTypeSchema
 
 
 def normalize_email_list(value: str | None) -> str:
@@ -87,6 +88,7 @@ class CustomerBaseSchema(BaseSchema):
     group: CustomerGroupSchema
     discount_group: DiscountGroupSchema | None = None
     default_payment_method: CustomerDefaultPaymentMethodSchema | None = None
+    default_shipping_type: ShippingTypeSchema | None = None
     invoice_due_days: int
     # country of residence, ISO 3166-1 alpha-2 (default origin country of supplied goods)
     state: str = "CZ"
@@ -251,6 +253,8 @@ class CustomerCreateOrUpdateSchema(Schema):
     # null = the base currency of the app
     currency: str | None = None
     default_payment_method_name: Optional[str] = None
+    # null = no default (new orders start with the "unknown" shipping type)
+    default_shipping_type_id: int | None = None
 
     # Agreements
     data_collection_agreement: bool = False
