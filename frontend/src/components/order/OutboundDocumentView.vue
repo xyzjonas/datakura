@@ -50,8 +50,8 @@
             Objednávka {{ linkedOrderCode }}
           </router-link>
         </div>
-        <QuickSellBadge v-if="'is_quick' in order && order.is_quick" class="mr-1" />
         <OutboundOrderStateBadge :state="order.state" />
+        <QuickSellBadge v-if="'is_quick' in order && order.is_quick" class="ml-1" />
       </div>
       <DocumentHeaderActions>
         <template #print>

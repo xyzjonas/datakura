@@ -13,8 +13,8 @@
         >
           {{ order.code }}
         </a>
-        <QuickSellBadge v-if="order.is_quick" class="mr-1" />
         <OutboundOrderStateBadge :state="order.state" />
+        <QuickSellBadge v-if="order.is_quick" class="ml-1" />
       </q-card-section>
 
       <q-separator dark />

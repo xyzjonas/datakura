@@ -48,8 +48,8 @@
 
     <template #body-cell-state="props">
       <q-td>
-        <QuickSellBadge v-if="props.row.is_quick" class="mr-1" />
         <OutboundOrderStateBadge :state="props.row.state" />
+        <QuickSellBadge v-if="props.row.is_quick" class="ml-1" />
       </q-td>
     </template>
   </q-table>

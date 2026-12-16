@@ -9,8 +9,8 @@
       <span class="text-lg font-bold text-primary truncate min-w-0">{{ order.code }}</span>
       <InboundWarehouseOrderStateBadge v-if="kind === 'inbound'" :state="order.state" />
       <span v-else class="flex items-center gap-1">
-        <QuickSellBadge v-if="'is_quick' in order && order.is_quick" />
         <OutboundWarehouseOrderStateBadge :state="order.state" />
+        <QuickSellBadge v-if="'is_quick' in order && order.is_quick" />
       </span>
     </div>
 

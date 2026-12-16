@@ -16,8 +16,8 @@
             {{ order.code }}
           </div>
         </div>
-        <QuickSellBadge v-if="order.is_quick" class="flex-none" />
         <OutboundWarehouseOrderStateBadge :state="order.state" class="flex-none" />
+        <QuickSellBadge v-if="order.is_quick" class="flex-none" />
       </div>
 
       <div class="text-base break-words" data-test="customer">

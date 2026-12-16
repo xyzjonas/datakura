@@ -23,8 +23,8 @@
           </div>
         </div>
         <div class="min-w-xs flex flex-col gap-2 items-start">
-          <QuickSellBadge v-if="order.is_quick" />
           <OutboundWarehouseOrderStateBadge :state="order.state" />
+          <QuickSellBadge v-if="order.is_quick" />
         </div>
       </div>
       <DocumentHeaderActions>
