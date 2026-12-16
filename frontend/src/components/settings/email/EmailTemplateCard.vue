@@ -44,19 +44,16 @@
           hide-bottom-space
           data-test="email-template-subject"
         />
-        <q-input
-          v-model="form.body"
-          outlined
-          dense
-          type="textarea"
-          autogrow
-          label="Text zprávy"
-          hide-bottom-space
-          data-test="email-template-body"
-        />
+        <rich-text-editor ref="editor" v-model="form.body" data-test="email-template-body" />
         <div class="text-xs text-muted">
-          Zástupné symboly:
-          <span v-for="(label, key) in model.placeholders" :key="key" class="mr-2">
+          Zástupné symboly (klepnutím vložíte):
+          <span
+            v-for="(label, key) in model.placeholders"
+            :key="key"
+            class="mr-2 cursor-pointer hover:underline"
+            :data-test="`email-template-placeholder-${key}`"
+            @click="editor?.insertText('{' + key + '}')"
+          >
             <code>{{ '{' + key + '}' }}</code> {{ label }}
           </span>
         </div>
@@ -90,6 +87,7 @@ import {
   warehouseApiRoutesGateEmailsUpdateEmailTemplate,
   type EmailTemplateSchema,
 } from '@/client'
+import RichTextEditor from '@/components/common/RichTextEditor.vue'
 import { useApi } from '@/composables/use-api'
 import { useQuasar } from 'quasar'
 import { reactive, ref, watch } from 'vue'
@@ -109,6 +107,7 @@ const editable = (template: EmailTemplateSchema) => ({
 const form = reactive(editable(model.value))
 watch(model, (template) => Object.assign(form, editable(template)))
 
+const editor = ref<InstanceType<typeof RichTextEditor> | null>(null)
 const saving = ref(false)
 const resetting = ref(false)
 

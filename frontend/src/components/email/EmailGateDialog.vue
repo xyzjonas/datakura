@@ -84,15 +84,7 @@
                 :rules="[rules.notEmpty]"
                 data-test="email-gate-subject"
               />
-              <q-input
-                v-model="form.body"
-                outlined
-                dense
-                type="textarea"
-                autogrow
-                label="Text zprávy"
-                data-test="email-gate-body"
-              />
+              <rich-text-editor v-model="form.body" data-test="email-gate-body" />
 
               <!-- attachment, looks like in a mail client; click renders the PDF -->
               <div class="flex items-center gap-2">
@@ -158,6 +150,7 @@ import {
   type EmailGate,
   type EmailGateDispatchSchema,
 } from '@/client'
+import RichTextEditor from '@/components/common/RichTextEditor.vue'
 import { useApi } from '@/composables/use-api'
 import { useQuasar } from 'quasar'
 import { computed, reactive, ref } from 'vue'
@@ -261,6 +254,7 @@ const submit = async () => {
                 .filter(Boolean),
               subject: form.subject,
               body: form.body,
+              body_is_html: true,
               from_email: form.from_email,
               from_name: form.from_name,
             }

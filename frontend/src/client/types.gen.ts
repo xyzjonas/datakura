@@ -8705,6 +8705,10 @@ export type EmailGateSendSchema = {
    */
   body?: string
   /**
+   * Body Is Html
+   */
+  body_is_html?: boolean
+  /**
    * From Email
    */
   from_email?: string
