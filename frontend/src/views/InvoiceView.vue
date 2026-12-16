@@ -205,6 +205,7 @@
     v-model:show="emailDialog"
     gate="invoice"
     :record-code="invoice.code"
+    @done="onEmailDispatched"
   />
 
   <InvoiceUpsertDialog
@@ -223,6 +224,7 @@
 
 <script setup lang="ts">
 import {
+  type EmailGateDispatchSchema,
   type GetInvoiceResponse,
   type InvoiceStoreSchema,
   warehouseApiRoutesInvoicesGetInvoice,
@@ -256,6 +258,7 @@ import InvoiceUpsertDialog from '@/components/order/InvoiceUpsertDialog.vue'
 import OutboundOrderStateBadge from '@/components/order/OutboundOrderStateBadge.vue'
 import AuditLogDialog from '@/components/warehouse/AuditLogDialog.vue'
 import PrintDropdownButton from '@/components/PrintDropdownButton.vue'
+import { useEmailJobWatcher } from '@/composables/use-email-job-watcher'
 import { usePrint } from '@/composables/use-print'
 import { useApi } from '@/composables/use-api'
 import { useAppRouter } from '@/composables/use-app-router'
@@ -300,6 +303,7 @@ const { onResponse } = useApi()
 const { goToInvoice, goToOrderIn, goToOrderOut } = useAppRouter()
 const $q = useQuasar()
 const { printRecord } = usePrint()
+const { watchEmailJob } = useEmailJobWatcher()
 
 const toInvoiceForm = (currentInvoice?: InvoiceDetailModel): InvoiceStoreSchema => ({
   code: currentInvoice?.code ?? '',
@@ -341,6 +345,13 @@ const loadInvoice = async (invoiceCode: string) => {
   if (data) {
     setInvoice(data.data)
   }
+}
+
+// the mail goes out in the background: follow the job, then refresh the e-mail status icon
+const onEmailDispatched = async (result: EmailGateDispatchSchema) => {
+  if (!result.email) return
+  if (result.email.job_id) await watchEmailJob(result.email.job_id)
+  await loadInvoice(props.code)
 }
 
 watch(

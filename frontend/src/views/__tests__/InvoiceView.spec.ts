@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => ({
   warehouseApiRoutesInvoicesGetInvoice: vi.fn(),
   warehouseApiRoutesInvoicesGetInvoicePdf: vi.fn(),
   warehouseApiRoutesInvoicesGetInvoicePreview: vi.fn(),
+  watchEmailJob: vi.fn(),
   clientPut: vi.fn(),
   clientPost: vi.fn(),
   goToInvoice: vi.fn(),
@@ -17,6 +18,10 @@ vi.mock('@/client', () => ({
   warehouseApiRoutesInvoicesGetInvoice: mocks.warehouseApiRoutesInvoicesGetInvoice,
   warehouseApiRoutesInvoicesGetInvoicePdf: mocks.warehouseApiRoutesInvoicesGetInvoicePdf,
   warehouseApiRoutesInvoicesGetInvoicePreview: mocks.warehouseApiRoutesInvoicesGetInvoicePreview,
+}))
+
+vi.mock('@/composables/use-email-job-watcher', () => ({
+  useEmailJobWatcher: () => ({ watchEmailJob: mocks.watchEmailJob }),
 }))
 
 vi.mock('@/client/client', () => ({
@@ -170,6 +175,8 @@ describe('InvoiceView', () => {
     mocks.clientPost.mockReset()
     mocks.goToInvoice.mockReset()
     mocks.notify.mockReset()
+    mocks.watchEmailJob.mockReset()
+    mocks.watchEmailJob.mockResolvedValue(true)
   })
 
   it('marks invoice as paid from detail action', async () => {
@@ -488,5 +495,61 @@ describe('InvoiceView', () => {
 
     await flushPromises()
     expect(wrapper.find('[data-test="workflow-bar"]').exists()).toBe(false)
+  })
+  describe('e-mail status refresh', () => {
+    const mountView = () =>
+      mount(InvoiceView, {
+        props: { code: 'INV-001' },
+        global: {
+          stubs: {
+            QBtn: { template: '<button><slot /></button>' },
+            QBreadcrumbs: { template: '<div><slot /></div>' },
+            QBreadcrumbsEl: { template: '<div><slot /></div>' },
+            QMarkupTable: { template: '<table><slot /></table>' },
+            QTooltip: { template: '<span />' },
+            QIcon: { template: '<i />' },
+            PrintDropdownButton: { template: '<div />' },
+            ForegroundPanel: { template: '<div><slot /></div>' },
+            InvoiceDetailsListCard: { template: '<div />' },
+            CommentCard: { template: '<div><slot /></div>' },
+            CustomerCard: { template: '<div><slot /></div>' },
+            AuditLogDialog: { template: '<div />' },
+            InboundOrderStateBadge: { template: '<div />' },
+            OutboundOrderStateBadge: { template: '<div />' },
+            InvoiceUpsertDialog: { template: '<div />' },
+            EmailGateDialog: { name: 'EmailGateDialog', template: '<div />' },
+          },
+        },
+      })
+
+    it.each([
+      ['queued mail: waits for the job, then reloads', { execution: 'queue', job_id: 'job-1' }, true],
+      ['in-process mail: reloads right away', { execution: 'in_process', job_id: null }, false],
+    ])('%s', async (_name, email, watches) => {
+      mocks.warehouseApiRoutesInvoicesGetInvoice.mockResolvedValue(ok(baseInvoice))
+      const wrapper = mountView()
+      await flushPromises()
+      expect(mocks.warehouseApiRoutesInvoicesGetInvoice).toHaveBeenCalledTimes(1)
+
+      wrapper.getComponent({ name: 'EmailGateDialog' }).vm.$emit('done', { confirmed: false, email })
+      await flushPromises()
+
+      expect(mocks.watchEmailJob).toHaveBeenCalledTimes(watches ? 1 : 0)
+      expect(mocks.warehouseApiRoutesInvoicesGetInvoice).toHaveBeenCalledTimes(2)
+    })
+
+    it('does not reload when no e-mail was requested', async () => {
+      mocks.warehouseApiRoutesInvoicesGetInvoice.mockResolvedValue(ok(baseInvoice))
+      const wrapper = mountView()
+      await flushPromises()
+
+      wrapper
+        .getComponent({ name: 'EmailGateDialog' })
+        .vm.$emit('done', { confirmed: false, email: null })
+      await flushPromises()
+
+      expect(mocks.watchEmailJob).not.toHaveBeenCalled()
+      expect(mocks.warehouseApiRoutesInvoicesGetInvoice).toHaveBeenCalledTimes(1)
+    })
   })
 })
