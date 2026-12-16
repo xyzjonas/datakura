@@ -27,6 +27,8 @@ from apps.warehouse.core.services.products import stock_product_service
 from apps.warehouse.models.backup import BackupStatus, BackupTrigger, ProductBackup
 
 BACKUP_DIR = "backups/products"
+# prefetching is done per chunk, one giant `IN (...)` exceeds the SQLite variable limit
+EXPORT_CHUNK_SIZE = 500
 
 
 class ProductBackupsService:
@@ -88,7 +90,9 @@ class ProductBackupsService:
         try:
             products = stock_product_service.filtered()
             count = products.count()
-            content = ProductExportService.build(products)
+            content = ProductExportService.build(
+                products.iterator(chunk_size=EXPORT_CHUNK_SIZE)
+            )
             filename = f"products-{timezone.localtime():%Y%m%d-%H%M%S}-{backup.pk}.xlsx"
             path = default_storage.save(
                 f"{BACKUP_DIR}/{filename}", ContentFile(content)
