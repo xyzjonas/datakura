@@ -3,6 +3,7 @@ import type { Component } from 'vue'
 import ActiveOrdersWidget from './ActiveOrdersWidget.vue'
 import ActiveWarehouseOrdersWidget from './ActiveWarehouseOrdersWidget.vue'
 import HeroWidget from './HeroWidget.vue'
+import OutboundOrdersListWidget from './OutboundOrdersListWidget.vue'
 import MonthlyProfitWidget from './MonthlyProfitWidget.vue'
 import MonthlyTurnoverWidget from './MonthlyTurnoverWidget.vue'
 import RecentActivityWidget from './RecentActivityWidget.vue'
@@ -96,6 +97,15 @@ export const DASHBOARD_WIDGETS: DashboardWidgetDefinition[] = [
     description: 'Nejnovější příjmy, výdeje a přesuny zásob',
     icon: 'sym_o_swap_horiz',
     component: RecentStockMovementsWidget,
+    defaultSize: { w: 12, h: 6 },
+    unique: true,
+  },
+  {
+    key: 'outboundOrdersList',
+    label: 'Seznam odchozích objednávek',
+    description: 'Nejnovější odchozí objednávky, nastavitelné sloupce a počet řádků',
+    icon: 'sym_o_list_alt',
+    component: OutboundOrdersListWidget,
     defaultSize: { w: 12, h: 6 },
     unique: true,
   },
