@@ -16,6 +16,7 @@
             {{ order.code }}
           </div>
         </div>
+        <QuickSellBadge v-if="order.is_quick" class="flex-none" />
         <OutboundWarehouseOrderStateBadge :state="order.state" class="flex-none" />
       </div>
 
@@ -52,6 +53,8 @@
         @click="auditDialog = true"
       />
     </div>
+
+    <MobileQuickSellPanel v-model:order="order" @closed="reload" />
 
     <q-btn
       outline
@@ -117,19 +120,32 @@
 </template>
 
 <script setup lang="ts">
-import type { OutboundWarehouseOrderSchema } from '@/client'
+import {
+  warehouseApiRoutesWarehouseGetOutboundWarehouseOrder,
+  type OutboundWarehouseOrderSchema,
+} from '@/client'
 import { formatDateTimeLong } from '@/utils/date'
 import { activeBucket, emptyItemsLabel } from '@/utils/empty-items-label'
 import { hideUnavailableRows, sortItinerary, type ItinerarySort } from '@/utils/picking-itinerary'
 import { computed, ref } from 'vue'
 import OrderProgress from '../OrderProgress.vue'
+import QuickSellBadge from '../QuickSellBadge.vue'
 import OutboundWarehouseOrderStateBadge from '../putaway/OutboundWarehouseOrderStateBadge.vue'
 import AuditLogDialog from '../warehouse/AuditLogDialog.vue'
 import MobileOutboundItineraryBar from './MobileOutboundItineraryBar.vue'
 import MobileOutboundPrintMode from './MobileOutboundPrintMode.vue'
 import MobileOutboundItemCard from './MobileOutboundItemCard.vue'
+import MobileQuickSellPanel from './MobileQuickSellPanel.vue'
 
 const order = defineModel<OutboundWarehouseOrderSchema>('order', { required: true })
+
+/** after closing a quick sale the V and its OP changed state - refresh */
+const reload = async () => {
+  const response = await warehouseApiRoutesWarehouseGetOutboundWarehouseOrder({
+    path: { code: order.value.code },
+  })
+  if (response.data) order.value = response.data.data
+}
 
 const showPending = ref(true)
 const showDone = ref(true)

@@ -1,3 +1,5 @@
+from decimal import Decimal
+
 from django.http import HttpRequest
 from ninja import Router
 from ninja.pagination import paginate
@@ -13,6 +15,7 @@ from apps.warehouse.core.schemas.base import EmptyResponse
 from apps.warehouse.core.schemas.code_finder import CodeFinderResponseWrapper
 from apps.warehouse.core.schemas.context import RequestContext
 from apps.warehouse.core.schemas.warehouse import (
+    AddAndPickQuickSellItemRequest,
     AssignOutboundWarehouseOrderItemRequest,
     GetWarehouseLocationResponse,
     GetWarehouseItemResponse,
@@ -258,6 +261,25 @@ def assign_outbound_warehouse_order_item(
         warehouse_item_id=body.warehouse_item_id,
         context=RequestContext.from_django_request(request),
         amount=body.amount,
+    )
+    return GetOutboundWarehouseOrderResponse(data=order)
+
+
+@routes.post(
+    "orders-outgoing/{code}/quick/add-and-pick",
+    response={200: GetOutboundWarehouseOrderResponse},
+)
+def add_and_pick_quick_sell_item(
+    request: HttpRequest,
+    code: str,
+    body: AddAndPickQuickSellItemRequest,
+):
+    """Quick sell: add the scanned warehouse item to the OP and pick it at once."""
+    order = warehouse_service.add_and_pick_item(
+        warehouse_order_code=code,
+        warehouse_item_id=body.warehouse_item_id,
+        amount=Decimal(str(body.amount)),
+        context=RequestContext.from_django_request(request),
     )
     return GetOutboundWarehouseOrderResponse(data=order)
 

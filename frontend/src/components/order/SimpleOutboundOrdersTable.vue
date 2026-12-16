@@ -48,6 +48,7 @@
 
     <template #body-cell-state="props">
       <q-td>
+        <QuickSellBadge v-if="props.row.is_quick" class="mr-1" />
         <OutboundOrderStateBadge :state="props.row.state" />
       </q-td>
     </template>
@@ -63,6 +64,7 @@ import {
 import SearchInput from '@/components/SearchInput.vue'
 import OutboundOrderGridCard from '@/components/order/OutboundOrderGridCard.vue'
 import OutboundOrderStateBadge from '@/components/order/OutboundOrderStateBadge.vue'
+import QuickSellBadge from '@/components/QuickSellBadge.vue'
 import { useApi } from '@/composables/use-api'
 import { useOutboundDocumentApi } from '@/composables/use-outbound-document-api'
 import { calculateTotalPrice } from '@/utils/total-price'

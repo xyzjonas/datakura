@@ -342,6 +342,11 @@ class AssignOutboundWarehouseOrderItemRequest(Schema):
     amount: Decimal | None = None  # Optional: for partial picks
 
 
+class AddAndPickQuickSellItemRequest(Schema):
+    warehouse_item_id: int
+    amount: Decimal
+
+
 class GetOutboundWarehouseOrderItemCandidatesResponse(BaseResponse):
     data: list[WarehouseItemSchema]
 

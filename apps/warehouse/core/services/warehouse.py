@@ -11,6 +11,7 @@ from django.utils import timezone
 from apps.warehouse.core.exceptions import (
     raise_by_code,
     ErrorCode,
+    QuickSellError,
     WarehouseItemBadRequestError,
     WarehouseItemNotFoundError,
     WarehouseOrderNotEditableError,
@@ -32,6 +33,7 @@ from apps.warehouse.core.query_optimization import (
     outbound_warehouse_orders_for_schema,
 )
 from apps.warehouse.core.schemas.context import RequestContext
+from apps.warehouse.core.schemas.orders import OutboundOrderItemCreateSchema
 from apps.warehouse.core.audit_messages import AuditMessages
 from apps.warehouse.core.schemas.warehouse import (
     AuditTimelineEntrySchema,
@@ -58,6 +60,7 @@ from apps.warehouse.core.services.manufacturing import manufacturing_orders_serv
 from apps.warehouse.core.services.order_returns import order_returns_service
 from apps.warehouse.core.services.orders import inbound_orders_service
 from apps.warehouse.core.services.outbound_orders import outbound_orders_service
+from apps.warehouse.core.services.products import stock_product_service
 from apps.warehouse.core.services.picking_reservations import (
     picking_reservations_service,
 )
@@ -1049,6 +1052,8 @@ class WarehouseService:
         cls,
         warehouse_order: OutboundWarehouseOrder,
         context: RequestContext,
+        *,
+        close_quick: bool = False,
     ) -> None:
         assigned_count = warehouse_order.order_items.filter(
             warehouse_item__isnull=False
@@ -1056,7 +1061,11 @@ class WarehouseService:
         total_count = warehouse_order.order_items.count()
 
         if total_count and assigned_count == total_count:
-            new_state = OutboundWarehouseOrderState.COMPLETED
+            # a quick sell is open to more items until it is closed manually
+            if warehouse_order.is_quick and not close_quick:
+                new_state = OutboundWarehouseOrderState.STARTED
+            else:
+                new_state = OutboundWarehouseOrderState.COMPLETED
         elif assigned_count:
             new_state = OutboundWarehouseOrderState.STARTED
         else:
@@ -1098,6 +1107,94 @@ class WarehouseService:
         ):
             manufacturing_orders_service.transition_order(
                 warehouse_order.manufacturing_order.code, context=context, action="next"
+            )
+
+    @classmethod
+    def complete_quick_warehouse_order(
+        cls,
+        warehouse_order: OutboundWarehouseOrder,
+        context: RequestContext,
+    ) -> None:
+        """Explicit "uzavřít" of a quick sell V (it never completes on its own)."""
+        cls._sync_outbound_warehouse_order_state(
+            warehouse_order, context, close_quick=True
+        )
+
+    @classmethod
+    def add_and_pick_item(
+        cls,
+        warehouse_order_code: str,
+        warehouse_item_id: int,
+        amount: Decimal,
+        context: RequestContext,
+    ) -> OutboundWarehouseOrderSchema:
+        """
+        Quick sell: a scanned warehouse item is added to the OP, planned as the V row
+        and picked, all in one transaction (any failure leaves nothing behind).
+        """
+        with transaction.atomic():
+            warehouse_order = OutboundWarehouseOrder.objects.select_related(
+                "order"
+            ).get(code=warehouse_order_code)
+            order = warehouse_order.order
+            if order is None or not order.is_quick:
+                raise QuickSellError(
+                    f"Výdejka {warehouse_order_code} nepatří rychlému prodeji."
+                )
+            if warehouse_order.state not in (
+                OutboundWarehouseOrderState.PENDING,
+                OutboundWarehouseOrderState.STARTED,
+            ):
+                raise QuickSellError(f"Výdejka {warehouse_order_code} je uzavřená.")
+            warehouse_item = (
+                WarehouseItem.objects.select_for_update(of=("self",))
+                .select_related("stock_product", "location")
+                .filter(pk=warehouse_item_id)
+                .first()
+            )
+            if warehouse_item is None or warehouse_item.location is None:
+                raise QuickSellError("Skladová položka nebyla nalezena na skladě.")
+            if amount <= 0 or amount > warehouse_item.free_amount:
+                raise QuickSellError(
+                    f"Na položce je volných jen {warehouse_item.free_amount.normalize():f}"
+                    f" ks, požadováno {amount.normalize():f}."
+                )
+
+            product = warehouse_item.stock_product
+            unit_price = stock_product_service.build_selling_price_lookup(
+                product, order.customer
+            ).final_price
+            outbound_orders_service.add_item(
+                order.code,
+                OutboundOrderItemCreateSchema(
+                    product_code=product.code,
+                    product_name=product.name,
+                    amount=float(amount),
+                    # the customer's usual price (the worker can still edit the row)
+                    total_price=round(unit_price * float(amount), 2),
+                ),
+                context,
+            )
+            order_item = order.items.order_by("-pk").first()
+            assert order_item is not None
+            rows = list(order_item.warehouse_order_items.order_by("pk"))
+            row = rows[0]
+            OutboundWarehouseOrderItem.objects.filter(
+                pk__in=[r.pk for r in rows[1:]]
+            ).delete()
+            # plan exactly the scanned item, whatever the planner preferred
+            row.warehouse_order = warehouse_order
+            row.amount = amount
+            row.reserved_item = warehouse_item
+            row.reserved_amount = amount
+            row.unavailable = False
+            row.save()
+            return cls.assign_outbound_item(
+                warehouse_order_code,
+                row.pk,
+                warehouse_item.pk,
+                context,
+                amount=amount,
             )
 
     @classmethod

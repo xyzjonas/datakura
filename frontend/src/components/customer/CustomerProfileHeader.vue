@@ -17,10 +17,11 @@
       <q-btn
         outline
         color="primary"
-        icon="sym_o_order_play"
+        icon="sym_o_bolt"
         label="Rychlá objednávka"
-        disable
+        :loading="quickSell.loading.value"
         data-test="quick-order-btn"
+        @click="quickSell.start(customer.code)"
       />
       <q-btn
         unelevated
@@ -31,13 +32,23 @@
         @click="emit('edit')"
       />
     </div>
+    <div
+      v-if="quickSell.error.value"
+      role="alert"
+      class="w-full rounded bg-red-1 text-negative p-3 font-bold"
+      data-test="quick-sell-error"
+    >
+      {{ quickSell.error.value }}
+    </div>
   </div>
 </template>
 
 <script setup lang="ts">
 import type { CustomerSchema } from '@/client'
 import CopyToClipBoardButton from '@/components/CopyToClipBoardButton.vue'
+import { useQuickSell } from '@/composables/use-quick-sell'
 
 defineProps<{ customer: CustomerSchema }>()
+const quickSell = useQuickSell()
 const emit = defineEmits<{ (e: 'edit'): void }>()
 </script>

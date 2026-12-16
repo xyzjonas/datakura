@@ -70,6 +70,8 @@ class OutboundWarehouseOrderBaseSchema(BaseSchema):
     code: str
     order_code: str
     state: str
+    # belongs to a quick sale (rychlý prodej)
+    is_quick: bool = False
     parent_order: "OutboundWarehouseOrderBaseSchema | None" = None
     child_orders: list["OutboundWarehouseOrderBaseSchema"] = []
 

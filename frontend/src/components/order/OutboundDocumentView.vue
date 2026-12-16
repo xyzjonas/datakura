@@ -50,6 +50,7 @@
             Objednávka {{ linkedOrderCode }}
           </router-link>
         </div>
+        <QuickSellBadge v-if="'is_quick' in order && order.is_quick" class="mr-1" />
         <OutboundOrderStateBadge :state="order.state" />
       </div>
       <DocumentHeaderActions>
@@ -274,6 +275,7 @@ import OutboundOrderMenu from '@/components/order/OutboundOrderMenu.vue'
 import OutboundOrderDetailsListCard from '@/components/order/OutboundOrderDetailsListCard.vue'
 import OutboundOrderProductsList from '@/components/order/OutboundOrderProductsList.vue'
 import OutboundOrderStateBadge from '@/components/order/OutboundOrderStateBadge.vue'
+import QuickSellBadge from '@/components/QuickSellBadge.vue'
 import ShippingCard from '@/components/order/ShippingCard.vue'
 import ShippingUpsertDialog from '@/components/order/ShippingUpsertDialog.vue'
 import OutboundOrderTimeline from '@/components/order/OutboundOrderTimeline.vue'

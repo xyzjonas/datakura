@@ -13,6 +13,7 @@
         >
           {{ order.code }}
         </a>
+        <QuickSellBadge v-if="order.is_quick" class="mr-1" />
         <OutboundOrderStateBadge :state="order.state" />
       </q-card-section>
 
@@ -40,6 +41,7 @@
 import { type OutboundOrderSchema } from '@/client'
 import { calculateTotalPrice } from '@/utils/total-price'
 import OutboundOrderStateBadge from './OutboundOrderStateBadge.vue'
+import QuickSellBadge from '@/components/QuickSellBadge.vue'
 import ForegroundPanel from '../ForegroundPanel.vue'
 
 defineProps<{

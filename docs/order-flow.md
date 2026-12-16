@@ -73,6 +73,16 @@ Notes:
 - `POST /orders-outgoing/{code}/reoptimize` re-plans all unpicked rows. `POST .../order-items/{id}/revoke-reservation` is superuser only and audited. "Print all labels" is a UI loop over the per-row label printing.
 - Manufacturing V (ZV) rows are not planned (they only respect reservations of sales V).
 
+### Quick sell (rychlý prodej)
+
+Walk-in customer takes the goods right away. `OutboundOrder.is_quick` marks the OP (badge "Rychlý prodej" in lists/details, also on its V).
+
+- Start: `POST /orders-outgoing/quick` (`customer_code`; scanner: scan the customer code or button on the customer) creates the OP, confirms it (`PICKING`) and opens an empty V in ONE transaction. No confirmation sent, no issue note printed (`OutboundOrdersService.create_quick_order`).
+- Add items: ordinary `POST /orders-outgoing/{code}/items`, or from the scanner V: scan a warehouse item, `POST /warehouse/orders-outgoing/{V}/quick/add-and-pick` (OP row + V row planned exactly on that item + pick, one transaction, `WarehouseService.add_and_pick_item`).
+- Availability: a quick OP REJECTS items the free stock cannot cover (`QuickSellError`, Czech, 400). Free = in stock and not reserved by other V rows, other orders keep priority. Non-physical products are exempt. Regular orders still create `unavailable` rows.
+- A quick V never completes on picking (stays `STARTED`/`PENDING`). `POST /orders-outgoing/{code}/quick/close` ("Uzavřít") completes the V (OP → `SENT`); an empty quick sale is cancelled instead. Refused while rows are unpicked or when already closed. Items cannot be added to a closed quick order.
+- Invoicing is the regular flow after closing. There is no cleanup of forgotten open quick sales.
+
 ### State enums
 
 - `OutboundCalculationState`: `OPEN`, `CLOSED`

@@ -10,14 +10,20 @@ installQuasarPlugin()
 // unmount so ScanInput timers never outlive the jsdom environment
 enableAutoUnmount(afterEach)
 
-const { find, matches, notify } = vi.hoisted(() => ({
+const { find, matches, notify, customerMatch } = vi.hoisted(() => ({
   find: vi.fn(),
+  customerMatch: { value: null as unknown },
   matches: { value: [] as unknown[] },
   notify: vi.fn(),
 }))
 
 vi.mock('@/composables/use-code-finder', () => ({
-  useCodeFinder: () => ({ find, loading: ref(false), matches: ref(matches.value) }),
+  useCodeFinder: () => ({
+    find,
+    loading: ref(false),
+    matches: ref(matches.value),
+    customerMatch: ref(customerMatch.value),
+  }),
 }))
 vi.mock('@/composables/use-app-settings', async () => {
   const { ref } = await import('vue')
@@ -38,6 +44,7 @@ beforeEach(() => {
   vi.clearAllMocks()
   useAppSettings().scannerMode.value = false
   matches.value = []
+  customerMatch.value = null
 })
 
 describe('CodeSearch (desktop)', () => {
@@ -52,7 +59,7 @@ describe('CodeSearch (desktop)', () => {
     await wrapper.get('input').setValue('  PKG-1 ')
     await wrapper.get('input').trigger('keydown.enter')
 
-    expect(find).toHaveBeenCalledWith('PKG-1')
+    expect(find).toHaveBeenCalledWith('PKG-1', { offerCustomer: false })
   })
 
   it('ignores an empty code', async () => {
@@ -90,6 +97,20 @@ describe('CodeSearch (desktop)', () => {
 })
 
 describe('CodeSearch (scanner)', () => {
+  it('offers a quick sale for a scanned customer', async () => {
+    useAppSettings().scannerMode.value = true
+    customerMatch.value = { entity_type: 'customer', identifier: null, code: 'ASF', title: 'ASF' }
+    find.mockResolvedValue('customer')
+    const wrapper = mountSearch()
+
+    await wrapper.get('input[data-test="scan-input"]').setValue('ASF')
+    await wrapper.get('input[data-test="scan-input"]').trigger('keydown.enter')
+    await flushPromises()
+
+    expect(wrapper.find('[data-test="quick-sell-offer"]').exists()).toBe(true)
+    expect(wrapper.find('[data-test="quick-sell-start"]').exists()).toBe(true)
+  })
+
   it('uses the scan input and looks a scanned code up', async () => {
     useAppSettings().scannerMode.value = true
     find.mockResolvedValue('navigated')
@@ -98,7 +119,7 @@ describe('CodeSearch (scanner)', () => {
     await wrapper.get('input[data-test="scan-input"]').setValue('PKG-9')
     await wrapper.get('input[data-test="scan-input"]').trigger('keydown.enter')
 
-    expect(find).toHaveBeenCalledWith('PKG-9')
+    expect(find).toHaveBeenCalledWith('PKG-9', { offerCustomer: true })
   })
 
   it('shows an unknown code as an error under the scan input', async () => {

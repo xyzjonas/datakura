@@ -133,6 +133,7 @@
 
     <template #body-cell-state="props">
       <q-td>
+        <QuickSellBadge v-if="props.row.is_quick" class="mr-1" />
         <OutboundOrderStateBadge :state="props.row.state" />
       </q-td>
     </template>
@@ -187,6 +188,7 @@ import {
 } from '@/client'
 import OutboundOrderGridCard from '@/components/order/OutboundOrderGridCard.vue'
 import OutboundOrderStateBadge from '@/components/order/OutboundOrderStateBadge.vue'
+import QuickSellBadge from '@/components/QuickSellBadge.vue'
 import OutboundWarehouseOrderStateBadge from '@/components/putaway/OutboundWarehouseOrderStateBadge.vue'
 import DateRangeFilter from '@/components/common/DateRangeFilter.vue'
 import IncludeAllToggle from '@/components/common/IncludeAllToggle.vue'
