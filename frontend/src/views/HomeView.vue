@@ -1,7 +1,7 @@
 <template>
   <MobileHome v-if="scannerMode" />
   <div v-else class="relative flex-1 flex flex-col gap-3">
-    <div class="hidden items-center justify-end gap-2 md:flex" data-testid="dashboard-toolbar">
+    <div class="flex flex-wrap items-center justify-end gap-2" data-testid="dashboard-toolbar">
       <template v-if="editing">
         <q-btn
           flat
