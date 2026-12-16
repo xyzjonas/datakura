@@ -74,6 +74,7 @@ import AccountSettingsTab from '@/components/settings/AccountSettingsTab.vue'
 import UsersSettingsTab from '@/components/settings/UsersSettingsTab.vue'
 import AppSettingsTab from '@/components/settings/AppSettingsTab.vue'
 import DataImportSettingsTab from '@/components/settings/DataImportSettingsTab.vue'
+import BackupsSettingsTab from '@/components/settings/BackupsSettingsTab.vue'
 import CustomerSettingsTab from '@/components/settings/CustomerSettingsTab.vue'
 import DiscountSettingsTab from '@/components/settings/DiscountSettingsTab.vue'
 import PackagingSettingsTab from '@/components/settings/PackagingSettingsTab.vue'
@@ -117,6 +118,7 @@ const validTabs = new Set([
   'email',
   'email-templates',
   'import',
+  'backups',
   'users',
   'account',
 ])
@@ -178,6 +180,8 @@ watch(
       selectedTabComponent.value = EmailTemplatesSettingsTab
     } else if (value === 'import') {
       selectedTabComponent.value = DataImportSettingsTab
+    } else if (value === 'backups') {
+      selectedTabComponent.value = BackupsSettingsTab
     } else if (value === 'users') {
       selectedTabComponent.value = UsersSettingsTab
     } else if (value === 'account') {
@@ -277,6 +281,11 @@ const allItems = [
     key: 'import',
     label: 'Import dat',
     icon: 'sym_o_upload_file',
+  },
+  {
+    key: 'backups',
+    label: 'Zálohy',
+    icon: 'sym_o_backup',
   },
 ]
 

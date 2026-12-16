@@ -64,6 +64,21 @@ describe('useProductImportJob', () => {
     scope.stop()
   })
 
+  it('follows an already queued job without uploading anything', async () => {
+    mocks.getJob.mockResolvedValueOnce(job({ state: 'succeeded', percent: 100 }))
+    const { api, scope } = setup()
+
+    api.follow(JOB_ID)
+    expect(api.status.value).toEqual({ job_id: JOB_ID, state: 'pending' })
+    expect(api.running.value).toBe(true)
+    await tick(0)
+
+    expect(mocks.start).not.toHaveBeenCalled()
+    expect(mocks.getJob).toHaveBeenCalledWith({ path: { job_id: JOB_ID } })
+    expect(api.status.value?.state).toBe('succeeded')
+    scope.stop()
+  })
+
   it('does not poll when the upload is rejected', async () => {
     mocks.onResponse.mockReturnValue(undefined)
     const { api, scope } = setup()

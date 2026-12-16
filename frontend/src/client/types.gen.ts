@@ -10195,6 +10195,158 @@ export type LabelRenderSchema = {
   layout?: LabelLayoutSchema | null
 }
 
+/**
+ * GetProductBackupsResponse
+ */
+export type GetProductBackupsResponse = {
+  /**
+   * Success
+   */
+  success?: boolean
+  error?: ErrorInformation | null
+  /**
+   * Data
+   */
+  data: Array<ProductBackupSchema>
+}
+
+/**
+ * ProductBackupSchema
+ */
+export type ProductBackupSchema = {
+  /**
+   * Id
+   */
+  id: number
+  /**
+   * Filename
+   */
+  filename: string
+  /**
+   * Count
+   */
+  count: number
+  /**
+   * Size
+   */
+  size: number
+  /**
+   * Trigger
+   */
+  trigger: string
+  /**
+   * Status
+   */
+  status: string
+  /**
+   * Error
+   */
+  error: string
+  /**
+   * Created
+   */
+  created: string
+}
+
+/**
+ * ProductBackupResponse
+ */
+export type ProductBackupResponse = {
+  /**
+   * Success
+   */
+  success?: boolean
+  error?: ErrorInformation | null
+  data: ProductBackupSchema
+}
+
+/**
+ * ProductBackupFrequency
+ */
+export type ProductBackupFrequency = 'daily' | 'weekly' | 'monthly'
+
+/**
+ * ProductBackupScheduleResponse
+ */
+export type ProductBackupScheduleResponse = {
+  /**
+   * Success
+   */
+  success?: boolean
+  error?: ErrorInformation | null
+  data: ProductBackupScheduleSchema
+}
+
+/**
+ * ProductBackupScheduleSchema
+ */
+export type ProductBackupScheduleSchema = {
+  /**
+   * Enabled
+   */
+  enabled?: boolean
+  frequency?: ProductBackupFrequency
+  /**
+   * Weekday
+   */
+  weekday?: number | null
+  /**
+   * Day Of Month
+   */
+  day_of_month?: number | null
+  /**
+   * Hour
+   */
+  hour?: number
+  /**
+   * Minute
+   */
+  minute?: number
+  /**
+   * Last Run At
+   */
+  last_run_at?: string | null
+}
+
+/**
+ * ProductBackupScheduleUpdateSchema
+ */
+export type ProductBackupScheduleUpdateSchema = {
+  /**
+   * Enabled
+   */
+  enabled?: boolean
+  frequency?: ProductBackupFrequency
+  /**
+   * Weekday
+   */
+  weekday?: number | null
+  /**
+   * Day Of Month
+   */
+  day_of_month?: number | null
+  /**
+   * Hour
+   */
+  hour?: number
+  /**
+   * Minute
+   */
+  minute?: number
+}
+
+/**
+ * ProductBackupRestoreResponse
+ */
+export type ProductBackupRestoreResponse = {
+  /**
+   * Success
+   */
+  success?: boolean
+  error?: ErrorInformation | null
+  data: ProductSpreadsheetJobStartedSchema
+}
+
 export type WarehouseApiRoutesAuthGetCsrfData = {
   body?: never
   path?: never
@@ -17704,3 +17856,138 @@ export type WarehouseApiRoutesLabelTemplatesTestPrintLabelResponses = {
 
 export type WarehouseApiRoutesLabelTemplatesTestPrintLabelResponse =
   WarehouseApiRoutesLabelTemplatesTestPrintLabelResponses[keyof WarehouseApiRoutesLabelTemplatesTestPrintLabelResponses]
+
+export type WarehouseApiRoutesProductBackupsGetProductBackupsData = {
+  body?: never
+  path?: never
+  query?: never
+  url: '/api/v1/backups/products'
+}
+
+export type WarehouseApiRoutesProductBackupsGetProductBackupsResponses = {
+  /**
+   * OK
+   */
+  200: GetProductBackupsResponse
+}
+
+export type WarehouseApiRoutesProductBackupsGetProductBackupsResponse =
+  WarehouseApiRoutesProductBackupsGetProductBackupsResponses[keyof WarehouseApiRoutesProductBackupsGetProductBackupsResponses]
+
+export type WarehouseApiRoutesProductBackupsCreateProductBackupData = {
+  body?: never
+  path?: never
+  query?: never
+  url: '/api/v1/backups/products'
+}
+
+export type WarehouseApiRoutesProductBackupsCreateProductBackupResponses = {
+  /**
+   * Accepted
+   */
+  202: ProductBackupResponse
+}
+
+export type WarehouseApiRoutesProductBackupsCreateProductBackupResponse =
+  WarehouseApiRoutesProductBackupsCreateProductBackupResponses[keyof WarehouseApiRoutesProductBackupsCreateProductBackupResponses]
+
+export type WarehouseApiRoutesProductBackupsGetProductBackupScheduleData = {
+  body?: never
+  path?: never
+  query?: never
+  url: '/api/v1/backups/products/schedule'
+}
+
+export type WarehouseApiRoutesProductBackupsGetProductBackupScheduleResponses = {
+  /**
+   * OK
+   */
+  200: ProductBackupScheduleResponse
+}
+
+export type WarehouseApiRoutesProductBackupsGetProductBackupScheduleResponse =
+  WarehouseApiRoutesProductBackupsGetProductBackupScheduleResponses[keyof WarehouseApiRoutesProductBackupsGetProductBackupScheduleResponses]
+
+export type WarehouseApiRoutesProductBackupsUpdateProductBackupScheduleData = {
+  body: ProductBackupScheduleUpdateSchema
+  path?: never
+  query?: never
+  url: '/api/v1/backups/products/schedule'
+}
+
+export type WarehouseApiRoutesProductBackupsUpdateProductBackupScheduleResponses = {
+  /**
+   * OK
+   */
+  200: ProductBackupScheduleResponse
+}
+
+export type WarehouseApiRoutesProductBackupsUpdateProductBackupScheduleResponse =
+  WarehouseApiRoutesProductBackupsUpdateProductBackupScheduleResponses[keyof WarehouseApiRoutesProductBackupsUpdateProductBackupScheduleResponses]
+
+export type WarehouseApiRoutesProductBackupsDownloadProductBackupData = {
+  body?: never
+  path: {
+    /**
+     * Backup Id
+     */
+    backup_id: number
+  }
+  query?: never
+  url: '/api/v1/backups/products/{backup_id}/download'
+}
+
+export type WarehouseApiRoutesProductBackupsDownloadProductBackupResponses = {
+  /**
+   * Response
+   * OK
+   */
+  200: Blob | File
+}
+
+export type WarehouseApiRoutesProductBackupsDownloadProductBackupResponse =
+  WarehouseApiRoutesProductBackupsDownloadProductBackupResponses[keyof WarehouseApiRoutesProductBackupsDownloadProductBackupResponses]
+
+export type WarehouseApiRoutesProductBackupsRestoreProductBackupData = {
+  body?: never
+  path: {
+    /**
+     * Backup Id
+     */
+    backup_id: number
+  }
+  query?: never
+  url: '/api/v1/backups/products/{backup_id}/restore'
+}
+
+export type WarehouseApiRoutesProductBackupsRestoreProductBackupResponses = {
+  /**
+   * Accepted
+   */
+  202: ProductBackupRestoreResponse
+}
+
+export type WarehouseApiRoutesProductBackupsRestoreProductBackupResponse =
+  WarehouseApiRoutesProductBackupsRestoreProductBackupResponses[keyof WarehouseApiRoutesProductBackupsRestoreProductBackupResponses]
+
+export type WarehouseApiRoutesProductBackupsDeleteProductBackupData = {
+  body?: never
+  path: {
+    /**
+     * Backup Id
+     */
+    backup_id: number
+  }
+  query?: never
+  url: '/api/v1/backups/products/{backup_id}'
+}
+
+export type WarehouseApiRoutesProductBackupsDeleteProductBackupResponses = {
+  /**
+   * OK
+   */
+  200: ProductBackupResponse
+}
+
+export type WarehouseApiRoutesProductBackupsDeleteProductBackupResponse =
+  WarehouseApiRoutesProductBackupsDeleteProductBackupResponses[keyof WarehouseApiRoutesProductBackupsDeleteProductBackupResponses]

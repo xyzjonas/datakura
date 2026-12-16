@@ -53,4 +53,10 @@ describe('ProductSpreadsheetMenu', () => {
 
     expect(wrapper.find('[data-test="base-price"]').text()).toContain('základní prodejní ceny')
   })
+
+  it('offers the catalog backup', () => {
+    const wrapper = mountMenu({})
+
+    expect(wrapper.find('[data-test="backup"]').text()).toContain('Zálohovat katalog')
+  })
 })

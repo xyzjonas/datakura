@@ -23,6 +23,8 @@ from apps.warehouse.core.schemas.product_base_price import (
 )
 from apps.warehouse.core.services.product_base_price import product_base_price_service
 from apps.warehouse.core.services.norm_backfill import norm_backfill_service
+from apps.warehouse.core.services.product_backups import product_backups_service
+from apps.warehouse.models.backup import BackupStatus, BackupTrigger
 from apps.warehouse.core.services.inventory_snapshots import inventory_snapshot_service
 from apps.warehouse.core.services.printing.service import (
     PRINT_MAX_RETRIES,
@@ -62,12 +64,9 @@ def run_data_import(
     return run_staged_import(products, customers, warehouses, sink=publish)
 
 
-@shared_task(bind=True, name="products.spreadsheet_import", time_limit=60 * 60)
-def run_product_spreadsheet_import(self, path: str) -> dict[str, Any]:
-    """Row by row import of a staged product spreadsheet (see `ProductSpreadsheetImportService`)"""
-
+def _import_staged_spreadsheet(task, path: str) -> dict[str, Any]:
     def publish(snapshot: ProgressSnapshot) -> None:
-        self.update_state(state=PROGRESS_STATE, meta=asdict(snapshot))
+        task.update_state(state=PROGRESS_STATE, meta=asdict(snapshot))
 
     try:
         service = ProductSpreadsheetImportService(read_staged(path))
@@ -77,6 +76,35 @@ def run_product_spreadsheet_import(self, path: str) -> dict[str, Any]:
         return {"status": "failed", "error": str(exc)}
     finally:
         discard_staged([path])
+
+
+@shared_task(bind=True, name="products.spreadsheet_import", time_limit=60 * 60)
+def run_product_spreadsheet_import(self, path: str) -> dict[str, Any]:
+    """Row by row import of a staged product spreadsheet (see `ProductSpreadsheetImportService`)"""
+    return _import_staged_spreadsheet(self, path)
+
+
+@shared_task(name="products.backup", time_limit=30 * 60)
+def run_product_backup(backup_id: int | None = None) -> int | None:
+    """
+    Full product catalog backup. Ad hoc runs get the id of the registered record, the
+    periodic schedule (django-celery-beat) calls it without one.
+    """
+    if backup_id is None:
+        backup_id = product_backups_service.create(BackupTrigger.SCHEDULED).pk
+    backup = product_backups_service.run(backup_id)
+    return backup.pk if backup else None
+
+
+@shared_task(bind=True, name="products.backup_restore", time_limit=90 * 60)
+def run_product_restore(self, pre_restore_backup_id: int, path: str) -> dict[str, Any]:
+    """Backs up the current catalog first, then imports the staged backup file"""
+    backup = product_backups_service.run(pre_restore_backup_id)
+    if backup is None or backup.status != BackupStatus.SUCCEEDED:
+        discard_staged([path])
+        error = backup.error if backup else "backup was deleted"
+        return {"status": "failed", "error": f"Pre-restore backup failed: {error}"}
+    return _import_staged_spreadsheet(self, path)
 
 
 @shared_task(bind=True, name="products.base_price_recalculation", time_limit=60 * 60)

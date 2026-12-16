@@ -50,9 +50,16 @@ export const useProductImportJob = () => {
     status.value = null
   }
 
-  const start = async (file: File) => {
+  /** Follows an already queued job (e.g. a catalog backup restore) */
+  const follow = (jobId: string) => {
     reset()
     failedPolls = 0
+    status.value = { job_id: jobId, state: 'pending' }
+    void poll(jobId)
+  }
+
+  const start = async (file: File) => {
+    reset()
     starting.value = true
     try {
       const data = onResponse(
@@ -61,8 +68,7 @@ export const useProductImportJob = () => {
       if (!data) {
         return false
       }
-      status.value = { job_id: data.data.job_id, state: 'pending' }
-      void poll(data.data.job_id)
+      follow(data.data.job_id)
       return true
     } finally {
       starting.value = false
@@ -71,5 +77,5 @@ export const useProductImportJob = () => {
 
   onScopeDispose(() => clearTimeout(timer))
 
-  return { status, running, start, reset }
+  return { status, running, start, follow, reset }
 }
