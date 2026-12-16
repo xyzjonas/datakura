@@ -31,8 +31,8 @@
           {{ preview.coefficient }} = {{ preview.example.old_base_price }} →
           <strong>{{ preview.example.new_base_price }}</strong>
         </div>
-        <q-banner v-if="!status" rounded class="bg-warning/15" data-test="warning">
-          Přepíše ručně nastavené základní ceny. Změnu lze dohledat pouze v auditním logu.
+        <q-banner v-if="!status" rounded class="bg-warning" data-test="warning">
+          Přepíše ručně nastavené základní ceny. Změnu lze dohledat pouze v audit logu.
         </q-banner>
 
         <template v-if="status">

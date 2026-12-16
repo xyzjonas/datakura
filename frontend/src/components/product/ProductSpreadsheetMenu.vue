@@ -2,6 +2,17 @@
   <q-btn flat round dense icon="sym_o_more_vert" data-test="menu">
     <q-menu>
       <q-list dense class="min-w-[200px]">
+        <q-item v-close-popup clickable data-test="base-price" @click="basePriceOpen = true">
+          <q-item-section avatar><q-icon name="sym_o_calculate" /></q-item-section>
+          <q-item-section class="text-nowrap">
+            Přepočítat základní prodejní ceny<span
+              v-if="total !== undefined"
+              data-test="base-price-total"
+            >
+              ({{ total }})</span
+            >
+          </q-item-section>
+        </q-item>
         <q-item v-close-popup clickable :disable="exporting" data-test="export" @click="exportXlsx">
           <q-item-section avatar><q-icon name="sym_o_download" /></q-item-section>
           <q-item-section>
@@ -13,14 +24,6 @@
         <q-item v-close-popup clickable data-test="import" @click="importOpen = true">
           <q-item-section avatar><q-icon name="sym_o_upload" /></q-item-section>
           <q-item-section>Import z Excelu</q-item-section>
-        </q-item>
-        <q-item v-close-popup clickable data-test="base-price" @click="basePriceOpen = true">
-          <q-item-section avatar><q-icon name="sym_o_calculate" /></q-item-section>
-          <q-item-section>
-            Přepočítat základní prodejní ceny<span v-if="total !== undefined" data-test="base-price-total">
-              ({{ total }})</span
-            >
-          </q-item-section>
         </q-item>
       </q-list>
     </q-menu>
