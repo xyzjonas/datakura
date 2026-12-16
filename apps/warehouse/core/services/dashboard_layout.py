@@ -21,6 +21,7 @@ DASHBOARD_WIDGET_KEYS = frozenset(
         "monthlyProfit",
         "recentActivity",
         "recentStockMovements",
+        "outboundOrdersList",
     }
 )
 DASHBOARD_COLUMNS = 12
