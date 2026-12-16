@@ -141,21 +141,33 @@ def delete_avatar(request: HttpRequest):
     return WhoamiResponse(data=build_auth_data(request, user))
 
 
-@routes.get("dashboard-layout", response={200: DashboardLayoutResponse})
+@routes.get(
+    "dashboard-layout",
+    response={200: DashboardLayoutResponse},
+    operation_id="get_dashboard_layout",
+)
 def get_dashboard_layout(request: HttpRequest):
     return DashboardLayoutResponse(
         data=dashboard_layout_service.get_layout(cast(User, request.user))
     )
 
 
-@routes.put("dashboard-layout", response={200: DashboardLayoutResponse})
+@routes.put(
+    "dashboard-layout",
+    response={200: DashboardLayoutResponse},
+    operation_id="save_dashboard_layout",
+)
 def save_dashboard_layout(request: HttpRequest, body: DashboardLayoutUpdateSchema):
     return DashboardLayoutResponse(
         data=dashboard_layout_service.save_layout(cast(User, request.user), body.items)
     )
 
 
-@routes.delete("dashboard-layout", response={200: DashboardLayoutResponse})
+@routes.delete(
+    "dashboard-layout",
+    response={200: DashboardLayoutResponse},
+    operation_id="reset_dashboard_layout",
+)
 def reset_dashboard_layout(request: HttpRequest):
     return DashboardLayoutResponse(
         data=dashboard_layout_service.reset_layout(cast(User, request.user))

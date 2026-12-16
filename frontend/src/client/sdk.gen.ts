@@ -21,12 +21,18 @@ import type {
   DeleteManufacturingOrderAttachmentResponses,
   DeleteOutboundOrderAttachmentData,
   DeleteOutboundOrderAttachmentResponses,
+  GetDashboardLayoutData,
+  GetDashboardLayoutResponses,
   ListInboundOrderAttachmentsData,
   ListInboundOrderAttachmentsResponses,
   ListManufacturingOrderAttachmentsData,
   ListManufacturingOrderAttachmentsResponses,
   ListOutboundOrderAttachmentsData,
   ListOutboundOrderAttachmentsResponses,
+  ResetDashboardLayoutData,
+  ResetDashboardLayoutResponses,
+  SaveDashboardLayoutData,
+  SaveDashboardLayoutResponses,
   WarehouseApiRoutesAnalyticsCreateInventorySnapshotData,
   WarehouseApiRoutesAnalyticsCreateInventorySnapshotResponses,
   WarehouseApiRoutesAnalyticsGetInventorySnapshotData,
@@ -843,6 +849,67 @@ export const warehouseApiRoutesAuthUploadAvatar = <ThrowOnError extends boolean 
     ...options,
     headers: {
       'Content-Type': null,
+      ...options.headers,
+    },
+  })
+}
+
+/**
+ * Reset Dashboard Layout
+ */
+export const resetDashboardLayout = <ThrowOnError extends boolean = false>(
+  options?: Options<ResetDashboardLayoutData, ThrowOnError>,
+) => {
+  return (options?.client ?? client).delete<ResetDashboardLayoutResponses, unknown, ThrowOnError>({
+    security: [
+      {
+        in: 'cookie',
+        name: 'sessionid',
+        type: 'apiKey',
+      },
+    ],
+    url: '/api/v1/auth/dashboard-layout',
+    ...options,
+  })
+}
+
+/**
+ * Get Dashboard Layout
+ */
+export const getDashboardLayout = <ThrowOnError extends boolean = false>(
+  options?: Options<GetDashboardLayoutData, ThrowOnError>,
+) => {
+  return (options?.client ?? client).get<GetDashboardLayoutResponses, unknown, ThrowOnError>({
+    security: [
+      {
+        in: 'cookie',
+        name: 'sessionid',
+        type: 'apiKey',
+      },
+    ],
+    url: '/api/v1/auth/dashboard-layout',
+    ...options,
+  })
+}
+
+/**
+ * Save Dashboard Layout
+ */
+export const saveDashboardLayout = <ThrowOnError extends boolean = false>(
+  options: Options<SaveDashboardLayoutData, ThrowOnError>,
+) => {
+  return (options.client ?? client).put<SaveDashboardLayoutResponses, unknown, ThrowOnError>({
+    security: [
+      {
+        in: 'cookie',
+        name: 'sessionid',
+        type: 'apiKey',
+      },
+    ],
+    url: '/api/v1/auth/dashboard-layout',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
       ...options.headers,
     },
   })

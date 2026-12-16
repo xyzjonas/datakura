@@ -34,7 +34,9 @@ def test_get_returns_null_when_nothing_stored(client: Client) -> None:
 
 def test_get_returns_stored_layout(client: Client, user: User) -> None:
     UserAppSettingsFactory(
-        user=user, default_barcode_printer=None, dashboard_layout=[_item("activeOrders")]
+        user=user,
+        default_barcode_printer=None,
+        dashboard_layout=[_item("activeOrders")],
     )
 
     response = client.get(URL)
@@ -54,7 +56,7 @@ def test_put_saves_layout_and_creates_settings(client: Client, user: User) -> No
 
 
 def test_put_keeps_other_settings(client: Client, user: User) -> None:
-    settings_obj = UserAppSettingsFactory(user=user)
+    settings_obj: UserAppSettings = UserAppSettingsFactory(user=user)  # type: ignore[assignment]
 
     _put(client, [_item()])
 
@@ -74,7 +76,9 @@ def test_put_replaces_previous_layout(client: Client) -> None:
     _put(client, [_item("hero"), _item("activeOrders", y=3, w=4, h=2)])
     _put(client, [_item("monthlyTurnover", w=6, h=2)])
 
-    assert client.get(URL).json()["data"]["items"] == [_item("monthlyTurnover", w=6, h=2)]
+    assert client.get(URL).json()["data"]["items"] == [
+        _item("monthlyTurnover", w=6, h=2)
+    ]
 
 
 @pytest.mark.parametrize("key", sorted(DASHBOARD_WIDGET_KEYS))
@@ -144,7 +148,7 @@ def test_delete_without_stored_settings_is_ok(client: Client, user: User) -> Non
 
 
 def test_layouts_are_isolated_per_user(client: Client, user: User) -> None:
-    other = UserFactory()
+    other: User = UserFactory()  # type: ignore[assignment]
     other_client = Client()
     other_client.force_login(other)
 

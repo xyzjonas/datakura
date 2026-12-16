@@ -1,93 +1,91 @@
-import { nextTick } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('@/components/widgets/dashboard-widgets', () => {
-  const widgets = ['a', 'b', 'c'].map((key) => ({ key, label: key, component: {} }))
-  return { DASHBOARD_WIDGETS: widgets, DASHBOARD_WIDGET_KEYS: widgets.map((w) => w.key) }
-})
-
+import { DEFAULT_DASHBOARD_LAYOUT } from '@/components/widgets/dashboard-widgets'
 import { useDashboardLayout } from '../use-dashboard-layout'
 
-const STORAGE_KEY = 'app-setting-dashboard-layout'
+const sdk = vi.hoisted(() => ({
+  getDashboardLayout: vi.fn(),
+  saveDashboardLayout: vi.fn(),
+  resetDashboardLayout: vi.fn(),
+}))
+vi.mock('@/client/sdk.gen', () => sdk)
+
+const item = (key: string) => ({ key, x: 0, y: 0, w: 4, h: 2 })
 
 describe('useDashboardLayout', () => {
   beforeEach(() => {
-    useDashboardLayout().reset()
+    vi.resetAllMocks()
   })
 
-  it('shows every widget in 3 columns by default', () => {
-    const { widgetKeys, columns } = useDashboardLayout()
-
-    expect(widgetKeys.value).toEqual(['a', 'b', 'c'])
-    expect(columns.value).toBe(3)
+  it('starts with the default layout', () => {
+    expect(useDashboardLayout().layout.value).toEqual(DEFAULT_DASHBOARD_LAYOUT)
   })
 
-  it('persists the selection and keeps catalogue order', async () => {
-    const { widgetKeys, widgets } = useDashboardLayout()
+  it('falls back to the default layout when nothing is stored', async () => {
+    sdk.getDashboardLayout.mockResolvedValue({ data: { data: { items: null } } })
+    const { layout, load } = useDashboardLayout()
 
-    widgetKeys.value = ['c', 'a']
-    await nextTick()
+    await load()
 
-    expect(widgetKeys.value).toEqual(['a', 'c'])
-    expect(widgets.value.map((w) => w.key)).toEqual(['a', 'c'])
-    expect(JSON.parse(localStorage.getItem(STORAGE_KEY)!).widgets).toEqual(['c', 'a'])
+    expect(layout.value).toEqual(DEFAULT_DASHBOARD_LAYOUT)
   })
 
-  it('allows an empty selection', () => {
-    const { widgetKeys, widgets } = useDashboardLayout()
+  it('loads the stored layout and ignores unknown widget keys', async () => {
+    sdk.getDashboardLayout.mockResolvedValue({
+      data: { data: { items: [item('hero'), item('removedWidget')] } },
+    })
+    const { layout, load } = useDashboardLayout()
 
-    widgetKeys.value = []
+    await load()
 
-    expect(widgets.value).toEqual([])
+    expect(layout.value).toEqual([item('hero')])
   })
 
-  it('ignores unknown stored widget keys', () => {
-    const { widgetKeys } = useDashboardLayout()
+  it('keeps an empty stored layout empty', async () => {
+    sdk.getDashboardLayout.mockResolvedValue({ data: { data: { items: [] } } })
+    const { layout, load } = useDashboardLayout()
 
-    widgetKeys.value = ['gone', 'b', 'b']
+    await load()
 
-    expect(widgetKeys.value).toEqual(['b'])
+    expect(layout.value).toEqual([])
   })
 
-  it.each([
-    [0, 1],
-    [-3, 1],
-    [1, 1],
-    [2.4, 2],
-    [4, 4],
-    [9, 4],
-    [Number.NaN, 3],
-  ])('clamps %s columns to %s', (input, expected) => {
-    const { columns } = useDashboardLayout()
+  it('saves only known widgets and adopts the stored result', async () => {
+    sdk.saveDashboardLayout.mockResolvedValue({ data: { data: { items: [item('hero')] } } })
+    const { layout, save } = useDashboardLayout()
 
-    columns.value = input
+    const saved = await save([item('hero'), item('removedWidget')])
 
-    expect(columns.value).toBe(expected)
+    expect(saved).toBe(true)
+    expect(sdk.saveDashboardLayout).toHaveBeenCalledWith({ body: { items: [item('hero')] } })
+    expect(layout.value).toEqual([item('hero')])
   })
 
-  it('survives a corrupted stored value', async () => {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify({ widgets: 'nope', columns: 'x' }))
-    // re-read through the shared ref
-    const { widgetKeys, columns, reset } = useDashboardLayout()
-    reset()
-    await nextTick()
-    localStorage.setItem(STORAGE_KEY, JSON.stringify({ widgets: 'nope', columns: 'x' }))
-    window.dispatchEvent(new StorageEvent('storage', { key: STORAGE_KEY }))
-    await nextTick()
+  it('keeps the layout when saving fails', async () => {
+    sdk.saveDashboardLayout.mockResolvedValue({ error: { detail: 'x' } })
+    const { layout, save } = useDashboardLayout()
 
-    expect(widgetKeys.value.every((key) => ['a', 'b', 'c'].includes(key))).toBe(true)
-    expect(columns.value).toBeGreaterThanOrEqual(1)
-    expect(columns.value).toBeLessThanOrEqual(4)
+    expect(await save([item('hero')])).toBe(false)
+    expect(layout.value).toEqual(DEFAULT_DASHBOARD_LAYOUT)
   })
 
-  it('reset restores the defaults', () => {
-    const { widgetKeys, columns, reset } = useDashboardLayout()
-    widgetKeys.value = ['a']
-    columns.value = 1
+  it('reset restores the default layout', async () => {
+    sdk.saveDashboardLayout.mockResolvedValue({ data: { data: { items: [item('hero')] } } })
+    sdk.resetDashboardLayout.mockResolvedValue({ data: { data: { items: null } } })
+    const { layout, save, reset } = useDashboardLayout()
+    await save([item('hero')])
 
-    reset()
+    expect(await reset()).toBe(true)
+    expect(layout.value).toEqual(DEFAULT_DASHBOARD_LAYOUT)
+  })
 
-    expect(widgetKeys.value).toEqual(['a', 'b', 'c'])
-    expect(columns.value).toBe(3)
+  it('reset keeps the layout when the request fails', async () => {
+    sdk.saveDashboardLayout.mockResolvedValue({ data: { data: { items: [item('hero')] } } })
+    sdk.resetDashboardLayout.mockResolvedValue({ error: {} })
+    const { layout, save, reset } = useDashboardLayout()
+    await save([item('hero')])
+
+    expect(await reset()).toBe(false)
+    expect(layout.value).toEqual([item('hero')])
   })
 })
