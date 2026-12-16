@@ -11,7 +11,10 @@ from django.utils import timezone
 from loguru import logger
 
 from apps.warehouse.core.audit_messages import AuditMessages
-from apps.warehouse.core.exceptions import WarehouseItemBadRequestError
+from apps.warehouse.core.exceptions import (
+    QuickSellError,
+    WarehouseItemBadRequestError,
+)
 from apps.warehouse.core.query_optimization import outbound_orders_for_schema
 from apps.warehouse.core.schemas.context import RequestContext
 from apps.warehouse.core.schemas.invoice import InvoiceStoreSchema
@@ -20,6 +23,7 @@ from apps.warehouse.core.schemas.orders import (
     OutboundOrderItemCreateSchema,
     OutboundOrderItemSchema,
     OutboundOrderSchema,
+    QuickOrderSchema,
 )
 from apps.warehouse.core.services.ordering import OrderingMap, lower, ordering_service
 from apps.warehouse.core.services import audit_service
@@ -68,8 +72,10 @@ from apps.warehouse.models.orders import (
     OutboundOrderItem,
     OutboundOrderState,
 )
+from apps.warehouse.models.packaging import PackageType
 from apps.warehouse.models.product import StockProduct
 from apps.warehouse.models.warehouse import (
+    Batch,
     OutboundWarehouseOrder,
     OutboundWarehouseOrderItem,
     OutboundWarehouseOrderState,
@@ -604,6 +610,36 @@ class OutboundOrdersService:
             stock_product, order.customer, item.customer_product_code
         )
 
+    @staticmethod
+    def _assert_quick_item_available(
+        *,
+        order: OutboundOrder,
+        stock_product: StockProduct,
+        amount: Decimal,
+        desired_package_type: PackageType | None,
+        desired_batch: Batch | None,
+    ) -> None:
+        """Quick sell goes out right away: reject what free stock cannot cover."""
+        if order.state != OutboundOrderState.PICKING:
+            raise QuickSellError(
+                f"Rychlý prodej {order.code} je uzavřen, položky už nelze přidávat."
+            )
+        # services, fees... are never picked
+        if stock_product.type.non_physical:
+            return
+        picking_plan = plan_for_order_item(
+            stock_product_id=stock_product.pk,
+            package_type_id=desired_package_type.pk if desired_package_type else None,
+            batch_id=desired_batch.pk if desired_batch else None,
+            amount=amount,
+        )
+        if picking_plan.missing > 0:
+            available = amount - picking_plan.missing
+            raise QuickSellError(
+                f"Nedostatek volného zboží '{stock_product.code}': požadováno "
+                f"{amount.normalize():f}, volně k dispozici {available.normalize():f}."
+            )
+
     @classmethod
     def add_item(
         cls,
@@ -632,6 +668,14 @@ class OutboundOrdersService:
                 amount=amount,
                 desired_package_type=desired_package_type,
             )
+            if order.is_quick:
+                cls._assert_quick_item_available(
+                    order=order,
+                    stock_product=stock_product,
+                    amount=amount,
+                    desired_package_type=desired_package_type,
+                    desired_batch=desired_batch,
+                )
             item_model = OutboundOrderItem.objects.create(
                 stock_product=stock_product,
                 amount=amount,
@@ -943,6 +987,73 @@ class OutboundOrdersService:
         result = outbound_order_schema_with_pricing(order)
         result.print_warning = print_warning
         return result
+
+    @classmethod
+    def create_quick_order(
+        cls, customer_code: str, context: RequestContext
+    ) -> QuickOrderSchema:
+        """
+        Quick sell: create + confirm the OP and create its (empty) V in one transaction.
+        No confirmation is sent and no issue note is printed.
+        """
+        customer = Customer.objects.get(code=customer_code)
+        with transaction.atomic():
+            created = cls.update_or_create_outgoing(
+                OutboundOrderCreateOrUpdateSchema(
+                    customer_code=customer.code, customer_name=customer.name
+                ),
+                context,
+            )
+            order = OutboundOrder.objects.get(code=created.code)
+            order.is_quick = True
+            order.save(update_fields=["is_quick", "changed"])
+            # target_state skips the "at least one item" check of a regular confirm
+            cls.transition_order(
+                order.code, context, target_state=OutboundOrderState.PICKING
+            )
+            warehouse_order = create_warehouse_order(
+                WarehouseOrderKind.SALES_OUTBOUND, context, sales_order=order
+            )
+        return QuickOrderSchema(
+            order_code=order.code, warehouse_order_code=warehouse_order.code
+        )
+
+    @classmethod
+    def close_quick_order(
+        cls, code: str, context: RequestContext
+    ) -> OutboundOrderSchema:
+        """
+        Finish a quick sell: an empty one is cancelled, otherwise the V is completed
+        (the OP follows to SENT). Refused while rows are left unpicked.
+        """
+        from apps.warehouse.core.services.warehouse import warehouse_service
+
+        with transaction.atomic():
+            order = OutboundOrder.objects.select_for_update().get(code=code)
+            if not order.is_quick:
+                raise QuickSellError(f"Objednávka {code} není rychlý prodej.")
+            if order.state != OutboundOrderState.PICKING:
+                raise QuickSellError(f"Rychlý prodej {code} je již uzavřen.")
+
+            open_orders = list(
+                order.warehouse_orders.filter(
+                    state__in=cls._EDITABLE_WAREHOUSE_ORDER_STATES
+                )
+            )
+            rows = OutboundWarehouseOrderItem.objects.filter(
+                warehouse_order__in=open_orders
+            )
+            if not rows.exists():
+                return cls.transition_order(code, context, action="cancel")
+            if rows.filter(warehouse_item__isnull=True).exists():
+                raise QuickSellError(
+                    "Rychlý prodej nelze uzavřít, některé položky nejsou vyskladněné."
+                )
+            for warehouse_order in open_orders:
+                warehouse_service.complete_quick_warehouse_order(
+                    warehouse_order, context
+                )
+        return cls.get_outbound_order(code)
 
     @classmethod
     def duplicate_outbound_order(

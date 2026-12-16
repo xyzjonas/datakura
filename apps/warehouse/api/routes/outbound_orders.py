@@ -20,11 +20,13 @@ from apps.warehouse.core.schemas.orders import (
     GetExternalCodeDuplicatesResponse,
     CreateOutboundOrderItemResponse,
     GetOutboundOrderResponse,
+    GetQuickOrderResponse,
     OutboundOrderCreateOrUpdateSchema,
     OutboundOrderItemCreateSchema,
     OutboundOrderReturnSchema,
     OutboundOrderSchema,
     OutboundOrderTransitionSchema,
+    QuickOrderCreateSchema,
     ReorderItemSchema,
 )
 from apps.warehouse.core.schemas.shipping import OutboundOrderShippingUpsertSchema
@@ -83,6 +85,27 @@ def create_outbound_order(
         context=RequestContext.from_django_request(request),
     )
     return GetOutboundOrderResponse(data=new_order)
+
+
+@routes.post("/quick", response={200: GetQuickOrderResponse})
+def create_quick_order(request: HttpRequest, params: QuickOrderCreateSchema):
+    """Quick sell: OP created + confirmed and its (empty) V opened in one go."""
+    return GetQuickOrderResponse(
+        data=outbound_orders_service.create_quick_order(
+            params.customer_code,
+            RequestContext.from_django_request(request),
+        )
+    )
+
+
+@routes.post("/{order_code}/quick/close", response={200: GetOutboundOrderResponse})
+def close_quick_order(request: HttpRequest, order_code: str):
+    """Quick sell: complete the V (OP goes to SENT); an empty one is cancelled."""
+    return GetOutboundOrderResponse(
+        data=outbound_orders_service.close_quick_order(
+            order_code, RequestContext.from_django_request(request)
+        )
+    )
 
 
 @routes.get(

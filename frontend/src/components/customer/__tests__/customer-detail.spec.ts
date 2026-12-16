@@ -16,6 +16,19 @@ installQuasarPlugin()
 const patchFlags = vi.hoisted(() => vi.fn())
 const onResponse = vi.hoisted(() => vi.fn())
 
+const quickSellStart = vi.hoisted(() => vi.fn())
+const quickSellError = vi.hoisted(() => ({ value: null as string | null }))
+vi.mock('@/composables/use-quick-sell', async () => {
+  const { ref } = await import('vue')
+  return {
+    useQuickSell: () => ({
+      start: quickSellStart,
+      loading: ref(false),
+      error: ref(quickSellError.value),
+    }),
+  }
+})
+
 vi.mock('@/client', () => ({
   warehouseApiRoutesCustomerPatchCustomerFlags: patchFlags,
   warehouseApiRoutesProductGetDiscountGroups: vi.fn().mockResolvedValue({ data: { data: [] } }),
@@ -68,11 +81,25 @@ describe('CustomerProfileHeader badges', () => {
     expect(badges).toEqual(expected)
   })
 
-  it('emits edit and keeps quick order disabled', async () => {
+  it('emits edit', async () => {
     const wrapper = mount(CustomerProfileHeader, { props: { customer: makeCustomer() } })
     await wrapper.get('[data-test="edit-btn"]').trigger('click')
     expect(wrapper.emitted('edit')).toHaveLength(1)
-    expect(wrapper.get('[data-test="quick-order-btn"]').classes()).toContain('disabled')
+  })
+
+  it('starts a quick sale for the customer', async () => {
+    quickSellError.value = null
+    const wrapper = mount(CustomerProfileHeader, { props: { customer: makeCustomer() } })
+    await wrapper.get('[data-test="quick-order-btn"]').trigger('click')
+    expect(quickSellStart).toHaveBeenCalledWith('ASF')
+    expect(wrapper.find('[data-test="quick-sell-error"]').exists()).toBe(false)
+  })
+
+  it('shows a failed quick sale inline', () => {
+    quickSellError.value = 'Zákazník nenalezen'
+    const wrapper = mount(CustomerProfileHeader, { props: { customer: makeCustomer() } })
+    expect(wrapper.get('[data-test="quick-sell-error"]').text()).toBe('Zákazník nenalezen')
+    quickSellError.value = null
   })
 })
 

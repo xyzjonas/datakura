@@ -8,7 +8,10 @@
     <div class="flex items-center justify-between gap-2">
       <span class="text-lg font-bold text-primary truncate min-w-0">{{ order.code }}</span>
       <InboundWarehouseOrderStateBadge v-if="kind === 'inbound'" :state="order.state" />
-      <OutboundWarehouseOrderStateBadge v-else :state="order.state" />
+      <span v-else class="flex items-center gap-1">
+        <OutboundWarehouseOrderStateBadge :state="order.state" />
+        <QuickSellBadge v-if="'is_quick' in order && order.is_quick" />
+      </span>
     </div>
 
     <div class="mt-1 text-base font-semibold truncate" data-test="mobile-order-partner">
@@ -37,6 +40,7 @@ import { formatDateTimeLong } from '@/utils/date'
 import { parentOrderPartner } from '@/utils/parent-order'
 import { computed } from 'vue'
 import OrderProgress from '../OrderProgress.vue'
+import QuickSellBadge from '../QuickSellBadge.vue'
 import InboundWarehouseOrderStateBadge from '../putaway/InboundWarehouseOrderStateBadge.vue'
 import OutboundWarehouseOrderStateBadge from '../putaway/OutboundWarehouseOrderStateBadge.vue'
 

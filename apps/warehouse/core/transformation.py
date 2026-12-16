@@ -1116,6 +1116,7 @@ def outbound_order_orm_to_schema(order: OutboundOrder) -> OutboundOrderSchema:
             if warehouse_order_parent
             else fallback_order_code,
             state=OutboundWarehouseOrderState.get_label(warehouse_order.state),
+            is_quick=order.is_quick,
             created=warehouse_order.created,
             changed=warehouse_order.changed,
             parent_order=None,
@@ -1127,6 +1128,7 @@ def outbound_order_orm_to_schema(order: OutboundOrder) -> OutboundOrderSchema:
             code=wo.code,
             order_code=order.code,
             state=OutboundWarehouseOrderState.get_label(wo.state),
+            is_quick=order.is_quick,
             created=wo.created,
             changed=wo.changed,
             parent_order=(
@@ -1177,6 +1179,7 @@ def outbound_order_orm_to_schema(order: OutboundOrder) -> OutboundOrderSchema:
         for wo in _newest_first(order.return_warehouse_orders.all())
     ]
     return OutboundOrderSchema(
+        is_quick=order.is_quick,
         created=order.created,
         changed=order.changed,
         code=order.code,
@@ -1529,6 +1532,7 @@ def warehouse_outbound_order_to_base_schema(
             code=order.code,
             order_code=order_parent.code if order_parent else linked_order.code,
             state=OutboundWarehouseOrderState.get_label(order.state),
+            is_quick=order.is_quick,
             created=order.created,
             changed=order.changed,
             parent_order=None,
@@ -1540,6 +1544,7 @@ def warehouse_outbound_order_to_base_schema(
         code=w_order.code,
         order_code=linked_order.code,
         state=OutboundWarehouseOrderState.get_label(w_order.state),
+        is_quick=w_order.is_quick,
         created=w_order.created,
         changed=w_order.changed,
         parent_order=to_shallow_base(parent_order) if parent_order else None,
@@ -1640,6 +1645,7 @@ def warehouse_outbound_order_orm_to_schema(
         order_code=base_order.code,
         order=base_order,
         state=OutboundWarehouseOrderState.get_label(w_order.state),
+        is_quick=w_order.is_quick,
         parent_order=(
             warehouse_outbound_order_to_base_schema(parent_order)
             if parent_order

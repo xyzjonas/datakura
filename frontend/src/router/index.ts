@@ -21,6 +21,7 @@ import OutboundCalculationView from '@/views/OutboundCalculationView.vue'
 import OutboundOrderView from '@/views/OutboundOrderView.vue'
 import LoginView from '@/views/LoginView.vue'
 import OrdersView from '@/views/OrdersView.vue'
+import QuickSellView from '@/views/QuickSellView.vue'
 import ProductsView from '@/views/ProductsView.vue'
 import ProductView from '@/views/ProductView.vue'
 import SettingsView from '@/views/SettingsView.vue'
@@ -66,6 +67,11 @@ const router = createRouter({
       name: 'warehouseOutboundOrderDetail',
       component: WarehouseOutboundOrderView,
       props: true,
+    },
+    {
+      path: '/quick-sell',
+      name: 'quickSell',
+      component: QuickSellView,
     },
     {
       path: '/warehouse/transfer',

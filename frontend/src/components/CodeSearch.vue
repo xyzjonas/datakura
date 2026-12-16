@@ -24,6 +24,7 @@
       </template>
     </q-input>
 
+    <QuickSellOfferDialog v-if="customerMatch" v-model="customerOpen" :customer="customerMatch" />
     <CodeSearchResultDialog v-model="resultOpen" :code="lastCode" :matches="matches" />
   </div>
 </template>
@@ -35,6 +36,7 @@ import { useQuasar } from 'quasar'
 import { ref } from 'vue'
 import ScanInput from './mobile/ScanInput.vue'
 import CodeSearchResultDialog from './CodeSearchResultDialog.vue'
+import QuickSellOfferDialog from './QuickSellOfferDialog.vue'
 
 /**
  * The one place to look up a barcode or any other code: opens the page of the entity it
@@ -42,21 +44,24 @@ import CodeSearchResultDialog from './CodeSearchResultDialog.vue'
  */
 const $q = useQuasar()
 const { scannerMode } = useAppSettings()
-const { find, loading, matches } = useCodeFinder()
+const { find, loading, matches, customerMatch } = useCodeFinder()
 
 const text = ref('')
 const error = ref<string | null>(null)
 const lastCode = ref('')
 const resultOpen = ref(false)
+const customerOpen = ref(false)
 
 const search = async (value: string | null) => {
   const code = (value ?? '').trim()
   if (!code || loading.value) return
   lastCode.value = code
 
-  const outcome = await find(code)
+  const outcome = await find(code, { offerCustomer: scannerMode.value })
   if (outcome === 'navigated') {
     text.value = ''
+  } else if (outcome === 'customer') {
+    customerOpen.value = true
   } else if (outcome === 'ambiguous') {
     resultOpen.value = true
   } else if (outcome === 'not-found') {

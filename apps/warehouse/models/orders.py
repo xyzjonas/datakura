@@ -468,6 +468,9 @@ class OutboundOrder(BaseModel):
     requested_delivery_date = models.DateTimeField(null=True, blank=True)
     cancelled_date = models.DateTimeField(null=True, blank=True)
     fulfilled_date = models.DateTimeField(null=True, blank=True)
+    # walk-in sale ("rychlý prodej"): created + confirmed at once, picked while
+    # items are added, closed manually
+    is_quick = models.BooleanField(default=False)
 
     class Meta(BaseModel.Meta):
         ordering = ["-created"]

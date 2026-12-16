@@ -229,6 +229,8 @@ class OutboundDocumentSchema(BaseOrder):
 
 
 class OutboundOrderSchema(OutboundDocumentSchema):
+    # walk-in sale (rychlý prodej)
+    is_quick: bool = False
     # code of the calculation this order was created from, if any
     calculation_code: str | None = None
     warehouse_order_codes: list[str] = []
@@ -256,6 +258,19 @@ class OutboundOrderSchema(OutboundDocumentSchema):
 class OutboundCalculationSchema(OutboundDocumentSchema):
     # code of the order this calculation was flipped over to, if any
     order_code: str | None = None
+
+
+class QuickOrderSchema(Schema):
+    order_code: str
+    warehouse_order_code: str
+
+
+class QuickOrderCreateSchema(Schema):
+    customer_code: str
+
+
+class GetQuickOrderResponse(BaseResponse):
+    data: QuickOrderSchema
 
 
 class GetOutboundOrderResponse(BaseResponse):

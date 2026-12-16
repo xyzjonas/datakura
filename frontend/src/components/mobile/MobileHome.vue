@@ -19,7 +19,7 @@
 <script setup lang="ts">
 import CodeSearch from '@/components/CodeSearch.vue'
 
-/** Landing page of the scanner layout: the three daily chores one tap away. */
+/** Landing page of the scanner layout: the daily chores one tap away. */
 const tiles = [
   {
     label: 'Výdejky',
@@ -40,10 +40,10 @@ const tiles = [
     color: 'bg-accent',
   },
   {
-    label: 'Skladová místa',
-    routeName: 'warehouses',
-    icon: 'sym_o_location_on',
-    color: 'bg-gray-7',
+    label: 'Rychlý prodej',
+    routeName: 'quickSell',
+    icon: 'sym_o_bolt',
+    color: 'bg-deep-purple-6',
   },
 ]
 </script>

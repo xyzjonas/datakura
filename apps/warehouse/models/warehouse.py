@@ -483,6 +483,11 @@ class OutboundWarehouseOrder(BaseModel):
             )
         ]
 
+    @property
+    def is_quick(self) -> bool:
+        """V of a quick sale (rychlý prodej): stays open until closed manually."""
+        return self.order is not None and self.order.is_quick
+
     def __str__(self) -> str:
         return self.code
 

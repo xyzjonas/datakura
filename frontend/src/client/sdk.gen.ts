@@ -362,8 +362,12 @@ import type {
   WarehouseApiRoutesOutboundCalculationsUpdateOutboundCalculationResponses,
   WarehouseApiRoutesOutboundOrdersAddItemToOutboundOrderData,
   WarehouseApiRoutesOutboundOrdersAddItemToOutboundOrderResponses,
+  WarehouseApiRoutesOutboundOrdersCloseQuickOrderData,
+  WarehouseApiRoutesOutboundOrdersCloseQuickOrderResponses,
   WarehouseApiRoutesOutboundOrdersCreateOutboundOrderData,
   WarehouseApiRoutesOutboundOrdersCreateOutboundOrderResponses,
+  WarehouseApiRoutesOutboundOrdersCreateQuickOrderData,
+  WarehouseApiRoutesOutboundOrdersCreateQuickOrderResponses,
   WarehouseApiRoutesOutboundOrdersDuplicateOutboundOrderData,
   WarehouseApiRoutesOutboundOrdersDuplicateOutboundOrderResponses,
   WarehouseApiRoutesOutboundOrdersGetOutboundExternalCodeDuplicatesData,
@@ -564,6 +568,8 @@ import type {
   WarehouseApiRoutesUsersGetUsersResponses,
   WarehouseApiRoutesUsersUpdateUserData,
   WarehouseApiRoutesUsersUpdateUserResponses,
+  WarehouseApiRoutesWarehouseAddAndPickQuickSellItemData,
+  WarehouseApiRoutesWarehouseAddAndPickQuickSellItemResponses,
   WarehouseApiRoutesWarehouseAssignOutboundWarehouseOrderItemData,
   WarehouseApiRoutesWarehouseAssignOutboundWarehouseOrderItemResponses,
   WarehouseApiRoutesWarehouseBarcodeLookupData,
@@ -1206,6 +1212,36 @@ export const warehouseApiRoutesWarehouseAssignOutboundWarehouseOrderItem = <
       },
     ],
     url: '/api/v1/warehouse/orders-outgoing/{code}/order-items/{item_id}/assign',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  })
+}
+
+/**
+ * Add And Pick Quick Sell Item
+ * Quick sell: add the scanned warehouse item to the OP and pick it at once.
+ */
+export const warehouseApiRoutesWarehouseAddAndPickQuickSellItem = <
+  ThrowOnError extends boolean = false,
+>(
+  options: Options<WarehouseApiRoutesWarehouseAddAndPickQuickSellItemData, ThrowOnError>,
+) => {
+  return (options.client ?? client).post<
+    WarehouseApiRoutesWarehouseAddAndPickQuickSellItemResponses,
+    unknown,
+    ThrowOnError
+  >({
+    security: [
+      {
+        in: 'cookie',
+        name: 'sessionid',
+        type: 'apiKey',
+      },
+    ],
+    url: '/api/v1/warehouse/orders-outgoing/{code}/quick/add-and-pick',
     ...options,
     headers: {
       'Content-Type': 'application/json',
@@ -3753,6 +3789,62 @@ export const warehouseApiRoutesOutboundOrdersCreateOutboundOrder = <
       'Content-Type': 'application/json',
       ...options.headers,
     },
+  })
+}
+
+/**
+ * Create Quick Order
+ * Quick sell: OP created + confirmed and its (empty) V opened in one go.
+ */
+export const warehouseApiRoutesOutboundOrdersCreateQuickOrder = <
+  ThrowOnError extends boolean = false,
+>(
+  options: Options<WarehouseApiRoutesOutboundOrdersCreateQuickOrderData, ThrowOnError>,
+) => {
+  return (options.client ?? client).post<
+    WarehouseApiRoutesOutboundOrdersCreateQuickOrderResponses,
+    unknown,
+    ThrowOnError
+  >({
+    security: [
+      {
+        in: 'cookie',
+        name: 'sessionid',
+        type: 'apiKey',
+      },
+    ],
+    url: '/api/v1/orders-outgoing/quick',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  })
+}
+
+/**
+ * Close Quick Order
+ * Quick sell: complete the V (OP goes to SENT); an empty one is cancelled.
+ */
+export const warehouseApiRoutesOutboundOrdersCloseQuickOrder = <
+  ThrowOnError extends boolean = false,
+>(
+  options: Options<WarehouseApiRoutesOutboundOrdersCloseQuickOrderData, ThrowOnError>,
+) => {
+  return (options.client ?? client).post<
+    WarehouseApiRoutesOutboundOrdersCloseQuickOrderResponses,
+    unknown,
+    ThrowOnError
+  >({
+    security: [
+      {
+        in: 'cookie',
+        name: 'sessionid',
+        type: 'apiKey',
+      },
+    ],
+    url: '/api/v1/orders-outgoing/{order_code}/quick/close',
+    ...options,
   })
 }
 

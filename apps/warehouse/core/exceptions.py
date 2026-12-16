@@ -46,6 +46,8 @@ class ErrorCode(enum.Enum):
         "WarehouseItem: batch does not match order item requirement",
     )
 
+    QUICK_SELL = ("WAR_0012", "Quick sell: request refused")
+
     MISSING_PRODUCT_WEIGHT = ("WAR_0004", "Products without weight")
 
     DATA_IMPORT_FAILED = ("IMPORT_0001", "Data import failed")
@@ -128,6 +130,12 @@ class WarehouseItemReservedError(WarehouseGenericError):
 
 class WarehouseItemAlreadyAssignedError(WarehouseGenericError):
     code = ErrorCode.WAREHOUSE_ITEM_ALREADY_ASSIGNED
+
+
+class QuickSellError(WarehouseGenericError):
+    """A quick sell (rychlý prodej) request that cannot be satisfied (message is Czech)."""
+
+    code = ErrorCode.QUICK_SELL
 
 
 class UnpackingDisabledError(WarehouseGenericError):

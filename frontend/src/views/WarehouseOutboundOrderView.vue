@@ -24,6 +24,7 @@
         </div>
         <div class="min-w-xs flex flex-col gap-2 items-start">
           <OutboundWarehouseOrderStateBadge :state="order.state" />
+          <QuickSellBadge v-if="order.is_quick" />
         </div>
       </div>
       <DocumentHeaderActions>
@@ -143,6 +144,7 @@ import {
   type OutboundWarehouseOrderSchema,
   warehouseApiRoutesWarehouseGetOutboundWarehouseOrder,
 } from '@/client'
+import QuickSellBadge from '@/components/QuickSellBadge.vue'
 import CopyToClipBoardButton from '@/components/CopyToClipBoardButton.vue'
 import CustomerCard from '@/components/customer/CustomerCard.vue'
 import ForegroundPanel from '@/components/ForegroundPanel.vue'

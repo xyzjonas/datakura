@@ -1663,6 +1663,10 @@ export type OutboundWarehouseOrderBaseSchema = {
    * State
    */
   state: string
+  /**
+   * Is Quick
+   */
+  is_quick?: boolean
   parent_order?: OutboundWarehouseOrderBaseSchema | null
   /**
    * Child Orders
@@ -1768,6 +1772,10 @@ export type OutboundWarehouseOrderSchema = {
    * State
    */
   state: string
+  /**
+   * Is Quick
+   */
+  is_quick?: boolean
   parent_order?: OutboundWarehouseOrderBaseSchema | null
   /**
    * Child Orders
@@ -1897,6 +1905,20 @@ export type AssignOutboundWarehouseOrderItemRequest = {
    * Amount
    */
   amount?: number | string | null
+}
+
+/**
+ * AddAndPickQuickSellItemRequest
+ */
+export type AddAndPickQuickSellItemRequest = {
+  /**
+   * Warehouse Item Id
+   */
+  warehouse_item_id: number
+  /**
+   * Amount
+   */
+  amount: number | string
 }
 
 /**
@@ -4602,6 +4624,10 @@ export type OutboundOrderSchema = {
    */
   items?: Array<OutboundOrderItemSchema>
   /**
+   * Is Quick
+   */
+  is_quick?: boolean
+  /**
    * Calculation Code
    */
   calculation_code?: string | null
@@ -4856,6 +4882,42 @@ export type OutboundOrderCreateOrUpdateSchema = {
  * OutboundOrderState
  */
 export type OutboundOrderState = 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11
+
+/**
+ * GetQuickOrderResponse
+ */
+export type GetQuickOrderResponse = {
+  /**
+   * Success
+   */
+  success?: boolean
+  error?: ErrorInformation | null
+  data: QuickOrderSchema
+}
+
+/**
+ * QuickOrderSchema
+ */
+export type QuickOrderSchema = {
+  /**
+   * Order Code
+   */
+  order_code: string
+  /**
+   * Warehouse Order Code
+   */
+  warehouse_order_code: string
+}
+
+/**
+ * QuickOrderCreateSchema
+ */
+export type QuickOrderCreateSchema = {
+  /**
+   * Customer Code
+   */
+  customer_code: string
+}
 
 /**
  * OutboundOrderShippingUpsertSchema
@@ -10648,6 +10710,28 @@ export type WarehouseApiRoutesWarehouseAssignOutboundWarehouseOrderItemResponses
 export type WarehouseApiRoutesWarehouseAssignOutboundWarehouseOrderItemResponse =
   WarehouseApiRoutesWarehouseAssignOutboundWarehouseOrderItemResponses[keyof WarehouseApiRoutesWarehouseAssignOutboundWarehouseOrderItemResponses]
 
+export type WarehouseApiRoutesWarehouseAddAndPickQuickSellItemData = {
+  body: AddAndPickQuickSellItemRequest
+  path: {
+    /**
+     * Code
+     */
+    code: string
+  }
+  query?: never
+  url: '/api/v1/warehouse/orders-outgoing/{code}/quick/add-and-pick'
+}
+
+export type WarehouseApiRoutesWarehouseAddAndPickQuickSellItemResponses = {
+  /**
+   * OK
+   */
+  200: GetOutboundWarehouseOrderResponse
+}
+
+export type WarehouseApiRoutesWarehouseAddAndPickQuickSellItemResponse =
+  WarehouseApiRoutesWarehouseAddAndPickQuickSellItemResponses[keyof WarehouseApiRoutesWarehouseAddAndPickQuickSellItemResponses]
+
 export type WarehouseApiRoutesWarehouseReoptimizeOutboundWarehouseOrderData = {
   body?: never
   path: {
@@ -13040,6 +13124,45 @@ export type WarehouseApiRoutesOutboundOrdersCreateOutboundOrderResponses = {
 
 export type WarehouseApiRoutesOutboundOrdersCreateOutboundOrderResponse =
   WarehouseApiRoutesOutboundOrdersCreateOutboundOrderResponses[keyof WarehouseApiRoutesOutboundOrdersCreateOutboundOrderResponses]
+
+export type WarehouseApiRoutesOutboundOrdersCreateQuickOrderData = {
+  body: QuickOrderCreateSchema
+  path?: never
+  query?: never
+  url: '/api/v1/orders-outgoing/quick'
+}
+
+export type WarehouseApiRoutesOutboundOrdersCreateQuickOrderResponses = {
+  /**
+   * OK
+   */
+  200: GetQuickOrderResponse
+}
+
+export type WarehouseApiRoutesOutboundOrdersCreateQuickOrderResponse =
+  WarehouseApiRoutesOutboundOrdersCreateQuickOrderResponses[keyof WarehouseApiRoutesOutboundOrdersCreateQuickOrderResponses]
+
+export type WarehouseApiRoutesOutboundOrdersCloseQuickOrderData = {
+  body?: never
+  path: {
+    /**
+     * Order Code
+     */
+    order_code: string
+  }
+  query?: never
+  url: '/api/v1/orders-outgoing/{order_code}/quick/close'
+}
+
+export type WarehouseApiRoutesOutboundOrdersCloseQuickOrderResponses = {
+  /**
+   * OK
+   */
+  200: GetOutboundOrderResponse
+}
+
+export type WarehouseApiRoutesOutboundOrdersCloseQuickOrderResponse =
+  WarehouseApiRoutesOutboundOrdersCloseQuickOrderResponses[keyof WarehouseApiRoutesOutboundOrdersCloseQuickOrderResponses]
 
 export type WarehouseApiRoutesOutboundOrdersGetOutboundExternalCodeDuplicatesData = {
   body?: never
