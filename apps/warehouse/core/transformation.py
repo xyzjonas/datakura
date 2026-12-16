@@ -72,7 +72,10 @@ from apps.warehouse.core.schemas.orders import (
 )
 from apps.warehouse.core.schemas.packaging import PackageTypeSchema
 from apps.warehouse.core.schemas.printer import PrinterSchema, PrintOptionsSchema
-from apps.warehouse.core.schemas.email import EmailSettingsSchema
+from apps.warehouse.core.schemas.email import (
+    EmailAccountOptionSchema,
+    EmailAccountSchema,
+)
 from apps.warehouse.core.schemas.settings import (
     ExchangeRateSchema,
     GlobalSettingsSchema,
@@ -111,7 +114,7 @@ from apps.warehouse.models.settings import (
     CodeSequence,
     CurrencyRate,
     EmailSecurity,
-    EmailSettings,
+    EmailAccount,
     GlobalSettings,
 )
 from apps.warehouse.models.manufacturing import (
@@ -1588,6 +1591,7 @@ def warehouse_outbound_order_orm_to_schema(
             warehouse_item=assigned_item_schema,
             pending=item.warehouse_item is None,
             index=item.index,
+            source_order_item_id=item.source_order_item_id,
             price_at_shipment=item.price_at_shipment,
             suggested_item=warehouse_item_orm_to_schema(item.reserved_item)
             if item.reserved_item and not item.warehouse_item
@@ -1767,18 +1771,32 @@ def warehouse_movement_orm_to_schema(
     )
 
 
-def email_settings_orm_to_schema(settings: EmailSettings) -> EmailSettingsSchema:
-    return EmailSettingsSchema(
-        created=settings.created,
-        changed=settings.changed,
-        host=settings.host,
-        port=settings.port,
-        username=settings.username,
-        has_password=bool(settings.password),
-        security=EmailSecurity(settings.security),
-        timeout=settings.timeout,
-        from_email=settings.from_email,
-        from_name=settings.from_name,
-        reply_to=settings.reply_to,
-        is_configured=settings.is_configured,
+def email_account_orm_to_schema(account: EmailAccount) -> EmailAccountSchema:
+    return EmailAccountSchema(
+        created=account.created,
+        changed=account.changed,
+        id=account.pk,
+        name=account.name,
+        host=account.host,
+        port=account.port,
+        username=account.username,
+        has_password=bool(account.password),
+        security=EmailSecurity(account.security),
+        timeout=account.timeout,
+        from_email=account.from_email,
+        from_name=account.from_name,
+        reply_to=account.reply_to,
+        is_default=account.is_default,
+        is_configured=account.is_configured,
+    )
+
+
+def email_account_orm_to_option(account: EmailAccount) -> EmailAccountOptionSchema:
+    return EmailAccountOptionSchema(
+        id=account.pk,
+        name=account.name,
+        from_email=account.from_email,
+        from_name=account.from_name,
+        is_default=account.is_default,
+        is_configured=account.is_configured,
     )

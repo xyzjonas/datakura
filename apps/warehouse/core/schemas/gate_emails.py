@@ -19,8 +19,8 @@ class EmailTemplateSchema(Schema):
     subject: str
     # always HTML (legacy plain text templates are converted)
     body: str
-    from_email: str
-    from_name: str
+    # blank = the default account
+    account_id: int | None
     # `{name}` -> what it stands for
     placeholders: dict[str, str]
 
@@ -31,8 +31,8 @@ class EmailTemplateUpdateSchema(Schema):
     subject: str | None = Field(default=None, max_length=255)
     # HTML from the rich text editor (sanitised on save)
     body: str | None = Field(default=None, max_length=50_000)
-    from_email: str | None = Field(default=None, max_length=254)
-    from_name: str | None = Field(default=None, max_length=255)
+    # None: keep the current value, unless sent explicitly (null = the default account)
+    account_id: int | None = None
 
 
 class EmailAttachmentInfoSchema(Schema):
@@ -55,8 +55,8 @@ class EmailDraftSchema(Schema):
     subject: str
     # HTML; `{logo}` is left in, it is filled in when the mail goes out
     body: str
-    from_email: str
-    from_name: str
+    # the account to send with: the one of the template, else the default one
+    account_id: int | None
     attachment: EmailAttachmentInfoSchema
 
 
@@ -68,8 +68,8 @@ class EmailGateSendSchema(Schema):
     body: str = Field(default="", max_length=50_000)
     # True = `body` is HTML (the dialog), False = plain text
     body_is_html: bool = False
-    from_email: str = Field(default="", max_length=254)
-    from_name: str = Field(default="", max_length=255)
+    # blank = the account of the template, else the default one
+    account_id: int | None = None
 
 
 class EmailGateDispatchSchema(Schema):

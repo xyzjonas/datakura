@@ -12,7 +12,7 @@ from __future__ import annotations
 import mimetypes
 import uuid
 from collections.abc import Sequence
-from dataclasses import asdict, dataclass
+from dataclasses import dataclass
 from email.utils import formataddr
 from typing import Any
 
@@ -36,14 +36,15 @@ from apps.warehouse.core.exceptions import (
     WarehouseItemBadRequestError,
 )
 from apps.warehouse.core.schemas.email import (
+    EmailAccountCreateSchema,
+    EmailAccountUpdateSchema,
     EmailExecution,
     EmailJobStatusSchema,
     EmailSendResultSchema,
-    EmailSettingsUpdateSchema,
 )
 from apps.warehouse.core.services.audit import audit_service
 from apps.warehouse.models.audit import AuditAction
-from apps.warehouse.models.settings import EmailSettings
+from apps.warehouse.models.settings import EmailAccount, EmailTemplate
 
 STAGING_DIR = "email"
 MAX_ATTACHMENTS_BYTES = 25 * 1024 * 1024
@@ -71,14 +72,6 @@ class EmailAttachment:
         )
 
 
-@dataclass(frozen=True)
-class EmailSender:
-    """Per mail sender override, blank = what the SMTP settings say"""
-
-    from_email: str = ""
-    from_name: str = ""
-
-
 class _HtmlEmail(EmailMultiAlternatives):
     """text + HTML alternative, the inline images are related to the HTML part"""
 
@@ -103,35 +96,122 @@ class _HtmlEmail(EmailMultiAlternatives):
 
 
 class EmailService:
-    # ------------------------------------------------------------------ settings
+    # ------------------------------------------------------------------ accounts
+
+    _FIELDS = (
+        "name",
+        "host",
+        "port",
+        "username",
+        "password",
+        "security",
+        "timeout",
+        "from_email",
+        "from_name",
+        "reply_to",
+    )
 
     @staticmethod
-    def get_settings() -> EmailSettings:
-        return EmailSettings.load()
+    def list_accounts() -> list[EmailAccount]:
+        return list(EmailAccount.objects.all())
 
     @staticmethod
-    @transaction.atomic
-    def update_settings(params: EmailSettingsUpdateSchema) -> EmailSettings:
-        settings = EmailSettings.load()
-        for field in (
-            "host",
-            "port",
-            "username",
-            "password",
-            "security",
-            "timeout",
-            "from_email",
-            "from_name",
-            "reply_to",
-        ):
-            value = getattr(params, field)
+    def get_account(account_id: int) -> EmailAccount:
+        account = EmailAccount.objects.filter(pk=account_id).first()
+        if account is None:
+            raise NotFoundException(f"E-mail account {account_id} not found")
+        return account
+
+    @staticmethod
+    def get_default_account() -> EmailAccount | None:
+        return EmailAccount.objects.filter(is_default=True).first()
+
+    @classmethod
+    def resolve_account(cls, account_id: int | None = None) -> EmailAccount:
+        """The account to send with: the given one, blank = the global default"""
+        if account_id is None:
+            account = cls.get_default_account()
+            if account is None:
+                raise EmailNotConfiguredError("No e-mail account is set up yet.")
+            return account
+        account = EmailAccount.objects.filter(pk=account_id).first()
+        if account is None:
+            raise WarehouseItemBadRequestError(
+                f"E-mail account {account_id} does not exist (anymore)."
+            )
+        return account
+
+    @staticmethod
+    def any_configured() -> bool:
+        """At least one account is usable (the default one counts for templates)"""
+        return any(account.is_configured for account in EmailAccount.objects.all())
+
+    @classmethod
+    def _apply(cls, account: EmailAccount, params: dict) -> None:
+        for field in cls._FIELDS:
+            value = params.get(field)
             if value is None:
                 continue
-            setattr(settings, field, value.strip() if isinstance(value, str) else value)
+            setattr(account, field, value.strip() if isinstance(value, str) else value)
         for field in ("from_email", "reply_to"):
-            EmailService.assert_valid_address(getattr(settings, field), blank_ok=True)
-        settings.save()
-        return settings
+            cls.assert_valid_address(getattr(account, field), blank_ok=True)
+        if not account.name:
+            raise WarehouseItemBadRequestError("The account needs a name.")
+        duplicate = EmailAccount.objects.filter(name=account.name).exclude(
+            pk=account.pk
+        )
+        if duplicate.exists():
+            raise WarehouseItemBadRequestError(
+                f"E-mail account '{account.name}' already exists."
+            )
+
+    @classmethod
+    @transaction.atomic
+    def create_account(cls, params: EmailAccountCreateSchema) -> EmailAccount:
+        account = EmailAccount()
+        cls._apply(account, params.model_dump())
+        # the very first account is the default, there always is one
+        account.is_default = params.is_default or not EmailAccount.objects.exists()
+        if account.is_default:
+            EmailAccount.objects.filter(is_default=True).update(is_default=False)
+        account.save()
+        return account
+
+    @classmethod
+    @transaction.atomic
+    def update_account(
+        cls, account_id: int, params: EmailAccountUpdateSchema
+    ) -> EmailAccount:
+        account = cls.get_account(account_id)
+        cls._apply(account, params.model_dump())
+        if params.is_default is False and account.is_default:
+            raise WarehouseItemBadRequestError(
+                "Pick another account as the default instead."
+            )
+        if params.is_default and not account.is_default:
+            EmailAccount.objects.filter(is_default=True).update(is_default=False)
+            account.is_default = True
+        account.save()
+        return account
+
+    @classmethod
+    @transaction.atomic
+    def delete_account(cls, account_id: int) -> None:
+        """
+        Templates using the account fall back to the default one. The default
+        account stays while another account or a template still relies on it.
+        """
+        account = cls.get_account(account_id)
+        if account.is_default:
+            if EmailAccount.objects.exclude(pk=account.pk).exists():
+                raise WarehouseItemBadRequestError(
+                    "The default account cannot be deleted - pick another default first."
+                )
+            if EmailTemplate.objects.filter(account=account).exists():
+                raise WarehouseItemBadRequestError(
+                    "The account is used by e-mail templates - change them first."
+                )
+        account.delete()
 
     # ------------------------------------------------------------------- sending
 
@@ -143,12 +223,13 @@ class EmailService:
         attachments: Sequence[EmailAttachment] = (),
         execution: EmailExecution = "queue",
         audit: dict | None = None,
-        sender: EmailSender | None = None,
+        account_id: int | None = None,
         html: bool = False,
     ) -> EmailSendResultSchema:
         """
         Sends the mail (plain text, or an HTML `body` with an auto generated text
-        alternative when `html`; plus optional attachments) using the configured server.
+        alternative when `html`; plus optional attachments) with an e-mail account
+        (blank = the default one).
 
         queue: returns once the task is queued (`job_id` to poll), errors of the
         delivery surface in the job. in_process: delivers right away and raises
@@ -157,15 +238,14 @@ class EmailService:
         `audit` (see `AuditService.encode_ref`) puts the sent mail (which documents,
         to whom) on the trail of a record once the server accepted it.
 
-        `sender` overrides the configured sender (blank parts keep the defaults).
         """
-        recipients = self.assert_can_send(to, attachments, sender)
-        sender_payload = asdict(sender) if sender else None
+        recipients = self.assert_can_send(to, attachments, account_id)
+        account = self.resolve_account(account_id)
 
         if execution == "in_process":
             try:
                 self._deliver(
-                    recipients, subject, body, list(attachments), sender, html
+                    recipients, subject, body, list(attachments), account, html
                 )
             except EmailSendError as exc:
                 self._log_failed(
@@ -194,7 +274,7 @@ class EmailService:
                         "body": body,
                         "attachments": staged,
                         "audit": audit,
-                        "sender": sender_payload,
+                        "account_id": account.pk,
                         "html": html,
                     }
                 ],
@@ -210,21 +290,19 @@ class EmailService:
         self,
         to: Sequence[str],
         attachments: Sequence[EmailAttachment] = (),
-        sender: EmailSender | None = None,
+        account_id: int | None = None,
     ) -> list[str]:
         """
         Everything `send` checks up front - lets callers fail before they change
         anything else. Returns the cleaned recipients.
         """
         recipients = self._clean_recipients(to)
-        if sender and sender.from_email:
-            self.assert_valid_address(sender.from_email)
         if sum(len(a.content) for a in attachments) > MAX_ATTACHMENTS_BYTES:
             raise WarehouseItemBadRequestError(
                 f"Attachments exceed {MAX_ATTACHMENTS_BYTES // (1024 * 1024)} MB."
             )
         # fail fast instead of a failed job nobody watches
-        self._assert_configured(EmailSettings.load())
+        self._assert_configured(self.resolve_account(account_id))
         return recipients
 
     def run_queued(self, payload: dict) -> dict:
@@ -241,13 +319,12 @@ class EmailService:
                 )
                 for item in staged
             ]
-            sender = payload.get("sender")
             self._deliver(
                 payload["to"],
                 payload["subject"],
                 payload["body"],
                 attachments,
-                EmailSender(**sender) if sender else None,
+                self._queued_account(payload.get("account_id")),
                 payload.get("html", False),
             )
             self._log_sent(
@@ -306,11 +383,11 @@ class EmailService:
 
     # ---------------------------------------------------------------- connection
 
-    def test_connection(self) -> None:
+    def test_connection(self, account_id: int) -> None:
         """Opens (and closes) a connection - login included. Raises on any failure"""
-        settings = EmailSettings.load()
-        self._assert_configured(settings)
-        connection = self._connection(settings)
+        account = self.get_account(account_id)
+        self._assert_configured(account)
+        connection = self._connection(account)
         try:
             connection.open()
         except Exception as exc:
@@ -326,19 +403,16 @@ class EmailService:
         subject: str,
         body: str,
         attachments: Sequence[EmailAttachment],
-        sender: EmailSender | None = None,
+        account: EmailAccount,
         html: bool = False,
     ) -> None:
-        settings = EmailSettings.load()
-        self._assert_configured(settings)
-        from_email = (sender.from_email if sender else "") or settings.from_email
-        from_name = (sender.from_name if sender else "") or settings.from_name
+        self._assert_configured(account)
         options: dict[str, Any] = {
             "subject": subject,
-            "from_email": formataddr((from_name, from_email)),
+            "from_email": formataddr((account.from_name, account.from_email)),
             "to": list(to),
-            "reply_to": [settings.reply_to] if settings.reply_to else None,
-            "connection": self._connection(settings),
+            "reply_to": [account.reply_to] if account.reply_to else None,
+            "connection": self._connection(account),
         }
         message: EmailMessage
         if html:
@@ -416,8 +490,15 @@ class EmailService:
             ),
         )
 
+    def _queued_account(self, account_id: int | None) -> EmailAccount:
+        """The account of a queued job - it may be gone by the time the job runs"""
+        try:
+            return self.resolve_account(account_id)
+        except WarehouseItemBadRequestError as exc:
+            raise EmailSendError(str(exc)) from exc
+
     @staticmethod
-    def _connection(settings: EmailSettings) -> BaseEmailBackend:
+    def _connection(settings: EmailAccount) -> BaseEmailBackend:
         # backend comes from the Django `EMAIL_BACKEND` (SMTP; in-memory in tests)
         return get_connection(
             host=settings.host,
@@ -434,10 +515,10 @@ class EmailService:
         return f"{type(exc).__name__}: {exc}"
 
     @staticmethod
-    def _assert_configured(settings: EmailSettings) -> None:
-        if not settings.is_configured:
+    def _assert_configured(account: EmailAccount) -> None:
+        if not account.is_configured:
             raise EmailNotConfiguredError(
-                "Set the SMTP server and the sender address first."
+                f"Set the SMTP server and the sender address of '{account.name}' first."
             )
 
     @staticmethod

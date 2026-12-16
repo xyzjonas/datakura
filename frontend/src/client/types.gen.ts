@@ -1722,6 +1722,10 @@ export type OutboundWarehouseOrderItemSchema = {
    */
   index: number
   /**
+   * Source Order Item Id
+   */
+  source_order_item_id?: number | null
+  /**
    * Price At Shipment
    */
   price_at_shipment?: string | null
@@ -8325,14 +8329,9 @@ export type GlobalSettingsUpdateSchema = {
 }
 
 /**
- * EmailSecurity
+ * EmailAccountSchema
  */
-export type EmailSecurity = 'none' | 'starttls' | 'ssl'
-
-/**
- * EmailSettingsSchema
- */
-export type EmailSettingsSchema = {
+export type EmailAccountSchema = {
   /**
    * Created
    */
@@ -8341,6 +8340,14 @@ export type EmailSettingsSchema = {
    * Changed
    */
   changed: string
+  /**
+   * Id
+   */
+  id: number
+  /**
+   * Name
+   */
+  name: string
   /**
    * Host
    */
@@ -8375,27 +8382,148 @@ export type EmailSettingsSchema = {
    */
   reply_to: string
   /**
+   * Is Default
+   */
+  is_default: boolean
+  /**
    * Is Configured
    */
   is_configured: boolean
 }
 
 /**
- * GetEmailSettingsResponse
+ * EmailSecurity
  */
-export type GetEmailSettingsResponse = {
+export type EmailSecurity = 'none' | 'starttls' | 'ssl'
+
+/**
+ * GetEmailAccountsResponse
+ */
+export type GetEmailAccountsResponse = {
   /**
    * Success
    */
   success?: boolean
   error?: ErrorInformation | null
-  data: EmailSettingsSchema
+  /**
+   * Data
+   */
+  data: Array<EmailAccountSchema>
 }
 
 /**
- * EmailSettingsUpdateSchema
+ * GetEmailAccountResponse
  */
-export type EmailSettingsUpdateSchema = {
+export type GetEmailAccountResponse = {
+  /**
+   * Success
+   */
+  success?: boolean
+  error?: ErrorInformation | null
+  data: EmailAccountSchema
+}
+
+/**
+ * EmailAccountCreateSchema
+ */
+export type EmailAccountCreateSchema = {
+  /**
+   * Name
+   */
+  name: string
+  /**
+   * Host
+   */
+  host?: string
+  /**
+   * Port
+   */
+  port?: number
+  /**
+   * Username
+   */
+  username?: string
+  /**
+   * Password
+   */
+  password?: string
+  security?: EmailSecurity
+  /**
+   * Timeout
+   */
+  timeout?: number
+  /**
+   * From Email
+   */
+  from_email?: string
+  /**
+   * From Name
+   */
+  from_name?: string
+  /**
+   * Reply To
+   */
+  reply_to?: string
+  /**
+   * Is Default
+   */
+  is_default?: boolean
+}
+
+/**
+ * EmailAccountOptionSchema
+ * What a dropdown needs (no server details), for every signed in user
+ */
+export type EmailAccountOptionSchema = {
+  /**
+   * Id
+   */
+  id: number
+  /**
+   * Name
+   */
+  name: string
+  /**
+   * From Email
+   */
+  from_email: string
+  /**
+   * From Name
+   */
+  from_name: string
+  /**
+   * Is Default
+   */
+  is_default: boolean
+  /**
+   * Is Configured
+   */
+  is_configured: boolean
+}
+
+/**
+ * GetEmailAccountOptionsResponse
+ */
+export type GetEmailAccountOptionsResponse = {
+  /**
+   * Success
+   */
+  success?: boolean
+  error?: ErrorInformation | null
+  /**
+   * Data
+   */
+  data: Array<EmailAccountOptionSchema>
+}
+
+/**
+ * EmailAccountUpdateSchema
+ */
+export type EmailAccountUpdateSchema = {
+  /**
+   * Name
+   */
+  name?: string | null
   /**
    * Host
    */
@@ -8429,6 +8557,10 @@ export type EmailSettingsUpdateSchema = {
    * Reply To
    */
   reply_to?: string | null
+  /**
+   * Is Default
+   */
+  is_default?: boolean | null
 }
 
 /**
@@ -8523,13 +8655,9 @@ export type EmailTemplateSchema = {
    */
   body: string
   /**
-   * From Email
+   * Account Id
    */
-  from_email: string
-  /**
-   * From Name
-   */
-  from_name: string
+  account_id: number | null
   /**
    * Placeholders
    */
@@ -8582,13 +8710,9 @@ export type EmailTemplateUpdateSchema = {
    */
   body?: string | null
   /**
-   * From Email
+   * Account Id
    */
-  from_email?: string | null
-  /**
-   * From Name
-   */
-  from_name?: string | null
+  account_id?: number | null
 }
 
 /**
@@ -8647,13 +8771,9 @@ export type EmailDraftSchema = {
    */
   body: string
   /**
-   * From Email
+   * Account Id
    */
-  from_email: string
-  /**
-   * From Name
-   */
-  from_name: string
+  account_id: number | null
   attachment: EmailAttachmentInfoSchema
 }
 
@@ -8717,13 +8837,9 @@ export type EmailGateSendSchema = {
    */
   body_is_html?: boolean
   /**
-   * From Email
+   * Account Id
    */
-  from_email?: string
-  /**
-   * From Name
-   */
-  from_name?: string
+  account_id?: number | null
 }
 
 /**
@@ -16301,45 +16417,111 @@ export type WarehouseApiRoutesSettingsUploadLogoResponses = {
 export type WarehouseApiRoutesSettingsUploadLogoResponse =
   WarehouseApiRoutesSettingsUploadLogoResponses[keyof WarehouseApiRoutesSettingsUploadLogoResponses]
 
-export type WarehouseApiRoutesEmailGetEmailSettingsData = {
+export type WarehouseApiRoutesEmailGetEmailAccountsData = {
   body?: never
   path?: never
   query?: never
-  url: '/api/v1/email-settings'
+  url: '/api/v1/email-accounts'
 }
 
-export type WarehouseApiRoutesEmailGetEmailSettingsResponses = {
+export type WarehouseApiRoutesEmailGetEmailAccountsResponses = {
   /**
    * OK
    */
-  200: GetEmailSettingsResponse
+  200: GetEmailAccountsResponse
 }
 
-export type WarehouseApiRoutesEmailGetEmailSettingsResponse =
-  WarehouseApiRoutesEmailGetEmailSettingsResponses[keyof WarehouseApiRoutesEmailGetEmailSettingsResponses]
+export type WarehouseApiRoutesEmailGetEmailAccountsResponse =
+  WarehouseApiRoutesEmailGetEmailAccountsResponses[keyof WarehouseApiRoutesEmailGetEmailAccountsResponses]
 
-export type WarehouseApiRoutesEmailUpdateEmailSettingsData = {
-  body: EmailSettingsUpdateSchema
+export type WarehouseApiRoutesEmailCreateEmailAccountData = {
+  body: EmailAccountCreateSchema
   path?: never
   query?: never
-  url: '/api/v1/email-settings'
+  url: '/api/v1/email-accounts'
 }
 
-export type WarehouseApiRoutesEmailUpdateEmailSettingsResponses = {
+export type WarehouseApiRoutesEmailCreateEmailAccountResponses = {
   /**
    * OK
    */
-  200: GetEmailSettingsResponse
+  200: GetEmailAccountResponse
 }
 
-export type WarehouseApiRoutesEmailUpdateEmailSettingsResponse =
-  WarehouseApiRoutesEmailUpdateEmailSettingsResponses[keyof WarehouseApiRoutesEmailUpdateEmailSettingsResponses]
+export type WarehouseApiRoutesEmailCreateEmailAccountResponse =
+  WarehouseApiRoutesEmailCreateEmailAccountResponses[keyof WarehouseApiRoutesEmailCreateEmailAccountResponses]
+
+export type WarehouseApiRoutesEmailGetEmailAccountOptionsData = {
+  body?: never
+  path?: never
+  query?: never
+  url: '/api/v1/email-accounts/options'
+}
+
+export type WarehouseApiRoutesEmailGetEmailAccountOptionsResponses = {
+  /**
+   * OK
+   */
+  200: GetEmailAccountOptionsResponse
+}
+
+export type WarehouseApiRoutesEmailGetEmailAccountOptionsResponse =
+  WarehouseApiRoutesEmailGetEmailAccountOptionsResponses[keyof WarehouseApiRoutesEmailGetEmailAccountOptionsResponses]
+
+export type WarehouseApiRoutesEmailDeleteEmailAccountData = {
+  body?: never
+  path: {
+    /**
+     * Account Id
+     */
+    account_id: number
+  }
+  query?: never
+  url: '/api/v1/email-accounts/{account_id}'
+}
+
+export type WarehouseApiRoutesEmailDeleteEmailAccountResponses = {
+  /**
+   * OK
+   */
+  200: EmptyResponse
+}
+
+export type WarehouseApiRoutesEmailDeleteEmailAccountResponse =
+  WarehouseApiRoutesEmailDeleteEmailAccountResponses[keyof WarehouseApiRoutesEmailDeleteEmailAccountResponses]
+
+export type WarehouseApiRoutesEmailUpdateEmailAccountData = {
+  body: EmailAccountUpdateSchema
+  path: {
+    /**
+     * Account Id
+     */
+    account_id: number
+  }
+  query?: never
+  url: '/api/v1/email-accounts/{account_id}'
+}
+
+export type WarehouseApiRoutesEmailUpdateEmailAccountResponses = {
+  /**
+   * OK
+   */
+  200: GetEmailAccountResponse
+}
+
+export type WarehouseApiRoutesEmailUpdateEmailAccountResponse =
+  WarehouseApiRoutesEmailUpdateEmailAccountResponses[keyof WarehouseApiRoutesEmailUpdateEmailAccountResponses]
 
 export type WarehouseApiRoutesEmailTestEmailConnectionData = {
   body?: never
-  path?: never
+  path: {
+    /**
+     * Account Id
+     */
+    account_id: number
+  }
   query?: never
-  url: '/api/v1/email-settings/test-connection'
+  url: '/api/v1/email-accounts/{account_id}/test-connection'
 }
 
 export type WarehouseApiRoutesEmailTestEmailConnectionResponses = {
@@ -16374,13 +16556,17 @@ export type WarehouseApiRoutesEmailTestEmailSendData = {
      */
     execution?: 'queue' | 'in_process'
     /**
+     * Account Id
+     */
+    account_id?: number | null
+    /**
      * Files
      */
     files?: Array<Blob | File>
   }
   path?: never
   query?: never
-  url: '/api/v1/email-settings/test-send'
+  url: '/api/v1/email-accounts/test-send'
 }
 
 export type WarehouseApiRoutesEmailTestEmailSendResponses = {
@@ -16402,7 +16588,7 @@ export type WarehouseApiRoutesEmailGetEmailJobData = {
     job_id: string
   }
   query?: never
-  url: '/api/v1/email-settings/jobs/{job_id}'
+  url: '/api/v1/email-accounts/jobs/{job_id}'
 }
 
 export type WarehouseApiRoutesEmailGetEmailJobResponses = {

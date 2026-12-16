@@ -57,6 +57,7 @@ from apps.warehouse.models.orders import (
     Invoice,
     OutboundCalculation,
     OutboundOrder,
+    OutboundOrderItem,
 )
 from apps.warehouse.models.product import DEFAULT_TAX_RATE, StockProduct
 from apps.warehouse.models.warehouse import (
@@ -732,13 +733,16 @@ def _list_offers(q: str | None) -> list[DocumentRecordSchema]:
     return [_record(o.code, _customer_name(o)) for o in qs[:MAX_RECORDS]]
 
 
-def _kept_rows(doc: Any) -> list[dict[str, Any]]:
+def _kept_rows(doc: Any, only_indexes: set[int] | None = None) -> list[dict[str, Any]]:
     """
     Rows the customer keeps: goods taken back are not on the document - sold rows are
-    reduced to the kept amount / total and fully returned rows vanish.
+    reduced to the kept amount / total and fully returned rows vanish. `only_indexes`
+    restricts the rows to those order item indexes.
     """
     rows = []
     for item in sorted(doc.items, key=lambda i: i.index):
+        if only_indexes is not None and item.index not in only_indexes:
+            continue
         if item.is_returned or (item.returned_amount and not item.kept_amount):
             continue
         rows.append(
@@ -751,14 +755,16 @@ def _kept_rows(doc: Any) -> list[dict[str, Any]]:
     return rows
 
 
-def _build_outbound_document(doc: Any, extra_header: dict[str, Any]) -> DocumentData:
+def _build_outbound_document(
+    doc: Any, extra_header: dict[str, Any], only_indexes: set[int] | None = None
+) -> DocumentData:
     items = [
         _price_item(
             row,
             unit_price=row["document_unit_price"],
             total_price=row["document_total_price"],
         )
-        for row in _kept_rows(doc)
+        for row in _kept_rows(doc, only_indexes)
     ]
     return DocumentData(
         code=doc.code,
@@ -787,6 +793,43 @@ def _build_outbound_document(doc: Any, extra_header: dict[str, Any]) -> Document
 def _build_outbound_order(code: str) -> DocumentData:
     order = outbound_orders_service.get_outbound_order(code)
     return _build_outbound_document(order, {"fulfilled_date": order.fulfilled_date})
+
+
+def _list_delivery_notes(q: str | None) -> list[DocumentRecordSchema]:
+    return _list_issue_notes(q)
+
+
+def _get_delivery_note_record(code: str) -> Model:
+    """The výdejka; the order code (e-mail gate of the whole order) is accepted too"""
+    if OutboundOrder.objects.filter(code=code).exists():
+        return OutboundOrder.objects.get(code=code)
+    return _record_getter(OutboundWarehouseOrder)(code)
+
+
+def _build_delivery_note(code: str) -> DocumentData:
+    """
+    Delivery note = what ships with one výdejka: the parent order rows still attached
+    to it (rows moved to another výdejka are left out). An order code prints the whole
+    order (the pickup e-mail).
+    """
+    if OutboundOrder.objects.filter(code=code).exists():
+        return _build_outbound_order(code)
+    note = warehouse_service.get_outbound_warehouse_order(code)
+    source_ids = {
+        item.source_order_item_id
+        for item in note.order_items
+        if item.source_order_item_id is not None
+    }
+    indexes = set(
+        OutboundOrderItem.objects.filter(pk__in=source_ids).values_list(
+            "index", flat=True
+        )
+    )
+    order = outbound_orders_service.get_outbound_order(note.order.code)
+    data = _build_outbound_document(
+        order, {"fulfilled_date": order.fulfilled_date}, indexes
+    )
+    return replace(data, code=note.code)
 
 
 def _build_offer(code: str) -> DocumentData:
@@ -1030,8 +1073,10 @@ def _aggregate(rows: list[dict[str, Any]], *keys: str) -> list[dict[str, Any]]:
     """Merge rows that are the same thing to pick / put away.
 
     Rows sharing the product and the requirement (`keys`, e.g. batch, origin) become
-    one with summed amounts. The order follows the first (parent order) index of each
-    group and the rows are numbered anew.
+    one with summed amounts. Issue notes also key on the parent order item, so rows
+    deliberately split on the parent order stay distinct (rows split off one parent
+    item, e.g. by partial picking, still merge). The order follows the first (parent
+    order) index of each group and the rows are numbered anew.
     """
     groups: dict[tuple, dict[str, Any]] = {}
     for row in sorted(rows, key=lambda r: r["index"]):
@@ -1094,13 +1139,20 @@ def _build_issue_note(code: str, *, aggregate: bool = True) -> DocumentData:
             package_type=item.desired_package_type_name,
             external_code=external_code,
             certification=_issued_certification(item),
+            source_item_id=item.source_order_item_id,
         )
         for position, item in enumerate(
             sorted(note.order_items, key=lambda i: i.index), 1
         )
     ]
     rows = _aggregate_if(
-        aggregate, items, "batch", "origin_country", "package_type", "certification"
+        aggregate,
+        items,
+        "source_item_id",
+        "batch",
+        "origin_country",
+        "package_type",
+        "certification",
     )
     return DocumentData(
         code=note.code,
@@ -1281,9 +1333,9 @@ SPECS: dict[DocumentTarget, DocumentSpec] = {
         ],
         item_columns=_PRICED_ITEMS,
         summaries=_PRICED_SUMMARIES,
-        list_records=_list_outbound_orders,
-        build=_build_outbound_order,
-        get_record=_record_getter(OutboundOrder),
+        list_records=_list_delivery_notes,
+        build=_build_delivery_note,
+        get_record=_get_delivery_note_record,
         has_contact=True,
     ),
     DocumentTarget.OUTBOUND_ORDER: DocumentSpec(

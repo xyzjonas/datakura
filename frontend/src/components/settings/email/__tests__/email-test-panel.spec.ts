@@ -46,8 +46,13 @@ const stubs = {
   'q-file': { template: '<div />' },
 }
 
-const mountPanel = (configured = true) =>
-  mount(EmailTestPanel, { props: { configured }, global: { stubs } })
+const accounts = {
+  main: { id: 1, is_configured: true },
+  empty: { id: 3, is_configured: false },
+}
+
+const mountPanel = (account: Record<string, unknown> = accounts.main, dirty = false) =>
+  mount(EmailTestPanel, { props: { account: account as never, dirty }, global: { stubs } })
 
 describe('EmailTestPanel', () => {
   beforeEach(() => {
@@ -74,8 +79,32 @@ describe('EmailTestPanel', () => {
     expect(wrapper.find('[data-test="email-test-result"]').text()).toContain('nezdařilo')
   })
 
-  it('disables testing until the email is configured', () => {
-    const wrapper = mountPanel(false)
+  it('tests the connection of its own account', async () => {
+    mocks.testConnection.mockResolvedValue({ data: { success: true } })
+    const wrapper = mountPanel()
+
+    await wrapper.find('[data-test="email-test-connection"]').trigger('click')
+    await flushPromises()
+
+    expect(mocks.testConnection).toHaveBeenCalledWith({ path: { account_id: 1 } })
+  })
+
+  it('sends with its own account', async () => {
+    mocks.send.mockResolvedValue({ data: { data: { execution: 'in_process', job_id: null } } })
+    const wrapper = mountPanel()
+
+    await wrapper.findAll('input')[0]!.setValue('a@example.com')
+    await wrapper.find('form').trigger('submit')
+    await flushPromises()
+
+    expect(mocks.send.mock.calls[0]![0].body.account_id).toBe(1)
+  })
+
+  it.each([
+    ['not configured', accounts.empty, false],
+    ['edited but not saved', accounts.main, true],
+  ])('disables testing while the account is %s', (_name, account, dirty) => {
+    const wrapper = mountPanel(account, dirty)
 
     expect(wrapper.find('[data-test="email-test-connection"]').attributes('disabled')).toBeDefined()
     expect(wrapper.find('[data-test="email-test-send"]').attributes('disabled')).toBeDefined()

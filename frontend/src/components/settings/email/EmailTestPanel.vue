@@ -1,102 +1,104 @@
 <template>
   <section>
-    <h2 class="text-lg font-semibold uppercase mb-3">Test připojení a odeslání</h2>
-    <q-card flat bordered class="rounded-md">
-      <div class="p-4 flex flex-col gap-3">
-        <q-banner v-if="!configured" rounded class="bg-light-orange text-orange-9">
-          Nejdřív uložte server a adresu odesílatele - test používá uloženou konfiguraci.
-        </q-banner>
+    <div class="p-4 flex flex-col gap-3">
+      <h3 class="font-semibold uppercase text-sm">Test připojení a odeslání</h3>
+      <q-banner v-if="!configured || dirty" rounded class="bg-light-orange text-orange-9">
+        {{
+          configured
+            ? 'Nejdřív uložte změny - test používá uloženou konfiguraci.'
+            : 'Nejdřív uložte server a adresu odesílatele účtu - test používá uloženou konfiguraci.'
+        }}
+      </q-banner>
 
-        <div class="flex items-center gap-3">
-          <q-btn
-            outline
-            color="primary"
-            label="otestovat připojení"
-            :loading="testingConnection"
-            :disable="!configured"
-            data-test="email-test-connection"
-            @click="testConnection"
-          />
-          <span class="text-sm text-muted">Připojí se a přihlásí k serveru, nic neodesílá.</span>
-        </div>
-
-        <q-separator />
-
-        <q-form class="flex flex-col gap-3" @submit="send">
-          <q-input
-            v-model.trim="to"
-            outlined
-            dense
-            label="Příjemci"
-            hint="Více adres oddělte čárkou"
-            :rules="[rules.notEmpty]"
-            data-test="email-test-to"
-          />
-          <q-input
-            v-model.trim="subject"
-            outlined
-            dense
-            label="Předmět"
-            :rules="[rules.notEmpty]"
-            data-test="email-test-subject"
-          />
-          <q-input
-            v-model="body"
-            outlined
-            dense
-            type="textarea"
-            autogrow
-            label="Text zprávy"
-            data-test="email-test-body"
-          />
-          <q-file
-            v-model="files"
-            outlined
-            dense
-            multiple
-            append
-            use-chips
-            label="Přílohy"
-            data-test="email-test-files"
-          >
-            <template #prepend><q-icon name="sym_o_attach_file" /></template>
-          </q-file>
-          <div>
-            <q-btn-toggle
-              v-model="execution"
-              unelevated
-              toggle-color="primary"
-              :options="EXECUTION_OPTIONS"
-              data-test="email-test-execution"
-            />
-            <p class="mt-1 text-xs text-muted">
-              Na pozadí: přes frontu a Celery worker. Přímo: odešle se v rámci požadavku, bez fronty
-              a workeru.
-            </p>
-          </div>
-          <div>
-            <q-btn
-              type="submit"
-              unelevated
-              color="primary"
-              label="odeslat testovací e-mail"
-              :loading="sending"
-              :disable="!configured"
-              data-test="email-test-send"
-            />
-          </div>
-        </q-form>
-
-        <q-banner
-          v-if="result"
-          rounded
-          :class="result.ok ? 'bg-light-green text-green-9' : 'bg-light-red text-red-9'"
-          data-test="email-test-result"
-        >
-          {{ result.message }}
-        </q-banner>
+      <div class="flex items-center gap-3">
+        <q-btn
+          outline
+          color="primary"
+          label="otestovat připojení"
+          :loading="testingConnection"
+          :disable="!usable"
+          data-test="email-test-connection"
+          @click="testConnection"
+        />
+        <span class="text-sm text-muted">Připojí se a přihlásí k serveru, nic neodesílá.</span>
       </div>
-    </q-card>
+
+      <q-separator />
+
+      <q-form class="flex flex-col gap-3" @submit="send">
+        <q-input
+          v-model.trim="to"
+          outlined
+          dense
+          label="Příjemci"
+          hint="Více adres oddělte čárkou"
+          :rules="[rules.notEmpty]"
+          data-test="email-test-to"
+        />
+        <q-input
+          v-model.trim="subject"
+          outlined
+          dense
+          label="Předmět"
+          :rules="[rules.notEmpty]"
+          data-test="email-test-subject"
+        />
+        <q-input
+          v-model="body"
+          outlined
+          dense
+          type="textarea"
+          autogrow
+          label="Text zprávy"
+          data-test="email-test-body"
+        />
+        <q-file
+          v-model="files"
+          outlined
+          dense
+          multiple
+          append
+          use-chips
+          label="Přílohy"
+          data-test="email-test-files"
+        >
+          <template #prepend><q-icon name="sym_o_attach_file" /></template>
+        </q-file>
+        <div>
+          <q-btn-toggle
+            v-model="execution"
+            unelevated
+            toggle-color="primary"
+            :options="EXECUTION_OPTIONS"
+            data-test="email-test-execution"
+          />
+          <p class="mt-1 text-xs text-muted">
+            Na pozadí: přes frontu a Celery worker. Přímo: odešle se v rámci požadavku, bez fronty a
+            workeru.
+          </p>
+        </div>
+        <div>
+          <q-btn
+            type="submit"
+            unelevated
+            color="primary"
+            label="odeslat testovací e-mail"
+            :loading="sending"
+            :disable="!usable"
+            data-test="email-test-send"
+          />
+        </div>
+      </q-form>
+
+      <q-banner
+        v-if="result"
+        rounded
+        :class="result.ok ? 'bg-light-green text-green-9' : 'bg-light-red text-red-9'"
+        data-test="email-test-result"
+      >
+        {{ result.message }}
+      </q-banner>
+    </div>
   </section>
 </template>
 
@@ -108,7 +110,8 @@ import {
 } from '@/client'
 import { useApi } from '@/composables/use-api'
 import { rules } from '@/utils/rules'
-import { ref } from 'vue'
+import type { EmailAccountSchema } from '@/client'
+import { computed, ref } from 'vue'
 
 const POLL_INTERVAL_MS = 1000
 const MAX_POLLS = 60
@@ -118,9 +121,15 @@ const EXECUTION_OPTIONS = [
   { label: 'Přímo (bez fronty)', value: 'in_process' },
 ]
 
-defineProps<{ configured: boolean }>()
-
 const { onResponse } = useApi()
+const props = defineProps<{
+  account: EmailAccountSchema
+  /** unsaved edits of the account: the test would run against the stored config */
+  dirty?: boolean
+}>()
+
+const usable = computed(() => props.account.is_configured && !props.dirty)
+const configured = computed(() => props.account.is_configured)
 
 const to = ref('')
 const subject = ref('Test e-mailu z Datakury')
@@ -135,7 +144,9 @@ const testConnection = async () => {
   testingConnection.value = true
   result.value = null
   try {
-    const response = onResponse(await warehouseApiRoutesEmailTestEmailConnection())
+    const response = onResponse(
+      await warehouseApiRoutesEmailTestEmailConnection({ path: { account_id: props.account.id } }),
+    )
     result.value = response
       ? { ok: true, message: 'Připojení k serveru je v pořádku.' }
       : { ok: false, message: 'Připojení k serveru se nezdařilo.' }
@@ -170,6 +181,7 @@ const send = async () => {
           subject: subject.value,
           body: body.value,
           execution: execution.value,
+          account_id: props.account.id,
           files: files.value,
         },
       }),

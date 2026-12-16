@@ -1,9 +1,11 @@
 import { installQuasarPlugin } from '@quasar/quasar-app-extension-testing-unit-vitest'
-import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { enableAutoUnmount, flushPromises, mount, type VueWrapper } from '@vue/test-utils'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import MobileTransferFlow from '../MobileTransferFlow.vue'
 
 installQuasarPlugin()
+// mounted flows would keep ScanInput's focus timers alive past the test environment
+enableAutoUnmount(afterEach)
 
 const mocks = vi.hoisted(() => ({
   lookup: vi.fn(),

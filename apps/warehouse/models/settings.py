@@ -98,15 +98,17 @@ class EmailSecurity(models.TextChoices):
     SSL = "ssl", "SSL/TLS"  # usually port 465
 
 
-class EmailSettings(BaseModel):
+class EmailAccount(BaseModel):
     """
-    Outgoing mail (SMTP) setup - singleton, always use `EmailSettings.load()`.
-    The server counts as configured as soon as it has a host and a sender address.
+    Outgoing mail (SMTP) account. Any number of them, exactly one is the default
+    (used by templates without an account of their own).
+    The account counts as configured as soon as it has a host and a sender address.
 
     NOTE: the password is stored as plain text (the app has to present it to the
     SMTP server), so it is never returned by the API - only `has_password`.
     """
 
+    name = models.CharField(max_length=255, unique=True)
     host = models.CharField(max_length=255, blank=True, default="")
     port = models.PositiveIntegerField(default=587)
     username = models.CharField(max_length=255, blank=True, default="")
@@ -119,20 +121,24 @@ class EmailSettings(BaseModel):
     from_email = models.CharField(max_length=254, blank=True, default="")
     from_name = models.CharField(max_length=255, blank=True, default="")
     reply_to = models.CharField(max_length=254, blank=True, default="")
+    is_default = models.BooleanField(default=False)
 
     class Meta(BaseModel.Meta):
-        verbose_name_plural = "Email settings"
+        ordering = ["name"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["is_default"],
+                condition=models.Q(is_default=True),
+                name="unique_default_email_account",
+            )
+        ]
 
     def __str__(self) -> str:
-        return "Email settings"
+        return self.name
 
     @property
     def is_configured(self) -> bool:
         return bool(self.host and self.from_email)
-
-    @classmethod
-    def load(cls) -> "EmailSettings":
-        return cls.objects.get_or_create(pk=1)[0]
 
 
 class EmailGate(models.TextChoices):
@@ -157,11 +163,12 @@ class EmailTemplate(BaseModel):
     enabled = models.BooleanField(default=True)
     subject = models.CharField(max_length=255, blank=True, default="")
     body = models.TextField(blank=True, default="")
+    # blank = the default account
+    account = models.ForeignKey(
+        EmailAccount, null=True, blank=True, on_delete=models.SET_NULL
+    )
     # False = legacy plain text, converted to HTML when read / sent
     body_is_html = models.BooleanField(default=False)
-    # blank = the sender of the SMTP settings
-    from_email = models.CharField(max_length=254, blank=True, default="")
-    from_name = models.CharField(max_length=255, blank=True, default="")
 
     def __str__(self) -> str:
         return f"E-mail template: {self.gate}"
