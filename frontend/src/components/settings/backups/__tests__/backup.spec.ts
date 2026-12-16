@@ -1,12 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import {
-  describeSchedule,
-  formatSize,
-  formatTime,
-  parseTime,
-  withFrequency,
-} from '../product-backup'
+import { describeSchedule, formatSize, formatTime, parseTime, withFrequency } from '../backup'
 
 const base = { enabled: true, frequency: 'daily', hour: 2, minute: 0 } as const
 

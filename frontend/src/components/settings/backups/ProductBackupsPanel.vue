@@ -13,10 +13,12 @@
 
     <section>
       <h2 class="mb-2 text-lg font-semibold uppercase">Zálohy</h2>
-      <ProductBackupsTable
+      <BackupsTable
         :rows="backups"
         :loading="loading"
         :creating="creating"
+        :job="job"
+        counted
         @create="createBackup"
         @download="downloadBackup"
         @restore="askRestore"
@@ -43,11 +45,16 @@
     </p>
   </ConfirmDialog>
 
-  <ProductRestoreDialog
-    v-if="restoreStatus"
+  <BackupRestoreDialog
+    v-if="job"
     v-model="showRestoreProgress"
-    :status="restoreStatus"
-  />
+    title="Obnova produktů ze zálohy"
+    :status="job"
+  >
+    <template #result="{ result }">
+      <ProductImportResult :result="result as unknown as ProductSpreadsheetResultSchema" />
+    </template>
+  </BackupRestoreDialog>
 </template>
 
 <script setup lang="ts">
@@ -61,15 +68,17 @@ import {
   warehouseApiRoutesProductBackupsUpdateProductBackupSchedule,
   type ProductBackupSchema,
   type ProductBackupScheduleUpdateSchema,
+  type ProductSpreadsheetResultSchema,
 } from '@/client'
 import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import { useApi } from '@/composables/use-api'
-import { useProductImportJob } from '@/composables/use-product-import-job'
+import { useBackupTracking } from '@/composables/use-backup-job'
+import ProductImportResult from '@/components/product/ProductImportResult.vue'
 import { useQuasar } from 'quasar'
-import { computed, onMounted, ref, watch } from 'vue'
+import { onMounted, ref } from 'vue'
 import ProductBackupSchedule from './ProductBackupSchedule.vue'
-import ProductBackupsTable from './ProductBackupsTable.vue'
-import ProductRestoreDialog from './ProductRestoreDialog.vue'
+import BackupRestoreDialog from './BackupRestoreDialog.vue'
+import BackupsTable from './BackupsTable.vue'
 
 const $q = useQuasar()
 const { onResponse } = useApi()
@@ -85,9 +94,6 @@ const target = ref<ProductBackupSchema | null>(null)
 const showRestoreDialog = ref(false)
 const showDeleteDialog = ref(false)
 const showRestoreProgress = ref(false)
-
-const { status: importStatus, follow } = useProductImportJob()
-const restoreStatus = computed(() => importStatus.value)
 
 const fetchBackups = async () => {
   loading.value = true
@@ -112,14 +118,8 @@ const fetchSchedule = async () => {
 
 onMounted(() => Promise.all([fetchBackups(), fetchSchedule()]))
 
-// a queued backup finishes in the worker - refresh while any is still running
-let refreshTimer: ReturnType<typeof setTimeout> | undefined
-watch(backups, (rows) => {
-  clearTimeout(refreshTimer)
-  if (rows.some((row) => row.status === 'running')) {
-    refreshTimer = setTimeout(fetchBackups, 2000)
-  }
-})
+// the restore takes a safety backup first - it shows up in the table
+const { status: job, follow } = useBackupTracking(backups, fetchBackups)
 
 const saveSchedule = async () => {
   if (!schedule.value) {
@@ -142,9 +142,11 @@ const saveSchedule = async () => {
 const createBackup = async () => {
   creating.value = true
   try {
-    if (onResponse(await warehouseApiRoutesProductBackupsCreateProductBackup())) {
+    const data = onResponse(await warehouseApiRoutesProductBackupsCreateProductBackup())
+    if (data) {
       $q.notify({ type: 'info', message: 'Záloha katalogu byla zařazena do fronty' })
       await fetchBackups()
+      follow(data.data.job_id)
     }
   } finally {
     creating.value = false
@@ -191,16 +193,6 @@ const restore = async () => {
     showRestoreProgress.value = true
   }
 }
-
-// the restore takes a safety backup first - it shows up in the table
-watch(
-  () => importStatus.value?.state,
-  (state) => {
-    if (state === 'succeeded' || state === 'failed') {
-      void fetchBackups()
-    }
-  },
-)
 
 const remove = async () => {
   if (!target.value) {

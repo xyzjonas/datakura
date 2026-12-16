@@ -79,3 +79,24 @@ export const STATUS_LABELS: Record<string, string> = {
   succeeded: 'Hotovo',
   failed: 'Selhala',
 }
+
+/** Stages reported by the backup tasks (`BackupJobStatusSchema.stage`) */
+export const STAGE_LABELS: Record<string, string> = {
+  backup: 'Zálohuji',
+  pre_restore_backup: 'Záloha před obnovou',
+  restore: 'Obnovuji',
+  products: 'Import produktů',
+}
+
+/** What the generic backups table needs of a backup (products and settings alike) */
+export interface BackupRow {
+  id: number
+  filename: string
+  size: number
+  trigger: string
+  status: string
+  error: string
+  created: string
+  job_id: string
+  count?: number
+}

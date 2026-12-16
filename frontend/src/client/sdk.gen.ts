@@ -69,6 +69,8 @@ import type {
   WarehouseApiRoutesAuthWhoamiData,
   WarehouseApiRoutesAuthWhoamiErrors,
   WarehouseApiRoutesAuthWhoamiResponses,
+  WarehouseApiRoutesBackupJobsGetBackupJobData,
+  WarehouseApiRoutesBackupJobsGetBackupJobResponses,
   WarehouseApiRoutesBankAccountsCreateBankAccountData,
   WarehouseApiRoutesBankAccountsCreateBankAccountResponses,
   WarehouseApiRoutesBankAccountsDeleteBankAccountData,
@@ -550,6 +552,16 @@ import type {
   WarehouseApiRoutesSettingsBackupImportSettingsResponses,
   WarehouseApiRoutesSettingsBackupPreviewSettingsImportData,
   WarehouseApiRoutesSettingsBackupPreviewSettingsImportResponses,
+  WarehouseApiRoutesSettingsBackupsCreateSettingsBackupData,
+  WarehouseApiRoutesSettingsBackupsCreateSettingsBackupResponses,
+  WarehouseApiRoutesSettingsBackupsDeleteSettingsBackupData,
+  WarehouseApiRoutesSettingsBackupsDeleteSettingsBackupResponses,
+  WarehouseApiRoutesSettingsBackupsDownloadSettingsBackupData,
+  WarehouseApiRoutesSettingsBackupsDownloadSettingsBackupResponses,
+  WarehouseApiRoutesSettingsBackupsGetSettingsBackupsData,
+  WarehouseApiRoutesSettingsBackupsGetSettingsBackupsResponses,
+  WarehouseApiRoutesSettingsBackupsRestoreSettingsBackupData,
+  WarehouseApiRoutesSettingsBackupsRestoreSettingsBackupResponses,
   WarehouseApiRoutesSettingsDeleteLogoData,
   WarehouseApiRoutesSettingsDeleteLogoResponses,
   WarehouseApiRoutesSettingsGetGlobalSettingsData,
@@ -8951,6 +8963,158 @@ export const warehouseApiRoutesProductBackupsDeleteProductBackup = <
       },
     ],
     url: '/api/v1/backups/products/{backup_id}',
+    ...options,
+  })
+}
+
+/**
+ * Get Settings Backups
+ */
+export const warehouseApiRoutesSettingsBackupsGetSettingsBackups = <
+  ThrowOnError extends boolean = false,
+>(
+  options?: Options<WarehouseApiRoutesSettingsBackupsGetSettingsBackupsData, ThrowOnError>,
+) => {
+  return (options?.client ?? client).get<
+    WarehouseApiRoutesSettingsBackupsGetSettingsBackupsResponses,
+    unknown,
+    ThrowOnError
+  >({
+    security: [
+      {
+        in: 'cookie',
+        name: 'sessionid',
+        type: 'apiKey',
+      },
+    ],
+    url: '/api/v1/backups/settings',
+    ...options,
+  })
+}
+
+/**
+ * Create Settings Backup
+ * Queues a manual backup, the new (running) record is returned right away
+ */
+export const warehouseApiRoutesSettingsBackupsCreateSettingsBackup = <
+  ThrowOnError extends boolean = false,
+>(
+  options?: Options<WarehouseApiRoutesSettingsBackupsCreateSettingsBackupData, ThrowOnError>,
+) => {
+  return (options?.client ?? client).post<
+    WarehouseApiRoutesSettingsBackupsCreateSettingsBackupResponses,
+    unknown,
+    ThrowOnError
+  >({
+    security: [
+      {
+        in: 'cookie',
+        name: 'sessionid',
+        type: 'apiKey',
+      },
+    ],
+    url: '/api/v1/backups/settings',
+    ...options,
+  })
+}
+
+/**
+ * Download Settings Backup
+ */
+export const warehouseApiRoutesSettingsBackupsDownloadSettingsBackup = <
+  ThrowOnError extends boolean = false,
+>(
+  options: Options<WarehouseApiRoutesSettingsBackupsDownloadSettingsBackupData, ThrowOnError>,
+) => {
+  return (options.client ?? client).get<
+    WarehouseApiRoutesSettingsBackupsDownloadSettingsBackupResponses,
+    unknown,
+    ThrowOnError
+  >({
+    security: [
+      {
+        in: 'cookie',
+        name: 'sessionid',
+        type: 'apiKey',
+      },
+    ],
+    url: '/api/v1/backups/settings/{backup_id}/download',
+    ...options,
+  })
+}
+
+/**
+ * Restore Settings Backup
+ * Queues the import of the backup (upsert, nothing is deleted) after a pre-restore
+ * backup. Poll `GET /backups/jobs/{job_id}`.
+ */
+export const warehouseApiRoutesSettingsBackupsRestoreSettingsBackup = <
+  ThrowOnError extends boolean = false,
+>(
+  options: Options<WarehouseApiRoutesSettingsBackupsRestoreSettingsBackupData, ThrowOnError>,
+) => {
+  return (options.client ?? client).post<
+    WarehouseApiRoutesSettingsBackupsRestoreSettingsBackupResponses,
+    unknown,
+    ThrowOnError
+  >({
+    security: [
+      {
+        in: 'cookie',
+        name: 'sessionid',
+        type: 'apiKey',
+      },
+    ],
+    url: '/api/v1/backups/settings/{backup_id}/restore',
+    ...options,
+  })
+}
+
+/**
+ * Delete Settings Backup
+ */
+export const warehouseApiRoutesSettingsBackupsDeleteSettingsBackup = <
+  ThrowOnError extends boolean = false,
+>(
+  options: Options<WarehouseApiRoutesSettingsBackupsDeleteSettingsBackupData, ThrowOnError>,
+) => {
+  return (options.client ?? client).delete<
+    WarehouseApiRoutesSettingsBackupsDeleteSettingsBackupResponses,
+    unknown,
+    ThrowOnError
+  >({
+    security: [
+      {
+        in: 'cookie',
+        name: 'sessionid',
+        type: 'apiKey',
+      },
+    ],
+    url: '/api/v1/backups/settings/{backup_id}',
+    ...options,
+  })
+}
+
+/**
+ * Get Backup Job
+ * State / progress of any backup task (products or settings, create or restore)
+ */
+export const warehouseApiRoutesBackupJobsGetBackupJob = <ThrowOnError extends boolean = false>(
+  options: Options<WarehouseApiRoutesBackupJobsGetBackupJobData, ThrowOnError>,
+) => {
+  return (options.client ?? client).get<
+    WarehouseApiRoutesBackupJobsGetBackupJobResponses,
+    unknown,
+    ThrowOnError
+  >({
+    security: [
+      {
+        in: 'cookie',
+        name: 'sessionid',
+        type: 'apiKey',
+      },
+    ],
+    url: '/api/v1/backups/jobs/{job_id}',
     ...options,
   })
 }
