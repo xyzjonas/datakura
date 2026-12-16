@@ -1,5 +1,11 @@
 <template>
-  <q-linear-progress :size="props.height" :value="value" color="primary" rounded class="bg-gray-3">
+  <q-linear-progress
+    :size="props.height"
+    :value="value"
+    :color="value === 1 ? 'positive' : 'primary'"
+    rounded
+    class="bg-gray-3"
+  >
     <div class="absolute-full flex items-center justify-center">
       <span class="text-light text-xs font-bold">{{ `${(value * 100).toFixed(0)}%` }}</span>
     </div>

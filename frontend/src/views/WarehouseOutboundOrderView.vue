@@ -1,43 +1,15 @@
 <template>
   <MobileOutboundOrderDetail v-if="order && scannerMode" v-model:order="order" />
   <div v-else-if="order" class="flex flex-col gap-5 flex-1">
-    <div class="flex justify-between">
+    <div class="flex items-center justify-between">
       <q-breadcrumbs class="flex-[3]">
         <q-breadcrumbs-el label="Domů" :to="{ name: 'home' }" />
         <q-breadcrumbs-el label="Výdejky" :to="{ name: 'warehouseOutboundOrders' }" />
         <q-breadcrumbs-el :label="order.code" />
       </q-breadcrumbs>
-      <div class="flex flex-col items-end gap-3 flex-1">
-        <OrderProgress :order="order" class="h-6 w-full" />
-        <DocumentHeaderActions>
-          <template #print>
-            <PrintRecordMenu :record-code="order.code" :documents="printDocuments" />
-          </template>
-          <template #more>
-            <DocumentActionsMenu v-if="deliveryNoteAvailable">
-              <DocumentMenuItem
-                icon="sym_o_forward_to_inbox"
-                label="Odeslat e-mailem"
-                data-test="delivery-note-send-email"
-                @click="deliveryNoteDialog = true"
-              >
-                <q-tooltip :offset="[0, 10]">
-                  Zákazník si zboží vyzvedává osobně - pošlete mu dodací list
-                </q-tooltip>
-              </DocumentMenuItem>
-            </DocumentActionsMenu>
-          </template>
-        </DocumentHeaderActions>
-        <DeliveryNoteEmailDialog
-          v-model:available="deliveryNoteAvailable"
-          v-model:open="deliveryNoteDialog"
-          :order-code="order.order.code"
-          :completed="order.state === 'completed'"
-        />
-        <q-btn flat color="primary" icon-right="sym_o_query_stats" @click="auditDialog = true">
-          <q-tooltip :offset="[0, 10]">Zobrazit historii</q-tooltip>
-        </q-btn>
-      </div>
+      <q-btn flat color="primary" icon-right="sym_o_query_stats" @click="auditDialog = true">
+        <q-tooltip :offset="[0, 10]">Zobrazit historii</q-tooltip>
+      </q-btn>
     </div>
 
     <div class="mb-2 flex gap-2 justify-between items-center">
@@ -54,6 +26,25 @@
           <OutboundWarehouseOrderStateBadge :state="order.state" />
         </div>
       </div>
+      <DocumentHeaderActions>
+        <template #print>
+          <PrintRecordMenu :record-code="order.code" :documents="printDocuments" />
+        </template>
+        <template #more>
+          <DocumentActionsMenu v-if="deliveryNoteAvailable">
+            <DocumentMenuItem
+              icon="sym_o_forward_to_inbox"
+              label="Odeslat e-mailem"
+              data-test="delivery-note-send-email"
+              @click="deliveryNoteDialog = true"
+            >
+              <q-tooltip :offset="[0, 10]">
+                Zákazník si zboží vyzvedává osobně - pošlete mu dodací list
+              </q-tooltip>
+            </DocumentMenuItem>
+          </DocumentActionsMenu>
+        </template>
+      </DocumentHeaderActions>
     </div>
 
     <div class="flex gap-5">
@@ -72,6 +63,7 @@
     </div>
 
     <div class="flex items-center justify-between mb-1 mt-3">
+      <OrderProgress :order="order" class="h-6 w-full" />
       <div>
         <span class="text-gray-5 text-xs">Položky k vychystání</span>
         <div class="text-sm text-gray-6 mt-1">
@@ -127,6 +119,12 @@
       source="warehouse-outbound-order"
       :code="order.code"
       title="Historie stavu výdejky"
+    />
+    <DeliveryNoteEmailDialog
+      v-model:available="deliveryNoteAvailable"
+      v-model:open="deliveryNoteDialog"
+      :order-code="order.order.code"
+      :completed="order.state === 'completed'"
     />
   </div>
   <ForegroundPanel v-else class="grid justify-center w-full content-center text-center">
@@ -198,9 +196,7 @@ const replaceOrder = (nextOrder: OutboundWarehouseOrderSchema) => {
 const printDocuments = computed(() => [
   { target: 'issue_note' as const, label: 'Výdejka' },
   ...(order.value?.order_items.some((item) => item.source_order_item_id != null)
-    ? [
-        { target: 'delivery_note' as const, label: 'Dodací list' },
-      ]
+    ? [{ target: 'delivery_note' as const, label: 'Dodací list' }]
     : []),
 ])
 

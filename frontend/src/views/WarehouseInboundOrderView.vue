@@ -1,18 +1,15 @@
 <template>
   <MobileInboundOrderDetail v-if="order && scannerMode" v-model:order="order" />
   <div v-else-if="order" class="flex flex-col gap-5 flex-1">
-    <div class="flex justify-between flex-wrap">
+    <div class="flex items-center justify-between flex-nowrap">
       <q-breadcrumbs class="mb-5 flex-[3]">
         <q-breadcrumbs-el label="Domů" :to="{ name: 'home' }" />
         <q-breadcrumbs-el label="Příjemky" :to="{ name: 'warehouseInboundOrders' }" />
         <q-breadcrumbs-el :label="order.code" />
       </q-breadcrumbs>
-      <div class="flex flex-col items-end gap-3 flex-1">
-        <OrderProgress :order="order" class="flex-1 h-6 w-full" />
-        <q-btn flat color="primary" icon-right="sym_o_query_stats" @click="auditDialog = true">
-          <q-tooltip :offset="[0, 10]">Zobrazit historii</q-tooltip>
-        </q-btn>
-      </div>
+      <q-btn flat color="primary" icon-right="sym_o_query_stats" @click="auditDialog = true">
+        <q-tooltip :offset="[0, 10]">Zobrazit historii</q-tooltip>
+      </q-btn>
     </div>
 
     <div class="mb-2 flex gap-2 justify-between items-center">
@@ -64,19 +61,22 @@
       <InboundWarehouseOrderTimeline :order="order" />
     </ForegroundPanel>
 
-    <div v-if="order.state != 'in transit'" class="flex items-center justify-between mb-1 mt-3">
-      <div>
-        <span class="text-gray-5 text-xs">Položky k naskladnění</span>
-        <div class="text-sm text-gray-6 mt-1">
-          Hotovo {{ doneItems.length }} / {{ order.order_items.length }}
+    <div>
+      <OrderProgress :order="order" />
+      <div v-if="order.state != 'in transit'" class="flex items-center justify-between mb-1">
+        <div>
+          <span class="text-gray-5 text-xs">Položky k naskladnění</span>
+          <div class="text-sm text-gray-6">
+            Hotovo {{ doneItems.length }} / {{ order.order_items.length }}
+          </div>
         </div>
+        <span v-if="Number(order.total_price_at_receipt) > 0" class="text-sm text-gray-6">
+          Celková cena příjmu:
+          <strong class="text-lg text-primary"
+            >{{ Number(order.total_price_at_receipt).toFixed(2) }} {{ order.currency }}</strong
+          >
+        </span>
       </div>
-      <span v-if="Number(order.total_price_at_receipt) > 0" class="text-sm text-gray-6">
-        Celková cena příjmu:
-        <strong class="text-lg text-primary"
-          >{{ Number(order.total_price_at_receipt).toFixed(2) }} {{ order.currency }}</strong
-        >
-      </span>
     </div>
 
     <div v-if="order.state != 'in transit'" class="flex gap-2 my-1">
