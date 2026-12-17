@@ -355,6 +355,12 @@ class AuditMessages:
             AuditLanguage.CS: "Návrh vychystání byl zrušen",
         }
     )
+    PICK_UNDONE = LocalizedAuditMessage(
+        {
+            AuditLanguage.EN: "Pick undone on order '{order_code}', item returned to '{location}'",
+            AuditLanguage.CS: "Vychystání zrušeno na výdejce '{order_code}', položka vrácena na '{location}'",
+        }
+    )
     PICK_PLAN_REOPTIMIZED = LocalizedAuditMessage(
         {
             AuditLanguage.EN: "Picking itinerary re-optimized",

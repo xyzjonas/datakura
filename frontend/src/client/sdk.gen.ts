@@ -650,6 +650,8 @@ import type {
   WarehouseApiRoutesWarehouseOffloadItemsToChildOrderResponses,
   WarehouseApiRoutesWarehouseOffloadOutboundItemsToChildOrderData,
   WarehouseApiRoutesWarehouseOffloadOutboundItemsToChildOrderResponses,
+  WarehouseApiRoutesWarehousePreviewUnassignOutboundWarehouseOrderItemData,
+  WarehouseApiRoutesWarehousePreviewUnassignOutboundWarehouseOrderItemResponses,
   WarehouseApiRoutesWarehousePutawayInboundWarehouseOrderItemData,
   WarehouseApiRoutesWarehousePutawayInboundWarehouseOrderItemResponses,
   WarehouseApiRoutesWarehouseRemoveFromOrderToCreditNoteData,
@@ -662,6 +664,8 @@ import type {
   WarehouseApiRoutesWarehouseTrackInboundWarehouseOrderItemResponses,
   WarehouseApiRoutesWarehouseTransitionInboundWarehouseOrderData,
   WarehouseApiRoutesWarehouseTransitionInboundWarehouseOrderResponses,
+  WarehouseApiRoutesWarehouseUnassignOutboundWarehouseOrderItemData,
+  WarehouseApiRoutesWarehouseUnassignOutboundWarehouseOrderItemResponses,
   WarehouseApiRoutesWarehouseUpdateInboundWarehouseOrderData,
   WarehouseApiRoutesWarehouseUpdateInboundWarehouseOrderItemsData,
   WarehouseApiRoutesWarehouseUpdateInboundWarehouseOrderItemsResponses,
@@ -1316,6 +1320,59 @@ export const warehouseApiRoutesWarehouseAssignOutboundWarehouseOrderItem = <
       'Content-Type': 'application/json',
       ...options.headers,
     },
+  })
+}
+
+/**
+ * Preview Unassign Outbound Warehouse Order Item
+ */
+export const warehouseApiRoutesWarehousePreviewUnassignOutboundWarehouseOrderItem = <
+  ThrowOnError extends boolean = false,
+>(
+  options: Options<
+    WarehouseApiRoutesWarehousePreviewUnassignOutboundWarehouseOrderItemData,
+    ThrowOnError
+  >,
+) => {
+  return (options.client ?? client).get<
+    WarehouseApiRoutesWarehousePreviewUnassignOutboundWarehouseOrderItemResponses,
+    unknown,
+    ThrowOnError
+  >({
+    security: [
+      {
+        in: 'cookie',
+        name: 'sessionid',
+        type: 'apiKey',
+      },
+    ],
+    url: '/api/v1/warehouse/orders-outgoing/{code}/order-items/{item_id}/unassign',
+    ...options,
+  })
+}
+
+/**
+ * Unassign Outbound Warehouse Order Item
+ */
+export const warehouseApiRoutesWarehouseUnassignOutboundWarehouseOrderItem = <
+  ThrowOnError extends boolean = false,
+>(
+  options: Options<WarehouseApiRoutesWarehouseUnassignOutboundWarehouseOrderItemData, ThrowOnError>,
+) => {
+  return (options.client ?? client).post<
+    WarehouseApiRoutesWarehouseUnassignOutboundWarehouseOrderItemResponses,
+    unknown,
+    ThrowOnError
+  >({
+    security: [
+      {
+        in: 'cookie',
+        name: 'sessionid',
+        type: 'apiKey',
+      },
+    ],
+    url: '/api/v1/warehouse/orders-outgoing/{code}/order-items/{item_id}/unassign',
+    ...options,
   })
 }
 
