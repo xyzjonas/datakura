@@ -662,11 +662,19 @@ class WarehouseService:
         search_term: str | None = None,
         include_all: bool = False,
         hide_manufacturing: bool = False,
+        hide_finished: bool = False,
         ordering: str | None = None,
     ) -> QuerySet[InboundWarehouseOrder]:
         qs = inbound_warehouse_orders_for_schema()
         if hide_manufacturing:
             qs = qs.filter(manufacturing_order__isnull=True)
+        if hide_finished:
+            qs = qs.exclude(
+                state__in=[
+                    InboundWarehouseOrderState.COMPLETED,
+                    InboundWarehouseOrderState.CANCELLED,
+                ]
+            )
         if not include_all and not search_term:
             qs = qs.exclude(order__state=InboundOrderState.CANCELLED).exclude(
                 order__state=InboundOrderState.COMPLETED
@@ -687,11 +695,19 @@ class WarehouseService:
         search_term: str | None = None,
         include_all: bool = False,
         hide_manufacturing: bool = False,
+        hide_finished: bool = False,
         ordering: str | None = None,
     ) -> QuerySet[OutboundWarehouseOrder]:
         qs = outbound_warehouse_orders_for_schema()
         if hide_manufacturing:
             qs = qs.filter(manufacturing_order__isnull=True)
+        if hide_finished:
+            qs = qs.exclude(
+                state__in=[
+                    OutboundWarehouseOrderState.COMPLETED,
+                    OutboundWarehouseOrderState.CANCELLED,
+                ]
+            )
         if not include_all and not search_term:
             qs = qs.exclude(order__state=OutboundOrderState.CANCELLED).exclude(
                 order__state=OutboundOrderState.COMPLETED

@@ -147,6 +147,7 @@ const fetchOrders = async () => {
         page_size: pageSize.value,
         search_term: search.value,
         hide_manufacturing: hideManufacturing.value,
+        hide_finished: scannerMode.value || undefined,
         include_all: includeAll.value || undefined,
         ordering: ordering.value,
       },
@@ -194,7 +195,7 @@ const pages = computed(() =>
   Math.max(1, Math.ceil(Number(pagination.value.rowsNumber ?? 0) / pageSize.value)),
 )
 
-watch([search, hideManufacturing, includeAll], () => {
+watch([search, hideManufacturing, includeAll, scannerMode], () => {
   // a new search starts on the first page (the route watcher above then refetches)
   if (scannerMode.value && page.value !== 1) {
     page.value = 1
