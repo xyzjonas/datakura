@@ -19,6 +19,7 @@ from typing import Any
 from django.core.exceptions import ObjectDoesNotExist
 from django.db.models import Model, Prefetch, Q
 from django.forms.models import model_to_dict
+from django.utils import timezone
 
 from apps.warehouse.core.countries import country_name
 from apps.warehouse.core.exceptions import NotFoundException
@@ -608,7 +609,7 @@ def _build_invoice(code: str) -> DocumentData:
         header={
             "issued_date": invoice.issued_date,
             "due_date": invoice.due_date,
-            "taxable_supply_date": invoice.taxable_supply_date,
+            "taxable_supply_date": invoice.taxable_supply_date or timezone.localdate(),
             "paid_date": invoice.paid_date,
             "payment_method": payment.name if payment else None,
             "bank_account_number": _account_number(account),

@@ -550,7 +550,8 @@ class InvoicesService:
                 payment_method=payment_method,
                 bank_account=bank_account,
                 external_code=external_code,
-                taxable_supply_date=params.taxable_supply_date,
+                # DUZP is filled when the invoice gets confirmed
+                taxable_supply_date=None,
                 paid_date=params.paid_date,
                 currency=currency,
                 note=params.note,
@@ -607,6 +608,8 @@ class InvoicesService:
         )
         payment_method = InvoicePaymentMethod.resolve(params.payment_method_name)
         bank_account = bank_account_service.get_or_none(params.bank_account_id)
+        # a confirmed invoice never falls back to awaiting confirmation (PUT with no DUZP keeps it)
+        taxable_supply_date = params.taxable_supply_date or invoice.taxable_supply_date
         changes = cls._build_invoice_changes(
             invoice,
             customer=customer,
@@ -617,7 +620,7 @@ class InvoicesService:
             issued_date=params.issued_date,
             due_date=params.due_date,
             external_code=params.external_code,
-            taxable_supply_date=params.taxable_supply_date,
+            taxable_supply_date=taxable_supply_date,
             paid_date=params.paid_date,
             currency=params.currency or settings_service.get_base_currency(),
             note=params.note,
@@ -634,7 +637,7 @@ class InvoicesService:
             invoice.payment_method = payment_method
             invoice.bank_account = bank_account
             invoice.external_code = params.external_code
-            invoice.taxable_supply_date = params.taxable_supply_date
+            invoice.taxable_supply_date = taxable_supply_date
             invoice.paid_date = params.paid_date
             invoice.currency = params.currency or settings_service.get_base_currency()
             invoice.note = params.note
@@ -729,6 +732,46 @@ class InvoicesService:
         )
 
     @classmethod
+    def confirm_invoice(
+        cls,
+        invoice_code: str,
+        context: RequestContext,
+        taxable_supply_date: date | None = None,
+    ) -> InvoiceDetailSchema:
+        """Outbound invoice awaiting confirmation -> confirmed: stores the DUZP."""
+        try:
+            invoice = cls._get_invoice_queryset().get(code=invoice_code)
+        except Invoice.DoesNotExist as exc:
+            raise NotFoundException(f"Invoice not found: {invoice_code}") from exc
+
+        if not invoice.outbound_orders.exists():
+            raise WarehouseItemBadRequestError(
+                "Only an outbound invoice can be confirmed."
+            )
+        if invoice.status != "awaiting_confirmation":
+            raise WarehouseItemBadRequestError("Invoice is already confirmed.")
+
+        resolved_date = taxable_supply_date or timezone.localdate()
+        with transaction.atomic():
+            invoice.taxable_supply_date = resolved_date
+            invoice.save(update_fields=["taxable_supply_date", "changed"])
+            audit_service.add_entry(
+                invoice,
+                user=context.user_id,
+                action=AuditAction.UPDATE,
+                reason=AuditMessages.INVOICE_CONFIRMED.CS,
+                changes={
+                    "taxable_supply_date": {
+                        "old": None,
+                        "new": resolved_date.isoformat(),
+                    }
+                },
+            )
+
+        confirmed = cls._get_invoice_queryset().get(pk=invoice.pk)
+        return invoice_orm_to_detail_schema(confirmed)
+
+    @classmethod
     def mark_invoice_paid(
         cls,
         invoice_code: str,
@@ -738,6 +781,10 @@ class InvoicesService:
         from apps.warehouse.core.services.outbound_orders import outbound_orders_service
 
         invoice = cls._get_invoice_queryset().get(code=invoice_code)
+        if invoice.taxable_supply_date is None:
+            raise WarehouseItemBadRequestError(
+                "Only a confirmed invoice can be marked as paid."
+            )
         resolved_paid_date = paid_date or timezone.localdate()
         old_paid_date = invoice.paid_date.isoformat() if invoice.paid_date else None
 

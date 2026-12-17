@@ -330,3 +330,28 @@ def test_export_unknown_credit_note(db, api_client, direction) -> None:
     expected = 422 if direction == "nope" else 404
     res = api_client.get(f"/credit-notes/{direction}/MISSING/export")
     assert res.status_code == expected
+
+
+def test_export_rejects_invoice_without_duzp(db, api_client) -> None:
+    invoice = _outbound_invoice(
+        [(_product("604100"), "10.00")], taxable_supply_date=None
+    )
+
+    res = api_client.get(f"/invoices/{invoice.code}/export")
+
+    assert res.status_code == 400
+    assert invoice.code in res.content.decode()
+
+
+def test_bulk_export_is_all_or_nothing_without_duzp(db, api_client) -> None:
+    good = _outbound_invoice([(_product("604100"), "10.00")], code="OK1")
+    bad = _outbound_invoice(
+        [(_product("604100"), "10.00")], code="BAD1", taxable_supply_date=None
+    )
+
+    res = api_client.post("/invoices/export", json={"codes": [good.code, bad.code]})
+
+    assert res.status_code == 400
+    body = res.content.decode()
+    assert "BAD1" in body
+    assert "OK1" not in body
