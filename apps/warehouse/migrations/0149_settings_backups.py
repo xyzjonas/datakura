@@ -5,7 +5,7 @@ from django.db import migrations, models
 
 class Migration(migrations.Migration):
     dependencies = [
-        ("warehouse", "0147_merge_backups_and_expedition"),
+        ("warehouse", "0148_customer_default_shipping_type"),
     ]
 
     operations = [
