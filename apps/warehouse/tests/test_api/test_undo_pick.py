@@ -41,6 +41,9 @@ class Api:
         if user is not None:
             self._client.force_login(user)
 
+    def get(self, path: str):
+        return self._client.get(f"{BASE}{path}")
+
     def post(self, path: str, json: dict | None = None):
         return self._client.post(
             f"{BASE}{path}", data=json or {}, content_type="application/json"
@@ -92,6 +95,12 @@ def pick(client, v, row, item, **body):
 
 def undo(client, v, row_pk):
     return client.post(
+        f"/warehouse/orders-outgoing/{v.code}/order-items/{row_pk}/unassign"
+    )
+
+
+def preview(client, v, row_pk):
+    return client.get(
         f"/warehouse/orders-outgoing/{v.code}/order-items/{row_pk}/unassign"
     )
 
@@ -227,6 +236,67 @@ def test_undo_without_any_target_location_fails_atomically(picked, client) -> No
     assert row.warehouse_item == item
     item.refresh_from_db()
     assert item.location is None
+
+
+# --- preview ------------------------------------------------------------------
+
+
+def test_preview_shows_target_location_without_changes(picked, client) -> None:
+    v, row, _, location = picked
+
+    response = preview(client, v, row.pk)
+
+    assert response.status_code == 200, response.content
+    assert response.json()["data"] == {
+        "location_code": location.code,
+        "location_fallback": False,
+    }
+    row.refresh_from_db()
+    assert row.warehouse_item is not None
+    assert row.warehouse_item.location is None
+
+
+def test_preview_shows_putaway_fallback(picked, client) -> None:
+    v, row, _, _ = picked
+    row.refresh_from_db()
+    putaway = WarehouseLocationFactory(is_putaway=True)
+    WarehouseMovement.objects.filter(
+        item=row.warehouse_item, location_to__isnull=True
+    ).update(location_from=None)
+
+    data = preview(client, v, row.pk).json()["data"]
+
+    assert data == {"location_code": putaway.code, "location_fallback": True}
+
+
+def test_preview_matches_actual_undo(picked, client) -> None:
+    v, row, _, _ = picked
+
+    expected = preview(client, v, row.pk).json()["data"]
+    actual = undo(client, v, row.pk).json()["data"]
+
+    assert actual["restored_location_code"] == expected["location_code"]
+
+
+def test_preview_unpicked_row_rejected(picked, client) -> None:
+    v, _, _, _ = picked
+    other = v.order_items.filter(warehouse_item__isnull=True).get()
+
+    assert preview(client, v, other.pk).status_code == 400
+
+
+def test_preview_unknown_row_or_code(picked, client) -> None:
+    v, _, _, _ = picked
+    assert preview(client, v, 999999).status_code == 404
+    assert (
+        client.get("/warehouse/orders-outgoing/NOPE/order-items/1/unassign").status_code
+        == 404
+    )
+
+
+def test_preview_requires_login(picked) -> None:
+    v, row, _, _ = picked
+    assert preview(Api(), v, row.pk).status_code in (401, 403)
 
 
 # --- refusals ----------------------------------------------------------------

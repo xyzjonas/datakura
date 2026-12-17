@@ -6,13 +6,15 @@ import type { OutboundWarehouseOrderItemSchema } from '@/client'
 installQuasarPlugin()
 enableAutoUnmount(afterEach)
 
-const { unassign, onResponse } = vi.hoisted(() => ({
+const { unassign, previewFn, onResponse } = vi.hoisted(() => ({
   unassign: vi.fn(),
+  previewFn: vi.fn(),
   onResponse: vi.fn((r: unknown) => r),
 }))
 
 vi.mock('@/client/sdk.gen', () => ({
   warehouseApiRoutesWarehouseUnassignOutboundWarehouseOrderItem: unassign,
+  warehouseApiRoutesWarehousePreviewUnassignOutboundWarehouseOrderItem: previewFn,
 }))
 vi.mock('@/composables/use-api', () => ({ useApi: () => ({ onResponse }) }))
 
@@ -44,14 +46,44 @@ const result = (fallback: boolean) => ({
 beforeEach(() => {
   vi.clearAllMocks()
   onResponse.mockImplementation((r: unknown) => r)
+  previewFn.mockResolvedValue({ data: { location_code: 'B-2', location_fallback: false } })
 })
 
 const confirm = async (w: ReturnType<typeof mountIt>) => {
+  await flushPromises()
   await w.get('[data-test="undo-pick-confirm"]').trigger('click')
   await flushPromises()
 }
 
 describe('UndoPickDialog', () => {
+  it('shows the target location before confirming', async () => {
+    const w = mountIt()
+    await flushPromises()
+
+    expect(previewFn).toHaveBeenCalledWith({ path: { code: 'V-1', item_id: 7 } })
+    expect(w.get('[data-test="undo-pick-location"]').text()).toBe('B-2')
+    expect(w.find('[data-test="undo-pick-fallback"]').exists()).toBe(false)
+    expect(unassign).not.toHaveBeenCalled()
+  })
+
+  it('warns up front when the original location is gone', async () => {
+    previewFn.mockResolvedValue({ data: { location_code: 'P-1', location_fallback: true } })
+    const w = mountIt()
+    await flushPromises()
+
+    expect(w.get('[data-test="undo-pick-location"]').text()).toBe('P-1')
+    expect(w.find('[data-test="undo-pick-fallback"]').exists()).toBe(true)
+  })
+
+  it('shows no location when the preview fails', async () => {
+    previewFn.mockResolvedValue({ error: 'x' })
+    onResponse.mockReturnValue(undefined)
+    const w = mountIt()
+    await flushPromises()
+
+    expect(w.find('[data-test="undo-pick-location"]').exists()).toBe(false)
+  })
+
   it('calls the unassign endpoint and emits the updated order', async () => {
     unassign.mockResolvedValue(result(false))
     const w = mountIt()

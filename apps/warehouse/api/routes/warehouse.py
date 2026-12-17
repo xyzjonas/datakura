@@ -22,6 +22,7 @@ from apps.warehouse.core.schemas.warehouse import (
     GetWarehouseOrderResponse,
     GetOutboundWarehouseOrderItemCandidatesResponse,
     GetOutboundWarehouseOrderResponse,
+    UndoPickPreviewResponse,
     UndoPickResponse,
     WarehouseOrderCreateSchema,
     InboundWarehouseOrderSchema,
@@ -264,6 +265,18 @@ def assign_outbound_warehouse_order_item(
         amount=body.amount,
     )
     return GetOutboundWarehouseOrderResponse(data=order)
+
+
+@routes.get(
+    "orders-outgoing/{code}/order-items/{item_id}/unassign",
+    response={200: UndoPickPreviewResponse},
+)
+def preview_unassign_outbound_warehouse_order_item(
+    request: HttpRequest, code: str, item_id: int
+):
+    return UndoPickPreviewResponse(
+        data=warehouse_service.preview_unassign_outbound_item(code, item_id)
+    )
 
 
 @routes.post(

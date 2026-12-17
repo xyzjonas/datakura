@@ -267,6 +267,16 @@ class GetOutboundWarehouseOrderResponse(BaseResponse):
     data: OutboundWarehouseOrderSchema
 
 
+class UndoPickPreviewSchema(Schema):
+    location_code: str
+    # the original location is gone: the item would go to the first putaway location
+    location_fallback: bool
+
+
+class UndoPickPreviewResponse(BaseResponse):
+    data: UndoPickPreviewSchema
+
+
 class UndoPickResultSchema(Schema):
     order: OutboundWarehouseOrderSchema
     restored_location_code: str

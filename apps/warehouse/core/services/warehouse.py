@@ -40,6 +40,7 @@ from apps.warehouse.core.schemas.warehouse import (
     WarehouseOrderCreateSchema,
     InboundWarehouseOrderSchema,
     OutboundWarehouseOrderSchema,
+    UndoPickPreviewSchema,
     UndoPickResultSchema,
     ProductWarehouseAvailability,
     WarehouseItemDetailSchema,
@@ -1538,6 +1539,55 @@ class WarehouseService:
         cls._sync_outbound_warehouse_order_state(warehouse_order, context)
         return cls.get_outbound_warehouse_order(warehouse_order_code)
 
+    @staticmethod
+    def _resolve_undo_pick_target(
+        warehouse_order: OutboundWarehouseOrder, item: WarehouseItem
+    ) -> tuple[WarehouseLocation, bool]:
+        """Location a picked item returns to + whether it is the putaway fallback."""
+        pick_movement = (
+            WarehouseMovement.objects.filter(
+                outbound_order_code=warehouse_order,
+                item=item,
+                location_to__isnull=True,
+            )
+            .select_related("location_from")
+            .order_by("-pk")
+            .first()
+        )
+        target = pick_movement.location_from if pick_movement else None
+        fallback = target is None
+        if target is None:
+            target = (
+                WarehouseLocation.objects.filter(is_putaway=True)
+                .order_by("code")
+                .first()
+            )
+        if target is None:
+            raise WarehouseGenericError(
+                "The original location is gone and there is no putaway location "
+                "to return the item to."
+            )
+        return target, fallback
+
+    @classmethod
+    def preview_unassign_outbound_item(
+        cls, warehouse_order_code: str, order_item_id: int
+    ) -> UndoPickPreviewSchema:
+        """Where would an undone pick put the item back (no changes made)."""
+        warehouse_order = OutboundWarehouseOrder.objects.get(code=warehouse_order_code)
+        order_item = OutboundWarehouseOrderItem.objects.get(
+            pk=order_item_id, warehouse_order=warehouse_order
+        )
+        if order_item.warehouse_item_id is None:
+            raise WarehouseGenericError(
+                f"Warehouse order item '{order_item_id}' is not picked."
+            )
+        picked_item = WarehouseItem.objects.get(pk=order_item.warehouse_item_id)
+        target, fallback = cls._resolve_undo_pick_target(warehouse_order, picked_item)
+        return UndoPickPreviewSchema(
+            location_code=target.code, location_fallback=fallback
+        )
+
     @classmethod
     def unassign_outbound_item(
         cls,
@@ -1584,29 +1634,7 @@ class WarehouseService:
                 pk=order_item.warehouse_item_id
             )
 
-            pick_movement = (
-                WarehouseMovement.objects.filter(
-                    outbound_order_code=warehouse_order,
-                    item=item,
-                    location_to__isnull=True,
-                )
-                .select_related("location_from")
-                .order_by("-pk")
-                .first()
-            )
-            target = pick_movement.location_from if pick_movement else None
-            fallback = target is None
-            if target is None:
-                target = (
-                    WarehouseLocation.objects.filter(is_putaway=True)
-                    .order_by("code")
-                    .first()
-                )
-            if target is None:
-                raise WarehouseGenericError(
-                    "The original location is gone and there is no putaway location "
-                    "to return the item to."
-                )
+            target, fallback = cls._resolve_undo_pick_target(warehouse_order, item)
 
             old_reservation = order_item.reserved_item_id
             WarehouseMovement.objects.create(
