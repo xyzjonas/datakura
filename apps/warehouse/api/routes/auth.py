@@ -18,12 +18,17 @@ from apps.warehouse.core.schemas.auth import (
     AuthData,
     CsrfResponse,
 )
+from apps.warehouse.core.schemas.dashboard_layout import (
+    DashboardLayoutResponse,
+    DashboardLayoutUpdateSchema,
+)
 from apps.warehouse.core.schemas.printer import (
     SetDefaultPrinterRequestSchema,
     SetDefaultPrinterResponse,
 )
 from apps.warehouse.core.schemas.users import ChangePasswordSchema
 from apps.warehouse.core.services.auth import auth_service
+from apps.warehouse.core.services.dashboard_layout import dashboard_layout_service
 from apps.warehouse.core.services.printers import printers_service
 from apps.warehouse.core.services.users import users_service
 
@@ -134,3 +139,36 @@ def delete_avatar(request: HttpRequest):
     user = cast(User, request.user)
     users_service.remove_avatar(user)
     return WhoamiResponse(data=build_auth_data(request, user))
+
+
+@routes.get(
+    "dashboard-layout",
+    response={200: DashboardLayoutResponse},
+    operation_id="get_dashboard_layout",
+)
+def get_dashboard_layout(request: HttpRequest):
+    return DashboardLayoutResponse(
+        data=dashboard_layout_service.get_layout(cast(User, request.user))
+    )
+
+
+@routes.put(
+    "dashboard-layout",
+    response={200: DashboardLayoutResponse},
+    operation_id="save_dashboard_layout",
+)
+def save_dashboard_layout(request: HttpRequest, body: DashboardLayoutUpdateSchema):
+    return DashboardLayoutResponse(
+        data=dashboard_layout_service.save_layout(cast(User, request.user), body.items)
+    )
+
+
+@routes.delete(
+    "dashboard-layout",
+    response={200: DashboardLayoutResponse},
+    operation_id="reset_dashboard_layout",
+)
+def reset_dashboard_layout(request: HttpRequest):
+    return DashboardLayoutResponse(
+        data=dashboard_layout_service.reset_layout(cast(User, request.user))
+    )

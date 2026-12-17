@@ -9,6 +9,7 @@ class ErrorCode(enum.Enum):
 
     FORBIDDEN = ("AUTH_0001", "Forbidden")
     USER_INVALID = ("USER_0001", "Invalid user data")
+    DASHBOARD_LAYOUT_INVALID = ("USER_0002", "Invalid dashboard layout")
 
     INVALID_CONVERSION = ("PACKAGING_0001", "Invalid conversion")
     INVALID_BARCODE = (
@@ -96,6 +97,11 @@ class ForbiddenException(ApiBaseException):
 class UserValidationError(ApiBaseException):
     code = ErrorCode.USER_INVALID
     http_status = 400
+
+
+class DashboardLayoutValidationError(ApiBaseException):
+    code = ErrorCode.DASHBOARD_LAYOUT_INVALID
+    http_status = 422
 
 
 class SelfNotFoundException(ApiBaseException):

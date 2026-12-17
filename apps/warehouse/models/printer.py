@@ -76,6 +76,8 @@ class UserAppSettings(BaseModel):
         related_name="default_document_for_users",
     )
     avatar = models.ImageField(upload_to=avatar_upload_to, null=True, blank=True)
+    # Home page grid: list of {key, x, y, w, h}; null = default layout
+    dashboard_layout = models.JSONField(null=True, blank=True)
 
     def __str__(self) -> str:
         return f"{self.user} settings"
