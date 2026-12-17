@@ -10941,6 +10941,10 @@ export type WarehouseApiRoutesWarehouseGetInboundWarehouseOrdersData = {
      */
     hide_manufacturing?: boolean
     /**
+     * Hide Finished
+     */
+    hide_finished?: boolean
+    /**
      * Ordering
      */
     ordering?: string | null
@@ -10999,6 +11003,10 @@ export type WarehouseApiRoutesWarehouseGetOutboundWarehouseOrdersData = {
      * Hide Manufacturing
      */
     hide_manufacturing?: boolean
+    /**
+     * Hide Finished
+     */
+    hide_finished?: boolean
     /**
      * Ordering
      */
