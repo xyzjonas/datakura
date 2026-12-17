@@ -1806,11 +1806,12 @@ class WarehouseService:
                     ).aggregate(total=Sum("price_at_shipment")).get("total") or Decimal(
                         "0"
                     )
-                    unit_price = (
-                        total_frozen_cost / mi.out_amount
-                        if mi.out_amount > 0
-                        else Decimal("0")
-                    )
+                    if mi.out_unit_price is not None:
+                        unit_price = mi.out_unit_price
+                    elif mi.out_amount > 0:
+                        unit_price = total_frozen_cost / mi.out_amount
+                    else:
+                        unit_price = Decimal("0")
                     source_items.append(
                         (
                             mi.out_product,

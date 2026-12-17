@@ -15,6 +15,10 @@ from apps.warehouse.core.invoice_money import (
     invoice_total,
     row_total,
 )
+from apps.warehouse.core.services.manufacturing_profit import (
+    item_profit,
+    picked_cost_by_item,
+)
 from apps.warehouse.core.services.expedition_dates import expedition_date_service
 from apps.warehouse.core.services.external_code_duplicates import (
     external_code_duplicates_service,
@@ -1672,7 +1676,12 @@ def warehouse_outbound_order_orm_to_schema(
 
 def manufacturing_order_item_orm_to_schema(
     item: ManufacturingOrderItem,
+    picked_costs: dict[int, Decimal] | None = None,
 ) -> ManufacturingOrderItemSchema:
+    """picked_costs: per-item picked cost of the whole order (queried when omitted)."""
+    if picked_costs is None:
+        has_override = item.out_unit_price is not None
+        picked_costs = picked_cost_by_item(item.order) if has_override else {}
     return ManufacturingOrderItemSchema(
         id=item.pk,
         in_product=product_orm_to_schema(item.in_product),
@@ -1695,6 +1704,10 @@ def manufacturing_order_item_orm_to_schema(
         series_amount=item.series_amount,
         order_number=item.order_number,
         inspection_status=_inspection_status(item),
+        out_unit_price=float(item.out_unit_price)
+        if item.out_unit_price is not None
+        else None,
+        profit=item_profit(item, picked_costs.get(item.pk)),
         created=item.created,
         changed=item.changed,
     )
@@ -1732,6 +1745,7 @@ def manufacturing_order_orm_to_schema(
         )
         for wo in order.outbound_warehouse_orders.order_by("-created").all()
     ]
+    picked_costs = picked_cost_by_item(order)
     inbound_wos = [
         InboundWarehouseOrderBaseSchema(
             code=wo.code,
@@ -1760,8 +1774,8 @@ def manufacturing_order_orm_to_schema(
         supplier=customer_orm_to_base_schema(order.supplier),
         type=OrderType.Manufacturing,
         items=[
-            manufacturing_order_item_orm_to_schema(item)
-            for item in order.items.select_related("inspection")
+            manufacturing_order_item_orm_to_schema(item, picked_costs)
+            for item in order.items.select_related("inspection", "in_product")
         ],
         outbound_warehouse_orders=outbound_wos,
         inbound_warehouse_orders=inbound_wos,
