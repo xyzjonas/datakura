@@ -743,6 +743,47 @@ def test_get_inbound_warehouse_order_marks_fungible_order_item_without_live_link
     assert returned_item["pending"] is False
 
 
+@pytest.mark.parametrize(
+    "tracking_level", [TrackingLevel.FUNGIBLE, TrackingLevel.BATCH]
+)
+@pytest.mark.parametrize("target_is_putaway", [True, False])
+@pytest.mark.parametrize("partial", [True, False])
+@pytest.mark.parametrize("merge", [True, False])
+def test_inbound_order_item_pending_follows_putaway_location(
+    db, client, tracking_level, target_is_putaway, partial, merge
+) -> None:
+    order = InboundWarehouseOrderFactory.create_complete(
+        state=InboundWarehouseOrderState.PENDING, amount=10, is_putaway=True
+    )
+    order_item = order.order_items.get()
+    warehouse_item = order.items.get()
+    for obj in (order_item, warehouse_item):
+        obj.tracking_level = tracking_level
+        obj.save(update_fields=["tracking_level"])
+    target = WarehouseLocationFactory(is_putaway=target_is_putaway)
+    if merge:
+        WarehouseItemFactory(
+            location=target,
+            stock_product=warehouse_item.stock_product,
+            tracking_level=tracking_level,
+            package_type=warehouse_item.package_type,
+        )
+
+    res = client.post(
+        f"orders-incoming/{order.code}/items/{warehouse_item.pk}/putaway",
+        json={"new_location_code": target.code, "amount": "4" if partial else "10"},
+    )
+    assert res.status_code == 200
+
+    res = client.get(f"orders-incoming/{order.code}")
+    rows = [i for i in res.json()["data"]["order_items"] if i["id"] == order_item.pk]
+    assert rows
+    # pending while the remainder or the (unmerged) moved goods sit in putaway;
+    # a full merge deletes the source row, so no linked item is left
+    expected = partial or (target_is_putaway and not merge)
+    assert all(row["pending"] is expected for row in rows)
+
+
 def test_transition_inbound_order_from_in_transit_to_draft_requires_location(
     db, client
 ):

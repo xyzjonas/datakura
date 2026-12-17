@@ -163,7 +163,6 @@ from apps.warehouse.models.warehouse import (
     WarehouseLocation,
     InboundWarehouseOrderState,
     OutboundWarehouseOrderState,
-    TrackingLevel,
     Batch,
 )
 
@@ -1339,14 +1338,10 @@ def inbound_warehouse_order_item_to_schema(
         outbound_assignment.warehouse_order.code if outbound_assignment else None
     )
 
-    is_pending = item.warehouse_order.state == InboundWarehouseOrderState.DRAFT or (
-        bool(linked_items)
-        if item.tracking_level == TrackingLevel.FUNGIBLE
-        else any(
-            linked_item.location.is_putaway
-            for linked_item in linked_items
-            if linked_item.location is not None
-        )
+    is_pending = item.warehouse_order.state == InboundWarehouseOrderState.DRAFT or any(
+        linked_item.location.is_putaway
+        for linked_item in linked_items
+        if linked_item.location is not None
     )
     if outbound_order_code is not None:
         is_pending = False
