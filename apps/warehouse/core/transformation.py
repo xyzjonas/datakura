@@ -310,6 +310,7 @@ def invoice_document_to_schema(invoice: Invoice) -> MediaFileSchema | None:
 def invoice_orm_to_schema(invoice: Invoice) -> InvoiceSchema:
     return InvoiceSchema(
         code=invoice.code,
+        status=invoice.status,  # type: ignore[arg-type]
         customer=customer_orm_to_schema(invoice.customer) if invoice.customer else None,
         supplier=customer_orm_to_schema(invoice.supplier) if invoice.supplier else None,
         issued_date=invoice.issued_date,

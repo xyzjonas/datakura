@@ -527,7 +527,10 @@ class OrdersService:
             invoice.due_date = params.due_date
             invoice.payment_method = payment_method
             invoice.external_code = params.external_code
-            invoice.taxable_supply_date = params.taxable_supply_date
+            # inbound: the moment we receive the invoice is its DUZP
+            invoice.taxable_supply_date = (
+                params.taxable_supply_date or timezone.localdate()
+            )
             invoice.paid_date = params.paid_date
             invoice.currency = params.currency or order.currency
             invoice.note = params.note

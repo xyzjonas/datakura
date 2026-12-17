@@ -26,6 +26,7 @@
           <InvoiceEmailStatusIcon :status="invoice.email_status" />
         </h1>
         <div class="flex flex-wrap items-center gap-2 text-muted">
+          <InvoiceStatusBadge :status="invoice.status" />
           <span v-if="invoice.issued_date">{{ invoice.issued_date }}</span>
           <span v-if="invoice.issued_date && invoice.due_date">/</span>
           <span v-if="invoice.due_date">splatnost {{ invoice.due_date }}</span>
@@ -174,7 +175,25 @@
       </ForegroundPanel>
     </div>
 
-    <WorkflowActionBar v-if="!invoice.paid_date" label="Čeká na úhradu" class="mt-auto">
+    <WorkflowActionBar
+      v-if="invoice.status === 'awaiting_confirmation' && invoiceDirection === 'outbound'"
+      label="Čeká na potvrzení"
+      class="mt-auto"
+    >
+      <q-btn
+        unelevated
+        color="primary"
+        icon="sym_o_task_alt"
+        label="Potvrdit fakturu"
+        data-test="cta-confirm"
+        @click="openConfirmDialog"
+      />
+    </WorkflowActionBar>
+    <WorkflowActionBar
+      v-else-if="invoice.status === 'confirmed'"
+      label="Čeká na úhradu"
+      class="mt-auto"
+    >
       <q-btn
         unelevated
         color="positive"
@@ -191,6 +210,12 @@
     <span class="text-5xl text-gray-5">404</span>
     <span class="text-lg text-gray-5">FAKTURA NENALEZENA</span>
   </ForegroundPanel>
+
+  <InvoiceConfirmDialog
+    v-model:show="confirmDialog"
+    v-model:date="confirmDate"
+    @confirm="confirmInvoice"
+  />
 
   <AuditLogDialog
     v-if="invoice"
@@ -234,9 +259,13 @@ import {
   warehouseApiRoutesInvoicesGetInvoicePreview,
   type PaymentQrIssueSchema,
   type InvoiceDetailSchema,
+  warehouseApiRoutesInvoicesConfirmInvoice,
+  warehouseApiRoutesInvoicesMarkInvoicePaid,
 } from '@/client'
 import { formDataBodySerializer } from '@/client/client'
 import { client } from '@/client/client.gen'
+import InvoiceConfirmDialog from '@/components/invoice/InvoiceConfirmDialog.vue'
+import InvoiceStatusBadge from '@/components/invoice/InvoiceStatusBadge.vue'
 import InvoiceEmailStatusIcon from '@/components/invoice/InvoiceEmailStatusIcon.vue'
 import InvoiceDetailsListCard from '@/components/invoice/InvoiceDetailsListCard.vue'
 import CommentCard from '@/components/CommentCard.vue'
@@ -279,6 +308,8 @@ const invoice = ref<InvoiceDetailModel>()
 const editDialog = ref(false)
 const editLoading = ref(false)
 const markPaidLoading = ref(false)
+const confirmDialog = ref(false)
+const confirmDate = ref('')
 const auditDialog = ref(false)
 const emailDialog = ref(false)
 const itemsEditing = ref(false)
@@ -453,25 +484,39 @@ const saveItems = async (rows: { id: number; amount: number; unit_price: number 
   }
 }
 
+const today = () => new Date().toISOString().split('T')[0]
+
+const openConfirmDialog = () => {
+  confirmDate.value = today()
+  confirmDialog.value = true
+}
+
+const confirmInvoice = async () => {
+  if (!invoice.value || invoice.value.status !== 'awaiting_confirmation') {
+    return
+  }
+
+  const response = await warehouseApiRoutesInvoicesConfirmInvoice({
+    path: { invoice_code: invoice.value.code },
+    body: { taxable_supply_date: confirmDate.value },
+  })
+  const data = onResponse(response)
+  if (data?.data) {
+    setInvoice(data.data)
+    $q.notify({ type: 'positive', message: 'Faktura byla potvrzena.' })
+  }
+}
+
 const markAsPaid = async () => {
-  if (!invoice.value || invoice.value.paid_date) {
+  if (!invoice.value || invoice.value.status !== 'confirmed') {
     return
   }
 
   markPaidLoading.value = true
   try {
-    const paidDate = new Date().toISOString().split('T')[0]
-    const response = await client.post<{ 200: GetInvoiceResponse }>({
-      security: [
-        {
-          in: 'cookie',
-          name: 'sessionid',
-          type: 'apiKey',
-        },
-      ],
-      url: '/api/v1/invoices/{invoice_code}/mark-paid',
+    const response = await warehouseApiRoutesInvoicesMarkInvoicePaid({
       path: { invoice_code: invoice.value.code },
-      body: { paid_date: paidDate },
+      body: { paid_date: today() },
     })
     const data = onResponse(response)
     if (data?.data) {

@@ -32,6 +32,18 @@ describe('InvoicesBulkExportButton', () => {
   const mountButton = (selection: object, direction: 'inbound' | 'outbound' = 'outbound') =>
     mount(InvoicesBulkExportButton, { props: { selection: selection as never, direction } })
 
+  it('is disabled while the selection holds invoices awaiting confirmation', () => {
+    const wrapper = mountButton({ codes: ['A', 'B'], allFiltered: false, unconfirmed: 1, total: 2 })
+
+    expect(wrapper.get('[data-test="bulk-export"]').attributes('disabled')).toBeDefined()
+  })
+
+  it('is enabled when every selected invoice is confirmed', () => {
+    const wrapper = mountButton({ codes: ['A'], allFiltered: false, unconfirmed: 0, total: 1 })
+
+    expect(wrapper.get('[data-test="bulk-export"]').attributes('disabled')).toBeUndefined()
+  })
+
   it('is hidden without a selection', () => {
     const wrapper = mountButton({ codes: [], allFiltered: false, total: 0 })
 

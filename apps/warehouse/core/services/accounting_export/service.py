@@ -181,7 +181,18 @@ class AccountingExportService:
             )
         except Invoice.DoesNotExist as exc:
             raise NotFoundException(f"Invoice not found: {code}") from exc
+        cls._require_taxable_supply_date([invoice])
         return cls._render(system, cls._invoice_document(invoice))
+
+    @staticmethod
+    def _require_taxable_supply_date(invoices: list[Invoice]) -> None:
+        """Unconfirmed invoices (no DUZP) can not be exported - nothing is exported then."""
+        missing = [i.code for i in invoices if i.taxable_supply_date is None]
+        if missing:
+            raise WarehouseItemBadRequestError(
+                "Invoices without taxable supply date can not be exported: "
+                + ", ".join(missing)
+            )
 
     @classmethod
     def _bulk_invoices(cls, selection: InvoiceBulkExportSchema) -> list[Invoice]:
@@ -234,6 +245,7 @@ class AccountingExportService:
             raise WarehouseItemBadRequestError(
                 "No invoices match the selection.", http_status=422
             )
+        cls._require_taxable_supply_date(invoices)
         exporter = _EXPORTERS[AccountingSystem(system)]
         stamp = timezone.localtime().strftime("%Y%m%d-%H%M")
         return ExportFile(
