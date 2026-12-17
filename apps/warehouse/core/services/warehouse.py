@@ -769,7 +769,7 @@ class WarehouseService:
         if order_item.desired_batch is not None:
             queryset = queryset.filter(batch=order_item.desired_batch)
         # picking itinerary: honour reservations (own suggestion / interchangeable
-        # sealed boxes) and hide stock reserved by other rows
+        # items) and hide stock reserved by other rows
         allowed = picking_reservations_service.allowed_item_ids(
             order_item, list(queryset.select_related("package_type"))
         )
@@ -1433,7 +1433,7 @@ class WarehouseService:
                 raise OutboundItemBatchMismatchError(
                     f"Warehouse item '{warehouse_item_id}' batch '{warehouse_item_exists.batch}' does not match order requirement '{order_item.desired_batch}'."
                 )
-            # Picking itinerary: only the suggested item (or an interchangeable sealed box)
+            # Picking itinerary: only the suggested item (or an interchangeable one)
             if (
                 order_item.reserved_item_id is not None
                 and warehouse_item_exists.stock_product == order_item.stock_product
@@ -1503,7 +1503,7 @@ class WarehouseService:
                 order_item.reserved_item_id is not None
                 and order_item.reserved_item_id != candidate.pk
             ):
-                # interchangeable sealed box scanned: the reservation moves with it
+                # interchangeable item scanned: the reservation moves with it
                 order_item.reserved_item = candidate
                 order_item.save(update_fields=["reserved_item", "changed"])
 

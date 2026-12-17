@@ -710,7 +710,8 @@ def test_assign_outbound_item_specific_pick_errors(
         requirement.reserved_amount = 2
         requirement.save()
         if scenario == "not_suggested":
-            scanned = make_item()
+            # equivalent item, but too little stock for the reserved amount
+            scanned = make_item(amount=1)
         elif scenario == "wrong_batch_with_suggestion":
             scanned = make_item(batch=other_batch)
         else:
