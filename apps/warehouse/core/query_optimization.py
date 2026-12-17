@@ -94,8 +94,9 @@ def warehouse_item_prefetch(lookup: str) -> list[Prefetch]:
                 "location__warehouse",
                 "package_type__unit_of_measure__base_uom",
                 "order_in",
-                "outbound_assignment__warehouse_order",
-            ).with_barcodes(),
+            )
+            .prefetch_related("outbound_assignments__warehouse_order")
+            .with_barcodes(),
         ),
         Prefetch(
             f"{lookup}__outbound_reservations",
@@ -276,8 +277,8 @@ def inbound_warehouse_orders_for_schema(
         Prefetch(
             "order_items__warehouse_items",
             queryset=WarehouseItem.objects.select_related(
-                "source_order_item", "location", "outbound_assignment__warehouse_order"
-            ),
+                "source_order_item", "location"
+            ).prefetch_related("outbound_assignments__warehouse_order"),
         ),
         *warehouse_item_prefetch("items"),
         "order__items",
