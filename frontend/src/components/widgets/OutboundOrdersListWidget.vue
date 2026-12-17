@@ -87,6 +87,7 @@ import {
   ORDERS_LIST_COLUMNS,
   normalizeOrdersListConfig,
   orderCell,
+  toOrdering,
   type OrdersListConfig,
 } from './outbound-orders-list'
 import OutboundOrdersListSettings from './OutboundOrdersListSettings.vue'
@@ -109,7 +110,7 @@ const fetchOrders = async () => {
   errorMessage.value = null
   try {
     const result = await warehouseApiRoutesOutboundOrdersGetOutboundOrders({
-      query: { page: 1, page_size: config.value.limit, ordering: '-created' },
+      query: { page: 1, page_size: config.value.limit, ordering: toOrdering(config.value) },
     })
     if (!result.response.ok || !result.data) {
       throw new Error(result.response.statusText || 'Zkuste obnovit stránku.')
@@ -124,5 +125,8 @@ const fetchOrders = async () => {
 }
 
 onMounted(fetchOrders)
-watch(() => config.value.limit, fetchOrders)
+watch(
+  [() => config.value.limit, () => config.value.sortBy, () => config.value.sortDesc],
+  fetchOrders,
+)
 </script>

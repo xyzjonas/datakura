@@ -8,6 +8,30 @@
       outlined
       @update:model-value="(limit: number) => (config = { ...config, limit })"
     />
+    <div class="flex items-center gap-2">
+      <q-select
+        :model-value="config.sortBy"
+        :options="ORDERS_LIST_SORT_OPTIONS"
+        label="Řadit podle"
+        emit-value
+        map-options
+        dense
+        outlined
+        class="flex-1"
+        data-testid="sort-by"
+        @update:model-value="(sortBy: OrdersListSortKey) => (config = { ...config, sortBy })"
+      />
+      <q-btn
+        flat
+        dense
+        round
+        :icon="config.sortDesc ? 'sym_o_arrow_downward' : 'sym_o_arrow_upward'"
+        data-testid="sort-direction"
+        @click="config = { ...config, sortDesc: !config.sortDesc }"
+      >
+        <q-tooltip>{{ config.sortDesc ? 'Sestupně' : 'Vzestupně' }}</q-tooltip>
+      </q-btn>
+    </div>
     <div class="flex flex-col">
       <span class="text-xs text-gray-5">Sloupce</span>
       <q-checkbox
@@ -28,8 +52,10 @@
 import {
   ORDERS_LIST_COLUMNS,
   ORDERS_LIST_LIMITS,
+  ORDERS_LIST_SORT_OPTIONS,
   type OrdersListColumnKey,
   type OrdersListConfig,
+  type OrdersListSortKey,
 } from './outbound-orders-list'
 
 const config = defineModel<OrdersListConfig>({ required: true })
