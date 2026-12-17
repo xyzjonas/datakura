@@ -7,10 +7,37 @@ export type ChangelogEntry = {
   rows: string[]
 }
 
-export const APP_VERSION = '0.0.10'
+export const APP_VERSION = '0.0.11'
 export const STORAGE_KEY = 'app-last-acknowledged-version'
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
+  {
+    version: '0.0.11',
+    releaseDate: '2026-12-17',
+    rows: [
+      'Vychystávání: možnost vrátit zpět vychystanou položku a znovu vychystat vrácenou položku',
+      'Vychystávání: přijetí zaměnitelných položek u rezervovaných řádků a úprava množství i pod požadovanou hodnotu',
+      'Vychystávání již nelze přetáhnout nad požadované množství; opraveno zasekávání výdejky',
+      'Odchozí objednávku s vychystaným zbožím nelze zrušit',
+      'Srozumitelné chybové hlášky přímo ve formuláři při neshodě vychystávané položky, požadavků na položku a při zakázaném rozbalení',
+      'Příjemka: opraveno dělení řádku bez nulového zbytku a stav čekající položky podle umístění',
+      'Výdejka: rozpojené řádky a tisk dodacího listu',
+      'Rychlý prodej (rychlá objednávka) s předvyplněným datem dodání',
+      'Plánované datum expedice na odchozí objednávce, zvýraznění po termínu',
+      'Výchozí typ dopravy u zákazníka',
+      'Nová úvodní stránka s přizpůsobitelným rozložením a widgetem odchozích objednávek (řazení, zvýraznění)',
+      'Faktury: potvrzení odchozí faktury (DUZP se vyplní při potvrzení), označení odeslání e-mailem a hromadný export do ABRA',
+      'Dobropis tiskne záporné částky a rekapitulaci DPH',
+      'Více SMTP účtů a HTML šablony e-mailů s podpisem a logem',
+      'Hromadný přepočet základní prodejní ceny produktů',
+      'Kompletní export a import nastavení, konfigurovatelná záloha katalogu produktů',
+      'Smazání poslední inventurní uzávěrky skladu',
+      'Přepínač „Zobrazit vše“ u skladových a výrobních seznamů; na čtečce skryté dokončené výdejky a příjemky',
+      'Výroba: přepsání jednotkové ceny výstupu a zobrazení zisku',
+      'Tlačítko Zpět v Android aplikaci a kopírování do schránky v nezabezpečeném kontextu',
+      'Import: ignorování nespolehlivé jednotky ceny a výchozí typ produktu Zboží',
+    ],
+  },
   {
     version: '0.0.10',
     releaseDate: '2026-12-15',
