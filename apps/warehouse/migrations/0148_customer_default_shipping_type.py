@@ -6,8 +6,7 @@ from django.db import migrations, models
 
 class Migration(migrations.Migration):
     dependencies = [
-        ("warehouse", "0145_product_backups"),
-        ("warehouse", "0146_expedition_date"),
+        ("warehouse", "0147_dashboard_layout"),
     ]
 
     operations = [
