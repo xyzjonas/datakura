@@ -4186,6 +4186,10 @@ export type InvoiceSchema = {
    * Code
    */
   code: string
+  /**
+   * Status
+   */
+  status: 'awaiting_confirmation' | 'confirmed' | 'paid'
   customer?: CustomerSchema | null
   supplier?: CustomerSchema | null
   /**
@@ -6607,6 +6611,10 @@ export type InvoiceDetailSchema = {
    * Code
    */
   code: string
+  /**
+   * Status
+   */
+  status: 'awaiting_confirmation' | 'confirmed' | 'paid'
   customer?: CustomerSchema | null
   supplier?: CustomerSchema | null
   /**
@@ -6908,7 +6916,7 @@ export type OutboundInvoiceCreateSchema = {
   /**
    * Taxable Supply Date
    */
-  taxable_supply_date: string
+  taxable_supply_date?: string | null
   /**
    * Paid Date
    */
@@ -6989,6 +6997,16 @@ export type InvoiceItemsUpdateSchema = {
    * Items
    */
   items: Array<InvoiceItemUpdateSchema>
+}
+
+/**
+ * InvoiceConfirmSchema
+ */
+export type InvoiceConfirmSchema = {
+  /**
+   * Taxable Supply Date
+   */
+  taxable_supply_date?: string | null
 }
 
 /**
@@ -15615,6 +15633,28 @@ export type WarehouseApiRoutesInvoicesUpdateInvoiceItemsResponses = {
 
 export type WarehouseApiRoutesInvoicesUpdateInvoiceItemsResponse =
   WarehouseApiRoutesInvoicesUpdateInvoiceItemsResponses[keyof WarehouseApiRoutesInvoicesUpdateInvoiceItemsResponses]
+
+export type WarehouseApiRoutesInvoicesConfirmInvoiceData = {
+  body: InvoiceConfirmSchema
+  path: {
+    /**
+     * Invoice Code
+     */
+    invoice_code: string
+  }
+  query?: never
+  url: '/api/v1/invoices/{invoice_code}/confirm'
+}
+
+export type WarehouseApiRoutesInvoicesConfirmInvoiceResponses = {
+  /**
+   * OK
+   */
+  200: GetInvoiceResponse
+}
+
+export type WarehouseApiRoutesInvoicesConfirmInvoiceResponse =
+  WarehouseApiRoutesInvoicesConfirmInvoiceResponses[keyof WarehouseApiRoutesInvoicesConfirmInvoiceResponses]
 
 export type WarehouseApiRoutesInvoicesMarkInvoicePaidData = {
   body: InvoiceMarkPaidSchema
