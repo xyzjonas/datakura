@@ -182,13 +182,38 @@ def test_base_price_selection(prices, expected_price, expected_currency):
 
 
 @pytest.mark.django_db
-def test_price_in_foreign_uom_is_ignored_with_warning():
-    price = {"ProductPriceTypeCode": "NORMAL", "Price": 9, "UnitTypeCode": "KS"}
+@pytest.mark.parametrize("price_uom", ["KS", "6", "", None, "100KS"])
+def test_price_uom_is_ignored_and_taken_as_product_uom(price_uom):
+    price = {"ProductPriceTypeCode": "NORMAL", "Price": 9, "UnitTypeCode": price_uom}
 
     summary = run(sample(ProductPrices=[price]))
 
-    assert StockProduct.objects.get().base_price == 0
-    assert "differs from product UoM" in summary.warnings[0]
+    assert StockProduct.objects.get().base_price == Decimal("9.00")
+    assert summary.warnings == []
+
+
+@pytest.mark.django_db
+def test_first_base_price_wins_regardless_of_uom():
+    prices = [
+        {"ProductPriceTypeCode": "NORMAL", "Price": 9, "UnitTypeCode": "6"},
+        {"ProductPriceTypeCode": "NORMAL", "Price": 5, "UnitTypeCode": "100KS"},
+    ]
+
+    run(sample(ProductPrices=prices))
+
+    assert StockProduct.objects.get().base_price == Decimal("9.00")
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("price_uom", ["KS", "6", "", None])
+def test_customer_price_in_foreign_uom_is_imported(price_uom):
+    customer = CustomerFactory()
+    price = customer_price(customer.pk, 5, UnitTypeCode=price_uom)
+
+    summary = run(sample(ProductPrices=[price]))
+
+    assert StockProductPrice.objects.get().fixed_price == Decimal("5.00")
+    assert summary.warnings == []
 
 
 @pytest.mark.django_db
@@ -583,10 +608,7 @@ def test_customer_price_is_divided_by_unit_count_and_updated_on_reimport():
 @pytest.mark.django_db
 @pytest.mark.parametrize(
     "extra, reason",
-    [
-        ({"CustomerId": 999999}, "customer not found"),
-        ({"UnitTypeCode": "KS"}, "differs from product UoM"),
-    ],
+    [({"CustomerId": 999999}, "customer not found")],
 )
 def test_unusable_customer_price_is_skipped_with_warning(extra, reason):
     customer = CustomerFactory()
