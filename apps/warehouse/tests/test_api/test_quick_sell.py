@@ -1,10 +1,13 @@
 """Quick sell (rychlý prodej): atomic create, availability guard, add-and-pick, close"""
 
+from datetime import datetime, timezone as dt_timezone
 from decimal import Decimal
+from unittest import mock
 
 import pytest
 from django.contrib.auth.models import User
 from django.test import Client
+from django.utils import timezone
 
 from apps.warehouse.models.orders import OutboundOrder, OutboundOrderState
 from apps.warehouse.models.warehouse import (
@@ -102,6 +105,41 @@ def test_create_quick_order_is_atomic_confirmed_and_has_empty_v(client) -> None:
     assert v.state == OutboundWarehouseOrderState.PENDING
     assert v.order_items.count() == 0
     assert v.is_quick
+
+
+@pytest.mark.parametrize(
+    "now_utc, local_day",
+    [
+        (datetime(2026, 3, 7, 12, 0, tzinfo=dt_timezone.utc), (2026, 3, 7)),
+        # 23:30 UTC is already the next day in Prague (CET, UTC+1)
+        (datetime(2026, 3, 7, 23, 30, tzinfo=dt_timezone.utc), (2026, 3, 8)),
+        # 22:30 UTC is the next day in Prague during CEST (UTC+2)
+        (datetime(2026, 7, 7, 22, 30, tzinfo=dt_timezone.utc), (2026, 7, 8)),
+        (datetime(2026, 7, 7, 21, 30, tzinfo=dt_timezone.utc), (2026, 7, 7)),
+    ],
+)
+def test_create_quick_order_prefills_delivery_date_with_local_today(
+    client, now_utc, local_day
+) -> None:
+    with mock.patch("django.utils.timezone.now", return_value=now_utc):
+        order_code, _ = start_quick(client)
+
+    date = OutboundOrder.objects.get(code=order_code).requested_delivery_date
+    assert date is not None
+    with timezone.override("Europe/Prague"):
+        assert timezone.localtime(date).date() == datetime(*local_day).date()
+
+
+def test_regular_order_keeps_delivery_date_empty(client) -> None:
+    customer = CustomerFactory()
+    response = client.post(
+        "/orders-outgoing",
+        {"customer_code": customer.code, "customer_name": customer.name},
+    )
+
+    assert response.status_code == 200, response.content
+    code = response.json()["data"]["code"]
+    assert OutboundOrder.objects.get(code=code).requested_delivery_date is None
 
 
 def test_quick_flag_exposed_in_schemas(client) -> None:

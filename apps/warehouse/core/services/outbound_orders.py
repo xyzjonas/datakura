@@ -1001,7 +1001,9 @@ class OutboundOrdersService:
         with transaction.atomic():
             created = cls.update_or_create_outgoing(
                 OutboundOrderCreateOrUpdateSchema(
-                    customer_code=customer.code, customer_name=customer.name
+                    customer_code=customer.code,
+                    customer_name=customer.name,
+                    requested_delivery_date=timezone.now(),
                 ),
                 context,
             )
