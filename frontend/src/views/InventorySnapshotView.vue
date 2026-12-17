@@ -7,7 +7,14 @@
         <q-breadcrumbs-el :label="`#${snapshot.id}`" />
       </q-breadcrumbs>
 
-      <InventorySnapshotReceiptCoverageBadge :snapshot="snapshot" />
+      <div class="flex items-center gap-2">
+        <InventorySnapshotReceiptCoverageBadge :snapshot="snapshot" />
+        <InventorySnapshotDeleteButton
+          v-if="isLatest"
+          :snapshot-id="snapshot.id"
+          @deleted="router.push({ name: 'inventorySnapshots' })"
+        />
+      </div>
     </div>
 
     <div class="flex flex-col gap-3 xl:flex-row xl:items-start xl:justify-between">
@@ -95,9 +102,11 @@ import {
   type InventorySnapshotLineSchema,
   warehouseApiRoutesAnalyticsGetInventorySnapshot,
   warehouseApiRoutesAnalyticsGetInventorySnapshotItems,
+  warehouseApiRoutesAnalyticsGetInventoryValue,
 } from '@/client'
 import ForegroundPanel from '@/components/ForegroundPanel.vue'
 import SearchInput from '@/components/SearchInput.vue'
+import InventorySnapshotDeleteButton from '@/components/warehouse/InventorySnapshotDeleteButton.vue'
 import InventorySnapshotGroupPanel from '@/components/warehouse/InventorySnapshotGroupPanel.vue'
 import InventorySnapshotHeader from '@/components/warehouse/InventorySnapshotHeader.vue'
 import InventorySnapshotReceiptCoverageBadge from '@/components/warehouse/InventorySnapshotReceiptCoverageBadge.vue'
@@ -110,15 +119,19 @@ import {
   type InventorySnapshotValuationMode,
 } from '@/views/inventory-snapshot'
 import { computed, ref, watch } from 'vue'
+import { useRouter } from 'vue-router'
 
 const PAGE_SIZE = 100
 
 const props = defineProps<{ snapshotId: string }>()
 
 const { onResponse } = useApi()
+const router = useRouter()
 const valuationMode = ref<InventorySnapshotValuationMode>('purchase')
 const productSearch = ref('')
 const snapshot = ref<InventorySnapshotDetailSchema>()
+const latestSnapshotId = ref<number | null>(null)
+const isLatest = computed(() => snapshot.value?.id === latestSnapshotId.value)
 
 const lines = ref<InventorySnapshotLineSchema[]>([])
 const page = ref(1)
@@ -161,6 +174,8 @@ const response = await warehouseApiRoutesAnalyticsGetInventorySnapshot({
 const data = onResponse(response)
 if (data) {
   snapshot.value = data.data
+  latestSnapshotId.value =
+    onResponse(await warehouseApiRoutesAnalyticsGetInventoryValue())?.data.snapshot?.id ?? null
   await loadPage(1)
 }
 

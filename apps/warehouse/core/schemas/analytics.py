@@ -6,7 +6,12 @@ from typing import Literal
 
 from pydantic import BaseModel
 
-from apps.warehouse.core.schemas.base import BaseResponse, PaginatedResponse, Response
+from apps.warehouse.core.schemas.base import (
+    BaseResponse,
+    EmptyResponse,
+    PaginatedResponse,
+    Response,
+)
 
 
 InventorySnapshotValuationMode = Literal["purchase", "receipt"]
@@ -100,6 +105,9 @@ class RecentActivityEntrySchema(BaseModel):
 
 class GetInventorySnapshotResponse(Response[InventorySnapshotDetailSchema]):
     data: InventorySnapshotDetailSchema
+
+
+class DeleteInventorySnapshotResponse(EmptyResponse): ...
 
 
 class GetInventorySnapshotsResponse(PaginatedResponse[InventorySnapshotSummarySchema]):

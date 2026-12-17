@@ -117,6 +117,16 @@
           </q-td>
         </template>
 
+        <template #body-cell-actions="props">
+          <q-td class="text-right">
+            <InventorySnapshotDeleteButton
+              v-if="props.row.id === latestSnapshot?.id"
+              :snapshot-id="props.row.id"
+              @deleted="reload"
+            />
+          </q-td>
+        </template>
+
         <template #body-cell-receiptCoverage="props">
           <q-td>
             <InventorySnapshotReceiptCoverageBadge :snapshot="props.row" />
@@ -144,6 +154,7 @@ import {
 } from '@/client'
 import EmptyPanel from '@/components/EmptyPanel.vue'
 import ForegroundPanel from '@/components/ForegroundPanel.vue'
+import InventorySnapshotDeleteButton from '@/components/warehouse/InventorySnapshotDeleteButton.vue'
 import InventorySnapshotReceiptCoverageBadge from '@/components/warehouse/InventorySnapshotReceiptCoverageBadge.vue'
 import InventorySnapshotTotalsPanel from '@/components/warehouse/InventorySnapshotTotalsPanel.vue'
 import InventorySnapshotValuationToggle from '@/components/warehouse/InventorySnapshotValuationToggle.vue'
@@ -226,6 +237,8 @@ const createSnapshot = async () => {
   }
 }
 
+const reload = () => Promise.all([fetchLatestSnapshot(), fetchSnapshots()])
+
 const goToSnapshot = (snapshotId: number) => {
   router.push({ name: 'inventorySnapshotDetail', params: { snapshotId } })
 }
@@ -280,6 +293,12 @@ const columns = computed<QTableColumn[]>(() => [
     label: 'Pokrytí příjmu',
     field: 'receipt_complete',
     align: 'left',
+  },
+  {
+    name: 'actions',
+    label: '',
+    field: 'id',
+    align: 'right',
   },
 ])
 </script>
