@@ -114,6 +114,15 @@ describe('HomeView dashboard', () => {
     expect(wrapper.find('[data-testid="edit-layout"]').exists()).toBe(true)
   })
 
+  it('keeps the toolbar visible at every screen size', async () => {
+    const wrapper = await mountView()
+
+    const classes = wrapper.find('[data-testid="dashboard-toolbar"]').classes()
+
+    expect(classes).not.toContain('hidden')
+    expect(classes.some((c) => c.endsWith(':flex'))).toBe(false)
+  })
+
   it('toggles edit mode with the toolbar', async () => {
     const wrapper = await mountView()
 
