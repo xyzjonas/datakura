@@ -5,9 +5,14 @@
         <h1>Přehled vydaných faktur</h1>
         <h5 class="mt-2 text-gray-5">Systémově generované faktury pro odběratele</h5>
       </div>
+      <InvoicesBulkExportButton v-model:selection="selection" direction="outbound" />
     </div>
 
-    <InvoicesBaseTable :fetch-invoices="fetchInvoices" direction="outbound" />
+    <InvoicesBaseTable
+      v-model:selection="selection"
+      :fetch-invoices="fetchInvoices"
+      direction="outbound"
+    />
   </div>
 </template>
 
@@ -16,11 +21,14 @@ import { warehouseApiRoutesInvoicesGetOutboundInvoices, type InvoiceSchema } fro
 import { useApi } from '@/composables/use-api'
 import { useInvoicesQuery } from '@/composables/query/use-invoices-query'
 import { useTableSort } from '@/composables/use-table-sort'
-import type { Ref } from 'vue'
+import { ref, type Ref } from 'vue'
+import InvoicesBulkExportButton from './InvoicesBulkExportButton.vue'
+import { emptyInvoiceSelection, type InvoiceSelection } from './invoice-selection'
 import InvoicesBaseTable, { type Pagination } from './InvoicesBaseTable.vue'
 
 const { onResponse } = useApi()
-const { page, pageSize } = useInvoicesQuery()
+const { page, pageSize, filterParams } = useInvoicesQuery()
+const selection = ref<InvoiceSelection>(emptyInvoiceSelection())
 const { ordering } = useTableSort()
 
 const fetchInvoices = async (pagination: Ref<Pagination>, loading: Ref<boolean>) => {
@@ -31,6 +39,7 @@ const fetchInvoices = async (pagination: Ref<Pagination>, loading: Ref<boolean>)
         page: page.value,
         page_size: pageSize.value,
         ordering: ordering.value,
+        ...filterParams.value,
       },
     })
     const data = onResponse(response)

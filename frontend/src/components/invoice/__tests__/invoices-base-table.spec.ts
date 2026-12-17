@@ -7,7 +7,16 @@ import InvoicesBaseTable from '../InvoicesBaseTable.vue'
 installQuasarPlugin()
 
 vi.mock('@/composables/query/use-invoices-query', () => ({
-  useInvoicesQuery: () => ({ page: ref(1), pageSize: ref(10) }),
+  useInvoicesQuery: () => ({
+    page: ref(1),
+    pageSize: ref(10),
+    filters: ref({
+      paidRange: { from: null, to: null },
+      paidState: null,
+      paidMonth: null,
+      paidYear: null,
+    }),
+  }),
 }))
 vi.mock('@/composables/use-app-router', () => ({
   useAppRouter: () => ({ goToInvoice: vi.fn() }),
