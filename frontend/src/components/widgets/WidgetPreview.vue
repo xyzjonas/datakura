@@ -19,6 +19,5 @@ import ForegroundPanel from '../ForegroundPanel.vue'
 
 const props = defineProps<{ widgetKey: string }>()
 
-const BARS = [35, 60, 45, 80, 55, 90, 70]
 const widget = computed(() => getDashboardWidget(props.widgetKey))
 </script>
