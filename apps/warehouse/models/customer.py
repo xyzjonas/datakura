@@ -138,6 +138,14 @@ class Customer(BaseModel):
         on_delete=models.SET_NULL,
         related_name="default_for_customers",
     )
+    # prefilled on the shipping of every NEW sales order (existing ones stay untouched)
+    default_shipping_type = models.ForeignKey(
+        "warehouse.ShippingType",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="default_for_customers",
+    )
     contacts: QuerySet["ContactPerson"]
 
     # Additional Fields

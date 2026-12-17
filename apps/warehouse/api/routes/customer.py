@@ -68,6 +68,7 @@ def get_customer(request: HttpRequest, customer_code: str):
             "responsible_user",
             "owner",
             "default_payment_method",
+            "default_shipping_type",
         )
         .prefetch_related("contacts")
         .get(code=customer_code)

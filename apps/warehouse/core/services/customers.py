@@ -6,7 +6,11 @@ from django.contrib.auth.models import User
 from django.db.models import Q, QuerySet
 from django.db import transaction
 
-from apps.warehouse.core.exceptions import WarehouseGenericError, SelfNotFoundException
+from apps.warehouse.core.exceptions import (
+    WarehouseGenericError,
+    WarehouseItemBadRequestError,
+    SelfNotFoundException,
+)
 from apps.warehouse.core.schemas.customer import (
     CustomerCreateOrUpdateSchema,
     CustomerFlagsPatchSchema,
@@ -21,6 +25,7 @@ from apps.warehouse.core.transformation import customer_orm_to_schema
 from apps.warehouse.models.customer import Customer, ContactPerson, CustomerGroup
 from apps.warehouse.models.orders import InvoicePaymentMethod
 from apps.warehouse.models.product import PriceGroup
+from apps.warehouse.models.shipping import ShippingType
 
 
 CUSTOMERS_ORDERING: OrderingMap = {
@@ -41,6 +46,7 @@ class CustomerService:
                 "responsible_user",
                 "owner",
                 "default_payment_method",
+                "default_shipping_type",
             )
             .prefetch_related("contacts")
             .exclude(code="ghost-customer")
@@ -132,6 +138,21 @@ class CustomerService:
         return InvoicePaymentMethod.objects.get_or_create(name=normalized_name)[0]
 
     @staticmethod
+    def _get_default_shipping_type(type_id: int | None) -> ShippingType | None:
+        if type_id is None:
+            return None
+        shipping_type = ShippingType.objects.filter(pk=type_id).first()
+        if shipping_type is None:
+            raise WarehouseItemBadRequestError(
+                f"Shipping type with id {type_id} not found"
+            )
+        if shipping_type.is_unknown:
+            raise WarehouseItemBadRequestError(
+                "The 'unknown' shipping type cannot be a customer default."
+            )
+        return shipping_type
+
+    @staticmethod
     def _validate_self_customer(
         is_self: bool,
         is_deleted: bool,
@@ -163,6 +184,9 @@ class CustomerService:
         discount_group = CustomerService._get_discount_group(params.discount_group_code)
         default_payment_method = CustomerService._get_default_payment_method(
             params.default_payment_method_name
+        )
+        default_shipping_type = CustomerService._get_default_shipping_type(
+            params.default_shipping_type_id
         )
         owner = CustomerService._get_owner_or_none(params.owner)
         responsible_user = CustomerService._get_owner_or_none(params.responsible_user)
@@ -201,6 +225,7 @@ class CustomerService:
             customer_group=customer_group,
             discount_group=discount_group,
             default_payment_method=default_payment_method,
+            default_shipping_type=default_shipping_type,
             owner=owner,
             responsible_user=responsible_user,
             note=params.note or "",
@@ -227,6 +252,9 @@ class CustomerService:
         discount_group = CustomerService._get_discount_group(params.discount_group_code)
         default_payment_method = CustomerService._get_default_payment_method(
             params.default_payment_method_name
+        )
+        default_shipping_type = CustomerService._get_default_shipping_type(
+            params.default_shipping_type_id
         )
         owner = CustomerService._get_owner_or_none(params.owner)
         responsible_user = CustomerService._get_owner_or_none(params.responsible_user)
@@ -269,6 +297,7 @@ class CustomerService:
         customer.customer_group = customer_group
         customer.discount_group = discount_group
         customer.default_payment_method = default_payment_method
+        customer.default_shipping_type = default_shipping_type
         customer.owner = owner
         customer.responsible_user = responsible_user
         customer.note = params.note or ""

@@ -29,7 +29,12 @@ from apps.warehouse.models.warehouse import (
 )
 
 # `customer_orm_to_base_schema` (embedded in every order)
-CUSTOMER_BASE_RELATED = ("customer_group", "discount_group", "default_payment_method")
+CUSTOMER_BASE_RELATED = (
+    "customer_group",
+    "discount_group",
+    "default_payment_method",
+    "default_shipping_type",
+)
 # `customer_orm_to_schema` (embedded in invoices)
 CUSTOMER_FULL_RELATED = (*CUSTOMER_BASE_RELATED, "owner", "responsible_user")
 
