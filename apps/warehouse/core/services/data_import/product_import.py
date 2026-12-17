@@ -80,7 +80,6 @@ class LegacyPrice(BaseModel):
     price_type: str | None = Field(None, alias="ProductPriceTypeCode")
     price: Decimal = Field(..., alias="Price", ge=0)
     currency: str | None = Field(None, alias="CurrencyCode")
-    uom: str | None = Field(None, alias="UnitTypeCode")
     unit_count: Decimal = Field(Decimal(1), alias="UnitCount", gt=0)
     quantity_min: Decimal | None = Field(None, alias="QuantityMin")
     quantity_max: Decimal | None = Field(None, alias="QuantityMax")
@@ -88,15 +87,10 @@ class LegacyPrice(BaseModel):
 
     model_config = ConfigDict(populate_by_name=True, str_strip_whitespace=True)
 
-    @field_validator("currency", "uom", mode="before")
+    @field_validator("currency", mode="before")
     @classmethod
     def blank(cls, value):
         return _blank_to_none(value)
-
-    @field_validator("uom")
-    @classmethod
-    def uppercase_uom(cls, value):
-        return value.upper() if value else value
 
     @field_validator("unit_count", mode="before")
     @classmethod
@@ -295,7 +289,7 @@ class ProductImportService:
         uom_name = product.uom or DEFAULT_UOM
         uom = self._get_or_create_uom(uom_name)
 
-        base_price, currency = self._base_price(product, uom_name, summary)
+        base_price, currency = self._base_price(product)
         defaults: dict[str, Any] = {
             "name": (stock and stock.name) or product.name,
             "type": product_type,
@@ -327,7 +321,7 @@ class ProductImportService:
         )
         if stock is not None:
             self._attach_barcodes(stock_product, stock, summary)
-        self._import_customer_prices(stock_product, product, uom_name, summary)
+        self._import_customer_prices(stock_product, product, summary)
         log_import(
             stock_product,
             before=before,
@@ -372,30 +366,26 @@ class ProductImportService:
         return uom
 
     @staticmethod
-    def _base_price(
-        product: LegacyProduct, uom_name: str, summary: ProductImportSummary
-    ) -> tuple[Decimal, str | None]:
-        """Generic NORMAL price expressed per single product UoM"""
-        candidates = [
-            p
-            for p in product.prices
-            if p.price_type == BASE_PRICE_TYPE and p.is_generic
-        ]
-        for price in candidates:
-            if (price.uom or uom_name) != uom_name:
-                summary.warnings.append(
-                    f"Product '{product.code}': price in '{price.uom}' "
-                    f"differs from product UoM '{uom_name}', ignored"
-                )
-                continue
-            return _to_2dp(price.price / price.unit_count), price.currency
-        return Decimal(0), None
+    def _base_price(product: LegacyProduct) -> tuple[Decimal, str | None]:
+        """Generic NORMAL price expressed per single product UoM.
+
+        The legacy price UoM is unreliable and deliberately ignored."""
+        price = next(
+            (
+                p
+                for p in product.prices
+                if p.price_type == BASE_PRICE_TYPE and p.is_generic
+            ),
+            None,
+        )
+        if price is None:
+            return Decimal(0), None
+        return _to_2dp(price.price / price.unit_count), price.currency
 
     @staticmethod
     def _import_customer_prices(
         stock_product: StockProduct,
         product: LegacyProduct,
-        uom_name: str,
         summary: ProductImportSummary,
     ) -> None:
         """Customer specific prices (any price type) -> fixed price override per customer,
@@ -403,16 +393,11 @@ class ProductImportService:
         for price in product.prices:
             if price.customer_id is None:
                 continue
-            problem = ProductImportService._customer_price_problem(price, uom_name)
-            customer = (
-                None
-                if problem
-                else Customer.objects.filter(pk=price.customer_id).first()
-            )
+            customer = Customer.objects.filter(pk=price.customer_id).first()
             if customer is None:
                 summary.warnings.append(
                     f"Product '{product.code}': price for customer "
-                    f"{price.customer_id} skipped ({problem or 'customer not found'})"
+                    f"{price.customer_id} skipped (customer not found)"
                 )
                 continue
             StockProductPrice.objects.update_or_create(
@@ -421,12 +406,6 @@ class ProductImportService:
                 min_amount=_min_amount(price),
                 defaults={"fixed_price": _to_2dp(price.price / price.unit_count)},
             )
-
-    @staticmethod
-    def _customer_price_problem(price: LegacyPrice, uom_name: str) -> str | None:
-        if (price.uom or uom_name) != uom_name:
-            return f"UoM '{price.uom}' differs from product UoM '{uom_name}'"
-        return None
 
     @staticmethod
     def _attach_barcodes(
