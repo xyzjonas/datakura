@@ -125,7 +125,7 @@ class Batch(BaseModel, BarcodeMixin):
 
 # picked for an outbound order and (not yet) taken back by a return receipt
 LIVE_OUTBOUND_ASSIGNMENT = models.Q(
-    outbound_assignment__isnull=False, outbound_assignment__returned_at__isnull=True
+    outbound_assignments__isnull=False, outbound_assignments__returned_at__isnull=True
 )
 
 
@@ -286,9 +286,10 @@ class WarehouseItem(BaseModel, BarcodeMixin):
     @property
     def live_outbound_assignment(self) -> "OutboundWarehouseOrderItem | None":
         """The pick this item left the warehouse with - unless it came back since."""
-        assignment = getattr(self, "outbound_assignment", None)
-        if assignment is not None and assignment.returned_at is None:
-            return assignment
+        # an item can be shipped and returned many times - at most one row is live
+        for assignment in self.outbound_assignments.all():
+            if assignment.returned_at is None:
+                return assignment
         return None
 
     @property
@@ -536,12 +537,13 @@ class OutboundWarehouseOrderItem(BaseModel):
     )
     # Copy of the order item's requirement - informative only, picking is not validated
     required_origin_country = models.CharField(max_length=2, null=True, blank=True)
-    warehouse_item = models.OneToOneField(
+    # FK (not 1:1): a returned item can be picked again, the old row stays as history
+    warehouse_item = models.ForeignKey(
         WarehouseItem,
         null=True,
         blank=True,
         on_delete=models.SET_NULL,
-        related_name="outbound_assignment",
+        related_name="outbound_assignments",
     )
     price_at_shipment = models.DecimalField(
         max_digits=14,
@@ -575,6 +577,15 @@ class OutboundWarehouseOrderItem(BaseModel):
 
     class Meta(BaseModel.Meta):
         ordering = ["index", "created"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["warehouse_item"],
+                condition=models.Q(
+                    warehouse_item__isnull=False, returned_at__isnull=True
+                ),
+                name="unique_live_outbound_assignment_per_item",
+            )
+        ]
 
     def __str__(self) -> str:
         return (
