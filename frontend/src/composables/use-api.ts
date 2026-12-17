@@ -23,6 +23,10 @@ const ERROR_CODES: { [key: string]: { title: string; caption?: string } } = {
     title: 'Produkt nelze rozbalit',
     caption: 'Vyberte celé balení.',
   },
+  WAR_0013: {
+    title: 'Objednávku nelze zrušit',
+    caption: 'Zboží již bylo vychystáno. Použijte vratku.',
+  },
   // the caption is the specific reason sent by the backend
   TEMPLATE_0001: { title: 'Neplatný vzhled dokladu' },
   TEMPLATE_0002: { title: 'Neplatný archiv šablon' },
