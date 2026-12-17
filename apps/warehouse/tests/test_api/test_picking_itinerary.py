@@ -1,7 +1,7 @@
 """Picking itinerary: V rows carry reserved items, reservations follow the V lifecycle"""
 
 from decimal import Decimal
-from typing import cast
+from typing import Any, cast
 
 import pytest
 from django.contrib.auth.models import User
@@ -23,7 +23,7 @@ from apps.warehouse.tests.factories.order import (
     OutboundOrderFactory,
     OutboundOrderItemFactory,
 )
-from apps.warehouse.tests.factories.packaging import PackageTypeFactory
+from apps.warehouse.tests.factories.packaging import BatchFactory, PackageTypeFactory
 from apps.warehouse.tests.factories.product import StockProductFactory
 from apps.warehouse.tests.factories.user import UserFactory
 from apps.warehouse.tests.factories.warehouse import (
@@ -194,17 +194,19 @@ def test_reserved_fields_in_item_and_location_responses(
 # --- candidates / assign --------------------------------------------------
 
 
-def test_candidates_of_reserved_row_are_only_the_suggested_item(
+def test_candidates_of_reserved_row_list_interchangeable_items(
     product, inbound, client, context
 ) -> None:
     suggested = stock(product, inbound, 5)
-    stock(product, inbound, 50)
+    equivalent = stock(product, inbound, 50)
+    stock(product, inbound, 50, batch=BatchFactory())
     v = make_v(product, 5, context)
     (row,) = rows(v)
+    assert row.reserved_item == suggested
 
     res = client.get(f"/orders-outgoing/{v.code}/order-items/{row.pk}/candidates")
 
-    assert [i["id"] for i in res.json()["data"]] == [suggested.pk]
+    assert {i["id"] for i in res.json()["data"]} == {suggested.pk, equivalent.pk}
 
 
 def test_candidates_hide_stock_reserved_by_other_rows(
@@ -239,20 +241,119 @@ def test_assigning_the_suggested_item_clears_the_reservation(
     assert row.reserved_amount == 0
 
 
-def test_assigning_other_item_than_suggested_is_rejected(
+def test_assigning_equivalent_item_moves_the_reservation(
     product, inbound, client, context
 ) -> None:
-    stock(product, inbound, 5)
+    suggested = stock(product, inbound, 5)
     other = stock(product, inbound, 50)
     v = make_v(product, 5, context)
     (row,) = rows(v)
+    assert row.reserved_item == suggested
 
     res = assign(client, v, row, other)
 
-    assert res.status_code == 400
+    assert res.status_code == 200
     row.refresh_from_db()
-    assert row.warehouse_item is None
-    assert row.reserved_amount == 5
+    assert row.warehouse_item is not None
+    assert row.warehouse_item.pk != suggested.pk  # taken from the scanned stock
+    assert row.reserved_item is None
+    suggested.refresh_from_db()
+    assert suggested.amount == 5
+    assert suggested.reserved_amount == 0
+    assert sum(i.amount for i in WarehouseItem.physical_stock.all()) == 50
+
+
+def test_equivalent_item_partial_pick_keeps_plan_for_the_remainder(
+    product, inbound, client, context
+) -> None:
+    stock(product, inbound, 10)
+    other = stock(product, inbound, 50)
+    v = make_v(product, 10, context)
+    (row,) = rows(v)
+
+    res = assign(client, v, row, other, amount=4)
+
+    assert res.status_code == 200
+    remainder = OutboundWarehouseOrderItem.objects.get(pk=row.pk)
+    assert remainder.amount == 6
+    assert remainder.reserved_item == other
+    assert remainder.reserved_amount == 6
+
+
+def kwargs_of(spec: str, product) -> dict[str, Any]:
+    """Item attributes for the interchangeability matrix."""
+    package = PackageTypeFactory(
+        name=f"ITIN-{spec}", unit_of_measure=product.unit_of_measure, amount=50
+    )
+    specs: dict[str, dict[str, Any]] = {
+        "plain": {},
+        "batch_a": {"batch_key": "a"},
+        "batch_b": {"batch_key": "b"},
+        "package": {"package_type": package},
+        "package_sealed": {
+            "package_type": package,
+            "tracking_level": TrackingLevel.SERIALIZED_PACKAGE,
+        },
+    }
+    return specs[spec]
+
+
+def build(product, spec: str, batches: dict) -> dict[str, Any]:
+    kwargs = kwargs_of(spec, product)
+    key = kwargs.pop("batch_key", None)
+    if key:
+        batches.setdefault(key, BatchFactory())
+        kwargs["batch"] = batches[key]
+    return kwargs
+
+
+@pytest.mark.parametrize(
+    ("reserved_spec", "scanned_spec", "accepted"),
+    [
+        ("plain", "plain", True),
+        ("batch_a", "batch_a", True),
+        ("package", "package", True),
+        ("package_sealed", "package_sealed", True),
+        ("batch_a", "batch_b", False),
+        ("plain", "batch_a", False),
+        ("batch_a", "plain", False),
+        ("plain", "package", False),
+        ("package", "plain", False),
+        ("package", "package_sealed", False),
+    ],
+)
+def test_interchangeability_matrix(
+    product, inbound, client, context, reserved_spec, scanned_spec, accepted
+) -> None:
+    batches: dict = {}
+    reserved = stock(product, inbound, 50, **build(product, reserved_spec, batches))
+    scanned = stock(product, inbound, 50, **build(product, scanned_spec, batches))
+    v = make_v(product, 50, context)
+    (row,) = rows(v)
+    if row.reserved_item != reserved:  # planner preference, swap the roles
+        reserved, scanned = scanned, reserved
+        reserved_spec, scanned_spec = scanned_spec, reserved_spec
+    assert row.reserved_item == reserved
+
+    res = assign(client, v, row, scanned)
+
+    row.refresh_from_db()
+    if accepted:
+        assert res.status_code == 200
+        assert row.warehouse_item_id is not None
+    else:
+        assert res.status_code == 400
+        assert row.warehouse_item_id is None
+        assert row.reserved_item == reserved
+
+
+def test_other_product_is_rejected(product, inbound, client, context) -> None:
+    stock(product, inbound, 5)
+    foreign = stock(StockProductFactory(), inbound, 50)
+    v = make_v(product, 5, context)
+    (row,) = rows(v)
+
+    assert assign(client, v, row, foreign).status_code == 400
 
 
 def test_assigning_item_reserved_by_other_v_is_rejected(
@@ -318,7 +419,7 @@ def test_sealed_boxes_of_same_size_are_interchangeable(
     assert suggested is not None and suggested.reserved_amount == 0
 
 
-def test_box_is_not_interchangeable_when_picking_part_of_it(
+def test_box_is_interchangeable_when_picking_part_of_it(
     product, inbound, client, context
 ) -> None:
     package = PackageTypeFactory(
@@ -338,7 +439,24 @@ def test_box_is_not_interchangeable_when_picking_part_of_it(
     (row,) = rows(v)
     scanned = next(b for b in boxes if b != row.reserved_item)
 
-    assert assign(client, v, row, scanned).status_code == 400
+    assert assign(client, v, row, scanned).status_code == 200
+
+
+@pytest.mark.parametrize(("blocked", "accepted"), [(0, True), (15, True), (16, False)])
+def test_free_stock_boundary_of_the_scanned_item(
+    product, inbound, client, context, blocked, accepted
+) -> None:
+    other = stock(product, inbound, 20)
+    suggested = stock(product, inbound, 5)
+    v = make_v(product, 5, context)
+    (row,) = rows(v)
+    assert row.reserved_item == suggested
+    if blocked:
+        make_v(product, blocked, context)  # reserves `blocked` of `other`
+
+    res = assign(client, v, row, other)
+
+    assert (res.status_code == 200) is accepted
 
 
 # --- release --------------------------------------------------------------

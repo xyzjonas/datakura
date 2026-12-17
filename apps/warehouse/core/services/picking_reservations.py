@@ -15,7 +15,7 @@ from apps.warehouse.core.audit_messages import AuditMessages
 from apps.warehouse.core.exceptions import WarehouseItemBadRequestError
 from apps.warehouse.core.schemas.context import RequestContext
 from apps.warehouse.core.services import audit_service
-from apps.warehouse.core.services.picking_planner import is_sealed, plan_for_order_item
+from apps.warehouse.core.services.picking_planner import plan_for_order_item
 from apps.warehouse.models.audit import AuditAction
 from apps.warehouse.models.warehouse import (
     OutboundWarehouseOrder,
@@ -26,6 +26,19 @@ from apps.warehouse.models.warehouse import (
 )
 
 ZERO = Decimal("0")
+
+
+def is_interchangeable(reserved: WarehouseItem, other: WarehouseItem) -> bool:
+    """
+    `other` can physically replace `reserved` on the shelf: same product, tracking
+    level, package type and batch (None only matches None). Location is irrelevant.
+    """
+    return (
+        other.stock_product_id == reserved.stock_product_id
+        and other.tracking_level == reserved.tracking_level
+        and other.package_type_id == reserved.package_type_id
+        and other.batch_id == reserved.batch_id
+    )
 
 
 class PickingReservationsService:
@@ -56,8 +69,8 @@ class PickingReservationsService:
         """
         Items the worker may scan for the row.
 
-        - reserved row: the reserved item, plus interchangeable sealed boxes
-          (same package type, same size, whole-box pick, not reserved by anyone else)
+        - reserved row: the reserved item, plus every interchangeable item
+          (see `is_interchangeable`) with enough free stock for the reserved amount
         - blank / unavailable row: any item with free stock left
         """
         others = cls.reserved_by_others(order_item)
@@ -69,17 +82,15 @@ class PickingReservationsService:
                 if Decimal(str(c.amount)) - others.get(c.pk, ZERO) > ZERO
             }
 
+        needed = order_item.reserved_amount
         allowed = {reserved.pk}
-        if is_sealed(reserved) and order_item.amount == reserved.amount:
-            for c in candidates:
-                if (
-                    c.pk != reserved.pk
-                    and c.package_type_id == reserved.package_type_id
-                    and c.amount == reserved.amount
-                    and is_sealed(c)
-                    and c.pk not in others
-                ):
-                    allowed.add(c.pk)
+        for c in candidates:
+            if (
+                c.pk != reserved.pk
+                and is_interchangeable(reserved, c)
+                and Decimal(str(c.amount)) - others.get(c.pk, ZERO) >= needed
+            ):
+                allowed.add(c.pk)
         return allowed
 
     @classmethod
