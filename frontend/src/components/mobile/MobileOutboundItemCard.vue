@@ -90,15 +90,22 @@
         @click="offloadDialog = true"
       />
     </template>
-    <PrintItemLabelButton
-      v-else
-      gate="issue_note"
-      :record-code="warehouseOrderCode"
-      :item-id="item.id"
-      :barcode="item.item_barcode"
-      :text="item.product.name"
-      data-test="print"
-    />
+    <div v-else class="flex items-center gap-2">
+      <PrintItemLabelButton
+        gate="issue_note"
+        :record-code="warehouseOrderCode"
+        :item-id="item.id"
+        :barcode="item.item_barcode"
+        :text="item.product.name"
+        data-test="print"
+      />
+      <UndoPickButton
+        v-if="item.source_order_item_id != null"
+        :warehouse-order-code="warehouseOrderCode"
+        :item="item"
+        @updated="(order) => emit('updated', order)"
+      />
+    </div>
 
     <MobilePickFlow
       v-model:show="pickDialog"
@@ -130,6 +137,7 @@ import PackageTypeBadge from '../PackageTypeBadge.vue'
 import OffloadItemToChildOrderDialog from '../putaway/OffloadItemToChildOrderDialog.vue'
 import BatchCertificationBadges from '../warehouse/BatchCertificationBadges.vue'
 import PickSuggestion from '../putaway/PickSuggestion.vue'
+import UndoPickButton from '../putaway/UndoPickButton.vue'
 import MobilePickFlow from './MobilePickFlow.vue'
 
 const props = defineProps<{

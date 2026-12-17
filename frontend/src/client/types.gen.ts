@@ -1997,6 +1997,33 @@ export type AssignOutboundWarehouseOrderItemRequest = {
 }
 
 /**
+ * UndoPickResponse
+ */
+export type UndoPickResponse = {
+  /**
+   * Success
+   */
+  success?: boolean
+  error?: ErrorInformation | null
+  data: UndoPickResultSchema
+}
+
+/**
+ * UndoPickResultSchema
+ */
+export type UndoPickResultSchema = {
+  order: OutboundWarehouseOrderSchema
+  /**
+   * Restored Location Code
+   */
+  restored_location_code: string
+  /**
+   * Location Fallback
+   */
+  location_fallback: boolean
+}
+
+/**
  * AddAndPickQuickSellItemRequest
  */
 export type AddAndPickQuickSellItemRequest = {
@@ -11164,6 +11191,32 @@ export type WarehouseApiRoutesWarehouseAssignOutboundWarehouseOrderItemResponses
 
 export type WarehouseApiRoutesWarehouseAssignOutboundWarehouseOrderItemResponse =
   WarehouseApiRoutesWarehouseAssignOutboundWarehouseOrderItemResponses[keyof WarehouseApiRoutesWarehouseAssignOutboundWarehouseOrderItemResponses]
+
+export type WarehouseApiRoutesWarehouseUnassignOutboundWarehouseOrderItemData = {
+  body?: never
+  path: {
+    /**
+     * Code
+     */
+    code: string
+    /**
+     * Item Id
+     */
+    item_id: number
+  }
+  query?: never
+  url: '/api/v1/warehouse/orders-outgoing/{code}/order-items/{item_id}/unassign'
+}
+
+export type WarehouseApiRoutesWarehouseUnassignOutboundWarehouseOrderItemResponses = {
+  /**
+   * OK
+   */
+  200: UndoPickResponse
+}
+
+export type WarehouseApiRoutesWarehouseUnassignOutboundWarehouseOrderItemResponse =
+  WarehouseApiRoutesWarehouseUnassignOutboundWarehouseOrderItemResponses[keyof WarehouseApiRoutesWarehouseUnassignOutboundWarehouseOrderItemResponses]
 
 export type WarehouseApiRoutesWarehouseAddAndPickQuickSellItemData = {
   body: AddAndPickQuickSellItemRequest

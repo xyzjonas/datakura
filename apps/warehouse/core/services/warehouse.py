@@ -40,6 +40,7 @@ from apps.warehouse.core.schemas.warehouse import (
     WarehouseOrderCreateSchema,
     InboundWarehouseOrderSchema,
     OutboundWarehouseOrderSchema,
+    UndoPickResultSchema,
     ProductWarehouseAvailability,
     WarehouseItemDetailSchema,
     WarehouseItemSchema,
@@ -49,6 +50,7 @@ from apps.warehouse.core.schemas.warehouse import (
     BarcodeLookupResponse,
     MoveItemRequest,
 )
+from apps.warehouse.core.services.item_reorder import compact_order_items
 from apps.warehouse.core.services.ordering import OrderingMap, ordering_service
 from apps.warehouse.core.services.audit import audit_service
 from apps.warehouse.core.services.warehouse_locations import (
@@ -1535,6 +1537,148 @@ class WarehouseService:
 
         cls._sync_outbound_warehouse_order_state(warehouse_order, context)
         return cls.get_outbound_warehouse_order(warehouse_order_code)
+
+    @classmethod
+    def unassign_outbound_item(
+        cls,
+        warehouse_order_code: str,
+        order_item_id: int,
+        context: RequestContext,
+    ) -> UndoPickResultSchema:
+        """
+        Undo a pick (inverse of `assign_outbound_item`): the item goes back to the
+        location it was picked from (first putaway location if that is gone), the
+        row is open again and its reservation is dropped. A quick sell row is
+        removed from the V and the OP completely.
+        """
+        with transaction.atomic():
+            warehouse_order = (
+                OutboundWarehouseOrder.objects.select_for_update(of=("self",))
+                .select_related("order")
+                .get(code=warehouse_order_code)
+            )
+            order = warehouse_order.order
+            if order is None:
+                raise WarehouseGenericError("Only picks of sales orders can be undone.")
+            if warehouse_order.state not in (
+                OutboundWarehouseOrderState.PENDING,
+                OutboundWarehouseOrderState.STARTED,
+            ):
+                raise WarehouseGenericError(
+                    f"Warehouse order '{warehouse_order_code}' is closed, "
+                    "picks can no longer be undone (use a credit note / return)."
+                )
+            if order.state != OutboundOrderState.PICKING:
+                raise WarehouseGenericError(
+                    f"Order '{order.code}' is no longer being picked, "
+                    "picks can no longer be undone."
+                )
+            order_item = OutboundWarehouseOrderItem.objects.select_for_update(
+                of=("self",)
+            ).get(pk=order_item_id, warehouse_order=warehouse_order)
+            if order_item.warehouse_item_id is None:
+                raise WarehouseGenericError(
+                    f"Warehouse order item '{order_item_id}' is not picked."
+                )
+            item = WarehouseItem.objects.select_for_update().get(
+                pk=order_item.warehouse_item_id
+            )
+
+            pick_movement = (
+                WarehouseMovement.objects.filter(
+                    outbound_order_code=warehouse_order,
+                    item=item,
+                    location_to__isnull=True,
+                )
+                .select_related("location_from")
+                .order_by("-pk")
+                .first()
+            )
+            target = pick_movement.location_from if pick_movement else None
+            fallback = target is None
+            if target is None:
+                target = (
+                    WarehouseLocation.objects.filter(is_putaway=True)
+                    .order_by("code")
+                    .first()
+                )
+            if target is None:
+                raise WarehouseGenericError(
+                    "The original location is gone and there is no putaway location "
+                    "to return the item to."
+                )
+
+            old_reservation = order_item.reserved_item_id
+            WarehouseMovement.objects.create(
+                location_from=None,
+                location_to=target,
+                outbound_order_code=warehouse_order,
+                stock_product=item.stock_product,
+                amount=order_item.amount,
+                item=item,
+                batch=item.batch,
+                worker=User.objects.get(pk=context.user_id)
+                if context.user_id
+                else None,
+            )
+            item.location = target
+            item.save(update_fields=["location_id", "changed"])
+
+            order_item.warehouse_item = None
+            order_item.price_at_shipment = None
+            order_item.reserved_item = None
+            order_item.reserved_amount = Decimal("0")
+            order_item.unavailable = False
+            order_item.save(
+                update_fields=[
+                    "warehouse_item",
+                    "price_at_shipment",
+                    "reserved_item",
+                    "reserved_amount",
+                    "unavailable",
+                    "changed",
+                ]
+            )
+
+            reason = AuditMessages.PICK_UNDONE.CS.format(
+                order_code=warehouse_order.code, location=target.code
+            )
+            for audited, changes in (
+                (order_item, {"warehouse_item": {"old": item.pk, "new": None}}),
+                (item, {"location": {"old": None, "new": target.pk}}),
+                (
+                    warehouse_order,
+                    {"order_item": {"id": order_item.pk, "undone": True}},
+                ),
+            ):
+                audit_service.add_entry(
+                    audited,
+                    action=AuditAction.UPDATE,
+                    user=context.user_id,
+                    reason=reason,
+                    changes=changes,
+                )
+            if old_reservation is not None:
+                audit_service.add_entry(
+                    order_item,
+                    action=AuditAction.UPDATE,
+                    user=context.user_id,
+                    reason=AuditMessages.PICK_RESERVATION_REVOKED.CS,
+                    changes={"reserved_item": {"old": old_reservation, "new": None}},
+                )
+
+            if order.is_quick and order_item.source_order_item is not None:
+                source = order_item.source_order_item
+                source.delete()  # cascades to the V row
+                compact_order_items(order.items.select_for_update())
+
+            cls._sync_outbound_warehouse_order_state(warehouse_order, context)
+
+        return UndoPickResultSchema(
+            order=cls.get_outbound_warehouse_order(warehouse_order_code),
+            restored_location_code=target.code,
+            location_fallback=fallback,
+        )
 
     @classmethod
     def reoptimize_outbound_picking(

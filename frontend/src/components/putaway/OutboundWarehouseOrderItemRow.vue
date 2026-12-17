@@ -95,6 +95,12 @@
         :text="item.product.name"
         data-test="print-label"
       />
+      <UndoPickButton
+        v-if="canUndo"
+        :warehouse-order-code="warehouseOrderCode"
+        :item="item"
+        @updated="(order) => emit('updated', order)"
+      />
       <q-btn
         v-if="item.pending"
         flat
@@ -149,6 +155,7 @@ import WarehouseItemLink from '../links/WarehouseItemLink.vue'
 import PrintItemLabelButton from '../PrintItemLabelButton.vue'
 import IndexRectangle from '../IndexRectangle.vue'
 import PickSuggestion from './PickSuggestion.vue'
+import UndoPickButton from './UndoPickButton.vue'
 import { useAuth } from '@/composables/use-auth'
 
 const props = defineProps<{
@@ -166,6 +173,9 @@ const { user } = useAuth()
 
 const pickDialog = ref(false)
 const offloadDialog = ref(false)
+
+// only picked rows of sales orders (manufacturing rows have no parent order line)
+const canUndo = computed(() => !props.item.pending && props.item.source_order_item_id != null)
 
 const amountBadgeItem = computed(() => ({
   amount: Number(props.item.amount),

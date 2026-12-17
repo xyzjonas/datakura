@@ -33,6 +33,7 @@ const mountIt = (item: OutboundWarehouseOrderItemSchema) =>
         MobilePickFlow: true,
         OffloadItemToChildOrderDialog: true,
         PrintItemLabelButton: true,
+        UndoPickButton: { template: '<div data-test="undo-pick" />' },
         PackageTypeBadge: true,
         BatchCertificationBadges: true,
         CountryBadge: true,
@@ -62,5 +63,16 @@ describe('MobileOutboundItemCard itinerary', () => {
   it('shows no suggestion for picked rows', () => {
     const w = mountIt(make({ pending: false, suggested_item: { id: 5 }, reserved_amount: '4' }))
     expect(w.find('[data-test="suggestion"]').exists()).toBe(false)
+  })
+})
+
+describe('MobileOutboundItemCard undo pick', () => {
+  it.each([
+    [{ pending: false, source_order_item_id: 3 }, true],
+    [{ pending: false, source_order_item_id: null }, false],
+    [{ pending: true, source_order_item_id: 3 }, false],
+  ])('undo button for %j: %s', (extra, visible) => {
+    const w = mountIt(make(extra))
+    expect(w.find('[data-test="undo-pick"]').exists()).toBe(visible)
   })
 })

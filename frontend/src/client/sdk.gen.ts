@@ -658,6 +658,8 @@ import type {
   WarehouseApiRoutesWarehouseTrackInboundWarehouseOrderItemResponses,
   WarehouseApiRoutesWarehouseTransitionInboundWarehouseOrderData,
   WarehouseApiRoutesWarehouseTransitionInboundWarehouseOrderResponses,
+  WarehouseApiRoutesWarehouseUnassignOutboundWarehouseOrderItemData,
+  WarehouseApiRoutesWarehouseUnassignOutboundWarehouseOrderItemResponses,
   WarehouseApiRoutesWarehouseUpdateInboundWarehouseOrderData,
   WarehouseApiRoutesWarehouseUpdateInboundWarehouseOrderItemsData,
   WarehouseApiRoutesWarehouseUpdateInboundWarehouseOrderItemsResponses,
@@ -1312,6 +1314,31 @@ export const warehouseApiRoutesWarehouseAssignOutboundWarehouseOrderItem = <
       'Content-Type': 'application/json',
       ...options.headers,
     },
+  })
+}
+
+/**
+ * Unassign Outbound Warehouse Order Item
+ */
+export const warehouseApiRoutesWarehouseUnassignOutboundWarehouseOrderItem = <
+  ThrowOnError extends boolean = false,
+>(
+  options: Options<WarehouseApiRoutesWarehouseUnassignOutboundWarehouseOrderItemData, ThrowOnError>,
+) => {
+  return (options.client ?? client).post<
+    WarehouseApiRoutesWarehouseUnassignOutboundWarehouseOrderItemResponses,
+    unknown,
+    ThrowOnError
+  >({
+    security: [
+      {
+        in: 'cookie',
+        name: 'sessionid',
+        type: 'apiKey',
+      },
+    ],
+    url: '/api/v1/warehouse/orders-outgoing/{code}/order-items/{item_id}/unassign',
+    ...options,
   })
 }
 
