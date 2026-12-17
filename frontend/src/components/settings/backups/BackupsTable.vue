@@ -2,8 +2,8 @@
   <q-table
     :rows="rows"
     :columns="columns"
-    :loading="loading"
-    loading-label="Načítám"
+    :loading="pending"
+    loading-label="Probíhá záloha"
     flat
     no-data-label="Zatím žádné zálohy"
     class="bg-transparent"
@@ -105,7 +105,6 @@ import { STATUS_LABELS, TRIGGER_LABELS, formatSize, type BackupRow } from './bac
 
 const props = defineProps<{
   rows: T[]
-  loading?: boolean
   creating?: boolean
   /** the task that is being followed, its row shows the live progress */
   job?: BackupJobStatusSchema | null
@@ -118,6 +117,9 @@ const emit = defineEmits<{
   restore: [backup: T]
   delete: [backup: T]
 }>()
+
+/** true while at least one backup of the table is still running */
+const pending = computed(() => props.rows.some((row) => row.status === 'running'))
 
 const isTracked = (row: BackupRow) =>
   row.status === 'running' && !!props.job && props.job.job_id === row.job_id

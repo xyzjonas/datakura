@@ -15,7 +15,6 @@
       <h2 class="mb-2 text-lg font-semibold uppercase">Zálohy</h2>
       <BackupsTable
         :rows="backups"
-        :loading="loading"
         :creating="creating"
         :job="job"
         counted
@@ -86,7 +85,6 @@ const { onResponse } = useApi()
 const backups = ref<ProductBackupSchema[]>([])
 const schedule = ref<ProductBackupScheduleUpdateSchema>()
 const lastRunAt = ref<string | null>(null)
-const loading = ref(false)
 const creating = ref(false)
 const savingSchedule = ref(false)
 
@@ -96,14 +94,9 @@ const showDeleteDialog = ref(false)
 const showRestoreProgress = ref(false)
 
 const fetchBackups = async () => {
-  loading.value = true
-  try {
-    const data = onResponse(await warehouseApiRoutesProductBackupsGetProductBackups())
-    if (data) {
-      backups.value = data.data
-    }
-  } finally {
-    loading.value = false
+  const data = onResponse(await warehouseApiRoutesProductBackupsGetProductBackups())
+  if (data) {
+    backups.value = data.data
   }
 }
 

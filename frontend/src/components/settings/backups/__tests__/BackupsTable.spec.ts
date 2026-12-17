@@ -21,9 +21,9 @@ const mountTable = (props: Record<string, unknown>) =>
     global: {
       stubs: {
         QTable: {
-          props: ['rows', 'columns'],
+          props: ['rows', 'columns', 'loading'],
           template:
-            '<div><span v-for="c in columns" :key="c.name" data-test="col">{{ c.name }}</span><slot name="top-right" /><div v-for="r in rows" :key="r.id"><slot name="body-cell-status" :row="r" /><slot name="body-cell-actions" :row="r" /></div></div>',
+            '<div :data-loading="loading"><span v-for="c in columns" :key="c.name" data-test="col">{{ c.name }}</span><slot name="top-right" /><div v-for="r in rows" :key="r.id"><slot name="body-cell-status" :row="r" /><slot name="body-cell-actions" :row="r" /></div></div>',
         },
         QTd: { template: '<div><slot /></div>' },
         QBtn: {
@@ -37,6 +37,16 @@ const mountTable = (props: Record<string, unknown>) =>
   })
 
 describe('BackupsTable', () => {
+  it.each([
+    [['succeeded', 'failed'], false],
+    [['succeeded', 'running'], true],
+    [[], false],
+  ])('statuses %j: loading indicator is %s', (statuses, loading) => {
+    const wrapper = mountTable({ rows: statuses.map((status, id) => row({ id, status })) })
+
+    expect(wrapper.find('[data-loading]').attributes('data-loading') === 'true').toBe(loading)
+  })
+
   it.each([
     [true, true],
     [false, false],

@@ -8,7 +8,6 @@
 
     <BackupsTable
       :rows="backups"
-      :loading="loading"
       :creating="creating"
       :job="job"
       @create="createBackup"
@@ -74,7 +73,6 @@ const $q = useQuasar()
 const { onResponse } = useApi()
 
 const backups = ref<SettingsBackupSchema[]>([])
-const loading = ref(false)
 const creating = ref(false)
 
 const target = ref<SettingsBackupSchema | null>(null)
@@ -83,14 +81,9 @@ const showDeleteDialog = ref(false)
 const showRestoreProgress = ref(false)
 
 const fetchBackups = async () => {
-  loading.value = true
-  try {
-    const data = onResponse(await warehouseApiRoutesSettingsBackupsGetSettingsBackups())
-    if (data) {
-      backups.value = data.data
-    }
-  } finally {
-    loading.value = false
+  const data = onResponse(await warehouseApiRoutesSettingsBackupsGetSettingsBackups())
+  if (data) {
+    backups.value = data.data
   }
 }
 
