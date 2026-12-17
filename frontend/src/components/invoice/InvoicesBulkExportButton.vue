@@ -6,9 +6,14 @@
     icon="sym_o_download"
     :label="`Export do ABRA (${count})`"
     :loading="loading"
+    :disable="selection.unconfirmed > 0"
     data-test="bulk-export"
     @click="download"
-  />
+  >
+    <q-tooltip v-if="selection.unconfirmed > 0">
+      Nepotvrzené faktury (bez DUZP) nelze exportovat: {{ selection.unconfirmed }}
+    </q-tooltip>
+  </q-btn>
 </template>
 
 <script setup lang="ts">

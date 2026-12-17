@@ -53,13 +53,6 @@
             :rules="[rules.notEmpty]"
           />
           <q-input
-            v-model="form.taxable_supply_date"
-            outlined
-            label="Datum zdanitelného plnění"
-            type="date"
-            :rules="[rules.notEmpty]"
-          />
-          <q-input
             v-model="form.due_date"
             outlined
             label="Splatnost"
@@ -89,7 +82,6 @@
             label="Číslo objednávky zákazníka"
             hint="Číslo objednávky jak je evidováno u zákazníka (volitelné)"
           />
-          <q-input v-model="form.paid_date" outlined label="Datum úhrady (volitelné)" type="date" />
           <q-input
             v-model="form.codes"
             outlined
