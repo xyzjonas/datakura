@@ -64,6 +64,11 @@
                 {{ order.code }}
               </router-link>
               <OutboundOrderStateBadge v-else-if="column.key === 'state'" :state="order.state" />
+              <ExpeditionDate
+                v-else-if="column.key === 'expeditionDate'"
+                :date="order.expedition_date"
+                :actual="order.expedition_date_actual"
+              />
               <template v-else>{{ orderCell(order, column.key) }}</template>
             </td>
           </tr>
@@ -79,6 +84,7 @@ import {
   type OutboundOrderSchema,
 } from '@/client'
 import ForegroundPanel from '@/components/ForegroundPanel.vue'
+import ExpeditionDate from '@/components/order/ExpeditionDate.vue'
 import OutboundOrderStateBadge from '@/components/order/OutboundOrderStateBadge.vue'
 import { useLocalStorage } from '@vueuse/core'
 import { computed, onMounted, ref, watch } from 'vue'

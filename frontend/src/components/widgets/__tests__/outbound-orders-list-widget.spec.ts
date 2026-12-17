@@ -7,6 +7,7 @@ import {
   normalizeOrdersListConfig,
   orderCell,
 } from '../outbound-orders-list'
+import { toIsoDate } from '@/utils/date'
 import OutboundOrdersListWidget from '../OutboundOrdersListWidget.vue'
 
 installQuasarPlugin()
@@ -95,6 +96,33 @@ describe('OutboundOrdersListWidget', () => {
     const wrapper = mountWidget()
     await flushPromises()
     expect(wrapper.get('[data-testid="error-state"]').text()).toContain('Boom')
+  })
+
+  const daysFromToday = (days: number) => {
+    const d = new Date()
+    d.setDate(d.getDate() + days)
+    return toIsoDate(d)
+  }
+
+  it.each([
+    ['past date', () => daysFromToday(-3), false, true],
+    ['today', () => daysFromToday(0), false, false],
+    ['future date', () => daysFromToday(3), false, false],
+    ['missing date', () => null, false, false],
+    ['past date of fulfilled order', () => daysFromToday(-3), true, false],
+  ])('expedition column: %s -> overdue=%s', async (_name, date, actual, overdue) => {
+    localStorage.setItem(
+      'dashboard-outbound-orders-list',
+      JSON.stringify({ columns: ['code', 'expeditionDate'], limit: 5 }),
+    )
+    mocks.getOrders.mockResolvedValue(
+      ok([order('OP1', { expedition_date: date(), expedition_date_actual: actual })]),
+    )
+    const wrapper = mountWidget()
+    await flushPromises()
+
+    expect(wrapper.find('[data-test="expedition-date-overdue"]').exists()).toBe(overdue)
+    expect(wrapper.find('.text-negative').exists()).toBe(overdue)
   })
 
   it('table scrolls horizontally', async () => {
