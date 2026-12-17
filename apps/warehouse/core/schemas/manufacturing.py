@@ -32,6 +32,7 @@ class ManufacturingOrderItemCreateSchema(Schema):
     tested_amount: str | None = None
     series_amount: str | None = None
     order_number: str | None = Field(default=None, max_length=255)
+    out_unit_price: float | None = Field(default=None, ge=0)
 
 
 InspectionStatus = Literal["pending", "in_progress", "completed"]
@@ -106,6 +107,9 @@ class ManufacturingOrderItemSchema(BaseSchema):
     series_amount: str | None = None
     order_number: str | None = Field(default=None, max_length=255)
     inspection_status: InspectionStatus | None = None
+    out_unit_price: float | None = None
+    # out_unit_price * out_amount - input cost; None without a price override
+    profit: float | None = None
 
 
 class ManufacturingOrderOutboundOrderRefSchema(Schema):

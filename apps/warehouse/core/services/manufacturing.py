@@ -215,6 +215,14 @@ class ManufacturingOrdersService:
 
         return manufacturing_order_orm_to_schema(order)
 
+    @staticmethod
+    def _out_unit_price(item: ManufacturingOrderItemCreateSchema) -> Decimal | None:
+        return (
+            Decimal(str(item.out_unit_price))
+            if item.out_unit_price is not None
+            else None
+        )
+
     @classmethod
     def add_item(
         cls,
@@ -256,6 +264,7 @@ class ManufacturingOrdersService:
                 tested_amount=item.tested_amount,
                 series_amount=item.series_amount,
                 order_number=item.order_number,
+                out_unit_price=cls._out_unit_price(item),
             )
 
         return manufacturing_order_item_orm_to_schema(item_model)
@@ -297,6 +306,7 @@ class ManufacturingOrdersService:
             item_model.tested_amount = item.tested_amount
             item_model.series_amount = item.series_amount
             item_model.order_number = item.order_number
+            item_model.out_unit_price = cls._out_unit_price(item)
             item_model.out_product = out_product
             item_model.out_amount = Decimal(str(item.out_amount))
             if item.index is not None:
