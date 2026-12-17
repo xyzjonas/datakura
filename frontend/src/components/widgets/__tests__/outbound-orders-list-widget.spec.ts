@@ -1,15 +1,17 @@
 import { installQuasarPlugin } from '@quasar/quasar-app-extension-testing-unit-vitest'
-import { flushPromises, mount } from '@vue/test-utils'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import {
   DEFAULT_ORDERS_LIST_CONFIG,
   normalizeOrdersListConfig,
   orderCell,
+  toOrdering,
 } from '../outbound-orders-list'
 import OutboundOrdersListWidget from '../OutboundOrdersListWidget.vue'
 
 installQuasarPlugin()
+enableAutoUnmount(afterEach)
 
 const mocks = vi.hoisted(() => ({ getOrders: vi.fn() }))
 
@@ -32,7 +34,7 @@ const ok = (orders: object[]) => ({
   response: { ok: true, statusText: 'OK' },
 })
 
-const mountWidget = () =>
+const mountWidget = (stubs: Record<string, unknown> = {}) =>
   mount(OutboundOrdersListWidget, {
     global: {
       stubs: {
@@ -40,6 +42,7 @@ const mountWidget = () =>
         OutboundOrderStateBadge: { props: ['state'], template: '<span>{{ state }}</span>' },
         OutboundOrdersListSettings: true,
         QMenu: true,
+        ...stubs,
       },
     },
   })
@@ -75,6 +78,43 @@ describe('OutboundOrdersListWidget', () => {
 
     expect(mocks.getOrders.mock.calls[0]?.[0].query.page_size).toBe(5)
     expect(wrapper.findAll('th').map((th) => th.text())).toEqual(['Kód', 'Odběratel'])
+  })
+
+  it.each([
+    ['code', false, 'code'],
+    ['state', true, '-state'],
+  ])('queries with stored sort %s (desc=%s)', async (sortBy, sortDesc, ordering) => {
+    localStorage.setItem(
+      'dashboard-outbound-orders-list',
+      JSON.stringify({ ...DEFAULT_ORDERS_LIST_CONFIG, sortBy, sortDesc }),
+    )
+    mocks.getOrders.mockResolvedValue(ok([order('OP1')]))
+    mountWidget()
+    await flushPromises()
+    expect(mocks.getOrders.mock.calls[0]?.[0].query.ordering).toBe(ordering)
+  })
+
+  it('refetches when the stored sort changes', async () => {
+    mocks.getOrders.mockResolvedValue(ok([order('OP1')]))
+    const wrapper = mountWidget({
+      OutboundOrdersListSettings: {
+        name: 'SettingsStub',
+        props: ['modelValue'],
+        template: '<i />',
+      },
+      QMenu: { template: '<div><slot /></div>' },
+    })
+    await flushPromises()
+    expect(mocks.getOrders).toHaveBeenCalledTimes(1)
+
+    wrapper.findComponent({ name: 'SettingsStub' }).vm.$emit('update:modelValue', {
+      ...DEFAULT_ORDERS_LIST_CONFIG,
+      sortBy: 'code',
+      sortDesc: false,
+    })
+    await flushPromises()
+    expect(mocks.getOrders).toHaveBeenCalledTimes(2)
+    expect(mocks.getOrders.mock.calls[1]?.[0].query.ordering).toBe('code')
   })
 
   it('shows empty state', async () => {
@@ -122,9 +162,32 @@ describe('normalizeOrdersListConfig', () => {
 
   it('keeps valid values, drops unknown columns and orders by catalogue', () => {
     expect(normalizeOrdersListConfig({ columns: ['created', 'x', 'code'], limit: 50 })).toEqual({
+      ...DEFAULT_ORDERS_LIST_CONFIG,
       columns: ['code', 'created'],
       limit: 50,
     })
+  })
+
+  it.each([
+    [{ sortBy: 'nope', sortDesc: false }, 'created', false],
+    [{ sortBy: 'code', sortDesc: 'yes' }, 'code', true],
+    [{ sortBy: 'expedition_date', sortDesc: false }, 'expedition_date', false],
+    [{}, 'created', true],
+  ])('sort of %j -> %s / desc=%s', (raw, sortBy, sortDesc) => {
+    const result = normalizeOrdersListConfig({ ...DEFAULT_ORDERS_LIST_CONFIG, ...raw })
+    expect(result.sortBy).toBe(sortBy)
+    expect(result.sortDesc).toBe(sortDesc)
+  })
+})
+
+describe('toOrdering', () => {
+  it.each([
+    ['created', true, '-created'],
+    ['code', false, 'code'],
+    ['customer', true, '-customer'],
+    ['expedition_date', false, 'expedition_date'],
+  ] as const)('%s desc=%s -> %s', (sortBy, sortDesc, expected) => {
+    expect(toOrdering({ sortBy, sortDesc })).toBe(expected)
   })
 })
 

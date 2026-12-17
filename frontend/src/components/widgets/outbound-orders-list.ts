@@ -19,15 +19,33 @@ export const ORDERS_LIST_COLUMNS: { key: OrdersListColumnKey; label: string }[] 
 
 export const ORDERS_LIST_LIMITS = [5, 10, 20, 50]
 
+export type OrdersListSortKey = 'created' | 'expedition_date' | 'code' | 'customer' | 'state'
+
+/** Values are the backend `ORDERS_ORDERING` whitelist keys. */
+export const ORDERS_LIST_SORT_OPTIONS: { value: OrdersListSortKey; label: string }[] = [
+  { value: 'created', label: 'Vytvořeno' },
+  { value: 'expedition_date', label: 'Expedice' },
+  { value: 'code', label: 'Kód' },
+  { value: 'customer', label: 'Odběratel' },
+  { value: 'state', label: 'Stav' },
+]
+
 export interface OrdersListConfig {
   columns: OrdersListColumnKey[]
   limit: number
+  sortBy: OrdersListSortKey
+  sortDesc: boolean
 }
 
 export const DEFAULT_ORDERS_LIST_CONFIG: OrdersListConfig = {
   columns: ['code', 'state', 'customer', 'created'],
   limit: 10,
+  sortBy: 'created',
+  sortDesc: true,
 }
+
+export const toOrdering = (config: Pick<OrdersListConfig, 'sortBy' | 'sortDesc'>) =>
+  `${config.sortDesc ? '-' : ''}${config.sortBy}`
 
 /** Stored config may be stale / hand-edited - fall back to defaults for invalid parts. */
 export const normalizeOrdersListConfig = (raw: unknown): OrdersListConfig => {
@@ -42,6 +60,11 @@ export const normalizeOrdersListConfig = (raw: unknown): OrdersListConfig => {
     limit: ORDERS_LIST_LIMITS.includes(value.limit as number)
       ? (value.limit as number)
       : DEFAULT_ORDERS_LIST_CONFIG.limit,
+    sortBy: ORDERS_LIST_SORT_OPTIONS.some((o) => o.value === value.sortBy)
+      ? (value.sortBy as OrdersListSortKey)
+      : DEFAULT_ORDERS_LIST_CONFIG.sortBy,
+    sortDesc:
+      typeof value.sortDesc === 'boolean' ? value.sortDesc : DEFAULT_ORDERS_LIST_CONFIG.sortDesc,
   }
 }
 
