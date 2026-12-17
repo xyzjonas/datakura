@@ -4,7 +4,7 @@ from typing import cast
 
 from django.contrib.auth.models import User
 from django.core.exceptions import ObjectDoesNotExist
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.db.models import Max, Q, QuerySet, Sum
 from django.utils import timezone
 
@@ -358,19 +358,23 @@ class WarehouseService:
     @staticmethod
     def get_warehouse_item(item_id: int) -> WarehouseItemSchema:
         try:
-            item = WarehouseItem.objects.select_related(
-                "source_order_item",
-                "stock_product",
-                "stock_product__unit_of_measure",
-                "stock_product__type",
-                "stock_product__group",
-                "location",
-                "location__warehouse",
-                "order_in",
-                "package_type",
-                "package_type__unit_of_measure",
-                "batch",
-            ).get(pk=item_id)
+            item = (
+                WarehouseItem.objects.select_related(
+                    "source_order_item",
+                    "stock_product",
+                    "stock_product__unit_of_measure",
+                    "stock_product__type",
+                    "stock_product__group",
+                    "location",
+                    "location__warehouse",
+                    "order_in",
+                    "package_type",
+                    "package_type__unit_of_measure",
+                    "batch",
+                )
+                .prefetch_related("outbound_assignments__warehouse_order")
+                .get(pk=item_id)
+            )
         except WarehouseItem.DoesNotExist as exc:
             raise WarehouseItemNotFoundError(
                 f"Warehouse item with id '{item_id}' does not exist"
@@ -393,7 +397,6 @@ class WarehouseService:
                 "package_type",
                 "package_type__unit_of_measure",
                 "batch",
-                "outbound_assignment__warehouse_order",
             ).get(pk=item_id)
         except WarehouseItem.DoesNotExist as exc:
             raise WarehouseItemNotFoundError(
@@ -639,8 +642,8 @@ class WarehouseService:
                 "order_items__package_type",
                 "order_items__warehouse_items",
                 "order_items__warehouse_items__location",
-                "order_items__warehouse_items__outbound_assignment",
-                "order_items__warehouse_items__outbound_assignment__warehouse_order",
+                "order_items__warehouse_items__outbound_assignments",
+                "order_items__warehouse_items__outbound_assignments__warehouse_order",
                 "items",
                 "items__stock_product",
                 "items__stock_product__unit_of_measure",
@@ -1523,9 +1526,15 @@ class WarehouseService:
                 Decimal(str(final_order_item.amount))
                 * assigned_item.stock_product.purchase_price
             )
-            final_order_item.save(
-                update_fields=["warehouse_item", "price_at_shipment", "changed"]
-            )
+            try:
+                with transaction.atomic():
+                    final_order_item.save(
+                        update_fields=["warehouse_item", "price_at_shipment", "changed"]
+                    )
+            except IntegrityError as exc:
+                raise WarehouseItemAlreadyAssignedError(
+                    f"Warehouse item '{warehouse_item_id}' is already assigned to another order item."
+                ) from exc
             picking_reservations_service.apply_pick(final_order_item, order_item)
 
             WarehouseMovement.objects.create(
@@ -1978,11 +1987,12 @@ class WarehouseService:
                     ).aggregate(total=Sum("price_at_shipment")).get("total") or Decimal(
                         "0"
                     )
-                    unit_price = (
-                        total_frozen_cost / mi.out_amount
-                        if mi.out_amount > 0
-                        else Decimal("0")
-                    )
+                    if mi.out_unit_price is not None:
+                        unit_price = mi.out_unit_price
+                    elif mi.out_amount > 0:
+                        unit_price = total_frozen_cost / mi.out_amount
+                    else:
+                        unit_price = Decimal("0")
                     source_items.append(
                         (
                             mi.out_product,

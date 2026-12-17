@@ -226,6 +226,15 @@ class Invoice(BaseModel):
         return self.code
 
     @property
+    def status(self) -> str:
+        """Derived lifecycle: paid > confirmed (DUZP set) > awaiting confirmation."""
+        if self.paid_date is not None:
+            return "paid"
+        if self.taxable_supply_date is not None:
+            return "confirmed"
+        return "awaiting_confirmation"
+
+    @property
     def effective_bank_account(self) -> "BankAccount | None":
         """Invoice override, else the account of the payment method."""
         if self.bank_account_id:

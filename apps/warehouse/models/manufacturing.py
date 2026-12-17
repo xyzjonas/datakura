@@ -130,6 +130,11 @@ class ManufacturingOrderItem(BaseModel):
     tested_amount = models.CharField(max_length=255, null=True, blank=True)
     series_amount = models.CharField(max_length=255, null=True, blank=True)
     order_number = models.CharField(max_length=255, null=True, blank=True)
+    # Optional override of the unit price the produced goods are received at (ZP).
+    # None = value-neutral (valued at the frozen cost of the consumed input).
+    out_unit_price = models.DecimalField(
+        max_digits=10, decimal_places=4, null=True, blank=True
+    )
 
     class Meta(BaseModel.Meta):
         ordering = ["index", "created"]

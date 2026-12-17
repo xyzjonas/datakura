@@ -18,6 +18,7 @@
         </div>
       </div>
       <div class="flex items-center gap-1 shrink-0">
+        <ProfitBadge :profit="item.profit" />
         <EditIconButton class="min-w-9 min-h-9" :disable="readonly" @click="emit('edit')" />
         <CloseIconButton class="min-w-9 min-h-9" :disable="readonly" @click="removeDialog = true" />
       </div>
@@ -77,7 +78,8 @@
         </div>
 
         <!-- Actions -->
-        <div class="flex gap-1 justify-end">
+        <div class="flex gap-1 justify-end items-center">
+          <ProfitBadge :profit="item.profit" />
           <EditIconButton :disable="readonly" @click="emit('edit')">
             <q-tooltip>Upravit</q-tooltip>
           </EditIconButton>
@@ -106,6 +108,7 @@ import IndexRectangle from '../IndexRectangle.vue'
 import InspectionButton from './ManufacturingInspectionButton.vue'
 import ManufacturingItemRequirementBadges from './ManufacturingItemRequirementBadges.vue'
 import ProductCell from './ManufacturingItemProductCell.vue'
+import ProfitBadge from './ManufacturingItemProfitBadge.vue'
 
 defineProps<{ item: ManufacturingOrderItemSchema; readonly?: boolean }>()
 

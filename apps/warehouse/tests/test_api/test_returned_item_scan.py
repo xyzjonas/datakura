@@ -147,7 +147,7 @@ def test_confirmed_receipt_puts_the_very_same_item_back_with_full_history(
     assert box.location == location
     assert box.order_in == receipt
     assert box.live_outbound_assignment is None
-    assert box.outbound_assignment.returned_at is not None
+    assert box.outbound_assignments.get().returned_at is not None
     assert (
         box.primary_barcode_code == "BOX-1"
         if hasattr(box, "primary_barcode_code")

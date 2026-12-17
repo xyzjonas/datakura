@@ -63,8 +63,7 @@
 
     <template #body-cell-paid="props">
       <q-td>
-        <q-badge v-if="props.row.paid_date" color="positive" label="Uhrazeno" />
-        <q-badge v-else color="negative" label="Neuhrazeno" />
+        <InvoiceStatusBadge :status="props.row.status" />
       </q-td>
     </template>
 
@@ -87,6 +86,7 @@ import { type QTableColumn, type QTableProps, useQuasar } from 'quasar'
 import { computed, onMounted, ref, watch, type Ref } from 'vue'
 import { useRouter } from 'vue-router'
 import InvoiceGridCard from './InvoiceGridCard.vue'
+import InvoiceStatusBadge from '@/components/invoice/InvoiceStatusBadge.vue'
 import InvoiceEmailStatusIcon from './InvoiceEmailStatusIcon.vue'
 import InvoiceManualEditIcon from './InvoiceManualEditIcon.vue'
 import CustomerLink from '../links/CustomerLink.vue'
@@ -102,7 +102,7 @@ const props = defineProps<{
 }>()
 
 const selection = defineModel<InvoiceSelection>('selection', {
-  default: () => ({ codes: [], allFiltered: false, total: 0 }),
+  default: () => ({ codes: [], allFiltered: false, unconfirmed: 0, total: 0 }),
 })
 
 const { page, pageSize, filters } = useInvoicesQuery()
@@ -166,6 +166,8 @@ watch(
     selection.value = {
       codes: selectedRows.value.map((row) => row.code),
       allFiltered: allFiltered.value,
+      unconfirmed: selectedRows.value.filter((row) => row.status === 'awaiting_confirmation')
+        .length,
       total: pagination.value.rowsNumber ?? 0,
     }
   },
@@ -228,8 +230,8 @@ const columns = computed<QTableColumn[]>(() =>
     },
     {
       name: 'paid',
-      field: (row: InvoiceSchema) => !!row.paid_date,
-      label: 'Zaplaceno',
+      field: 'status',
+      label: 'Stav',
       align: 'left',
     },
     {

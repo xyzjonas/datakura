@@ -90,8 +90,6 @@ export const createDefaultOutboundInvoiceForm = (
     payment_method_name: selectedOrders[0]?.customer.default_payment_method?.name ?? undefined,
     bank_account_id: selectedOrders[0]?.customer.default_payment_method?.bank_account_id ?? null,
     external_code: selectedOrders.map((order) => order.external_code?.trim()).find(Boolean),
-    taxable_supply_date: toIsoDate(today),
-    paid_date: undefined,
     note: undefined,
     codes: selectedOrders.map((order) => order.code).join(', '),
   }

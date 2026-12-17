@@ -10,8 +10,12 @@ from django.utils import timezone
 from ninja.testing import TestClient
 
 from apps.warehouse.api.routes.invoices import routes
-from apps.warehouse.core.exceptions import WarehouseItemBadRequestError
+from apps.warehouse.core.exceptions import (
+    NotFoundException,
+    WarehouseItemBadRequestError,
+)
 from apps.warehouse.models.audit import AuditLog
+from apps.warehouse.models.customer import Customer
 from apps.warehouse.models.orders import Invoice, OutboundOrderState
 from apps.warehouse.tests.factories.customer import CustomerFactory
 from apps.warehouse.tests.factories.order import (
@@ -595,7 +599,7 @@ def test_get_invoice_pdf_returns_pdf_document(db) -> None:
 )
 def test_update_invoice_requires_only_code(db, extra) -> None:
     client = TestClient(routes)
-    invoice = InvoiceFactory.it(currency="EUR")
+    invoice = InvoiceFactory.it(currency="EUR", taxable_supply_date=None)
 
     response = client.put(f"/{invoice.code}", data={"code": invoice.code, **extra})
 
@@ -886,3 +890,196 @@ def test_create_outbound_invoice_with_bank_account_override(db) -> None:
 
     assert response.status_code == 200
     assert response.json()["data"]["effective_bank_account"]["name"] == "Override"
+
+
+def _outbound_invoice(**kwargs) -> Invoice:
+    customer = CustomerFactory()
+    supplier = Customer.objects.filter(is_self=True).first() or CustomerFactory(
+        is_self=True
+    )
+    invoice = InvoiceFactory.it(customer=customer, supplier=supplier, **kwargs)
+    order = OutboundOrderFactory.it(
+        customer=customer,
+        invoice=invoice,
+        state=OutboundOrderState.WAITING_FOR_PAYMENT,
+    )
+    WarehouseOrderOutFactory.it(
+        order=order, state=OutboundWarehouseOrderState.COMPLETED
+    )
+    return invoice
+
+
+@pytest.mark.parametrize(
+    ("duzp", "paid", "expected"),
+    [
+        (None, None, "awaiting_confirmation"),
+        (date(2026, 4, 1), None, "confirmed"),
+        (date(2026, 4, 1), date(2026, 4, 5), "paid"),
+        (None, date(2026, 4, 5), "paid"),
+    ],
+)
+def test_invoice_status_is_derived(db, duzp, paid, expected) -> None:
+    client = TestClient(routes)
+    invoice = _outbound_invoice(taxable_supply_date=duzp, paid_date=paid)
+
+    detail = client.get(f"/{invoice.code}")
+    listing = client.get("/outbound")
+
+    assert detail.json()["data"]["status"] == expected
+    assert [i["status"] for i in listing.json()["data"]] == [expected]
+
+
+def test_create_outbound_invoice_leaves_duzp_empty(db) -> None:
+    client = TestClient(routes)
+    customer = CustomerFactory()
+    CustomerFactory(is_self=True)
+    order = OutboundOrderFactory.it(
+        customer=customer,
+        currency="CZK",
+        invoice=None,
+        state=OutboundOrderState.SUBMITTED,
+    )
+    WarehouseOrderOutFactory.it(
+        order=order, state=OutboundWarehouseOrderState.COMPLETED
+    )
+    OutboundOrderItemFactory(
+        order=order,
+        stock_product=StockProductFactory(),
+        amount=1,
+        unit_price=10,
+        total_price=10,
+        index=0,
+    )
+
+    response = client.post(
+        "/outbound",
+        json={
+            "order_codes": [order.code],
+            "issued_date": "2026-04-01",
+            "payment_method_name": "Bank transfer",
+            # sent by an old client, must be ignored
+            "taxable_supply_date": "2026-04-01",
+        },
+    )
+
+    assert response.status_code == 200, response.content
+    data = response.json()["data"]
+    assert data["taxable_supply_date"] is None
+    assert data["status"] == "awaiting_confirmation"
+
+
+def test_create_outbound_invoice_does_not_require_duzp(db) -> None:
+    client = TestClient(routes)
+
+    # fails on the missing orders, not on the schema validation (no DUZP sent)
+    with pytest.raises(WarehouseItemBadRequestError, match="at least one"):
+        client.post("/outbound", json={"issued_date": "2026-04-01"})
+
+
+@pytest.mark.parametrize(
+    ("body", "expected"),
+    [
+        ({"taxable_supply_date": "2026-03-30"}, date(2026, 3, 30)),
+        ({"taxable_supply_date": None}, None),
+        ({}, None),
+    ],
+)
+def test_confirm_invoice_stores_duzp(db, body, expected) -> None:
+    client = TestClient(routes)
+    invoice = _outbound_invoice(taxable_supply_date=None)
+
+    response = client.post(f"/{invoice.code}/confirm", json=body)
+
+    assert response.status_code == 200, response.content
+    invoice.refresh_from_db()
+    assert invoice.taxable_supply_date == (expected or timezone.localdate())
+    assert response.json()["data"]["status"] == "confirmed"
+    assert invoice.paid_date is None
+    entry = AuditLog.objects.filter(object_id=invoice.pk).latest("created")
+    assert entry.changes["taxable_supply_date"] == {
+        "old": None,
+        "new": invoice.taxable_supply_date.isoformat(),
+    }
+
+
+@pytest.mark.parametrize(
+    "state",
+    ["confirmed", "paid", "inbound"],
+)
+def test_confirm_invoice_rejects_wrong_state(db, state) -> None:
+    client = TestClient(routes)
+    if state == "inbound":
+        invoice = InvoiceFactory.it(
+            customer=CustomerFactory(is_self=True), taxable_supply_date=None
+        )
+    else:
+        invoice = _outbound_invoice(
+            taxable_supply_date=date(2026, 4, 1),
+            paid_date=date(2026, 4, 2) if state == "paid" else None,
+        )
+    original = invoice.taxable_supply_date
+
+    with pytest.raises(WarehouseItemBadRequestError):
+        client.post(f"/{invoice.code}/confirm", json={})
+
+    invoice.refresh_from_db()
+    assert invoice.taxable_supply_date == original
+
+
+def test_confirm_unknown_invoice_is_404(db) -> None:
+    client = TestClient(routes)
+
+    with pytest.raises(NotFoundException):
+        client.post("/NOPE/confirm", json={})
+
+
+def test_mark_paid_requires_confirmed_invoice(db) -> None:
+    client = TestClient(routes)
+    invoice = _outbound_invoice(taxable_supply_date=None)
+
+    with pytest.raises(WarehouseItemBadRequestError, match="confirmed"):
+        client.post(f"/{invoice.code}/mark-paid", json={})
+
+    invoice.refresh_from_db()
+    assert invoice.paid_date is None
+
+
+def test_confirm_then_mark_paid_keeps_dates_independent(db) -> None:
+    client = TestClient(routes)
+    invoice = _outbound_invoice(taxable_supply_date=None)
+
+    client.post(f"/{invoice.code}/confirm", json={"taxable_supply_date": "2026-03-01"})
+    response = client.post(
+        f"/{invoice.code}/mark-paid", json={"paid_date": "2026-03-20"}
+    )
+
+    assert response.status_code == 200, response.content
+    invoice.refresh_from_db()
+    assert invoice.taxable_supply_date == date(2026, 3, 1)
+    assert invoice.paid_date == date(2026, 3, 20)
+    assert response.json()["data"]["status"] == "paid"
+
+
+def test_update_invoice_without_duzp_keeps_confirmed_date(db) -> None:
+    client = TestClient(routes)
+    invoice = InvoiceFactory.it(taxable_supply_date=date(2026, 4, 1))
+
+    response = client.put(f"/{invoice.code}", data={"code": invoice.code})
+
+    assert response.status_code == 200
+    invoice.refresh_from_db()
+    assert invoice.taxable_supply_date == date(2026, 4, 1)
+
+
+def test_invoice_without_duzp_prints_today(db) -> None:
+    from apps.warehouse.core.services.document_data import _build_invoice
+
+    unconfirmed = _outbound_invoice(taxable_supply_date=None)
+    confirmed = _outbound_invoice(taxable_supply_date=date(2026, 4, 1))
+
+    assert _build_invoice(unconfirmed.code).header["taxable_supply_date"] == (
+        timezone.localdate()
+    )
+    assert _build_invoice(confirmed.code).header["taxable_supply_date"] == date(
+        2026, 4, 1
+    )

@@ -33,6 +33,7 @@ Notes:
 - If everything was offloaded to a child P, the parent completes right after confirm (`complete_inbound_order_if_empty`).
 - Creating a P (also ZP, PV; not child P) auto-prints it on the user's default document printer after commit if `GlobalSettings.auto_print_goods_receipt` is on or the request says `print: true`. Never blocks: failures return `print_warning` (`AutoPrintService.print_goods_receipt_on_commit`).
 - Manufacturing receipts (ZP) and customer return receipts (PV) have no OV, so no OV transition happens.
+- Manufacturing receipts (ZP) are value-neutral by default (unit price = frozen input cost / `out_amount`). `ManufacturingOrderItem.out_unit_price` (>= 0, 0 valid) overrides the ZP unit price; the item then exposes `profit = out_unit_price * out_amount - input cost` (picked `price_at_shipment`, estimated by `in_amount * purchase_price` before picking). Editable only while the order is editable.
 
 ### State enums
 
@@ -100,6 +101,7 @@ Walk-in customer takes the goods right away. `OutboundOrder.is_quick` marks the 
 - `OrderReturnsService.create_return` works on OP in `SENT`/`COMPLETED`/`INVOICED`/`WAITING_FOR_PAYMENT`/`COMPLETED_PAID`. Amounts are capped per row (`returnable_amount`).
 - Creates PV (`RETURN_INBOUND`, `DRAFT`). A customer credit note (DV, `CreditNoteState.WAITING`) is created **only if the OP has an invoice** (`invoice_id` set, any state). Return before invoicing = rows + PV only; the returned rows net the OP total, so a later invoice is already correct.
 - Worker scans returned items (`match_returned_item`, `claim_returned_item`, `receive_returned_item`).
+- A returned item (`returned_at` set on its V row) is in stock again and can be picked again: `OutboundWarehouseOrderItem.warehouse_item` is a FK, old rows stay as history; a conditional unique constraint allows only ONE live (not returned) row per item. Ship/return can cycle repeatedly.
 - Credit notes are tax documents detached from the warehouse: PV `confirm_draft` does not confirm them, nor does confirming/rejecting a note change any warehouse document.
 - `CreditNoteState`: `WAITING` (`waiting_for_confirmation`) → `CONFIRMED` (sets `confirmed_date`) / `REJECTED`. Both note models are N:1 to their order; codes `DV` (issued) / `DP` (received). Notes are editable in every state (audited).
 

@@ -7,6 +7,8 @@ const mocks = vi.hoisted(() => ({
   warehouseApiRoutesInvoicesGetInvoice: vi.fn(),
   warehouseApiRoutesInvoicesGetInvoicePdf: vi.fn(),
   warehouseApiRoutesInvoicesGetInvoicePreview: vi.fn(),
+  warehouseApiRoutesInvoicesConfirmInvoice: vi.fn(),
+  warehouseApiRoutesInvoicesMarkInvoicePaid: vi.fn(),
   watchEmailJob: vi.fn(),
   clientPut: vi.fn(),
   clientPost: vi.fn(),
@@ -18,6 +20,8 @@ vi.mock('@/client', () => ({
   warehouseApiRoutesInvoicesGetInvoice: mocks.warehouseApiRoutesInvoicesGetInvoice,
   warehouseApiRoutesInvoicesGetInvoicePdf: mocks.warehouseApiRoutesInvoicesGetInvoicePdf,
   warehouseApiRoutesInvoicesGetInvoicePreview: mocks.warehouseApiRoutesInvoicesGetInvoicePreview,
+  warehouseApiRoutesInvoicesConfirmInvoice: mocks.warehouseApiRoutesInvoicesConfirmInvoice,
+  warehouseApiRoutesInvoicesMarkInvoicePaid: mocks.warehouseApiRoutesInvoicesMarkInvoicePaid,
 }))
 
 vi.mock('@/composables/use-email-job-watcher', () => ({
@@ -72,6 +76,7 @@ const baseInvoice = {
   external_code: 'EXT-1',
   taxable_supply_date: '2026-04-01',
   paid_date: null,
+  status: 'confirmed',
   currency: 'CZK',
   note: 'Invoice note',
   document: null,
@@ -173,6 +178,8 @@ describe('InvoiceView', () => {
     )
     mocks.clientPut.mockReset()
     mocks.clientPost.mockReset()
+    mocks.warehouseApiRoutesInvoicesConfirmInvoice.mockReset()
+    mocks.warehouseApiRoutesInvoicesMarkInvoicePaid.mockReset()
     mocks.goToInvoice.mockReset()
     mocks.notify.mockReset()
     mocks.watchEmailJob.mockReset()
@@ -181,10 +188,11 @@ describe('InvoiceView', () => {
 
   it('marks invoice as paid from detail action', async () => {
     mocks.warehouseApiRoutesInvoicesGetInvoice.mockResolvedValue(ok(baseInvoice))
-    mocks.clientPost.mockResolvedValue(
+    mocks.warehouseApiRoutesInvoicesMarkInvoicePaid.mockResolvedValue(
       ok({
         ...baseInvoice,
         paid_date: '2026-04-24',
+        status: 'paid',
       }),
     )
 
@@ -217,6 +225,11 @@ describe('InvoiceView', () => {
           },
           InboundOrderStateBadge: { template: '<div />' },
           OutboundOrderStateBadge: { template: '<div />' },
+          InvoiceConfirmDialog: {
+            name: 'InvoiceConfirmDialog',
+            props: ['show', 'date'],
+            template: '<div />',
+          },
           InvoiceUpsertDialog: {
             name: 'InvoiceUpsertDialog',
             props: ['show'],
@@ -230,11 +243,8 @@ describe('InvoiceView', () => {
     await wrapper.get('[data-label="Označit jako uhrazeno"]').trigger('click')
     await flushPromises()
 
-    expect(mocks.clientPost).toHaveBeenCalledWith(
-      expect.objectContaining({
-        url: '/api/v1/invoices/{invoice_code}/mark-paid',
-        path: { invoice_code: 'INV-001' },
-      }),
+    expect(mocks.warehouseApiRoutesInvoicesMarkInvoicePaid).toHaveBeenCalledWith(
+      expect.objectContaining({ path: { invoice_code: 'INV-001' } }),
     )
     expect(wrapper.getComponent({ name: 'InvoiceDetailsListCard' }).props('invoice')).toMatchObject(
       {
@@ -242,6 +252,132 @@ describe('InvoiceView', () => {
       },
     )
     expect(mocks.notify).toHaveBeenCalled()
+  })
+
+  it('offers confirmation (not payment) for an outbound invoice awaiting confirmation', async () => {
+    mocks.warehouseApiRoutesInvoicesGetInvoice.mockResolvedValue(
+      ok({ ...baseInvoice, status: 'awaiting_confirmation', taxable_supply_date: null }),
+    )
+    mocks.warehouseApiRoutesInvoicesConfirmInvoice.mockResolvedValue(
+      ok({ ...baseInvoice, status: 'confirmed', taxable_supply_date: '2026-04-30' }),
+    )
+
+    const wrapper = mount(InvoiceView, {
+      props: { code: 'INV-001' },
+      global: {
+        stubs: {
+          QBtn: {
+            props: ['label', 'loading'],
+            template:
+              '<button :data-label="label" :data-loading="loading" @click="$emit(\'click\')"><slot />{{ label }}</button>',
+          },
+          QBreadcrumbs: { template: '<div><slot /></div>' },
+          QBreadcrumbsEl: { template: '<div><slot /></div>' },
+          QMarkupTable: { template: '<table><slot /></table>' },
+          QTooltip: { template: '<span />' },
+          PrintDropdownButton: { template: '<div />' },
+          ForegroundPanel: { template: '<div><slot /></div>' },
+          InvoiceDetailsListCard: {
+            name: 'InvoiceDetailsListCard',
+            props: ['invoice'],
+            template: '<div />',
+          },
+          CommentCard: { template: '<div><slot /></div>' },
+          CustomerCard: { template: '<div><slot /></div>' },
+          AuditLogDialog: {
+            name: 'AuditLogDialog',
+            props: ['show', 'source', 'code'],
+            template: '<div :data-show="show" :data-source="source" :data-code="code"></div>',
+          },
+          InboundOrderStateBadge: { template: '<div />' },
+          OutboundOrderStateBadge: { template: '<div />' },
+          InvoiceConfirmDialog: {
+            name: 'InvoiceConfirmDialog',
+            props: ['show', 'date'],
+            template: '<div />',
+          },
+          InvoiceUpsertDialog: {
+            name: 'InvoiceUpsertDialog',
+            props: ['show'],
+            template: '<div :data-show="show"></div>',
+          },
+        },
+      },
+    })
+
+    await flushPromises()
+
+    expect(wrapper.find('[data-label="Označit jako uhrazeno"]').exists()).toBe(false)
+    await wrapper.get('[data-label="Potvrdit fakturu"]').trigger('click')
+    wrapper.getComponent({ name: 'InvoiceConfirmDialog' }).vm.$emit('update:date', '2026-04-30')
+    wrapper.getComponent({ name: 'InvoiceConfirmDialog' }).vm.$emit('confirm')
+    await flushPromises()
+
+    expect(mocks.warehouseApiRoutesInvoicesConfirmInvoice).toHaveBeenCalledWith(
+      expect.objectContaining({
+        path: { invoice_code: 'INV-001' },
+        body: { taxable_supply_date: '2026-04-30' },
+      }),
+    )
+    expect(wrapper.getComponent({ name: 'InvoiceDetailsListCard' }).props('invoice')).toMatchObject(
+      { status: 'confirmed', taxable_supply_date: '2026-04-30' },
+    )
+    expect(wrapper.find('[data-label="Potvrdit fakturu"]').exists()).toBe(false)
+    expect(wrapper.find('[data-label="Označit jako uhrazeno"]').exists()).toBe(true)
+  })
+
+  it('shows no workflow action for a paid invoice', async () => {
+    mocks.warehouseApiRoutesInvoicesGetInvoice.mockResolvedValue(
+      ok({ ...baseInvoice, status: 'paid', paid_date: '2026-04-24' }),
+    )
+
+    const wrapper = mount(InvoiceView, {
+      props: { code: 'INV-001' },
+      global: {
+        stubs: {
+          QBtn: {
+            props: ['label', 'loading'],
+            template:
+              '<button :data-label="label" :data-loading="loading" @click="$emit(\'click\')"><slot />{{ label }}</button>',
+          },
+          QBreadcrumbs: { template: '<div><slot /></div>' },
+          QBreadcrumbsEl: { template: '<div><slot /></div>' },
+          QMarkupTable: { template: '<table><slot /></table>' },
+          QTooltip: { template: '<span />' },
+          PrintDropdownButton: { template: '<div />' },
+          ForegroundPanel: { template: '<div><slot /></div>' },
+          InvoiceDetailsListCard: {
+            name: 'InvoiceDetailsListCard',
+            props: ['invoice'],
+            template: '<div />',
+          },
+          CommentCard: { template: '<div><slot /></div>' },
+          CustomerCard: { template: '<div><slot /></div>' },
+          AuditLogDialog: {
+            name: 'AuditLogDialog',
+            props: ['show', 'source', 'code'],
+            template: '<div :data-show="show" :data-source="source" :data-code="code"></div>',
+          },
+          InboundOrderStateBadge: { template: '<div />' },
+          OutboundOrderStateBadge: { template: '<div />' },
+          InvoiceConfirmDialog: {
+            name: 'InvoiceConfirmDialog',
+            props: ['show', 'date'],
+            template: '<div />',
+          },
+          InvoiceUpsertDialog: {
+            name: 'InvoiceUpsertDialog',
+            props: ['show'],
+            template: '<div :data-show="show"></div>',
+          },
+        },
+      },
+    })
+
+    await flushPromises()
+
+    expect(wrapper.find('[data-label="Potvrdit fakturu"]').exists()).toBe(false)
+    expect(wrapper.find('[data-label="Označit jako uhrazeno"]').exists()).toBe(false)
   })
 
   it('saves edited invoice and navigates when code changes', async () => {
@@ -278,6 +414,11 @@ describe('InvoiceView', () => {
           },
           InboundOrderStateBadge: { template: '<div />' },
           OutboundOrderStateBadge: { template: '<div />' },
+          InvoiceConfirmDialog: {
+            name: 'InvoiceConfirmDialog',
+            props: ['show', 'date'],
+            template: '<div />',
+          },
           InvoiceUpsertDialog: {
             name: 'InvoiceUpsertDialog',
             props: ['show', 'modelValue'],
@@ -395,13 +536,13 @@ describe('InvoiceView', () => {
   })
 
   it.each([
-    { paid_date: null, expected: true },
-    { paid_date: '2026-04-24', expected: false },
+    { paid_date: null, status: 'confirmed', expected: true },
+    { paid_date: '2026-04-24', status: 'paid', expected: false },
   ])(
     'renders workflow bar inside page root (paid_date=$paid_date)',
-    async ({ paid_date, expected }) => {
+    async ({ paid_date, status, expected }) => {
       mocks.warehouseApiRoutesInvoicesGetInvoice.mockResolvedValue(
-        ok({ ...baseInvoice, paid_date }),
+        ok({ ...baseInvoice, paid_date, status }),
       )
 
       const wrapper = mount(InvoiceView, {
