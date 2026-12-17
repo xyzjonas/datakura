@@ -50,6 +50,18 @@
               <span class="text-sm">{{ outProductUom }}</span>
             </template>
           </q-input>
+          <q-input
+            v-model="outUnitPrice"
+            outlined
+            type="number"
+            min="0"
+            step="any"
+            label="Výstupní jednotková cena"
+            hint="Nepovinné, prázdné = bez zisku/ztráty"
+            data-test="out-unit-price"
+            clearable
+            :rules="[rules.atLeastZero]"
+          />
 
           <q-separator />
 
@@ -81,7 +93,7 @@ import OutboundItemRequirements from '@/components/order/OutboundItemRequirement
 import ProductAvailability from '@/components/product/ProductAvailability.vue'
 import ProductSearchSelect from '@/components/selects/ProductSearchSelect.vue'
 import { rules } from '@/utils/rules'
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 
 const TEXT_FIELDS = [
   { key: 'part_number', label: 'Číslo dílu' },
@@ -128,6 +140,14 @@ const item = ref<ManufacturingOrderItemCreateSchema>({
   tested_amount: props.itemIn?.tested_amount ?? null,
   series_amount: props.itemIn?.series_amount ?? null,
   order_number: props.itemIn?.order_number ?? null,
+  out_unit_price: props.itemIn?.out_unit_price ?? null,
+})
+// q-input yields '' / null when cleared - the API wants null for "no override"
+const outUnitPrice = computed<string | number | null>({
+  get: () => item.value.out_unit_price ?? null,
+  set: (val) => {
+    item.value.out_unit_price = val === null || val === '' ? null : Number(val)
+  },
 })
 const batchCertification = ref<{ id?: number; code: string } | null>(
   props.itemIn?.desired_batch_certification ?? null,
@@ -191,6 +211,7 @@ const reset = () => {
     tested_amount: null,
     series_amount: null,
     order_number: null,
+    out_unit_price: null,
   }
   batchCertification.value = null
   inProduct.value = undefined

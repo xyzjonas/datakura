@@ -7325,6 +7325,14 @@ export type ManufacturingOrderItemSchema = {
    * Inspection Status
    */
   inspection_status?: 'pending' | 'in_progress' | 'completed' | null
+  /**
+   * Out Unit Price
+   */
+  out_unit_price?: number | null
+  /**
+   * Profit
+   */
+  profit?: number | null
 }
 
 /**
@@ -7587,6 +7595,10 @@ export type ManufacturingOrderItemCreateSchema = {
    * Order Number
    */
   order_number?: string | null
+  /**
+   * Out Unit Price
+   */
+  out_unit_price?: number | null
 }
 
 /**
