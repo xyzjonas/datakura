@@ -1,17 +1,15 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import SettingsBackupCard from '@/components/settings/SettingsBackupCard.vue'
+import SettingsUploadRestore from '@/components/settings/backups/SettingsUploadRestore.vue'
 
 const mocks = vi.hoisted(() => ({
   notify: vi.fn(),
-  exportSettings: vi.fn(),
   previewImport: vi.fn(),
   importSettings: vi.fn(),
 }))
 
 vi.mock('@/client/sdk.gen', () => ({
-  warehouseApiRoutesSettingsBackupExportSettings: mocks.exportSettings,
   warehouseApiRoutesSettingsBackupPreviewSettingsImport: mocks.previewImport,
   warehouseApiRoutesSettingsBackupImportSettings: mocks.importSettings,
 }))
@@ -29,7 +27,7 @@ vi.mock('@/composables/use-api', () => ({
 }))
 
 const mountComponent = () =>
-  mount(SettingsBackupCard, {
+  mount(SettingsUploadRestore, {
     global: {
       stubs: {
         QCard: { template: '<div><slot /></div>' },
@@ -61,24 +59,9 @@ const summary = (warnings: string[] = []) => ({
   },
 })
 
-describe('SettingsBackupCard', () => {
+describe('SettingsUploadRestore', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    URL.createObjectURL = vi.fn(() => 'blob:x')
-    URL.revokeObjectURL = vi.fn()
-  })
-
-  it('exports the settings as a downloaded json file', async () => {
-    mocks.exportSettings.mockResolvedValue({ data: { data: { format_version: 1, sections: {} } } })
-    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
-    const wrapper = mountComponent()
-
-    await wrapper.find('[data-test="backup-export"]').trigger('click')
-    await flushPromises()
-
-    expect(mocks.exportSettings).toHaveBeenCalled()
-    expect(click).toHaveBeenCalled()
-    expect(URL.createObjectURL).toHaveBeenCalledWith(expect.any(Blob))
   })
 
   it('previews the picked file first and imports nothing yet', async () => {
@@ -106,6 +89,7 @@ describe('SettingsBackupCard', () => {
 
     expect(mocks.importSettings).toHaveBeenCalledWith({ body: { file: expect.any(File) } })
     expect(mocks.notify).toHaveBeenCalledWith(expect.objectContaining({ type: 'positive' }))
+    expect(wrapper.emitted('imported')).toHaveLength(1)
     expect(wrapper.find('[data-test="backup-summary"]').exists()).toBe(false)
   })
 

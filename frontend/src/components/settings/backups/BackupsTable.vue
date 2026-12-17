@@ -2,8 +2,8 @@
   <q-table
     :rows="rows"
     :columns="columns"
-    :loading="loading"
-    loading-label="Načítám"
+    :loading="pending"
+    loading-label="Probíhá záloha"
     flat
     no-data-label="Zatím žádné zálohy"
     class="bg-transparent"
@@ -80,36 +80,59 @@
 
     <template #body-cell-status="props">
       <q-td>
-        <span :class="props.row.status === 'failed' ? 'text-negative' : ''">
-          {{ STATUS_LABELS[props.row.status] ?? props.row.status }}
-        </span>
-        <q-tooltip v-if="props.row.error">{{ props.row.error }}</q-tooltip>
+        <div v-if="isTracked(props.row)" class="min-w-32" data-test="row-progress">
+          <q-linear-progress :value="(job?.percent ?? 0) / 100" rounded size="6px" />
+          <BackupJobProgress v-if="job" :status="job" />
+        </div>
+        <template v-else>
+          <span :class="props.row.status === 'failed' ? 'text-negative' : ''">
+            {{ STATUS_LABELS[props.row.status] ?? props.row.status }}
+          </span>
+          <q-tooltip v-if="props.row.error">{{ props.row.error }}</q-tooltip>
+        </template>
       </q-td>
     </template>
   </q-table>
 </template>
 
-<script setup lang="ts">
-import type { ProductBackupSchema } from '@/client'
+<script setup lang="ts" generic="T extends BackupRow">
+import type { BackupJobStatusSchema } from '@/client'
 import { formatDateTimeLong } from '@/utils/date'
 import type { QTableColumn } from 'quasar'
-import { STATUS_LABELS, TRIGGER_LABELS, formatSize } from './product-backup'
+import { computed } from 'vue'
+import BackupJobProgress from './BackupJobProgress.vue'
+import { STATUS_LABELS, TRIGGER_LABELS, formatSize, type BackupRow } from './backup'
 
-defineProps<{ rows: ProductBackupSchema[]; loading?: boolean; creating?: boolean }>()
+const props = defineProps<{
+  rows: T[]
+  creating?: boolean
+  /** the task that is being followed, its row shows the live progress */
+  job?: BackupJobStatusSchema | null
+  /** show the number of records (products) in the backup */
+  counted?: boolean
+}>()
 const emit = defineEmits<{
   create: []
-  download: [backup: ProductBackupSchema]
-  restore: [backup: ProductBackupSchema]
-  delete: [backup: ProductBackupSchema]
+  download: [backup: T]
+  restore: [backup: T]
+  delete: [backup: T]
 }>()
 
-const columns: QTableColumn[] = [
+/** true while at least one backup of the table is still running */
+const pending = computed(() => props.rows.some((row) => row.status === 'running'))
+
+const isTracked = (row: BackupRow) =>
+  row.status === 'running' && !!props.job && props.job.job_id === row.job_id
+
+const columns = computed<QTableColumn[]>(() => [
   { name: 'actions', field: 'id', label: 'Akce', align: 'left' },
   { name: 'created', field: 'created', label: 'Vytvořeno', align: 'left' },
   { name: 'filename', field: 'filename', label: 'Soubor', align: 'left' },
-  { name: 'count', field: 'count', label: 'Produktů', align: 'left' },
+  ...(props.counted
+    ? [{ name: 'count', field: 'count', label: 'Produktů', align: 'left' } as QTableColumn]
+    : []),
   { name: 'size', field: 'size', label: 'Velikost', align: 'left' },
   { name: 'trigger', field: 'trigger', label: 'Spuštění', align: 'left' },
   { name: 'status', field: 'status', label: 'Stav', align: 'left' },
-]
+])
 </script>

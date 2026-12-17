@@ -5,7 +5,8 @@ from typing import Any
 
 from ninja import Schema
 
-from .base import BaseResponse
+from .backup_job import BackupJobStartedSchema
+from .base import BaseResponse, Response
 
 SETTINGS_BACKUP_FORMAT_VERSION = 1
 
@@ -36,3 +37,27 @@ class GetSettingsBackupResponse(BaseResponse):
 
 class GetSettingsBackupSummaryResponse(BaseResponse):
     data: SettingsBackupSummarySchema
+
+
+class SettingsBackupSchema(Schema):
+    """A stored settings backup file"""
+
+    id: int
+    filename: str
+    size: int
+    trigger: str
+    status: str
+    error: str
+    created: datetime
+    # Celery task of the backup (poll `GET /backups/jobs/{job_id}`)
+    job_id: str
+
+
+class GetSettingsBackupsResponse(BaseResponse):
+    data: list[SettingsBackupSchema]
+
+
+class SettingsBackupResponse(Response[SettingsBackupSchema]): ...
+
+
+class SettingsBackupRestoreResponse(Response[BackupJobStartedSchema]): ...

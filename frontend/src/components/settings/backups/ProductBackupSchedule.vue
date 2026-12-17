@@ -63,7 +63,7 @@ import {
   formatTime,
   parseTime,
   withFrequency,
-} from './product-backup'
+} from './backup'
 
 const schedule = defineModel<ProductBackupScheduleUpdateSchema>({ required: true })
 defineProps<{ loading?: boolean; lastRunAt?: string | null }>()

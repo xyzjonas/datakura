@@ -10310,6 +10310,10 @@ export type ProductBackupSchema = {
    * Created
    */
   created: string
+  /**
+   * Job Id
+   */
+  job_id: string
 }
 
 /**
@@ -10409,6 +10413,151 @@ export type ProductBackupRestoreResponse = {
   success?: boolean
   error?: ErrorInformation | null
   data: ProductSpreadsheetJobStartedSchema
+}
+
+/**
+ * GetSettingsBackupsResponse
+ */
+export type GetSettingsBackupsResponse = {
+  /**
+   * Success
+   */
+  success?: boolean
+  error?: ErrorInformation | null
+  /**
+   * Data
+   */
+  data: Array<SettingsBackupSchema>
+}
+
+/**
+ * SettingsBackupSchema
+ * A stored settings backup file
+ */
+export type SettingsBackupSchema = {
+  /**
+   * Id
+   */
+  id: number
+  /**
+   * Filename
+   */
+  filename: string
+  /**
+   * Size
+   */
+  size: number
+  /**
+   * Trigger
+   */
+  trigger: string
+  /**
+   * Status
+   */
+  status: string
+  /**
+   * Error
+   */
+  error: string
+  /**
+   * Created
+   */
+  created: string
+  /**
+   * Job Id
+   */
+  job_id: string
+}
+
+/**
+ * SettingsBackupResponse
+ */
+export type SettingsBackupResponse = {
+  /**
+   * Success
+   */
+  success?: boolean
+  error?: ErrorInformation | null
+  data: SettingsBackupSchema
+}
+
+/**
+ * BackupJobStartedSchema
+ */
+export type BackupJobStartedSchema = {
+  /**
+   * Job Id
+   */
+  job_id: string
+}
+
+/**
+ * SettingsBackupRestoreResponse
+ */
+export type SettingsBackupRestoreResponse = {
+  /**
+   * Success
+   */
+  success?: boolean
+  error?: ErrorInformation | null
+  data: BackupJobStartedSchema
+}
+
+/**
+ * BackupJobStatusResponse
+ */
+export type BackupJobStatusResponse = {
+  /**
+   * Success
+   */
+  success?: boolean
+  error?: ErrorInformation | null
+  data: BackupJobStatusSchema
+}
+
+/**
+ * BackupJobStatusSchema
+ * State and progress of any backup task (create / restore, products / settings)
+ */
+export type BackupJobStatusSchema = {
+  /**
+   * Job Id
+   */
+  job_id: string
+  /**
+   * State
+   */
+  state: 'pending' | 'running' | 'succeeded' | 'failed'
+  /**
+   * Stage
+   */
+  stage?: string | null
+  /**
+   * Phase
+   */
+  phase?: string | null
+  /**
+   * Stage Done
+   */
+  stage_done?: number
+  /**
+   * Stage Total
+   */
+  stage_total?: number
+  /**
+   * Percent
+   */
+  percent?: number
+  /**
+   * Result
+   */
+  result?: {
+    [key: string]: unknown
+  } | null
+  /**
+   * Error
+   */
+  error?: string | null
 }
 
 export type WarehouseApiRoutesAuthGetCsrfData = {
@@ -18106,3 +18255,126 @@ export type WarehouseApiRoutesProductBackupsDeleteProductBackupResponses = {
 
 export type WarehouseApiRoutesProductBackupsDeleteProductBackupResponse =
   WarehouseApiRoutesProductBackupsDeleteProductBackupResponses[keyof WarehouseApiRoutesProductBackupsDeleteProductBackupResponses]
+
+export type WarehouseApiRoutesSettingsBackupsGetSettingsBackupsData = {
+  body?: never
+  path?: never
+  query?: never
+  url: '/api/v1/backups/settings'
+}
+
+export type WarehouseApiRoutesSettingsBackupsGetSettingsBackupsResponses = {
+  /**
+   * OK
+   */
+  200: GetSettingsBackupsResponse
+}
+
+export type WarehouseApiRoutesSettingsBackupsGetSettingsBackupsResponse =
+  WarehouseApiRoutesSettingsBackupsGetSettingsBackupsResponses[keyof WarehouseApiRoutesSettingsBackupsGetSettingsBackupsResponses]
+
+export type WarehouseApiRoutesSettingsBackupsCreateSettingsBackupData = {
+  body?: never
+  path?: never
+  query?: never
+  url: '/api/v1/backups/settings'
+}
+
+export type WarehouseApiRoutesSettingsBackupsCreateSettingsBackupResponses = {
+  /**
+   * Accepted
+   */
+  202: SettingsBackupResponse
+}
+
+export type WarehouseApiRoutesSettingsBackupsCreateSettingsBackupResponse =
+  WarehouseApiRoutesSettingsBackupsCreateSettingsBackupResponses[keyof WarehouseApiRoutesSettingsBackupsCreateSettingsBackupResponses]
+
+export type WarehouseApiRoutesSettingsBackupsDownloadSettingsBackupData = {
+  body?: never
+  path: {
+    /**
+     * Backup Id
+     */
+    backup_id: number
+  }
+  query?: never
+  url: '/api/v1/backups/settings/{backup_id}/download'
+}
+
+export type WarehouseApiRoutesSettingsBackupsDownloadSettingsBackupResponses = {
+  /**
+   * Response
+   * OK
+   */
+  200: Blob | File
+}
+
+export type WarehouseApiRoutesSettingsBackupsDownloadSettingsBackupResponse =
+  WarehouseApiRoutesSettingsBackupsDownloadSettingsBackupResponses[keyof WarehouseApiRoutesSettingsBackupsDownloadSettingsBackupResponses]
+
+export type WarehouseApiRoutesSettingsBackupsRestoreSettingsBackupData = {
+  body?: never
+  path: {
+    /**
+     * Backup Id
+     */
+    backup_id: number
+  }
+  query?: never
+  url: '/api/v1/backups/settings/{backup_id}/restore'
+}
+
+export type WarehouseApiRoutesSettingsBackupsRestoreSettingsBackupResponses = {
+  /**
+   * Accepted
+   */
+  202: SettingsBackupRestoreResponse
+}
+
+export type WarehouseApiRoutesSettingsBackupsRestoreSettingsBackupResponse =
+  WarehouseApiRoutesSettingsBackupsRestoreSettingsBackupResponses[keyof WarehouseApiRoutesSettingsBackupsRestoreSettingsBackupResponses]
+
+export type WarehouseApiRoutesSettingsBackupsDeleteSettingsBackupData = {
+  body?: never
+  path: {
+    /**
+     * Backup Id
+     */
+    backup_id: number
+  }
+  query?: never
+  url: '/api/v1/backups/settings/{backup_id}'
+}
+
+export type WarehouseApiRoutesSettingsBackupsDeleteSettingsBackupResponses = {
+  /**
+   * OK
+   */
+  200: SettingsBackupResponse
+}
+
+export type WarehouseApiRoutesSettingsBackupsDeleteSettingsBackupResponse =
+  WarehouseApiRoutesSettingsBackupsDeleteSettingsBackupResponses[keyof WarehouseApiRoutesSettingsBackupsDeleteSettingsBackupResponses]
+
+export type WarehouseApiRoutesBackupJobsGetBackupJobData = {
+  body?: never
+  path: {
+    /**
+     * Job Id
+     */
+    job_id: string
+  }
+  query?: never
+  url: '/api/v1/backups/jobs/{job_id}'
+}
+
+export type WarehouseApiRoutesBackupJobsGetBackupJobResponses = {
+  /**
+   * OK
+   */
+  200: BackupJobStatusResponse
+}
+
+export type WarehouseApiRoutesBackupJobsGetBackupJobResponse =
+  WarehouseApiRoutesBackupJobsGetBackupJobResponses[keyof WarehouseApiRoutesBackupJobsGetBackupJobResponses]
