@@ -7,8 +7,14 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.utils import timezone
 from ninja.testing import TestClient
 
+from apps.warehouse.api.app import api
 from apps.warehouse.api.routes.outbound_orders import routes
-from apps.warehouse.core.exceptions import WarehouseItemBadRequestError
+from apps.warehouse.core.services.outbound_orders import OutboundOrdersService
+from apps.warehouse.core.exceptions import (
+    ErrorCode,
+    OutboundOrderHasPickedItemsError,
+    WarehouseItemBadRequestError,
+)
 from apps.warehouse.core.audit_messages import AuditMessages
 from apps.warehouse.core.services.audit import audit_service
 from apps.warehouse.models.audit import AuditAction, AuditLog
@@ -1270,3 +1276,143 @@ def test_outbound_order_item_without_batch_has_no_certification(db) -> None:
     (item,) = client.get(f"/{order.code}").json()["data"]["items"]
 
     assert item["desired_batch_certification"] is None
+
+
+def _order_with_v(
+    v_state: OutboundWarehouseOrderState, *, picked: bool, returned: bool = False
+) -> tuple[OutboundOrder, OutboundWarehouseOrder]:
+    order = OutboundOrderFactory.it(state=OutboundOrderState.PICKING)
+    warehouse_order = WarehouseOrderOutFactory.it(order=order, state=v_state)
+    _v_row(warehouse_order, order, picked=picked, returned=returned)
+    return order, warehouse_order
+
+
+def _v_row(
+    warehouse_order: OutboundWarehouseOrder,
+    order: OutboundOrder,
+    *,
+    picked: bool,
+    returned: bool = False,
+) -> OutboundWarehouseOrderItem:
+    source = OutboundOrderItemFactory.it(order=order)
+    return OutboundWarehouseOrderItemFactory.it(
+        warehouse_order=warehouse_order,
+        source_order_item=source,
+        warehouse_item=WarehouseItemFactory.it(stock_product=source.stock_product)
+        if picked
+        else None,
+        returned_at=timezone.now() if returned else None,
+    )
+
+
+def test_cancel_order_without_items_is_allowed(db) -> None:
+    client = TestClient(routes)
+    order = OutboundOrderFactory.it(state=OutboundOrderState.PICKING)
+
+    res = client.post(f"/{order.code}/transition", json={"action": "cancel"})
+
+    assert res.status_code == 200
+    order.refresh_from_db()
+    assert order.state == OutboundOrderState.CANCELLED
+
+
+@pytest.mark.parametrize(
+    "v_state",
+    [OutboundWarehouseOrderState.PENDING, OutboundWarehouseOrderState.STARTED],
+)
+def test_cancel_order_with_unpicked_warehouse_order_cancels_it(db, v_state) -> None:
+    client = TestClient(routes)
+    order, warehouse_order = _order_with_v(v_state, picked=False)
+
+    res = client.post(f"/{order.code}/transition", json={"action": "cancel"})
+
+    assert res.status_code == 200
+    order.refresh_from_db()
+    warehouse_order.refresh_from_db()
+    assert order.state == OutboundOrderState.CANCELLED
+    assert warehouse_order.state == OutboundWarehouseOrderState.CANCELLED
+
+
+@pytest.mark.parametrize(
+    ("order_state", "v_state"),
+    [
+        (OutboundOrderState.PICKING, OutboundWarehouseOrderState.STARTED),
+        (OutboundOrderState.SENT, OutboundWarehouseOrderState.COMPLETED),
+    ],
+)
+def test_cancel_order_with_picked_items_is_refused(db, order_state, v_state) -> None:
+    client = TestClient(api)
+    order, warehouse_order = _order_with_v(v_state, picked=True)
+    order.state = order_state
+    order.save()
+    row = warehouse_order.order_items.get()
+
+    res = client.post(
+        f"/orders-outgoing/{order.code}/transition", json={"action": "cancel"}
+    )
+
+    assert res.status_code == 400
+    error = res.json()["error"]
+    assert error["error_code"] == ErrorCode.OUTBOUND_ORDER_HAS_PICKED_ITEMS.value[0]
+    assert error["error_code"] == "WAR_0013"
+    assert warehouse_order.code in res.text
+    order.refresh_from_db()
+    warehouse_order.refresh_from_db()
+    row.refresh_from_db()
+    assert order.state == order_state
+    assert warehouse_order.state == v_state
+    assert row.warehouse_item is not None
+
+
+def test_cancel_via_target_state_with_picked_items_is_refused(db, context) -> None:
+    order, warehouse_order = _order_with_v(
+        OutboundWarehouseOrderState.STARTED, picked=True
+    )
+
+    with pytest.raises(OutboundOrderHasPickedItemsError):
+        OutboundOrdersService.transition_order(
+            order.code, context, target_state=OutboundOrderState.CANCELLED
+        )
+
+    order.refresh_from_db()
+    assert order.state == OutboundOrderState.PICKING
+
+
+def test_cancel_order_ignores_cancelled_and_returned_picks(db) -> None:
+    client = TestClient(routes)
+    order, cancelled_v = _order_with_v(
+        OutboundWarehouseOrderState.CANCELLED, picked=True
+    )
+    returned_v = WarehouseOrderOutFactory.it(
+        order=order, state=OutboundWarehouseOrderState.COMPLETED
+    )
+    _v_row(returned_v, order, picked=True, returned=True)
+    open_v = WarehouseOrderOutFactory.it(
+        order=order, state=OutboundWarehouseOrderState.PENDING
+    )
+    _v_row(open_v, order, picked=False)
+
+    res = client.post(f"/{order.code}/transition", json={"action": "cancel"})
+
+    assert res.status_code == 200
+    open_v.refresh_from_db()
+    assert open_v.state == OutboundWarehouseOrderState.CANCELLED
+
+
+def test_cancel_order_with_picked_and_unpicked_warehouse_orders_is_atomic(db) -> None:
+    client = TestClient(api)
+    order, picked_v = _order_with_v(OutboundWarehouseOrderState.STARTED, picked=True)
+    unpicked_v = WarehouseOrderOutFactory.it(
+        order=order, state=OutboundWarehouseOrderState.PENDING
+    )
+    _v_row(unpicked_v, order, picked=False)
+
+    res = client.post(
+        f"/orders-outgoing/{order.code}/transition", json={"action": "cancel"}
+    )
+
+    assert res.status_code == 400
+    unpicked_v.refresh_from_db()
+    picked_v.refresh_from_db()
+    assert unpicked_v.state == OutboundWarehouseOrderState.PENDING
+    assert picked_v.state == OutboundWarehouseOrderState.STARTED

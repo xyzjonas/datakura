@@ -49,6 +49,11 @@ class ErrorCode(enum.Enum):
 
     QUICK_SELL = ("WAR_0012", "Quick sell: request refused")
 
+    OUTBOUND_ORDER_HAS_PICKED_ITEMS = (
+        "WAR_0013",
+        "OutboundOrder: goods were already picked, cannot be cancelled",
+    )
+
     MISSING_PRODUCT_WEIGHT = ("WAR_0004", "Products without weight")
 
     DATA_IMPORT_FAILED = ("IMPORT_0001", "Data import failed")
@@ -116,6 +121,10 @@ class WarehouseGenericError(ApiBaseException):
 
 class OutboundItemRequirementMismatchError(WarehouseGenericError):
     code = ErrorCode.OUTBOUND_ITEM_REQUIREMENT_MISMATCH
+
+
+class OutboundOrderHasPickedItemsError(WarehouseGenericError):
+    code = ErrorCode.OUTBOUND_ORDER_HAS_PICKED_ITEMS
 
 
 class OutboundItemPackageMismatchError(OutboundItemRequirementMismatchError):

@@ -91,7 +91,8 @@ Walk-in customer takes the goods right away. `OutboundOrder.is_quick` marks the 
 
 ### Cancel
 
-- OP `cancel` is allowed while it is still editable (`_assert_order_editable`). It cancels all V and releases picked items with inverse movements (`cancel_outbound_warehouse_order`).
+- OP `cancel` is allowed while it is still editable (`_assert_order_editable`) **and** no live (non-cancelled) V has a picked row (`warehouse_item` set, not `returned_at`). Otherwise `OutboundOrderHasPickedItemsError` (HTTP 400, `WAR_0013`) and nothing changes - goods left the building, use the return flow instead.
+- Allowed cancel (no items, or only unpicked/reserved V) cancels all V in one transaction (`_cancel_warehouse_orders`); both the `cancel` action and `target_state=CANCELLED` go through it.
 
 ## Returns (customer sends goods back)
 
