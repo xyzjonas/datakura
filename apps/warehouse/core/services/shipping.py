@@ -113,7 +113,16 @@ class ShippingService:
     def ensure_order_shipping(cls, order: OutboundOrder) -> OutboundOrderShipping:
         """Get the order's shipping, creating an empty one (address from contact)."""
         return OutboundOrderShipping.objects.get_or_create(
-            order=order, defaults=cls.address_from_contact(order.contact)
+            order=order,
+            defaults={
+                **cls.address_from_contact(order.contact),
+                # new orders only: the customer's default (None = "unknown" sentinel)
+                **(
+                    {"shipping_type_id": order.customer.default_shipping_type_id}
+                    if order.customer and order.customer.default_shipping_type_id
+                    else {}
+                ),
+            },
         )[0]
 
     @classmethod

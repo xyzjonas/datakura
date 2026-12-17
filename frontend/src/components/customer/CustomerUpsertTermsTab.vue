@@ -30,6 +30,7 @@
         label="Výchozí platební metoda"
         hint="Použije se jako předvyplněná metoda při tvorbě faktury."
       />
+      <CustomerDefaultShippingTypeSelect v-model="form.default_shipping_type_id" />
       <q-select
         v-model="form.customer_group_code"
         :options="customerGroups"
@@ -54,6 +55,7 @@
 <script setup lang="ts">
 import type { CustomerCreateOrUpdateSchema, CustomerGroupSchema } from '@/client'
 import CustomerCurrencySelect from '@/components/customer/CustomerCurrencySelect.vue'
+import CustomerDefaultShippingTypeSelect from '@/components/customer/CustomerDefaultShippingTypeSelect.vue'
 import CustomerMinimumValueFields from '@/components/customer/CustomerMinimumValueFields.vue'
 import DiscountGroupSelect from '@/components/selects/DiscountGroupSelect.vue'
 import InvoicePaymentMethodSelect from '@/components/selects/InvoicePaymentMethodSelect.vue'

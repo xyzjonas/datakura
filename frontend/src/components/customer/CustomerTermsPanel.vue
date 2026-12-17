@@ -12,6 +12,7 @@
         label="Výchozí platební metoda"
         :value="customer.default_payment_method?.name"
       />
+      <CustomerInfoRow label="Výchozí typ dopravy" :value="customer.default_shipping_type?.name" />
     </div>
     <div class="flex flex-col gap-1 border-t pt-3 dark:border-dark-3">
       <CustomerInfoRow label="Měna zákazníka" :value="customer.currency" />

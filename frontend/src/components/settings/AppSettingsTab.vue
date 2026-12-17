@@ -41,11 +41,6 @@
       </section>
 
       <section>
-        <h2 class="text-lg font-semibold uppercase mb-3">Úvodní stránka – klíčové ukazatele</h2>
-        <DashboardLayoutSetting />
-      </section>
-
-      <section>
         <h2 class="text-lg font-semibold uppercase mb-3">Minimální hodnota položky</h2>
         <MinimumItemValueSetting />
       </section>
@@ -85,7 +80,6 @@
 
 <script setup lang="ts">
 import AutoPrintGoodsReceiptSetting from '@/components/settings/AutoPrintGoodsReceiptSetting.vue'
-import DashboardLayoutSetting from '@/components/settings/DashboardLayoutSetting.vue'
 import CompanyLogoSetting from '@/components/settings/CompanyLogoSetting.vue'
 import CodeSequenceSetting from '@/components/settings/CodeSequenceSetting.vue'
 import DefaultDeliveryDaysSetting from '@/components/settings/DefaultDeliveryDaysSetting.vue'

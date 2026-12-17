@@ -305,6 +305,64 @@ export type ChangePasswordSchema = {
 }
 
 /**
+ * DashboardLayoutItemSchema
+ */
+export type DashboardLayoutItemSchema = {
+  /**
+   * Key
+   */
+  key: string
+  /**
+   * X
+   */
+  x: number
+  /**
+   * Y
+   */
+  y: number
+  /**
+   * W
+   */
+  w: number
+  /**
+   * H
+   */
+  h: number
+}
+
+/**
+ * DashboardLayoutResponse
+ */
+export type DashboardLayoutResponse = {
+  /**
+   * Success
+   */
+  success?: boolean
+  error?: ErrorInformation | null
+  data: DashboardLayoutSchema
+}
+
+/**
+ * DashboardLayoutSchema
+ */
+export type DashboardLayoutSchema = {
+  /**
+   * Items
+   */
+  items: Array<DashboardLayoutItemSchema> | null
+}
+
+/**
+ * DashboardLayoutUpdateSchema
+ */
+export type DashboardLayoutUpdateSchema = {
+  /**
+   * Items
+   */
+  items: Array<DashboardLayoutItemSchema>
+}
+
+/**
  * GetWarehousesWithCountsResponse
  */
 export type GetWarehousesWithCountsResponse = {
@@ -1257,6 +1315,7 @@ export type CustomerBaseSchema = {
   group: CustomerGroupSchema
   discount_group?: DiscountGroupSchema | null
   default_payment_method?: CustomerDefaultPaymentMethodSchema | null
+  default_shipping_type?: ShippingTypeSchema | null
   /**
    * Invoice Due Days
    */
@@ -1537,6 +1596,36 @@ export type InboundWarehouseOrderSchema = {
  * OrderType
  */
 export type OrderType = 'Manufacturing' | 'Inbound' | 'Outbound'
+
+/**
+ * ShippingTypeSchema
+ */
+export type ShippingTypeSchema = {
+  /**
+   * Created
+   */
+  created: string
+  /**
+   * Changed
+   */
+  changed: string
+  /**
+   * Id
+   */
+  id: number
+  /**
+   * Name
+   */
+  name: string
+  /**
+   * Is Personal Pickup
+   */
+  is_personal_pickup?: boolean
+  /**
+   * Delivery Days
+   */
+  delivery_days?: number | null
+}
 
 /**
  * WarehouseMovementSchema
@@ -3254,6 +3343,7 @@ export type CustomerSchema = {
   group: CustomerGroupSchema
   discount_group?: DiscountGroupSchema | null
   default_payment_method?: CustomerDefaultPaymentMethodSchema | null
+  default_shipping_type?: ShippingTypeSchema | null
   /**
    * Invoice Due Days
    */
@@ -3527,6 +3617,10 @@ export type CustomerCreateOrUpdateSchema = {
    * Default Payment Method Name
    */
   default_payment_method_name?: string | null
+  /**
+   * Default Shipping Type Id
+   */
+  default_shipping_type_id?: number | null
   /**
    * Data Collection Agreement
    */
@@ -4807,36 +4901,6 @@ export type PagedOutboundOrderSchema = {
    * Previous
    */
   previous: number | null
-}
-
-/**
- * ShippingTypeSchema
- */
-export type ShippingTypeSchema = {
-  /**
-   * Created
-   */
-  created: string
-  /**
-   * Changed
-   */
-  changed: string
-  /**
-   * Id
-   */
-  id: number
-  /**
-   * Name
-   */
-  name: string
-  /**
-   * Is Personal Pickup
-   */
-  is_personal_pickup?: boolean
-  /**
-   * Delivery Days
-   */
-  delivery_days?: number | null
 }
 
 /**
@@ -10659,6 +10723,57 @@ export type WarehouseApiRoutesAuthUploadAvatarResponses = {
 
 export type WarehouseApiRoutesAuthUploadAvatarResponse =
   WarehouseApiRoutesAuthUploadAvatarResponses[keyof WarehouseApiRoutesAuthUploadAvatarResponses]
+
+export type ResetDashboardLayoutData = {
+  body?: never
+  path?: never
+  query?: never
+  url: '/api/v1/auth/dashboard-layout'
+}
+
+export type ResetDashboardLayoutResponses = {
+  /**
+   * OK
+   */
+  200: DashboardLayoutResponse
+}
+
+export type ResetDashboardLayoutResponse =
+  ResetDashboardLayoutResponses[keyof ResetDashboardLayoutResponses]
+
+export type GetDashboardLayoutData = {
+  body?: never
+  path?: never
+  query?: never
+  url: '/api/v1/auth/dashboard-layout'
+}
+
+export type GetDashboardLayoutResponses = {
+  /**
+   * OK
+   */
+  200: DashboardLayoutResponse
+}
+
+export type GetDashboardLayoutResponse =
+  GetDashboardLayoutResponses[keyof GetDashboardLayoutResponses]
+
+export type SaveDashboardLayoutData = {
+  body: DashboardLayoutUpdateSchema
+  path?: never
+  query?: never
+  url: '/api/v1/auth/dashboard-layout'
+}
+
+export type SaveDashboardLayoutResponses = {
+  /**
+   * OK
+   */
+  200: DashboardLayoutResponse
+}
+
+export type SaveDashboardLayoutResponse =
+  SaveDashboardLayoutResponses[keyof SaveDashboardLayoutResponses]
 
 export type WarehouseApiRoutesWarehouseGetWarehousesData = {
   body?: never
