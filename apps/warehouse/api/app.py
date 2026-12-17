@@ -41,7 +41,7 @@ from .routes.backup_jobs import routes as backup_job_routes
 api = NinjaAPI(
     auth=django_auth,
     urls_namespace="api/v1",
-    version="0.0.10",
+    version="0.0.11",
     title="DATAKURA",
     description="Datakura system API",
 )
