@@ -52,6 +52,7 @@
         label="Upravit"
         color="grey-8"
         data-testid="edit-layout"
+        size="10px"
         :disable="loading"
         @click="editing = true"
       />

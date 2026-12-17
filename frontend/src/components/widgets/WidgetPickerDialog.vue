@@ -7,12 +7,12 @@
         <q-btn icon="close" flat round dense v-close-popup />
       </q-card-section>
 
-      <q-card-section class="grid max-h-[70vh] gap-3 overflow-auto sm:grid-cols-2">
+      <q-card-section class="grid gap-3 sm:grid-cols-2">
         <button
           v-for="widget in DASHBOARD_WIDGETS"
           :key="widget.key"
           type="button"
-          class="flex flex-col gap-2 rounded border p-3 text-left transition dark:border-dark-3"
+          class="flex flex-col flex-nowrap gap-2 rounded border p-3 text-left transition dark:border-dark-3"
           :class="
             isDisabled(widget)
               ? 'cursor-not-allowed opacity-50'
@@ -28,7 +28,7 @@
             <q-badge v-if="isDisabled(widget)" color="grey-6" class="ml-auto" label="Již přidáno" />
           </div>
           <div class="text-xs text-gray-6">{{ widget.description }}</div>
-          <WidgetPreview :widget-key="widget.key" class="h-24" />
+          <WidgetPreview :widget-key="widget.key" class="mt-auto" />
         </button>
       </q-card-section>
     </q-card>
