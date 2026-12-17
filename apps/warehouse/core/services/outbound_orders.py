@@ -12,6 +12,7 @@ from loguru import logger
 
 from apps.warehouse.core.audit_messages import AuditMessages
 from apps.warehouse.core.exceptions import (
+    OutboundOrderHasPickedItemsError,
     QuickSellError,
     WarehouseItemBadRequestError,
 )
@@ -315,6 +316,42 @@ class OutboundOrdersService:
             raise WarehouseItemBadRequestError(
                 f"Outbound order '{order.code}' can no longer be edited (state={order.state})."
             )
+
+    @staticmethod
+    def _assert_order_cancellable(order: OutboundOrder) -> None:
+        """Editable and no goods physically picked (and not taken back) on any live V."""
+        OutboundOrdersService._assert_order_editable(order)
+        picked_codes = sorted(
+            OutboundWarehouseOrderItem.objects.filter(
+                warehouse_order__order=order,
+                warehouse_item__isnull=False,
+                returned_at__isnull=True,
+            )
+            .exclude(warehouse_order__state=OutboundWarehouseOrderState.CANCELLED)
+            .values_list("warehouse_order__code", flat=True)
+            .distinct()
+        )
+        if picked_codes:
+            raise OutboundOrderHasPickedItemsError(
+                f"Outbound order '{order.code}' cannot be cancelled, goods were already "
+                f"picked on {', '.join(picked_codes)}. Use a return instead."
+            )
+
+    @classmethod
+    def _cancel_warehouse_orders(
+        cls, order: OutboundOrder, context: RequestContext
+    ) -> None:
+        """Cancel all live V of the order (all or nothing); refused once goods were picked."""
+        from apps.warehouse.core.services.warehouse import warehouse_service
+
+        with transaction.atomic():
+            cls._assert_order_cancellable(order)
+            for warehouse_order in order.warehouse_orders.exclude(
+                state=OutboundWarehouseOrderState.CANCELLED
+            ):
+                warehouse_service.cancel_outbound_warehouse_order(
+                    warehouse_order, context
+                )
 
     @staticmethod
     def _requires_warehouse_sync(order: OutboundOrder) -> bool:
@@ -883,18 +920,8 @@ class OutboundOrdersService:
 
         if target_state is None:
             if action == "cancel":
-                cls._assert_order_editable(order)
                 new_state = OutboundOrderState.CANCELLED
-                # Cancel all associated warehouse orders and release assignments (fix bug #2)
-                for warehouse_order in order.warehouse_orders.all():
-                    if warehouse_order.state != OutboundWarehouseOrderState.CANCELLED:
-                        from apps.warehouse.core.services.warehouse import (
-                            warehouse_service,
-                        )
-
-                        warehouse_service.cancel_outbound_warehouse_order(
-                            warehouse_order, context
-                        )
+                cls._cancel_warehouse_orders(order, context)
             elif action == "next":
                 if old_state == OutboundOrderState.SUBMITTED:
                     if not order.items.exists():
@@ -918,17 +945,8 @@ class OutboundOrdersService:
                 )
         else:
             new_state = target_state
-            # If target_state is CANCELLED, also cancel warehouse orders (fix bug #12)
             if new_state == OutboundOrderState.CANCELLED:
-                for warehouse_order in order.warehouse_orders.all():
-                    if warehouse_order.state != OutboundWarehouseOrderState.CANCELLED:
-                        from apps.warehouse.core.services.warehouse import (
-                            warehouse_service,
-                        )
-
-                        warehouse_service.cancel_outbound_warehouse_order(
-                            warehouse_order, context
-                        )
+                cls._cancel_warehouse_orders(order, context)
 
         if new_state == OutboundOrderState.PICKING:
             cls._assert_origin_country_present(order, order.items.all())

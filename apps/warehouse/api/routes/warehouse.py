@@ -173,12 +173,14 @@ def get_inbound_warehouse_orders(
     search_term: str | None = None,
     include_all: bool = False,
     hide_manufacturing: bool = False,
+    hide_finished: bool = False,
     ordering: str | None = None,
 ):
     return warehouse_service.list_inbound_warehouse_orders(
         search_term=search_term,
         include_all=include_all,
         hide_manufacturing=hide_manufacturing,
+        hide_finished=hide_finished,
         ordering=ordering,
     )
 
@@ -193,12 +195,14 @@ def get_outbound_warehouse_orders(
     search_term: str | None = None,
     include_all: bool = False,
     hide_manufacturing: bool = False,
+    hide_finished: bool = False,
     ordering: str | None = None,
 ):
     return warehouse_service.list_outbound_warehouse_orders(
         search_term=search_term,
         include_all=include_all,
         hide_manufacturing=hide_manufacturing,
+        hide_finished=hide_finished,
         ordering=ordering,
     )
 

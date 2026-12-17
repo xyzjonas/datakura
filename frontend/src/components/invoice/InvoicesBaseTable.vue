@@ -12,7 +12,21 @@
     :rows-per-page-options="[10, 30, 50, 100]"
     class="bg-transparent"
     :grid="$q.screen.lt.sm"
+    selection="multiple"
+    :selected="selectedRows"
+    @update:selected="onSelected"
   >
+    <template #top-left>
+      <div class="flex flex-col gap-2">
+        <InvoicesFilters v-model="filters" />
+        <SelectAllFilteredButton
+          v-if="canSelectAllFiltered || allFiltered"
+          v-model="allFiltered"
+          :count="pagination.rowsNumber ?? 0"
+        />
+      </div>
+    </template>
+
     <template #item="props">
       <div class="q-pa-xs col-12">
         <InvoiceGridCard :invoice="props.row" :direction="direction" />
@@ -76,6 +90,9 @@ import InvoiceGridCard from './InvoiceGridCard.vue'
 import InvoiceEmailStatusIcon from './InvoiceEmailStatusIcon.vue'
 import InvoiceManualEditIcon from './InvoiceManualEditIcon.vue'
 import CustomerLink from '../links/CustomerLink.vue'
+import InvoicesFilters from './InvoicesFilters.vue'
+import SelectAllFilteredButton from './SelectAllFilteredButton.vue'
+import type { InvoiceSelection } from './invoice-selection'
 
 export type Pagination = NonNullable<QTableProps['pagination']>
 
@@ -84,7 +101,11 @@ const props = defineProps<{
   direction: 'inbound' | 'outbound'
 }>()
 
-const { page, pageSize } = useInvoicesQuery()
+const selection = defineModel<InvoiceSelection>('selection', {
+  default: () => ({ codes: [], allFiltered: false, total: 0 }),
+})
+
+const { page, pageSize, filters } = useInvoicesQuery()
 const { goToInvoice } = useAppRouter()
 const { currentRoute } = useRouter()
 const $q = useQuasar()
@@ -110,9 +131,56 @@ const { ordering, onRequest, withSortable } = useTableSort(
 const invoices = ref<InvoiceSchema[]>([])
 const loading = ref(false)
 
+const selectedRows = ref<InvoiceSchema[]>([])
+const allFiltered = ref(false)
+
+const onSelected = (rows: readonly InvoiceSchema[]) => {
+  allFiltered.value = false
+  selectedRows.value = [...rows]
+}
+
+const clearSelection = () => {
+  selectedRows.value = []
+  allFiltered.value = false
+}
+
 const fetch = async () => {
   invoices.value = await props.fetchInvoices(pagination, loading)
+  // "all filtered" keeps the whole visible page checked
+  if (allFiltered.value) {
+    selectedRows.value = [...invoices.value]
+  }
 }
+
+/** The page is fully checked and more invoices match the filter. */
+const canSelectAllFiltered = computed(
+  () =>
+    invoices.value.length > 0 &&
+    (pagination.value.rowsNumber ?? 0) > invoices.value.length &&
+    invoices.value.every((row) => selectedRows.value.some((sel) => sel.code === row.code)),
+)
+
+watch(
+  [selectedRows, allFiltered, () => pagination.value.rowsNumber],
+  () => {
+    selection.value = {
+      codes: selectedRows.value.map((row) => row.code),
+      allFiltered: allFiltered.value,
+      total: pagination.value.rowsNumber ?? 0,
+    }
+  },
+  { immediate: true },
+)
+
+// a different filter is a different set of invoices
+watch(
+  () => JSON.stringify(filters.value),
+  () => {
+    clearSelection()
+    pagination.value = { ...pagination.value, page: 1 }
+    fetch()
+  },
+)
 
 onMounted(fetch)
 

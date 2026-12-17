@@ -18,7 +18,9 @@ from apps.warehouse.core.invoice_money import (
 from apps.warehouse.core.schemas.context import RequestContext
 from apps.warehouse.core.schemas.invoice import (
     InvoiceDetailSchema,
+    InvoiceFiltersSchema,
     InvoiceItemsUpdateSchema,
+    InvoicePaidState,
     InvoicePreviewSchema,
     InvoiceStoreSchema,
     PaymentQrIssueSchema,
@@ -268,16 +270,59 @@ class InvoicesService:
     def get_related_orders(invoice: InvoiceDetailSchema):
         return invoice.outbound_orders or invoice.inbound_orders
 
+    @staticmethod
+    def _paid_month_range(value: str) -> tuple[date, date]:
+        try:
+            first = datetime.strptime(value, "%Y-%m").date()
+        except ValueError as exc:
+            raise WarehouseItemBadRequestError(
+                f"Invalid accounting period '{value}', expected YYYY-MM."
+            ) from exc
+        return first, first.replace(day=monthrange(first.year, first.month)[1])
+
     @classmethod
-    def get_outbound_invoices(cls, ordering: str | None = None) -> QuerySet[Invoice]:
+    def apply_filters(
+        cls, qs: QuerySet[Invoice], filters: InvoiceFiltersSchema | None
+    ) -> QuerySet[Invoice]:
+        """Paid-date based filters; all optional and combinable."""
+        if filters is None:
+            return qs
+        if filters.paid_from:
+            qs = qs.filter(paid_date__gte=filters.paid_from)
+        if filters.paid_to:
+            qs = qs.filter(paid_date__lte=filters.paid_to)
+        if filters.paid_month:
+            first, last = cls._paid_month_range(filters.paid_month)
+            qs = qs.filter(paid_date__range=(first, last))
+        if filters.paid_year:
+            qs = qs.filter(paid_date__year=filters.paid_year)
+        match filters.paid_state:
+            case InvoicePaidState.PAID:
+                qs = qs.filter(paid_date__isnull=False)
+            case InvoicePaidState.UNPAID:
+                qs = qs.filter(paid_date__isnull=True)
+            case InvoicePaidState.OVERDUE:
+                qs = qs.filter(
+                    paid_date__isnull=True, due_date__lt=timezone.localdate()
+                )
+        return qs
+
+    @classmethod
+    def get_outbound_invoices(
+        cls, ordering: str | None = None, filters: InvoiceFiltersSchema | None = None
+    ) -> QuerySet[Invoice]:
         qs = (
             cls._get_invoice_queryset().filter(outbound_orders__isnull=False).distinct()
         )
+        qs = cls.apply_filters(qs, filters)
         return ordering_service.apply(qs, ordering, INVOICES_ORDERING, ("-created",))
 
     @classmethod
-    def get_inbound_invoices(cls, ordering: str | None = None) -> QuerySet[Invoice]:
+    def get_inbound_invoices(
+        cls, ordering: str | None = None, filters: InvoiceFiltersSchema | None = None
+    ) -> QuerySet[Invoice]:
         qs = cls._get_invoice_queryset().filter(inbound_orders__isnull=False).distinct()
+        qs = cls.apply_filters(qs, filters)
         return ordering_service.apply(qs, ordering, INVOICES_ORDERING, ("-created",))
 
     @staticmethod

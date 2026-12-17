@@ -68,7 +68,7 @@ Notes:
 - V creation plans every OP row via `picking_planner` (`OutboundOrdersService._plan_rows`): hard requirements (product, package, batch) → goods without batch → opened/partial before sealed → smaller stock first → FIFO → location code. The planner only plans: `OutboundWarehouseOrderItem.reserved_item` + `reserved_amount`; split/unpack still happens at pick time. One V row per proposal.
 - Not enough stock: V is still created, the missing amount is a row flagged `unavailable` (red, no reservation). OP confirm is never blocked.
 - A reservation blocks only other V rows (`WarehouseItem.reserved_amount` / `free_amount`); `available` / `physical_stock` are untouched. Many rows can share one item (partial reservation).
-- Pick (`assign_outbound_item`): scan must be the suggested item. Exception: a sealed box of the same package type and size, picked whole and not reserved by another row, swaps the reservation. Blank (revoked / unavailable) rows accept any item with free stock; an item smaller than the row gives a partial pick (default amount = min(row, free stock)) and the remainder row stays open.
+- Pick (`assign_outbound_item`): scan must be the suggested item or an interchangeable one (`is_interchangeable`: same product, tracking level, package type and batch - none only matches none; location is irrelevant) with enough stock not reserved by other rows for the row's reserved amount. The reservation then moves to the scanned item. Blank (revoked / unavailable) rows accept any item with free stock; an item smaller than the row gives a partial pick (default amount = min(row, free stock)) and the remainder row stays open.
 - Released when the V is cancelled (also via OP cancel), the OP row is removed/zeroed or re-planned after an edit, or the row is picked. Offload to a child V moves the reservation with the amount.
 - Undo pick: `POST /orders-outgoing/{code}/order-items/{id}/unassign` (`WarehouseService.unassign_outbound_item`, any user, audited). Only for picked rows while V is `PENDING`/`STARTED` and the OP is `PICKING`. The item returns to the location of its pick movement (first putaway location if that is gone, response flag `location_fallback`), the row is open again without reservation. Split items are not merged back. Quick sell: the row is removed from V and OP, the V stays open. The last pick of a regular V completes it, so it cannot be undone.
 - `POST /orders-outgoing/{code}/reoptimize` re-plans all unpicked rows. `POST .../order-items/{id}/revoke-reservation` is superuser only and audited. "Print all labels" is a UI loop over the per-row label printing.
@@ -92,7 +92,8 @@ Walk-in customer takes the goods right away. `OutboundOrder.is_quick` marks the 
 
 ### Cancel
 
-- OP `cancel` is allowed while it is still editable (`_assert_order_editable`). It cancels all V and releases picked items with inverse movements (`cancel_outbound_warehouse_order`).
+- OP `cancel` is allowed while it is still editable (`_assert_order_editable`) **and** no live (non-cancelled) V has a picked row (`warehouse_item` set, not `returned_at`). Otherwise `OutboundOrderHasPickedItemsError` (HTTP 400, `WAR_0013`) and nothing changes - goods left the building, use the return flow instead.
+- Allowed cancel (no items, or only unpicked/reserved V) cancels all V in one transaction (`_cancel_warehouse_orders`); both the `cancel` action and `target_state=CANCELLED` go through it.
 
 ## Returns (customer sends goods back)
 

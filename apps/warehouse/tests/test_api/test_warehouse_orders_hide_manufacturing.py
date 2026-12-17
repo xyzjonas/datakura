@@ -154,3 +154,77 @@ def test_inbound_include_all_combines_with_hide_manufacturing(
     if include_all:
         expected.add(finished.code)
     assert _codes(res) == expected
+
+
+FINISHED_OUT = {
+    OutboundWarehouseOrderState.COMPLETED,
+    OutboundWarehouseOrderState.CANCELLED,
+}
+FINISHED_IN = {
+    InboundWarehouseOrderState.COMPLETED,
+    InboundWarehouseOrderState.CANCELLED,
+}
+
+
+@pytest.mark.parametrize("state", list(OutboundWarehouseOrderState))
+@pytest.mark.parametrize("hide", [True, False, None])
+def test_outbound_hide_finished_by_state(client, db, state, hide):
+    wo = WarehouseOrderOutFactory.it(state=state)
+    query = "" if hide is None else f"&hide_finished={str(hide).lower()}"
+
+    codes = _codes(client.get(f"orders-outgoing?include_all=true{query}"))
+
+    assert (wo.code in codes) is not (hide is True and state in FINISHED_OUT)
+
+
+@pytest.mark.parametrize("state", list(InboundWarehouseOrderState))
+@pytest.mark.parametrize("hide", [True, False, None])
+def test_inbound_hide_finished_by_state(client, db, state, hide):
+    wo = InboundWarehouseOrderFactory.it(state=state)
+    query = "" if hide is None else f"&hide_finished={str(hide).lower()}"
+
+    codes = _codes(client.get(f"orders-incoming?include_all=true{query}"))
+
+    assert (wo.code in codes) is not (hide is True and state in FINISHED_IN)
+
+
+def test_outbound_hide_finished_combines_with_filters(client, db):
+    mfg = ManufacturingOrderFactory.it()
+    active = WarehouseOrderOutFactory.it(state=OutboundWarehouseOrderState.STARTED)
+    done = WarehouseOrderOutFactory.it(state=OutboundWarehouseOrderState.COMPLETED)
+    linked = WarehouseOrderOutFactory.it(
+        order=None,
+        manufacturing_order=mfg,
+        state=OutboundWarehouseOrderState.PENDING,
+    )
+
+    res = client.get("orders-outgoing?hide_finished=true&hide_manufacturing=true")
+    assert _codes(res) == {active.code}
+    assert res.json()["count"] == 1
+
+    # search by exact code does not surface finished orders
+    assert (
+        _codes(
+            client.get(f"orders-outgoing?hide_finished=true&search_term={done.code}")
+        )
+        == set()
+    )
+    assert _codes(client.get(f"orders-outgoing?search_term={done.code}")) == {done.code}
+    assert linked.code in _codes(client.get("orders-outgoing?hide_finished=true"))
+
+
+def test_inbound_hide_finished_combines_with_filters(client, db):
+    active = InboundWarehouseOrderFactory.it(
+        state=InboundWarehouseOrderState.IN_TRANSIT
+    )
+    done = InboundWarehouseOrderFactory.it(state=InboundWarehouseOrderState.CANCELLED)
+
+    res = client.get("orders-incoming?hide_finished=true&hide_manufacturing=true")
+    assert _codes(res) == {active.code}
+    assert res.json()["count"] == 1
+    assert (
+        _codes(
+            client.get(f"orders-incoming?hide_finished=true&search_term={done.code}")
+        )
+        == set()
+    )
