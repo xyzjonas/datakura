@@ -5,12 +5,15 @@ from dataclasses import dataclass
 from decimal import Decimal
 from enum import StrEnum
 
+from django.utils import timezone
+
 from apps.warehouse.core.exceptions import (
     NotFoundException,
     WarehouseItemBadRequestError,
 )
 from apps.warehouse.core.invoice_money import row_total, signed_total, to_cents
 from apps.warehouse.core.schemas.base_orders import CreditNoteDirection
+from apps.warehouse.core.schemas.invoice import InvoiceBulkExportSchema
 from apps.warehouse.models.customer import Customer
 from apps.warehouse.models.orders import (
     CreditNoteState,
@@ -77,6 +80,9 @@ def _type_info_by_code(codes: Iterable[str]) -> dict[str, tuple[Decimal, str | N
 
 def _product_type_info(product: StockProduct) -> tuple[Decimal, str | None]:
     return product.type.tax_rate, product.type.analytical_account
+
+
+MAX_BULK_EXPORT_INVOICES = 1000
 
 
 class AccountingExportService:
@@ -176,6 +182,65 @@ class AccountingExportService:
         except Invoice.DoesNotExist as exc:
             raise NotFoundException(f"Invoice not found: {code}") from exc
         return cls._render(system, cls._invoice_document(invoice))
+
+    @classmethod
+    def _bulk_invoices(cls, selection: InvoiceBulkExportSchema) -> list[Invoice]:
+        if bool(selection.codes) == bool(selection.filters):
+            raise WarehouseItemBadRequestError(
+                "Provide either invoice codes or filters.", http_status=422
+            )
+        if selection.codes is not None and selection.codes:
+            codes = list(dict.fromkeys(selection.codes))
+            if len(codes) > MAX_BULK_EXPORT_INVOICES:
+                raise cls._too_many()
+            invoices = {
+                i.code: i
+                for i in Invoice.objects.select_related("customer", "supplier").filter(
+                    code__in=codes
+                )
+            }
+            missing = [c for c in codes if c not in invoices]
+            if missing:
+                raise NotFoundException(f"Invoice not found: {', '.join(missing)}")
+            return [invoices[c] for c in codes]
+
+        assert selection.filters is not None
+        # local import: invoices service pulls in a lot of the app
+        from apps.warehouse.core.services.invoices import invoice_service
+
+        get = (
+            invoice_service.get_inbound_invoices
+            if selection.filters.direction == "inbound"
+            else invoice_service.get_outbound_invoices
+        )
+        qs = get(None, selection.filters)
+        if qs.count() > MAX_BULK_EXPORT_INVOICES:
+            raise cls._too_many()
+        return list(qs)
+
+    @staticmethod
+    def _too_many() -> WarehouseItemBadRequestError:
+        return WarehouseItemBadRequestError(
+            f"Too many invoices, at most {MAX_BULK_EXPORT_INVOICES} can be exported at once.",
+            http_status=422,
+        )
+
+    @classmethod
+    def export_invoices(
+        cls, selection: InvoiceBulkExportSchema, system: AccountingSystem
+    ) -> ExportFile:
+        invoices = cls._bulk_invoices(selection)
+        if not invoices:
+            raise WarehouseItemBadRequestError(
+                "No invoices match the selection.", http_status=422
+            )
+        exporter = _EXPORTERS[AccountingSystem(system)]
+        stamp = timezone.localtime().strftime("%Y%m%d-%H%M")
+        return ExportFile(
+            content=exporter.export([cls._invoice_document(i) for i in invoices]),
+            content_type=exporter.content_type,
+            filename=f"abra-export-{stamp}.{exporter.extension}",
+        )
 
     @classmethod
     def export_credit_note(

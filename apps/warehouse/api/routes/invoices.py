@@ -3,7 +3,7 @@ from typing import cast
 from django.db.models import QuerySet
 from django.core.files.uploadedfile import UploadedFile as DjangoUploadedFile
 from django.http import HttpRequest, HttpResponse
-from ninja import File, Form, Router
+from ninja import File, Form, Query, Router
 from ninja.files import UploadedFile
 from ninja.pagination import paginate
 
@@ -13,6 +13,8 @@ from apps.warehouse.core.schemas.context import RequestContext
 from apps.warehouse.core.schemas.invoice import (
     GetInvoicePreviewResponse,
     GetInvoiceResponse,
+    InvoiceBulkExportSchema,
+    InvoiceFiltersSchema,
     InvoiceItemsUpdateSchema,
     InvoiceMarkPaidSchema,
     InvoiceSchema,
@@ -31,15 +33,27 @@ routes = Router(tags=["invoice"])
 
 @routes.get("/outbound", response={200: list[InvoiceSchema]})
 @paginate(InvoicesPagination)
-def get_outbound_invoices(request: HttpRequest, ordering: str | None = None):
-    qs = cast(QuerySet[Invoice], invoice_service.get_outbound_invoices(ordering))
+def get_outbound_invoices(
+    request: HttpRequest,
+    filters: Query[InvoiceFiltersSchema],
+    ordering: str | None = None,
+):
+    qs = cast(
+        QuerySet[Invoice], invoice_service.get_outbound_invoices(ordering, filters)
+    )
     return qs.all()
 
 
 @routes.get("/inbound", response={200: list[InvoiceSchema]})
 @paginate(InvoicesPagination)
-def get_inbound_invoices(request: HttpRequest, ordering: str | None = None):
-    qs = cast(QuerySet[Invoice], invoice_service.get_inbound_invoices(ordering))
+def get_inbound_invoices(
+    request: HttpRequest,
+    filters: Query[InvoiceFiltersSchema],
+    ordering: str | None = None,
+):
+    qs = cast(
+        QuerySet[Invoice], invoice_service.get_inbound_invoices(ordering, filters)
+    )
     return qs.all()
 
 
@@ -53,6 +67,19 @@ def create_outbound_invoice(
         context=RequestContext.from_django_request(request),
     )
     return GetInvoiceResponse(data=invoice)
+
+
+@routes.post("/export")
+def export_invoices(
+    request: HttpRequest,
+    body: InvoiceBulkExportSchema,
+    system: AccountingSystem = AccountingSystem.ABRA_FLEXI,
+):
+    """One accounting-system file with many invoices (by codes or by list filters)."""
+    file = accounting_export_service.export_invoices(body, system)
+    response = HttpResponse(file.content, content_type=file.content_type)
+    response["Content-Disposition"] = f'attachment; filename="{file.filename}"'
+    return response
 
 
 @routes.get("/{invoice_code}", response={200: GetInvoiceResponse})
