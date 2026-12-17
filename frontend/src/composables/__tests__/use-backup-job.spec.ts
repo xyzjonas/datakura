@@ -92,9 +92,29 @@ describe('useBackupJob', () => {
 
     api.follow(JOB_ID)
     await tick(0)
-    await tick(2 * POLL_INTERVAL_MS)
+    await tick(6 * POLL_INTERVAL_MS)
 
     expect(api.status.value?.state).toBe('failed')
+    expect(mocks.getJob).toHaveBeenCalledTimes(3)
+    scope.stop()
+  })
+
+  it('backs off between the polls while the state cannot be loaded', async () => {
+    mocks.getJob.mockResolvedValue({ error: 'down' })
+    const { api, scope } = setup()
+
+    api.follow(JOB_ID)
+    await tick(0)
+    expect(mocks.getJob).toHaveBeenCalledTimes(1)
+
+    await tick(POLL_INTERVAL_MS) // a regular interval is not enough anymore
+    expect(mocks.getJob).toHaveBeenCalledTimes(1)
+    await tick(POLL_INTERVAL_MS)
+    expect(mocks.getJob).toHaveBeenCalledTimes(2)
+
+    await tick(3 * POLL_INTERVAL_MS)
+    expect(mocks.getJob).toHaveBeenCalledTimes(2)
+    await tick(POLL_INTERVAL_MS)
     expect(mocks.getJob).toHaveBeenCalledTimes(3)
     scope.stop()
   })

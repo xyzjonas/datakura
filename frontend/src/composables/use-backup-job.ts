@@ -3,6 +3,7 @@ import { useApi } from '@/composables/use-api'
 import { computed, onScopeDispose, ref, watch, type Ref } from 'vue'
 
 export const POLL_INTERVAL_MS = 1000
+const MAX_POLL_INTERVAL_MS = 8000
 const MAX_CONSECUTIVE_POLL_ERRORS = 3
 
 const isActive = (status: BackupJobStatusSchema | null) =>
@@ -37,7 +38,9 @@ export const useBackupJob = () => {
       return
     }
     if (!data || isActive(status.value)) {
-      timer = setTimeout(() => poll(jobId), POLL_INTERVAL_MS)
+      // back off exponentially while the state cannot be loaded
+      const delay = Math.min(POLL_INTERVAL_MS * 2 ** failedPolls, MAX_POLL_INTERVAL_MS)
+      timer = setTimeout(() => poll(jobId), delay)
     }
   }
 
