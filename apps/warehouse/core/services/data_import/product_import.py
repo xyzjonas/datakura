@@ -44,6 +44,7 @@ AUDITED_FIELDS = (
     "attributes",
 )
 TYPE_MAP = {"GOODS": "Zboží"}
+DEFAULT_TYPE_CODE = "GOODS"
 PROGRESS_EVERY = 1000
 DEFAULT_UOM = "KS"
 BASE_PRICE_TYPE = "NORMAL"
@@ -157,7 +158,9 @@ class LegacyProduct(BaseModel):
     code: str = Field(..., alias="Code", min_length=1, max_length=255)
     name: str = Field(..., alias="Name", min_length=1, max_length=255)
     buy_price: Decimal = Field(Decimal(0), alias="BuyPrice")
-    type_code: str = Field(..., alias="ProductTypeCode", min_length=1)
+    type_code: str = Field(
+        DEFAULT_TYPE_CODE, alias="ProductTypeCode", min_length=1, validate_default=True
+    )
     group_code: str | None = Field(None, alias="ProductGroupCode")
     uom: str | None = Field(None, alias="UnitTypeCode")
     metas: list[LegacyMeta] = Field(default_factory=list, alias="ProductMetas")
@@ -185,6 +188,11 @@ class LegacyProduct(BaseModel):
     @classmethod
     def none_to_list(cls, value):
         return [] if value is None else value
+
+    @field_validator("type_code", mode="before")
+    @classmethod
+    def default_type(cls, value):
+        return DEFAULT_TYPE_CODE if value is None else value
 
     @field_validator("type_code")
     @classmethod

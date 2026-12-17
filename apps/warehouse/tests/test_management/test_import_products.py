@@ -359,6 +359,18 @@ def test_one_bad_row_rolls_back_all_and_reports_every_error():
 
 
 @pytest.mark.django_db
+@pytest.mark.parametrize("missing", [False, True])
+def test_null_or_missing_product_type_defaults_to_goods(missing):
+    row = {**SAMPLE, "ProductTypeCode": None}
+    if missing:
+        del row["ProductTypeCode"]
+
+    ProductImportService().import_from_json(json.dumps([row]))
+
+    assert StockProduct.objects.get().type.name == "Zboží"
+
+
+@pytest.mark.django_db
 @pytest.mark.parametrize(
     "raw",
     [
