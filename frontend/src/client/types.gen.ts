@@ -6523,6 +6523,36 @@ export type GetRecentWarehouseMovementsResponse = {
 }
 
 /**
+ * InvoiceFiltersSchema
+ * List filters shared by the invoice lists and the bulk export.
+ */
+export type InvoiceFiltersSchema = {
+  /**
+   * Paid From
+   */
+  paid_from?: string | null
+  /**
+   * Paid To
+   */
+  paid_to?: string | null
+  paid_state?: InvoicePaidState | null
+  /**
+   * Paid Month
+   * Accounting period (month paid), YYYY-MM
+   */
+  paid_month?: string | null
+  /**
+   * Paid Year
+   */
+  paid_year?: number | null
+}
+
+/**
+ * InvoicePaidState
+ */
+export type InvoicePaidState = 'unpaid' | 'paid' | 'overdue'
+
+/**
  * PagedInvoiceSchema
  */
 export type PagedInvoiceSchema = {
@@ -6891,6 +6921,46 @@ export type OutboundInvoiceCreateSchema = {
    * Codes
    */
   codes?: string | null
+}
+
+/**
+ * InvoiceBulkExportFiltersSchema
+ */
+export type InvoiceBulkExportFiltersSchema = {
+  /**
+   * Paid From
+   */
+  paid_from?: string | null
+  /**
+   * Paid To
+   */
+  paid_to?: string | null
+  paid_state?: InvoicePaidState | null
+  /**
+   * Paid Month
+   * Accounting period (month paid), YYYY-MM
+   */
+  paid_month?: string | null
+  /**
+   * Paid Year
+   */
+  paid_year?: number | null
+  /**
+   * Direction
+   */
+  direction: 'inbound' | 'outbound'
+}
+
+/**
+ * InvoiceBulkExportSchema
+ * Either explicit invoice codes or a filtered selection (not both).
+ */
+export type InvoiceBulkExportSchema = {
+  /**
+   * Codes
+   */
+  codes?: Array<string> | null
+  filters?: InvoiceBulkExportFiltersSchema | null
 }
 
 /**
@@ -15270,6 +15340,24 @@ export type WarehouseApiRoutesInvoicesGetOutboundInvoicesData = {
   path?: never
   query?: {
     /**
+     * Paid From
+     */
+    paid_from?: string | null
+    /**
+     * Paid To
+     */
+    paid_to?: string | null
+    paid_state?: InvoicePaidState | null
+    /**
+     * Paid Month
+     * Accounting period (month paid), YYYY-MM
+     */
+    paid_month?: string | null
+    /**
+     * Paid Year
+     */
+    paid_year?: number | null
+    /**
      * Ordering
      */
     ordering?: string | null
@@ -15317,6 +15405,24 @@ export type WarehouseApiRoutesInvoicesGetInboundInvoicesData = {
   path?: never
   query?: {
     /**
+     * Paid From
+     */
+    paid_from?: string | null
+    /**
+     * Paid To
+     */
+    paid_to?: string | null
+    paid_state?: InvoicePaidState | null
+    /**
+     * Paid Month
+     * Accounting period (month paid), YYYY-MM
+     */
+    paid_month?: string | null
+    /**
+     * Paid Year
+     */
+    paid_year?: number | null
+    /**
      * Ordering
      */
     ordering?: string | null
@@ -15341,6 +15447,25 @@ export type WarehouseApiRoutesInvoicesGetInboundInvoicesResponses = {
 
 export type WarehouseApiRoutesInvoicesGetInboundInvoicesResponse =
   WarehouseApiRoutesInvoicesGetInboundInvoicesResponses[keyof WarehouseApiRoutesInvoicesGetInboundInvoicesResponses]
+
+export type WarehouseApiRoutesInvoicesExportInvoicesData = {
+  body: InvoiceBulkExportSchema
+  path?: never
+  query?: {
+    /**
+     * AccountingSystem
+     */
+    system?: 'abra_flexi'
+  }
+  url: '/api/v1/invoices/export'
+}
+
+export type WarehouseApiRoutesInvoicesExportInvoicesResponses = {
+  /**
+   * OK
+   */
+  200: unknown
+}
 
 export type WarehouseApiRoutesInvoicesGetInvoiceData = {
   body?: never

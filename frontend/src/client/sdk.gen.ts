@@ -260,6 +260,8 @@ import type {
   WarehouseApiRoutesInvoicesCreateOutboundInvoiceResponses,
   WarehouseApiRoutesInvoicesExportInvoiceData,
   WarehouseApiRoutesInvoicesExportInvoiceResponses,
+  WarehouseApiRoutesInvoicesExportInvoicesData,
+  WarehouseApiRoutesInvoicesExportInvoicesResponses,
   WarehouseApiRoutesInvoicesGetInboundInvoicesData,
   WarehouseApiRoutesInvoicesGetInboundInvoicesResponses,
   WarehouseApiRoutesInvoicesGetInvoiceAuditsData,
@@ -5762,6 +5764,34 @@ export const warehouseApiRoutesInvoicesGetInboundInvoices = <ThrowOnError extend
     ],
     url: '/api/v1/invoices/inbound',
     ...options,
+  })
+}
+
+/**
+ * Export Invoices
+ * One accounting-system file with many invoices (by codes or by list filters).
+ */
+export const warehouseApiRoutesInvoicesExportInvoices = <ThrowOnError extends boolean = false>(
+  options: Options<WarehouseApiRoutesInvoicesExportInvoicesData, ThrowOnError>,
+) => {
+  return (options.client ?? client).post<
+    WarehouseApiRoutesInvoicesExportInvoicesResponses,
+    unknown,
+    ThrowOnError
+  >({
+    security: [
+      {
+        in: 'cookie',
+        name: 'sessionid',
+        type: 'apiKey',
+      },
+    ],
+    url: '/api/v1/invoices/export',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
   })
 }
 

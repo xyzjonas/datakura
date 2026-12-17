@@ -1,4 +1,5 @@
 from datetime import date
+from enum import StrEnum
 from typing import Literal
 
 from ninja import Schema
@@ -147,6 +148,35 @@ class InvoiceItemsUpdateSchema(Schema):
 
 class InvoiceMarkPaidSchema(Schema):
     paid_date: date | None = None
+
+
+class InvoicePaidState(StrEnum):
+    UNPAID = "unpaid"
+    PAID = "paid"
+    OVERDUE = "overdue"
+
+
+class InvoiceFiltersSchema(Schema):
+    """List filters shared by the invoice lists and the bulk export."""
+
+    paid_from: date | None = None
+    paid_to: date | None = None
+    paid_state: InvoicePaidState | None = None
+    paid_month: str | None = Field(
+        default=None, description="Accounting period (month paid), YYYY-MM"
+    )
+    paid_year: int | None = Field(default=None, ge=1900, le=2999)
+
+
+class InvoiceBulkExportFiltersSchema(InvoiceFiltersSchema):
+    direction: Literal["inbound", "outbound"]
+
+
+class InvoiceBulkExportSchema(Schema):
+    """Either explicit invoice codes or a filtered selection (not both)."""
+
+    codes: list[str] | None = None
+    filters: InvoiceBulkExportFiltersSchema | None = None
 
 
 class InvoiceOrderProductSchema(Schema):
