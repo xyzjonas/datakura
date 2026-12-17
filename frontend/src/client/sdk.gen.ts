@@ -35,6 +35,8 @@ import type {
   SaveDashboardLayoutResponses,
   WarehouseApiRoutesAnalyticsCreateInventorySnapshotData,
   WarehouseApiRoutesAnalyticsCreateInventorySnapshotResponses,
+  WarehouseApiRoutesAnalyticsDeleteInventorySnapshotData,
+  WarehouseApiRoutesAnalyticsDeleteInventorySnapshotResponses,
   WarehouseApiRoutesAnalyticsGetInventorySnapshotData,
   WarehouseApiRoutesAnalyticsGetInventorySnapshotItemsData,
   WarehouseApiRoutesAnalyticsGetInventorySnapshotItemsResponses,
@@ -5560,6 +5562,31 @@ export const warehouseApiRoutesAnalyticsCreateInventorySnapshot = <
       'Content-Type': 'application/json',
       ...options.headers,
     },
+  })
+}
+
+/**
+ * Delete Inventory Snapshot
+ */
+export const warehouseApiRoutesAnalyticsDeleteInventorySnapshot = <
+  ThrowOnError extends boolean = false,
+>(
+  options: Options<WarehouseApiRoutesAnalyticsDeleteInventorySnapshotData, ThrowOnError>,
+) => {
+  return (options.client ?? client).delete<
+    WarehouseApiRoutesAnalyticsDeleteInventorySnapshotResponses,
+    unknown,
+    ThrowOnError
+  >({
+    security: [
+      {
+        in: 'cookie',
+        name: 'sessionid',
+        type: 'apiKey',
+      },
+    ],
+    url: '/api/v1/analytics/inventory-snapshots/{snapshot_id}',
+    ...options,
   })
 }
 

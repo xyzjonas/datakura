@@ -10,6 +10,7 @@ from apps.warehouse.api.pagination import (
     WarehouseMovementsPagination,
 )
 from apps.warehouse.core.schemas.analytics import (
+    DeleteInventorySnapshotResponse,
     GetInventorySnapshotResponse,
     GetLatestInventoryValueResponse,
     GetMonthlyMetricResponse,
@@ -94,6 +95,15 @@ def get_inventory_snapshot(request: HttpRequest, snapshot_id: int):
     return GetInventorySnapshotResponse(
         data=inventory_snapshot_service.get_snapshot(snapshot_id)
     )
+
+
+@routes.delete(
+    "/inventory-snapshots/{snapshot_id}",
+    response={200: DeleteInventorySnapshotResponse},
+)
+def delete_inventory_snapshot(request: HttpRequest, snapshot_id: int):
+    inventory_snapshot_service.delete_latest_snapshot(snapshot_id)
+    return DeleteInventorySnapshotResponse()
 
 
 @routes.get(

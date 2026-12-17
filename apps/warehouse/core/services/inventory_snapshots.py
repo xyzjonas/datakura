@@ -282,6 +282,18 @@ class InventorySnapshotService:
         )
         return cls._to_detail_schema(snapshot)
 
+    @staticmethod
+    def delete_latest_snapshot(snapshot_id: int) -> None:
+        """Delete the snapshot (with lines/orders via cascade); only the latest one."""
+        with transaction.atomic():
+            snapshot = InventorySnapshot.objects.select_for_update().get(pk=snapshot_id)
+            latest = InventorySnapshot.objects.first()
+            if latest is None or latest.pk != snapshot.pk:
+                raise WarehouseGenericError(
+                    "Only the latest inventory snapshot can be deleted."
+                )
+            snapshot.delete()
+
     @classmethod
     def get_latest_snapshot_value(cls) -> LatestInventoryValueSchema:
         snapshot = InventorySnapshot.objects.first()

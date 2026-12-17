@@ -6322,6 +6322,21 @@ export type InventorySnapshotCreateSchema = {
 }
 
 /**
+ * DeleteInventorySnapshotResponse
+ */
+export type DeleteInventorySnapshotResponse = {
+  /**
+   * Success
+   */
+  success?: boolean
+  error?: ErrorInformation | null
+  /**
+   * Data
+   */
+  data?: null
+}
+
+/**
  * InventorySnapshotLineSchema
  */
 export type InventorySnapshotLineSchema = {
@@ -15091,6 +15106,28 @@ export type WarehouseApiRoutesAnalyticsCreateInventorySnapshotResponses = {
 
 export type WarehouseApiRoutesAnalyticsCreateInventorySnapshotResponse =
   WarehouseApiRoutesAnalyticsCreateInventorySnapshotResponses[keyof WarehouseApiRoutesAnalyticsCreateInventorySnapshotResponses]
+
+export type WarehouseApiRoutesAnalyticsDeleteInventorySnapshotData = {
+  body?: never
+  path: {
+    /**
+     * Snapshot Id
+     */
+    snapshot_id: number
+  }
+  query?: never
+  url: '/api/v1/analytics/inventory-snapshots/{snapshot_id}'
+}
+
+export type WarehouseApiRoutesAnalyticsDeleteInventorySnapshotResponses = {
+  /**
+   * OK
+   */
+  200: DeleteInventorySnapshotResponse
+}
+
+export type WarehouseApiRoutesAnalyticsDeleteInventorySnapshotResponse =
+  WarehouseApiRoutesAnalyticsDeleteInventorySnapshotResponses[keyof WarehouseApiRoutesAnalyticsDeleteInventorySnapshotResponses]
 
 export type WarehouseApiRoutesAnalyticsGetInventorySnapshotData = {
   body?: never

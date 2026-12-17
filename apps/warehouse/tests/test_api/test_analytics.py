@@ -2,17 +2,23 @@ from datetime import timedelta
 from decimal import Decimal
 
 import pytest
+from django.core.exceptions import ObjectDoesNotExist
 from django.utils import timezone
 from ninja.testing import TestClient
 
 from apps.warehouse.api.routes.analytics import routes
+from apps.warehouse.core.exceptions import WarehouseGenericError
 from apps.warehouse.core.services.audit import audit_service
 from apps.warehouse.core.services.inventory_snapshots import inventory_snapshot_service
 from apps.warehouse.models.audit import AuditAction, AuditLog
 from apps.warehouse.models.warehouse import (
     InboundWarehouseOrderState,
+    InventorySnapshot,
+    InventorySnapshotLine,
+    InventorySnapshotTriggerSource,
     WarehouseMovement,
 )
+from apps.warehouse.tests.factories.snapshot import InventorySnapshotFactory
 from apps.warehouse.tests.factories.product import StockProductFactory
 from apps.warehouse.tests.factories.warehouse import (
     InboundWarehouseOrderFactory,
@@ -22,6 +28,10 @@ from apps.warehouse.tests.factories.warehouse import (
     WarehouseMovementFactory,
 )
 from apps.warehouse.tests.factories.user import UserFactory
+
+
+T_OLD = timezone.now() - timedelta(days=10)
+T_NEW = timezone.now() - timedelta(days=1)
 
 
 @pytest.fixture
@@ -515,3 +525,86 @@ def test_get_warehouse_movements_api_combines_multiple_filters(db, client):
     payload = response.json()
     assert payload["count"] == 1
     assert payload["data"][0]["id"] == movement_match.pk
+
+
+def test_delete_inventory_snapshot_api_removes_latest_with_lines(db, client):
+    create_snapshot_item(
+        product_code="DEL-001",
+        location_code="D-11",
+        quantity="2",
+        purchase_price="1.00",
+        receipt_price="1.00",
+    )
+    snapshot = inventory_snapshot_service.create_snapshot()
+    assert InventorySnapshotLine.objects.filter(snapshot_id=snapshot.id).count() == 1
+
+    response = client.delete(f"inventory-snapshots/{snapshot.id}")
+
+    assert response.status_code == 200
+    assert not InventorySnapshot.objects.filter(pk=snapshot.id).exists()
+    assert not InventorySnapshotLine.objects.filter(snapshot_id=snapshot.id).exists()
+    assert client.get("inventory-value").json()["data"]["snapshot"] is None
+
+
+def test_delete_inventory_snapshot_api_rejects_non_latest(db, client):
+    first = InventorySnapshotFactory(captured_at=T_OLD)
+    second = InventorySnapshotFactory(captured_at=T_NEW)
+
+    with pytest.raises(WarehouseGenericError):
+        client.delete(f"inventory-snapshots/{first.id}")
+
+    assert InventorySnapshot.objects.filter(pk__in=[first.pk, second.pk]).count() == 2
+
+
+def test_delete_inventory_snapshot_api_unknown_id_not_found(db, client):
+    with pytest.raises(ObjectDoesNotExist):
+        client.delete("inventory-snapshots/999999")
+
+
+def test_delete_inventory_snapshot_api_walks_back_one_by_one(db, client):
+    oldest = InventorySnapshotFactory(captured_at=T_OLD)
+    middle = InventorySnapshotFactory(captured_at=T_OLD + timedelta(days=1))
+    newest = InventorySnapshotFactory(captured_at=T_NEW)
+
+    for expected_latest, deleted in ((middle, newest), (oldest, middle)):
+        assert client.delete(f"inventory-snapshots/{deleted.id}").status_code == 200
+        latest = client.get("inventory-value").json()["data"]["snapshot"]
+        assert latest["id"] == expected_latest.id
+
+    assert client.delete(f"inventory-snapshots/{oldest.id}").status_code == 200
+    assert client.get("inventory-value").json()["data"]["snapshot"] is None
+
+
+def test_delete_inventory_snapshot_api_ties_on_captured_at_use_created(db, client):
+    first = InventorySnapshotFactory(captured_at=T_NEW)
+    second = InventorySnapshotFactory(captured_at=T_NEW)
+
+    with pytest.raises(WarehouseGenericError):
+        client.delete(f"inventory-snapshots/{first.id}")
+    assert client.delete(f"inventory-snapshots/{second.id}").status_code == 200
+
+
+def test_delete_inventory_snapshot_api_frees_scheduled_bucket(db, client):
+    kwargs = dict(
+        trigger_source=InventorySnapshotTriggerSource.SCHEDULED,
+        cadence="daily",
+        bucket_key="2026-04-28",
+    )
+    snapshot = inventory_snapshot_service.create_snapshot(**kwargs)
+
+    assert client.delete(f"inventory-snapshots/{snapshot.id}").status_code == 200
+
+    recreated = inventory_snapshot_service.create_snapshot(**kwargs)
+    assert recreated.id != snapshot.id
+
+
+def test_next_snapshot_after_delete_uses_previous_captured_at_as_period_start(
+    db, client
+):
+    previous = inventory_snapshot_service.create_snapshot()
+    latest = inventory_snapshot_service.create_snapshot()
+
+    client.delete(f"inventory-snapshots/{latest.id}")
+    new = inventory_snapshot_service.create_snapshot()
+
+    assert new.period_start == previous.captured_at
