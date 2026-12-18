@@ -11,7 +11,11 @@ from apps.warehouse.tests.factories.order import (
     OutboundOrderFactory,
     OutboundOrderItemFactory,
 )
-from apps.warehouse.tests.factories.packaging import BatchFactory, PackageTypeFactory
+from apps.warehouse.tests.factories.packaging import (
+    BatchFactory,
+    PackageTypeFactory,
+    certified_batch_barcode,
+)
 from apps.warehouse.tests.factories.product import StockProductFactory
 from apps.warehouse.tests.factories.warehouse import (
     InboundWarehouseOrderFactory,
@@ -193,14 +197,44 @@ def _requirement_note(product, *lines):
     return SPECS[DocumentTarget.ISSUE_NOTE].build(note.code).items
 
 
+def _certified_receipt(*lines):
+    """lines: (product, amount, index, certification_code | None)"""
+    receipt = InboundWarehouseOrderFactory.it()
+    for product, amount, index, cert in lines:
+        InboundWarehouseOrderItemFactory(
+            warehouse_order=receipt,
+            stock_product=product,
+            amount=amount,
+            index=index,
+            batch_barcode=certified_batch_barcode(cert),
+        )
+    return SPECS[DocumentTarget.GOODS_RECEIPT].build(receipt.code).items
+
+
+@pytest.mark.parametrize("cert", ["ISO-9001", None])
+def test_goods_receipt_carries_certification(a, cert) -> None:
+    rows = _certified_receipt((a, 1, 0, cert))
+
+    assert rows[0]["certification"] == cert
+
+
+def test_goods_receipt_keeps_lines_with_different_certifications_apart(a) -> None:
+    rows = _certified_receipt((a, 1, 0, "ISO-9001"), (a, 2, 1, "EN-10204"))
+
+    assert [(r["certification"], r["amount"]) for r in rows] == [
+        ("ISO-9001", Decimal("1")),
+        ("EN-10204", Decimal("2")),
+    ]
+
+
 def test_issue_note_exposes_certification_and_package_type_columns() -> None:
     keys = {f.key: f.label for f in SPECS[DocumentTarget.ISSUE_NOTE].item_columns}
 
     assert keys["certification"] == "Certifikace"
     assert keys["package_type"] == "Typ balení"
-    assert "certification" not in {
-        f.key for f in SPECS[DocumentTarget.GOODS_RECEIPT].item_columns
-    }
+    receipt_keys = {f.key for f in SPECS[DocumentTarget.GOODS_RECEIPT].item_columns}
+    assert "certification" in receipt_keys
+    assert "package_type" not in receipt_keys
 
 
 @pytest.mark.parametrize(

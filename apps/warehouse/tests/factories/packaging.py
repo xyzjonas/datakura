@@ -37,3 +37,14 @@ class BatchFactory(DjangoModelFactory):
         return cls(**kwargs)  # type: ignore
 
     description = factory.Sequence(lambda n: f"Batch {n}")
+
+
+def certified_batch_barcode(certification_code: str | None) -> str:
+    """Barcode of a new batch, certified by a new certification (if code given)."""
+    from apps.warehouse.tests.factories.certification import CertificationFactory
+
+    cert = CertificationFactory(code=certification_code) if certification_code else None
+    batch = BatchFactory.it(certification=cert)
+    barcode = f"BATCH-{batch.pk}"
+    batch.attach_barcode(barcode, is_primary=True)
+    return barcode

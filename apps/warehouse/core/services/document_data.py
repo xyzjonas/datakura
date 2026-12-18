@@ -1211,7 +1211,9 @@ def _build_goods_receipt(code: str, *, aggregate: bool = True) -> DocumentData:
             sorted(receipt.order_items, key=lambda i: i.index), 1
         )
     ]
-    rows = _aggregate_if(aggregate, items, "batch", "origin_country", "unit_price")
+    rows = _aggregate_if(
+        aggregate, items, "batch", "origin_country", "unit_price", "certification"
+    )
     return DocumentData(
         code=receipt.code,
         currency=receipt.currency,
@@ -1429,6 +1431,7 @@ SPECS: dict[DocumentTarget, DocumentSpec] = {
             TOTAL_PRICE_WITH_TAX,
             BATCH,
             ORIGIN,
+            CERTIFICATION,
             ORIGIN_NAME,
         ],
         summaries=[TOTAL_AMOUNT, TOTAL_AMOUNT_WITH_TAX, ITEMS_COUNT, TOTAL_QUANTITY],
