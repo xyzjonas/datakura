@@ -58,6 +58,7 @@ from apps.warehouse.tests.factories.warehouse import (
     WarehouseOrderOutFactory,
 )
 import pytest
+from urllib.parse import quote
 
 
 def test_get_outbound_order_audits(db) -> None:
@@ -901,6 +902,35 @@ def test_search_finds_order_by_code_of_its_calculation(db) -> None:
 
     assert [o["code"] for o in data] == [order.code]
     assert data[0]["calculation_code"] == "K2026100007"
+
+
+@pytest.mark.parametrize("term", ["PO-4711/A", "po-4711", "4711", "O-4711/a"])
+def test_search_finds_order_by_external_code(db, term: str) -> None:
+    client = TestClient(routes)
+    order = OutboundOrderFactory.it(
+        state=OutboundOrderState.PICKING, external_code="PO-4711/A"
+    )
+    OutboundOrderFactory.it(state=OutboundOrderState.PICKING, external_code="X-1")
+    OutboundOrderFactory.it(state=OutboundOrderState.PICKING, external_code=None)
+
+    assert _codes(client.get(f"/?search_term={quote(term)}")) == [order.code]
+
+
+def test_search_by_external_code_without_match_returns_nothing(db) -> None:
+    client = TestClient(routes)
+    OutboundOrderFactory.it(state=OutboundOrderState.PICKING, external_code="PO-1")
+    OutboundOrderFactory.it(state=OutboundOrderState.PICKING, external_code=None)
+
+    assert _codes(client.get("/?search_term=nonexistent-ext")) == []
+
+
+def test_search_by_external_code_finds_completed_order(db) -> None:
+    client = TestClient(routes)
+    order = OutboundOrderFactory.it(
+        state=OutboundOrderState.COMPLETED, external_code="PO-DONE"
+    )
+
+    assert _codes(client.get("/?search_term=po-done")) == [order.code]
 
 
 def test_order_schema_has_no_calculation_code_without_calculation(db) -> None:

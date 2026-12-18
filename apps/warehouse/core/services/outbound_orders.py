@@ -271,6 +271,7 @@ class OutboundOrdersService:
                 | Q(code__icontains=search_term)
                 | Q(calculation__code__icontains=search_term)
                 | Q(customer__name__icontains=search_term)
+                | Q(external_code__icontains=search_term)
             )
 
         if stock_product_code:
