@@ -27,6 +27,7 @@ from apps.warehouse.core.services.document_templates import (
     render_inline_markup,
 )
 from apps.warehouse.models.document_template import DocumentTarget, DocumentTemplate
+from apps.warehouse.models.warehouse import OutboundWarehouseOrderState
 from apps.warehouse.tests.factories.customer import (
     ContactPersonFactory,
     CustomerFactory,
@@ -125,8 +126,8 @@ def records(db) -> dict[DocumentTarget, str]:
         DocumentTarget.CREDIT_NOTE_RECEIVED: received_note.code,
         DocumentTarget.DIMENSIONAL_REPORT_CS: manufacturing.code,
         DocumentTarget.DIMENSIONAL_REPORT_EN: manufacturing.code,
-        DocumentTarget.CONFORMITY_DECLARATION_CS: manufacturing.code,
-        DocumentTarget.CONFORMITY_DECLARATION_EN: manufacturing.code,
+        DocumentTarget.CONFORMITY_DECLARATION_CS: order.code,
+        DocumentTarget.CONFORMITY_DECLARATION_EN: order.code,
     }
 
 
@@ -2032,8 +2033,8 @@ def test_long_unbroken_text_stays_inside_the_pdf_page(target) -> None:
     )
     codes[DocumentTarget.DIMENSIONAL_REPORT_CS] = report.code
     codes[DocumentTarget.DIMENSIONAL_REPORT_EN] = report.code
-    codes[DocumentTarget.CONFORMITY_DECLARATION_CS] = report.code
-    codes[DocumentTarget.CONFORMITY_DECLARATION_EN] = report.code
+    codes[DocumentTarget.CONFORMITY_DECLARATION_CS] = order.code
+    codes[DocumentTarget.CONFORMITY_DECLARATION_EN] = order.code
     layout, _ = service.get_layout(target)
     layout.footer.enabled = True
     layout.footer.text = LONG
@@ -2925,8 +2926,20 @@ def _conformity_layout(target=CONFORMITY, top=None, bottom=None, **blocks):
     return layout
 
 
-def _issue_note(order, **kwargs):
-    return WarehouseOrderOutFactory.it(order=None, manufacturing_order=order, **kwargs)
+def _issue_note(order, completed=None, **kwargs):
+    """Issue note of the customer order; `completed` = closure datetime."""
+    return WarehouseOrderOutFactory.it(
+        order=order,
+        state=OutboundWarehouseOrderState.COMPLETED
+        if completed
+        else OutboundWarehouseOrderState.PENDING,
+        completed_date=completed,
+        **kwargs,
+    )
+
+
+def _day(month, day):
+    return datetime(2026, month, day, 12, tzinfo=timezone.utc)
 
 
 @pytest.mark.parametrize(
@@ -2951,11 +2964,7 @@ def test_conformity_default_texts_follow_the_language(target, title, fragment) -
 
 @pytest.mark.django_db
 def test_conformity_prints_sections_in_order() -> None:
-    order = ManufacturingOrderFactory.it(
-        outbound_order=OutboundOrderFactory.it(
-            customer=CustomerFactory(name="Declared Customer")
-        )
-    )
+    order = OutboundOrderFactory.it(customer=CustomerFactory(name="Declared Customer"))
     layout = _conformity_layout(top="TOPTEXT", bottom="BOTTOMTEXT")
     layout.page.signature = PIXEL
     layout.signature.signee = "Jan Signee"
@@ -2982,78 +2991,106 @@ def test_conformity_prints_sections_in_order() -> None:
 
 
 @pytest.mark.django_db
-def test_conformity_without_customer_order_prints_no_customer() -> None:
-    order = ManufacturingOrderFactory.it(outbound_order=None)
-
-    html = _render(CONFORMITY, order.code)
-
-    assert 'class="party"' not in html
-
-
-@pytest.mark.django_db
-def test_conformity_placeholders_use_the_first_issue_note() -> None:
+@pytest.mark.parametrize(
+    "target", [CONFORMITY, DocumentTarget.CONFORMITY_DECLARATION_EN]
+)
+def test_conformity_of_a_manufacturing_order_code_is_not_found(target) -> None:
     order = ManufacturingOrderFactory.it()
-    second = _issue_note(
-        order, code="WOUT-B", completed_date=datetime(2026, 5, 6, tzinfo=timezone.utc)
-    )
-    first = _issue_note(
-        order, code="WOUT-A", completed_date=datetime(2026, 3, 4, tzinfo=timezone.utc)
-    )
-    type(first).objects.filter(pk=first.pk).update(
-        created=datetime(2020, 1, 1, tzinfo=timezone.utc)
-    )
-    layout = _conformity_layout(
-        top="Note {{issue_note_code}} on {{ issued_date }}.",
-        bottom="{{issue_note_code}}",
-    )
 
-    html = _render(CONFORMITY, order.code, layout)
-
-    assert "Note WOUT-A on 04. 03. 2026." in html
-    assert second.code not in html
+    with pytest.raises(NotFoundException):
+        _render(target, order.code)
 
 
 @pytest.mark.django_db
 @pytest.mark.parametrize(
-    "with_note, completed, expected",
+    "target, expected",
     [
-        (False, False, "Note [] on []."),  # no issue note at all
-        (True, False, "Note [WOUT-X] on []."),  # not completed yet
-        (True, True, "Note [WOUT-X] on [01. 02. 2026]."),
+        (
+            CONFORMITY,
+            "DL č. WOUT-A ze dne 04. 03. 2026, DL č. WOUT-B ze dne 06. 05. 2026",
+        ),
+        (
+            DocumentTarget.CONFORMITY_DECLARATION_EN,
+            "DN no. WOUT-A dated 04. 03. 2026, DN no. WOUT-B dated 06. 05. 2026",
+        ),
     ],
 )
-def test_conformity_placeholders_without_issue_note_or_date(
-    with_note, completed, expected
+def test_conformity_lists_completed_issue_notes_by_closure_date(
+    target, expected
 ) -> None:
-    order = ManufacturingOrderFactory.it()
-    if with_note:
-        _issue_note(
-            order,
-            code="WOUT-X",
-            completed_date=datetime(2026, 2, 1, tzinfo=timezone.utc)
-            if completed
-            else None,
-        )
-    layout = _conformity_layout(top="Note [{{issue_note_code}}] on [{{issued_date}}].")
+    order = OutboundOrderFactory.it()
+    # created in the reverse order: the closure date decides
+    _issue_note(order, code="WOUT-B", completed=_day(5, 6))
+    _issue_note(order, code="WOUT-A", completed=_day(3, 4))
+    layout = _conformity_layout(target, top="Notes: {{ issue_notes }}.")
 
-    html = _render(CONFORMITY, order.code, layout)
+    html = _render(target, order.code, layout)
 
-    assert expected in html
+    assert f"Notes: {expected}." in html
+
+
+@pytest.mark.django_db
+def test_conformity_same_closure_date_is_ordered_by_code() -> None:
+    order = OutboundOrderFactory.it()
+    _issue_note(order, code="WOUT-2", completed=_day(3, 4))
+    _issue_note(order, code="WOUT-1", completed=_day(3, 4))
+
+    html = _render(CONFORMITY, order.code, _conformity_layout(top="[{{issue_notes}}]"))
+
+    assert html.index("WOUT-1") < html.index("WOUT-2")
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("state", list(OutboundWarehouseOrderState))
+def test_conformity_lists_only_completed_issue_notes(state) -> None:
+    order = OutboundOrderFactory.it()
+    WarehouseOrderOutFactory.it(
+        order=order, code="WOUT-X", state=state, completed_date=_day(2, 1)
+    )
+
+    html = _render(CONFORMITY, order.code, _conformity_layout(top="[{{issue_notes}}]"))
+
+    expected = "[DL č. WOUT-X ze dne 01. 02. 2026]"
+    assert (expected in html) == (state == OutboundWarehouseOrderState.COMPLETED)
+    assert expected in html or "[]" in html
+
+
+@pytest.mark.django_db
+def test_conformity_skips_issue_notes_of_other_orders_and_missing_dates() -> None:
+    order = OutboundOrderFactory.it()
+    _issue_note(OutboundOrderFactory.it(), code="WOUT-OTHER", completed=_day(1, 1))
+    WarehouseOrderOutFactory.it(
+        order=order,
+        code="WOUT-NODATE",
+        state=OutboundWarehouseOrderState.COMPLETED,
+        completed_date=None,
+    )
+
+    html = _render(CONFORMITY, order.code, _conformity_layout(top="[{{issue_notes}}]"))
+
+    assert "WOUT-OTHER" not in html
+    assert "[DL č. WOUT-NODATE]" in html  # closed without a date: code only
 
 
 @pytest.mark.django_db
 @pytest.mark.parametrize(
     "text, expected, unexpected",
     [
-        ("{{unknown}} stays {{issue_note_code}}", "{{unknown}} stays WOUT-X", None),
-        ("**{{issue_note_code}}** bold", "<strong>WOUT-X</strong> bold", None),
+        ("{{unknown}} stays {{issue_notes}}", "{{unknown}} stays DL č. WOUT-X", None),
+        ("**{{issue_notes}}** bold", "<strong>DL č. WOUT-X", None),
         ("<script>x</script>", "&lt;script&gt;x&lt;/script&gt;", "<script>x"),
-        ("{{ issue_note_code }}{{issue_note_code}}", "WOUT-XWOUT-X", None),
+        ("{{ issue_notes }}|{{issue_notes}}", "01. 02. 2026|DL č. WOUT-X", None),
+        # the removed placeholders are no longer known
+        (
+            "{{issue_note_code}}{{issued_date}}",
+            "{{issue_note_code}}{{issued_date}}",
+            None,
+        ),
     ],
 )
 def test_conformity_text_is_escaped_and_formatted(text, expected, unexpected) -> None:
-    order = ManufacturingOrderFactory.it()
-    _issue_note(order, code="WOUT-X")
+    order = OutboundOrderFactory.it()
+    _issue_note(order, code="WOUT-X", completed=_day(2, 1))
 
     html = _render(CONFORMITY, order.code, _conformity_layout(top=text))
 
@@ -3064,12 +3101,10 @@ def test_conformity_text_is_escaped_and_formatted(text, expected, unexpected) ->
 
 @pytest.mark.django_db
 def test_conformity_injected_values_are_escaped() -> None:
-    order = ManufacturingOrderFactory.it()
-    _issue_note(order, code="<b>X</b>")
+    order = OutboundOrderFactory.it()
+    _issue_note(order, code="<b>X</b>", completed=_day(2, 1))
 
-    html = _render(
-        CONFORMITY, order.code, _conformity_layout(top="{{issue_note_code}}")
-    )
+    html = _render(CONFORMITY, order.code, _conformity_layout(top="{{issue_notes}}"))
 
     assert "&lt;b&gt;X&lt;/b&gt;" in html and "<b>X</b>" not in html
 
@@ -3082,7 +3117,7 @@ def test_conformity_injected_values_are_escaped() -> None:
 def test_conformity_disabled_or_blank_block_is_not_printed(
     block, text, enabled
 ) -> None:
-    order = ManufacturingOrderFactory.it()
+    order = OutboundOrderFactory.it()
     layout = _conformity_layout(top="", bottom="")
     layout.text_top.enabled = layout.text_bottom.enabled = False
     getattr(layout, block).text = text
@@ -3100,18 +3135,18 @@ def test_conformity_catalog_lists_placeholders_in_the_document_language() -> Non
     ).catalog.text_placeholders
     plain = service.get_template(DocumentTarget.DIMENSIONAL_REPORT_CS).catalog
 
-    assert [p.key for p in cs] == ["issue_note_code", "issued_date"]
-    assert [p.label for p in en] == ["Issue note code", "Issue date"]
+    assert [p.key for p in cs] == ["issue_notes"]
+    assert [p.label for p in en] == ["Issue notes"]
     assert plain.text_placeholders == []
 
 
 @pytest.mark.django_db
 def test_conformity_layout_is_saved_and_validated() -> None:
-    layout = _conformity_layout(top="Saved {{issued_date}}")
+    layout = _conformity_layout(top="Saved {{issue_notes}}")
     service.save_template(CONFORMITY, layout)
 
     assert (
-        service.get_template(CONFORMITY).layout.text_top.text == "Saved {{issued_date}}"
+        service.get_template(CONFORMITY).layout.text_top.text == "Saved {{issue_notes}}"
     )
 
     layout.header.left = [LayoutFieldSchema(key="nope")]
@@ -3131,7 +3166,7 @@ def test_conformity_layout_is_saved_and_validated() -> None:
 def test_conformity_text_blocks_follow_their_alignment(
     top, bottom, top_class, bottom_class
 ) -> None:
-    order = ManufacturingOrderFactory.it(outbound_order=None)
+    order = OutboundOrderFactory.it()
     layout = _conformity_layout(top="TOPTEXT", bottom="BOTTOMTEXT")
     layout.text_top.align = top
     layout.text_bottom.align = bottom
