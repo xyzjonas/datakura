@@ -132,11 +132,13 @@
     </template>
 
     <template #body-cell-externalCode="props">
-      <q-td class="flex items-center gap-1">
-        <span :class="props.row.duplicate_external_codes?.length ? 'text-negative' : ''">{{
-          props.row.external_code
-        }}</span>
-        <DuplicateCodeBadge :codes="props.row.duplicate_external_codes" />
+      <q-td>
+        <div class="flex items-center gap-1">
+          <span :class="props.row.duplicate_external_codes?.length ? 'text-negative' : ''">{{
+            props.row.external_code
+          }}</span>
+          <DuplicateCodeBadge :codes="props.row.duplicate_external_codes" />
+        </div>
       </q-td>
     </template>
 
