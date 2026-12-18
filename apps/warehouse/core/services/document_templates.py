@@ -305,8 +305,7 @@ _CONFORMITY_DEFAULTS = {
         "text_top": (
             "Prohlašujeme, že výrobky vyrobené na základě výrobního požadavku "
             "odpovídají požadavkům zákaznické objednávky a příslušné technické "
-            "dokumentaci.\n\nVýrobky byly vydány výdejkou č. {{issue_note_code}} "
-            "dne {{issued_date}}."
+            "dokumentaci.\n\nVýrobky byly vydány na základě: {{issue_notes}}."
         ),
         "text_bottom": "Toto prohlášení bylo vystaveno na výhradní odpovědnost výrobce.",
     },
@@ -315,8 +314,8 @@ _CONFORMITY_DEFAULTS = {
         "text_top": (
             "We declare that the products manufactured under the manufacturing "
             "order comply with the requirements of the customer order and the "
-            "applicable technical documentation.\n\nThe products were issued by "
-            "issue note no. {{issue_note_code}} on {{issued_date}}."
+            "applicable technical documentation.\n\nThe products were issued under: "
+            "{{issue_notes}}."
         ),
         "text_bottom": "This declaration is issued under the sole responsibility of the manufacturer.",
     },
@@ -694,6 +693,24 @@ def _report(
 _PLACEHOLDER_RE = re.compile(r"\{\{\s*(\w+)\s*\}\}")
 
 
+_ISSUE_NOTE_WORDING = {
+    "cs": ("DL č. ", "ze dne"),
+    "en": ("DN no. ", "dated"),
+}
+
+
+def _issue_notes_text(data: DocumentData) -> str:
+    """`DL č. V1 ze dne 1. 2. 2026, DL č. V2 ...` of the (code, closure date) pairs."""
+    prefix, dated = _ISSUE_NOTE_WORDING.get(data.lang, _ISSUE_NOTE_WORDING["cs"])
+    parts = []
+    for code, closed in data.text_values.get("issue_notes") or []:
+        text = f"{prefix}{code}"
+        if closed:
+            text += f" {dated} {format_value(closed, Kind.DATE)}"
+        parts.append(text)
+    return ", ".join(parts)
+
+
 def _text_block(block: TextBlockSchema, data: DocumentData) -> SafeString | None:
     """Formatted text with `{{placeholders}}` replaced by the escaped record values
     (empty when the record has none, unknown placeholders stay as typed)."""
@@ -701,13 +718,7 @@ def _text_block(block: TextBlockSchema, data: DocumentData) -> SafeString | None
     if not block.enabled or not text:
         return None
     values = {
-        key: escape(
-            format_value(
-                data.text_values.get(key),
-                Kind.DATE if key == "issued_date" else Kind.TEXT,
-            )
-        )
-        for key, _, _ in TEXT_PLACEHOLDERS
+        "issue_notes": escape(_issue_notes_text(data)),
     }
     html = _PLACEHOLDER_RE.sub(
         lambda m: values.get(m.group(1), m.group(0)), str(render_inline_markup(text))

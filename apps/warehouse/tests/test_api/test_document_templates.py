@@ -16,6 +16,7 @@ from apps.warehouse.core.services import payment_qr
 from apps.warehouse.core.services.document_data import SPECS
 from apps.warehouse.core.services.document_templates import default_layout
 from apps.warehouse.models.document_template import DocumentTarget, DocumentTemplate
+from apps.warehouse.models.warehouse import OutboundWarehouseOrderState
 from apps.warehouse.tests.factories.certification import CertificationFactory
 from apps.warehouse.tests.factories.customer import CustomerFactory
 from apps.warehouse.tests.factories.manufacturing import (
@@ -2183,15 +2184,13 @@ CONFORMITY_TARGETS = ["conformity_declaration_cs", "conformity_declaration_en"]
 
 @pytest.fixture
 def conformity_code(db) -> str:
-    order = ManufacturingOrderFactory.it(
-        outbound_order=OutboundOrderFactory.it(
-            customer=CustomerFactory(name="Conformity Customer a.s.")
-        )
+    order = OutboundOrderFactory.it(
+        customer=CustomerFactory(name="Conformity Customer a.s.")
     )
     WarehouseOrderOutFactory.it(
-        order=None,
-        manufacturing_order=order,
+        order=order,
         code="WOUT-CONF",
+        state=OutboundWarehouseOrderState.COMPLETED,
         completed_date="2026-03-04T10:00:00Z",
     )
     return order.code
@@ -2205,24 +2204,23 @@ def test_conformity_targets_are_listed_and_default(admin_client, target) -> None
     assert target in [t["target"] for t in listed]
     assert detail["is_default"] is True
     assert detail["layout"]["text_top"]["enabled"] is True
-    assert "{{issue_note_code}}" in detail["layout"]["text_top"]["text"]
+    assert "{{issue_notes}}" in detail["layout"]["text_top"]["text"]
     assert [p["key"] for p in detail["catalog"]["text_placeholders"]] == [
-        "issue_note_code",
-        "issued_date",
+        "issue_notes",
     ]
 
 
 @pytest.mark.parametrize("target", CONFORMITY_TARGETS)
 def test_conformity_layout_is_saved(admin_client, target) -> None:
     layout = _layout(target)
-    layout["text_bottom"] = {"enabled": True, "text": "Custom {{issued_date}}"}
+    layout["text_bottom"] = {"enabled": True, "text": "Custom {{issue_notes}}"}
 
     response = _send(admin_client, "put", f"{URL}/{target}", {"layout": layout})
 
     assert response.status_code == 200
     assert response.json()["data"]["is_default"] is False
     stored = DocumentTemplate.objects.get(target=target).layout
-    assert stored["text_bottom"]["text"] == "Custom {{issued_date}}"
+    assert stored["text_bottom"]["text"] == "Custom {{issue_notes}}"
 
 
 @pytest.mark.parametrize(
@@ -2261,14 +2259,14 @@ def test_conformity_preview(admin_client, conformity_code) -> None:
 
     assert "Prohlášení o shodě" in html
     assert "Conformity Customer a.s." in html
-    assert "výdejkou č. WOUT-CONF dne 04. 03. 2026" in html
+    assert "DL č. WOUT-CONF ze dne 04. 03. 2026" in html
 
 
 def test_conformity_preview_in_english_with_unsaved_layout(
     admin_client, conformity_code
 ) -> None:
     layout = _layout("conformity_declaration_en")
-    layout["text_top"]["text"] = "Issued {{issue_note_code}} <i>"
+    layout["text_top"]["text"] = "Issued {{issue_notes}} <i>"
 
     html = _send(
         admin_client,
@@ -2277,8 +2275,48 @@ def test_conformity_preview_in_english_with_unsaved_layout(
         {"record_code": conformity_code, "layout": layout},
     ).json()["data"]
 
-    assert "Issued WOUT-CONF &lt;i&gt;" in html
+    assert "Issued DN no. WOUT-CONF dated 04. 03. 2026 &lt;i&gt;" in html
     assert "Declaration of conformity" in html
+
+
+@pytest.mark.parametrize("target", CONFORMITY_TARGETS)
+def test_conformity_records_are_customer_orders(
+    admin_client, conformity_code, target
+) -> None:
+    mo = ManufacturingOrderFactory.it()
+
+    found = admin_client.get(f"{URL}/{target}/records").json()["data"]
+    searched = admin_client.get(f"{URL}/{target}/records", {"q": "zzz"}).json()["data"]
+
+    codes = [r["code"] for r in found]
+    assert conformity_code in codes and mo.code not in codes
+    assert searched == []
+
+
+@pytest.mark.parametrize("target", CONFORMITY_TARGETS)
+def test_conformity_of_manufacturing_order_code_is_404(
+    admin_client, target, db
+) -> None:
+    mo = ManufacturingOrderFactory.it()
+
+    response = _send(
+        admin_client, "post", f"{URL}/{target}/preview", {"record_code": mo.code}
+    )
+
+    assert response.status_code == 404
+
+
+def test_conformity_preview_without_issue_notes_is_empty(admin_client, db) -> None:
+    order = OutboundOrderFactory.it()
+
+    html = _send(
+        admin_client,
+        "post",
+        f"{URL}/conformity_declaration_cs/preview",
+        {"record_code": order.code},
+    ).json()["data"]
+
+    assert "DL č." not in html and "{{issue_notes}}" not in html
 
 
 def test_conformity_preview_of_unknown_record_is_404(admin_client, db) -> None:

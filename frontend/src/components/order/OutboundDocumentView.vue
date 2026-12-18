@@ -296,6 +296,7 @@ import {
   type OutboundDocumentKind,
 } from '@/composables/use-outbound-document-api'
 import { contactFullName } from '@/utils/contact-name'
+import { OUTBOUND_ORDER_PRINT_DOCUMENTS } from '@/utils/outbound-print-documents'
 import {
   emptyShippingForm,
   shippingFormFromShipping,
@@ -331,7 +332,7 @@ const orderDocument = computed<OutboundOrderSchema | undefined>({
 })
 const linkedCalculationCode = computed(() => orderDocument.value?.calculation_code)
 
-const printDocuments = [{ target: 'outbound_order' as const, label: 'Objednávka' }]
+const printDocuments = OUTBOUND_ORDER_PRINT_DOCUMENTS
 const linkedOrderCode = computed(() => calculation.value?.order_code)
 
 const response = await api.get(props.code)

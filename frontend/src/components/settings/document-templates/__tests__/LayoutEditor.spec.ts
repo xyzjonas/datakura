@@ -53,7 +53,7 @@ const catalog = (
   has_tax_summary: taxSummary,
   order_header_fields: orderHeader ? [{ key: 'order_code', label: 'Objednávka' }] : [],
   report_fields: report ? [{ key: 'part_number', label: 'Číslo dílu' }] : [],
-  text_placeholders: conformity ? [{ key: 'issued_date', label: 'Datum vydání' }] : [],
+  text_placeholders: conformity ? [{ key: 'issue_notes', label: 'Seznam výdejek' }] : [],
 })
 
 const mountEditor = (

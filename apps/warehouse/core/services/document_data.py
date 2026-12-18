@@ -64,6 +64,7 @@ from apps.warehouse.models.product import DEFAULT_TAX_RATE, StockProduct
 from apps.warehouse.models.warehouse import (
     InboundWarehouseOrder,
     OutboundWarehouseOrder,
+    OutboundWarehouseOrderState,
 )
 
 logger = logging.getLogger(__name__)
@@ -977,44 +978,51 @@ def _dimensional_report_spec(target: DocumentTarget, lang: str) -> DocumentSpec:
     )
 
 
-# --- manufacturing order: declaration of conformity ---------------------------------
+# --- customer order: declaration of conformity -------------------------------------
 
 TEXT_PLACEHOLDERS = [
-    ("issue_note_code", "Kód výdejky", "Issue note code"),
-    ("issued_date", "Datum vydání", "Issue date"),
+    ("issue_notes", "Seznam výdejek", "Issue notes"),
 ]
 
 
 def _build_conformity_declaration(lang: str) -> Callable[[str], DocumentData]:
     def build(code: str) -> DocumentData:
         order = (
-            ManufacturingOrder.objects.select_related("outbound_order__customer")
+            OutboundOrder.objects.select_related("customer")
+            .prefetch_related(
+                Prefetch(
+                    "warehouse_orders",
+                    queryset=OutboundWarehouseOrder.objects.filter(
+                        state=OutboundWarehouseOrderState.COMPLETED
+                    ).order_by("completed_date", "code"),
+                    to_attr="completed_issue_notes",
+                )
+            )
             .filter(code=code)
             .first()
         )
         if order is None:
-            raise NotFoundException(f"Manufacturing order '{code}' not found")
-        customer_order = order.outbound_order
-        # the first (= oldest) issue note of the manufacturing order, whatever its state
-        issue_note = order.outbound_warehouse_orders.order_by("created", "id").first()
+            raise NotFoundException(f"Customer order '{code}' not found")
         return DocumentData(
             code=order.code,
             currency=None,
             header={
-                "outbound_order_code": customer_order.code if customer_order else None,
+                "outbound_order_code": order.code,
                 "created": order.created,
-                "completed_date": order.completed_date,
+                "completed_date": order.fulfilled_date,
                 "description": order.description,
                 "note": order.note,
             },
-            customer=_party(customer_order.customer.code) if customer_order else None,
+            customer=_party(order.customer.code),
             supplier=None,
             items=[],
             summaries={},
             lang=lang,
             text_values={
-                "issue_note_code": issue_note.code if issue_note else None,
-                "issued_date": issue_note.completed_date if issue_note else None,
+                # (code, closure date) of the completed issue notes, oldest first
+                "issue_notes": [
+                    (n.code, n.completed_date) for n in order.completed_issue_notes
+                ],
             },
         )
 
@@ -1027,9 +1035,9 @@ def _conformity_declaration_spec(target: DocumentTarget, lang: str) -> DocumentS
         header_fields=_report_defs(_REPORT_HEADER_FIELDS, lang),
         item_columns=[],
         summaries=[],
-        list_records=_list_manufacturing_orders,
+        list_records=_list_outbound_orders,
         build=_build_conformity_declaration(lang),
-        get_record=_record_getter(ManufacturingOrder),
+        get_record=_record_getter(OutboundOrder),
         lang=lang,
         has_text_blocks=True,
     )

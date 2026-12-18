@@ -339,8 +339,6 @@ const transition = async (action: 'next' | 'cancel', print?: boolean | null) => 
 const PRINT_DOCUMENTS: { target: DocumentTarget; label: string }[] = [
   { target: 'dimensional_report_cs', label: 'Rozměrový protokol (CS)' },
   { target: 'dimensional_report_en', label: 'Rozměrový protokol (EN)' },
-  { target: 'conformity_declaration_cs', label: 'Prohlášení o shodě (CS)' },
-  { target: 'conformity_declaration_en', label: 'Prohlášení o shodě (EN)' },
 ]
 
 const WORKFLOW_LABELS: Record<string, string> = {
