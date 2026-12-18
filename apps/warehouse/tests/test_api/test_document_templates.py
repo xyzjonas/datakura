@@ -23,7 +23,11 @@ from apps.warehouse.tests.factories.manufacturing import (
     ManufacturingOrderItemFactory,
     ManufacturingOrderItemInspectionFactory,
 )
-from apps.warehouse.tests.factories.packaging import BatchFactory, PackageTypeFactory
+from apps.warehouse.tests.factories.packaging import (
+    BatchFactory,
+    PackageTypeFactory,
+    certified_batch_barcode,
+)
 from apps.warehouse.tests.factories.product import StockProductFactory
 from apps.warehouse.models.orders import BankAccount
 from apps.warehouse.tests.factories.order import (
@@ -44,6 +48,7 @@ from apps.warehouse.tests.factories.order import (
 from apps.warehouse.tests.factories.user import UserFactory
 from apps.warehouse.tests.factories.warehouse import (
     InboundWarehouseOrderFactory,
+    InboundWarehouseOrderItemFactory,
     OutboundWarehouseOrderItemFactory,
     WarehouseOrderOutFactory,
 )
@@ -358,6 +363,17 @@ def test_issue_note_requirement_columns_are_offered(
     assert ({"certification", "package_type"} <= keys) is offered
 
 
+@pytest.mark.parametrize(
+    "target, offered",
+    [("issue_note", True), ("goods_receipt", True), ("offer", False)],
+)
+def test_certification_column_is_offered(admin_client, target, offered) -> None:
+    template = admin_client.get(f"{URL}/{target}").json()["data"]
+
+    keys = {f["key"] for f in template["catalog"]["item_columns"]}
+    assert ("certification" in keys) is offered
+
+
 def _row_count(html: str, product) -> int:
     return html.count(product.code)
 
@@ -432,6 +448,26 @@ def test_delivery_note_of_an_order_code_has_all_rows(admin_client) -> None:
     html = _rendered(admin_client, "delivery_note", order.code)
 
     assert all(_row_count(html, product) == 1 for product in products)
+
+
+def test_goods_receipt_with_certification_column_renders(admin_client) -> None:
+    receipt = InboundWarehouseOrderFactory.it()
+    InboundWarehouseOrderItemFactory(
+        warehouse_order=receipt,
+        batch_barcode=certified_batch_barcode("ISO-9001"),
+    )
+    layout = _layout("goods_receipt")
+    layout["items"]["columns"] += [{"key": "certification", "show_label": True}]
+
+    response = _send(
+        admin_client,
+        "post",
+        f"{URL}/goods_receipt/preview",
+        {"record_code": receipt.code, "layout": layout},
+    )
+
+    assert response.status_code == 200
+    assert "ISO-9001" in response.json()["data"]
 
 
 def test_issue_note_with_requirement_columns_renders(admin_client) -> None:
