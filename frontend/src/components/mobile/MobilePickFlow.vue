@@ -9,7 +9,7 @@
   >
     <template #header-side>
       <q-btn
-        v-if="labelItem?.primary_barcode"
+        v-if="labelItem?.primary_barcode && item.id !== undefined"
         flat
         round
         size="lg"
@@ -253,9 +253,33 @@ import ScanInput from './ScanInput.vue'
 
 type Step = 'scan' | 'confirm-serialized' | 'scan-location' | 'amount'
 
+/**
+ * What the dialog needs of the requested row; a synthetic one (no `id`, no desired
+ * package / batch) is enough when the pick is not tied to an existing V row.
+ */
+export type PickFlowItem = Pick<
+  OutboundWarehouseOrderItemSchema,
+  'product' | 'unit_of_measure' | 'amount'
+> &
+  Partial<
+    Pick<
+      OutboundWarehouseOrderItemSchema,
+      | 'id'
+      | 'desired_package_type_name'
+      | 'desired_batch_code'
+      | 'desired_batch_certification'
+      | 'required_origin_country'
+    >
+  >
+
 const props = defineProps<{
   warehouseOrderCode: string
-  item: OutboundWarehouseOrderItemSchema
+  item: PickFlowItem
+  /**
+   * Replaces the assign call of the V row: takes the warehouse item and the amount to pick
+   * and resolves to a (Czech) error message, or null when the pick succeeded.
+   */
+  assign?: (warehouseItemId: number, amount: number) => Promise<string | null>
 }>()
 
 const emit = defineEmits<{ (e: 'confirm'): void }>()
@@ -379,9 +403,22 @@ const loadSuggestions = async () => {
   }
 }
 
-const assign = async (warehouseItemId: number, amount: number | null) => {
+/** `wholeAmount`: amount of the picked item, used when `amount` is null (whole item) */
+const assign = async (warehouseItemId: number, amount: number | null, wholeAmount: number) => {
   assigning.value = true
   try {
+    if (props.assign) {
+      const customError = await props.assign(warehouseItemId, amount ?? wholeAmount)
+      if (customError) {
+        resetToScan()
+        error.value = customError
+        return
+      }
+      emit('confirm')
+      show.value = false
+      return
+    }
+    if (props.item.id === undefined) return
     const response = await warehouseApiRoutesWarehouseAssignOutboundWarehouseOrderItem({
       path: { code: props.warehouseOrderCode, item_id: props.item.id },
       body: { warehouse_item_id: warehouseItemId, amount: amount !== null ? String(amount) : null },
@@ -411,13 +448,13 @@ const assign = async (warehouseItemId: number, amount: number | null) => {
 const confirmSerialized = async () => {
   const picked = serializedItem.value
   if (!picked || certificationBlocked.value) return
-  await assign(picked.id, isPartialSerialized.value ? requestedAmount.value : null)
+  await assign(picked.id, isPartialSerialized.value ? requestedAmount.value : null, picked.amount)
 }
 
 const confirmBulk = async () => {
   const picked = bulkItem.value
   if (!picked || !isAmountValid.value || certificationBlocked.value) return
-  await assign(picked.id, Number(pickAmount.value))
+  await assign(picked.id, Number(pickAmount.value), Number(pickAmount.value))
 }
 
 const onItemScan = async (code: string) => {
@@ -443,7 +480,7 @@ const onItemScan = async (code: string) => {
       if (needsPrompt) {
         step.value = 'confirm-serialized'
       } else {
-        await assign(scan.item.id, null)
+        await assign(scan.item.id, null, scan.item.amount)
       }
       break
     }
@@ -485,11 +522,12 @@ const onLocationScan = async (code: string) => {
 
 const printLabel = async () => {
   const picked = labelItem.value
-  if (!picked?.primary_barcode) return
+  const itemId = props.item.id
+  if (!picked?.primary_barcode || itemId === undefined) return
   await printBarcode(picked.primary_barcode, picked.product.name, undefined, {
     gate: 'issue_note',
     recordCode: props.warehouseOrderCode,
-    itemId: props.item.id,
+    itemId,
   })
 }
 
