@@ -19,8 +19,8 @@ android {
         }
     }
     signingConfigs {
-        // Optional real keystore (CI secrets). Without it the APK is signed with the debug key -
-        // fine for sideloading, but updates must then come from the same debug key.
+        // Release keystore (CI secrets, see docs/android-apk.md). Without it local builds fall back
+        // to the debug key - fine for development, but such APKs cannot update CI-built installs.
         if (System.getenv('ANDROID_KEYSTORE_PATH')) {
             release {
                 storeFile file(System.getenv('ANDROID_KEYSTORE_PATH'))
