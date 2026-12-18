@@ -198,6 +198,41 @@ def test_search_ranking(db, client, term, expected):
     assert codes == expected
 
 
+@pytest.mark.parametrize(
+    "term, expected",
+    [
+        ("8594000000011", ["A", "B"]),  # exact barcode first, then the code match
+        ("8594000000011".lower(), ["A", "B"]),
+        ("85940000000", ["A", "B", "C"]),  # partial barcode, alphabetical
+        ("0000000000", []),  # unknown
+    ],
+)
+def test_search_matches_product_barcodes(db, client, term, expected):
+    a = StockProductFactory(code="A", name="x")
+    StockProductFactory(code="B", name="x" + "8594000000011")
+    c = StockProductFactory(code="C", name="x")
+    StockProductFactory(code="D", name="x")  # no barcode
+    a.attach_barcode("8594000000011")
+    c.attach_barcode("8594000000028")
+
+    response = client.get(f"?search_term={term}")
+
+    assert response.status_code == 200
+    codes = [p.code for p in GetProductsResponse(**response.data).data]
+    assert codes == expected
+
+
+def test_search_barcode_of_other_entity_is_not_a_product_match(db, client):
+    StockProductFactory(code="A", name="x")
+    batch = BatchFactory()
+    batch.attach_barcode("BATCHBARCODE1")
+
+    response = client.get("?search_term=BATCHBARCODE1")
+
+    assert response.status_code == 200
+    assert GetProductsResponse(**response.data).data == []
+
+
 def test_add_product_barcode(db, client):
     product = cast(StockProduct, StockProductFactory())
 

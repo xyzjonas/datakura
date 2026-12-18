@@ -19,6 +19,7 @@ from apps.warehouse.models.warehouse import (
 )
 from apps.warehouse.tests.factories.customer import CustomerFactory
 from apps.warehouse.tests.factories.order import OutboundOrderFactory
+from apps.warehouse.tests.factories.packaging import BatchFactory
 from apps.warehouse.tests.factories.product import (
     ProductTypeFactory,
     StockProductFactory,
@@ -326,6 +327,57 @@ def test_add_and_pick_failure_leaves_nothing(product, inbound, client, amount) -
     assert not OutboundWarehouseOrderItem.objects.filter(
         warehouse_order__code=v_code
     ).exists()
+
+
+@pytest.mark.parametrize("tracking_level", ["FUNGIBLE", "BATCH"])
+@pytest.mark.parametrize(
+    ("in_stock", "amount"),
+    [
+        (10, 3),  # partial amount of a bigger item (split)
+        (10, 10),  # the whole item
+        (10, "0.5"),  # fractional
+    ],
+)
+def test_add_and_pick_bulk_goods(
+    product, inbound, client, tracking_level, in_stock, amount
+) -> None:
+    extra = {"batch": BatchFactory()} if tracking_level == "BATCH" else {}
+    item = stock(product, inbound, in_stock, tracking_level=tracking_level, **extra)
+    order_code, v_code = start_quick(client)
+
+    response = client.post(
+        f"/warehouse/orders-outgoing/{v_code}/quick/add-and-pick",
+        {"warehouse_item_id": item.pk, "amount": amount},
+    )
+
+    assert response.status_code == 200, response.content
+    (row,) = OutboundWarehouseOrderItem.objects.filter(warehouse_order__code=v_code)
+    assert row.warehouse_item is not None
+    assert row.warehouse_item.amount == Decimal(str(amount))
+    remaining = sum(
+        i.amount
+        for i in WarehouseItem.objects.filter(stock_product=product).exclude(
+            pk=row.warehouse_item.pk
+        )
+    )
+    assert remaining == in_stock - Decimal(str(amount))
+
+
+def test_add_and_pick_bulk_shortfall_returns_quick_sell_error(
+    product, inbound, client
+) -> None:
+    item = stock(product, inbound, 5)
+    order_code, v_code = start_quick(client)
+
+    response = client.post(
+        f"/warehouse/orders-outgoing/{v_code}/quick/add-and-pick",
+        {"warehouse_item_id": item.pk, "amount": 6},
+    )
+
+    assert response.status_code == 400
+    assert response.json()["error"]["error_code"] == "WAR_0012"
+    item.refresh_from_db()
+    assert item.amount == 5
 
 
 def test_add_and_pick_respects_reservation_of_other_order(

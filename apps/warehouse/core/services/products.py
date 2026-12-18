@@ -4,7 +4,17 @@ from collections.abc import Iterable
 from decimal import Decimal, ROUND_HALF_UP
 
 from django.db import IntegrityError, transaction
-from django.db.models import Case, IntegerField, Q, QuerySet, Value, When
+from django.contrib.contenttypes.models import ContentType
+from django.db.models import (
+    Case,
+    Exists,
+    IntegerField,
+    OuterRef,
+    Q,
+    QuerySet,
+    Value,
+    When,
+)
 
 from apps.warehouse.core.exceptions import WarehouseGenericError
 from apps.warehouse.core.services.ordering import OrderingMap, lower, ordering_service
@@ -78,16 +88,29 @@ class StockProductsService:
 
     @staticmethod
     def search(qs: QuerySet[StockProduct], term: str) -> QuerySet[StockProduct]:
-        """Substring search on code/name, best matches first.
+        """Substring search on code/name/barcode, best matches first.
 
-        Rank: exact code, code prefix, code substring, name prefix, name
-        substring; ties are sorted alphabetically by code.
+        Rank: exact code or barcode, code prefix, code substring, name prefix,
+        name substring (a barcode substring ranks as a name substring); ties are
+        sorted alphabetically by code.
         """
+        barcodes = Barcode.objects.filter(
+            content_type=ContentType.objects.get_for_model(StockProduct),
+            object_id=OuterRef("pk"),
+        )
         return (
-            qs.filter(Q(code__icontains=term) | Q(name__icontains=term))
+            qs.annotate(
+                barcode_exact=Exists(barcodes.filter(code__iexact=term)),
+                barcode_partial=Exists(barcodes.filter(code__icontains=term)),
+            )
+            .filter(
+                Q(code__icontains=term)
+                | Q(name__icontains=term)
+                | Q(barcode_partial=True)
+            )
             .annotate(
                 search_rank=Case(
-                    When(code__iexact=term, then=Value(0)),
+                    When(Q(code__iexact=term) | Q(barcode_exact=True), then=Value(0)),
                     When(code__istartswith=term, then=Value(1)),
                     When(code__icontains=term, then=Value(2)),
                     When(name__istartswith=term, then=Value(3)),

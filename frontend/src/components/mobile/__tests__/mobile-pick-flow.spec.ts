@@ -321,4 +321,70 @@ describe('MobilePickFlow', () => {
       expect(w.find('[data-test="amount-error"]').exists()).toBe(true)
     })
   })
+
+  describe('custom assign (item not tied to a V row)', () => {
+    const synthetic = () => ({ product, amount: '5', unit_of_measure: 'ks' }) as never
+
+    const mountCustom = async (candidates: unknown[], assign: (...a: number[]) => unknown) => {
+      infoMock.mockResolvedValue({ data: { data: [{ locations: [{ items: candidates }] }] } })
+      const wrapper = mount(MobilePickFlow, {
+        props: {
+          warehouseOrderCode: 'W1',
+          item: synthetic(),
+          assign: assign as never,
+          show: false,
+        },
+        global: { stubs },
+      })
+      await wrapper.setProps({ show: true })
+      await flushPromises()
+      return wrapper
+    }
+
+    it.each([
+      ['whole serialized item', stock(1, 3, 'SERIALIZED_PACKAGE', 'A-1'), 3],
+      [
+        'serialized item bigger than the request is unpacked',
+        stock(1, 8, 'SERIALIZED_PACKAGE', 'A-1'),
+        5,
+      ],
+    ])('%s: the callback gets the picked amount, no V row call', async (_name, item, amount) => {
+      const assign = vi.fn().mockResolvedValue(null)
+      const w = await mountCustom([], assign)
+      await scan(w, 'BC-1', asItem(item))
+      if (item.amount > 5) await w.get('[data-test="confirm-serialized"]').trigger('click')
+      await flushPromises()
+
+      expect(assign).toHaveBeenCalledWith(1, amount)
+      expect(assignMock).not.toHaveBeenCalled()
+      expect(w.emitted('confirm')).toHaveLength(1)
+    })
+
+    it('bulk goods: the callback gets the item and the chosen amount', async () => {
+      const assign = vi.fn().mockResolvedValue(null)
+      const w = await mountCustom([stock(2, 9, 'FUNGIBLE', 'B-2')], assign)
+      await scan(w, 'PRODUCT', { found: true, entity_type: 'product', product })
+      await scan(w, 'B-2', { found: false })
+      await w.get('input[data-test="amount-input"]').setValue('4')
+      await w.get('[data-test="confirm-bulk"]').trigger('click')
+      await flushPromises()
+
+      expect(assign).toHaveBeenCalledWith(2, 4)
+      expect(assignMock).not.toHaveBeenCalled()
+    })
+
+    it('shows the failure message inline and does not confirm', async () => {
+      const assign = vi.fn().mockResolvedValue('Na položce je volných jen 1 ks')
+      const w = await mountCustom([], assign)
+      await scan(w, 'BC-1', asItem(stock(1, 3, 'SERIALIZED_PACKAGE', 'A-1')))
+
+      expect(w.get('[data-test="scan-error"]').text()).toContain('Na položce je volných jen 1 ks')
+      expect(w.emitted('confirm')).toBeUndefined()
+    })
+
+    it('offers no label printing without a V row', async () => {
+      const w = await mountCustom([], vi.fn())
+      expect(w.find('[data-test="print-label"]').exists()).toBe(false)
+    })
+  })
 })
