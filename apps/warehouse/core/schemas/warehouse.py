@@ -117,6 +117,7 @@ class WarehouseSchema(WarehouseBaseSchema):
 
 
 class WarehouseWithCountsSchema(WarehouseBaseSchema):
+    id: int
     locations: list[WarehouseLocationWithCountSchema]
 
 

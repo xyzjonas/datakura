@@ -71,6 +71,7 @@ def get_warehouses(request: HttpRequest):
     return GetWarehousesWithCountsResponse(
         data=[
             WarehouseWithCountsSchema(
+                id=warehouse.pk,
                 name=warehouse.name,
                 description=warehouse.description,
                 created=warehouse.created,

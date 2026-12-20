@@ -6,6 +6,7 @@ from apps.warehouse.core.exceptions import ApiBaseException, NotFoundException
 from apps.warehouse.core.schemas.base import BaseResponse, ErrorInformation
 from .routes.auth import routes as auth_routes
 from .routes.warehouse import routes as warehouse_routes
+from .routes.warehouse_purge import routes as warehouse_purge_routes
 from .routes.product import routes as product_routes
 from .routes.group import routes as group_routes
 from .routes.customer import routes as customer_routes
@@ -48,6 +49,7 @@ api = NinjaAPI(
 
 api.add_router(router=auth_routes, prefix="auth")
 api.add_router(router=warehouse_routes, prefix="warehouse")
+api.add_router(router=warehouse_purge_routes, prefix="warehouse-purge")
 api.add_router(router=product_routes, prefix="products")
 api.add_router(router=group_routes, prefix="groups")
 api.add_router(router=customer_routes, prefix="customers")
