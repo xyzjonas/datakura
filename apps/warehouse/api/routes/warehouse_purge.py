@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from typing import cast
+
 from django.http import HttpRequest
 from ninja import Router, Status
 
@@ -29,7 +31,7 @@ def start_warehouse_purge(
         202,
         WarehousePurgeJobStartedResponse(
             data=warehouse_purge_job_service.start(
-                warehouse_id, body.confirm_name, request.user.pk
+                warehouse_id, body.confirm_name, cast(int, request.user.pk)
             )
         ),
     )

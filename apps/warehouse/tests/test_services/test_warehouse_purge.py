@@ -35,7 +35,7 @@ pytestmark = pytest.mark.django_db
 
 def stock(warehouse: Warehouse, count: int = 1, **kwargs) -> list[WarehouseItem]:
     location = WarehouseLocationFactory(warehouse=warehouse)
-    return [WarehouseItemFactory(location=location, **kwargs) for _ in range(count)]
+    return [WarehouseItemFactory.it(location=location, **kwargs) for _ in range(count)]
 
 
 def outbound_row(**kwargs) -> OutboundWarehouseOrderItem:
@@ -43,7 +43,7 @@ def outbound_row(**kwargs) -> OutboundWarehouseOrderItem:
     source = OutboundOrderItemFactory(
         order=order, desired_batch=kwargs.get("desired_batch")
     )
-    return OutboundWarehouseOrderItemFactory(
+    return OutboundWarehouseOrderItemFactory.it(
         warehouse_order=WarehouseOrderOutFactory(order=order),
         source_order_item=source,
         **kwargs,

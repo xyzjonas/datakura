@@ -65,6 +65,7 @@ def celery_inline(settings, tmp_path, monkeypatch):
         run_settings_backup,
         run_settings_restore,
         run_product_spreadsheet_import,
+        run_warehouse_purge,
         send_email_task,
     )
 
@@ -77,6 +78,7 @@ def celery_inline(settings, tmp_path, monkeypatch):
         run_settings_backup,
         run_settings_restore,
         run_product_spreadsheet_import,
+        run_warehouse_purge,
         send_email_task,
     ):
         monkeypatch.setattr(task, "store_eager_result", True)
