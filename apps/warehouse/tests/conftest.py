@@ -64,6 +64,7 @@ def celery_inline(settings, tmp_path, monkeypatch):
         run_product_restore,
         run_settings_backup,
         run_settings_restore,
+        run_warehouse_value_correction,
         run_product_spreadsheet_import,
         send_email_task,
     )
@@ -76,6 +77,7 @@ def celery_inline(settings, tmp_path, monkeypatch):
         run_product_restore,
         run_settings_backup,
         run_settings_restore,
+        run_warehouse_value_correction,
         run_product_spreadsheet_import,
         send_email_task,
     ):

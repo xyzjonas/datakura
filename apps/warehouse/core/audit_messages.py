@@ -313,6 +313,12 @@ class AuditMessages:
             AuditLanguage.CS: "Produkt byl aktualizován",
         }
     )
+    PRODUCT_PRICE_CORRECTED = LocalizedAuditMessage(
+        {
+            AuditLanguage.EN: "Purchase price changed by the warehouse value correction",
+            AuditLanguage.CS: "Nákupní cena změněna korekcí hodnoty skladu",
+        }
+    )
     MANUAL_CORRECTION = LocalizedAuditMessage(
         {
             AuditLanguage.EN: "Manual correction",

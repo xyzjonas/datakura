@@ -174,6 +174,25 @@ def run_product_base_price_recalculation(
         return {"status": "failed", "error": str(exc)}
 
 
+@shared_task(bind=True, name="warehouse.value_correction", time_limit=60 * 60)
+def run_warehouse_value_correction(self, correction_id: int) -> dict[str, Any]:
+    """Rescales the purchase prices to hit the target stock value (see the service)"""
+    from apps.warehouse.core.services.warehouse_value_correction import (
+        warehouse_value_correction_service,
+    )
+
+    def publish(snapshot: ProgressSnapshot) -> None:
+        self.update_state(state=PROGRESS_STATE, meta=asdict(snapshot))
+
+    try:
+        result = warehouse_value_correction_service.run(
+            correction_id, ImportProgress(publish)
+        )
+        return {"status": "succeeded", "result": result.model_dump(mode="json")}
+    except WarehouseGenericError as exc:
+        return {"status": "failed", "error": str(exc)}
+
+
 @shared_task(bind=True, name="norms.backfill", time_limit=60 * 60)
 def run_norm_backfill(self) -> dict[str, Any]:
     """Fills product norms / customs nomenclature from the legacy metas"""
