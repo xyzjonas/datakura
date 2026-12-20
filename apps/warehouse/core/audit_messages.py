@@ -144,12 +144,6 @@ class AuditMessages:
             AuditLanguage.CS: "Položky faktury byly ručně upraveny",
         }
     )
-    INVOICE_CONFIRMED = LocalizedAuditMessage(
-        {
-            AuditLanguage.EN: "Invoice confirmed",
-            AuditLanguage.CS: "Faktura byla potvrzena",
-        }
-    )
     INVOICE_MARKED_AS_PAID = LocalizedAuditMessage(
         {
             AuditLanguage.EN: "Invoice marked as paid",

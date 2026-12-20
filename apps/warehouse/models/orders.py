@@ -227,12 +227,10 @@ class Invoice(BaseModel):
 
     @property
     def status(self) -> str:
-        """Derived lifecycle: paid > confirmed (DUZP set) > awaiting confirmation."""
+        """Derived lifecycle: paid (paid_date set) or awaiting payment."""
         if self.paid_date is not None:
             return "paid"
-        if self.taxable_supply_date is not None:
-            return "confirmed"
-        return "awaiting_confirmation"
+        return "awaiting_payment"
 
     @property
     def effective_bank_account(self) -> "BankAccount | None":
