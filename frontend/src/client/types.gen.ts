@@ -1585,6 +1585,10 @@ export type InboundWarehouseOrderSchema = {
    */
   total_price_at_receipt: string
   /**
+   * Prices Missing
+   */
+  prices_missing?: boolean
+  /**
    * Currency
    */
   currency: string
@@ -7487,6 +7491,18 @@ export type ManufacturingOrderItemSchema = {
    * Profit
    */
   profit?: number | null
+  /**
+   * Added Price
+   */
+  added_price?: number | null
+  /**
+   * Issue Price
+   */
+  issue_price?: number
+  /**
+   * Receipt Price
+   */
+  receipt_price?: number
 }
 
 /**
@@ -7567,6 +7583,14 @@ export type ManufacturingOrderSchema = {
    * Print Warning
    */
   print_warning?: string | null
+  /**
+   * Total Price
+   */
+  total_price?: number
+  /**
+   * Price Editable
+   */
+  price_editable?: boolean
 }
 
 /**
@@ -7753,6 +7777,16 @@ export type ManufacturingOrderItemCreateSchema = {
    * Out Unit Price
    */
   out_unit_price?: number | null
+}
+
+/**
+ * ManufacturingItemPriceSchema
+ */
+export type ManufacturingItemPriceSchema = {
+  /**
+   * Added Price
+   */
+  added_price: number
 }
 
 /**
@@ -16813,6 +16847,32 @@ export type WarehouseApiRoutesManufacturingOrdersUpdateItemInManufacturingOrderR
 
 export type WarehouseApiRoutesManufacturingOrdersUpdateItemInManufacturingOrderResponse =
   WarehouseApiRoutesManufacturingOrdersUpdateItemInManufacturingOrderResponses[keyof WarehouseApiRoutesManufacturingOrdersUpdateItemInManufacturingOrderResponses]
+
+export type WarehouseApiRoutesManufacturingOrdersSetManufacturingItemPriceData = {
+  body: ManufacturingItemPriceSchema
+  path: {
+    /**
+     * Order Code
+     */
+    order_code: string
+    /**
+     * Item Id
+     */
+    item_id: number
+  }
+  query?: never
+  url: '/api/v1/manufacturing-orders/{order_code}/items/{item_id}/price'
+}
+
+export type WarehouseApiRoutesManufacturingOrdersSetManufacturingItemPriceResponses = {
+  /**
+   * OK
+   */
+  200: CreateManufacturingOrderItemResponse
+}
+
+export type WarehouseApiRoutesManufacturingOrdersSetManufacturingItemPriceResponse =
+  WarehouseApiRoutesManufacturingOrdersSetManufacturingItemPriceResponses[keyof WarehouseApiRoutesManufacturingOrdersSetManufacturingItemPriceResponses]
 
 export type WarehouseApiRoutesManufacturingOrdersDeleteItemInspectionData = {
   body?: never

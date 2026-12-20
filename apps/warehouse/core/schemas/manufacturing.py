@@ -110,6 +110,15 @@ class ManufacturingOrderItemSchema(BaseSchema):
     out_unit_price: float | None = None
     # out_unit_price * out_amount - input cost; None without a price override
     profit: float | None = None
+    # external orders: total contractor surcharge of the row (None = not set yet)
+    added_price: float | None = None
+    # input cost (picked, estimated before picking) and total value at receipt
+    issue_price: float = 0
+    receipt_price: float = 0
+
+
+class ManufacturingItemPriceSchema(Schema):
+    added_price: float = Field(ge=0, allow_inf_nan=False)
 
 
 class ManufacturingOrderOutboundOrderRefSchema(Schema):
@@ -161,6 +170,10 @@ class ManufacturingOrderSchema(BaseOrder):
     )
     # set on a transition when the příjemka could not be auto-printed
     print_warning: str | None = None
+    # total receipt value - total issue value (should match the contractor invoice)
+    total_price: float = 0
+    # external order whose ZP is not confirmed yet - row prices can be set
+    price_editable: bool = False
 
 
 class GetManufacturingOrderResponse(BaseResponse):

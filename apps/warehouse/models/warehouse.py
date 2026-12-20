@@ -738,6 +738,14 @@ class InboundWarehouseOrderItem(BaseModel):
         related_name="warehouse_order_items",
         help_text="Parent order line this row is valued from (null for manufacturing / legacy rows)",
     )
+    source_manufacturing_item = models.ForeignKey(
+        ManufacturingOrderItem,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="inbound_warehouse_order_items",
+        help_text="Manufacturing row this row is valued from (manufacturing receipts only)",
+    )
     index = models.PositiveIntegerField(default=0)
     # "vratka": the very item we shipped earlier comes back (matched by its barcode),
     # no new warehouse item is created for this row on confirmation

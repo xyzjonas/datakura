@@ -161,6 +161,8 @@ class InboundWarehouseOrderSchema(InboundWarehouseOrderBaseSchema):
     total_amount: float
     remaining_amount: float
     total_price_at_receipt: Decimal
+    # manufacturing receipt of an external order whose rows lack the contractor price
+    prices_missing: bool = False
     currency: str
     order: BaseOrder
     credit_note: CreditNoteSchema | None = None

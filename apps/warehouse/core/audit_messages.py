@@ -475,6 +475,12 @@ class AuditMessages:
             AuditLanguage.CS: "Tabulka kontroly kvality položky č. {item} byla smazána",
         }
     )
+    MANUFACTURING_ITEM_PRICE_SET = LocalizedAuditMessage(
+        {
+            AuditLanguage.EN: "Contractor price of item #{item} set to {price} CZK",
+            AuditLanguage.CS: "Cena dodavatele položky č. {item} byla nastavena na {price} Kč",
+        }
+    )
     PRINT_SENT = LocalizedAuditMessage(
         {
             AuditLanguage.EN: "Print of '{document}' sent to printer '{printer}'",

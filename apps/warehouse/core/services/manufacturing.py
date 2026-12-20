@@ -22,6 +22,7 @@ from apps.warehouse.core.schemas.manufacturing import (
     ManufacturingOrderItemSchema,
     ManufacturingOrderSchema,
 )
+from apps.warehouse.core.services.manufacturing_profit import price_editable
 from apps.warehouse.core.services import audit_service
 from apps.warehouse.core.services.printing.auto_print import auto_print_service
 from apps.warehouse.core.services.outbound_common import (
@@ -322,6 +323,38 @@ class ManufacturingOrdersService:
         with transaction.atomic():
             ManufacturingOrderItem.objects.filter(pk=item_id, order=order).delete()
         return True
+
+    @classmethod
+    def set_item_price(
+        cls, code: str, item_id: int, added_price: Decimal, context: RequestContext
+    ) -> ManufacturingOrderItemSchema:
+        """Set the contractor surcharge (total, CZK) of a row of an external order."""
+        with transaction.atomic():
+            item = cls._get_item(code, item_id)
+            order = item.order
+            if not order.is_external:
+                raise WarehouseItemBadRequestError(
+                    f"Manufacturing order '{code}' is not external - it has no contractor price."
+                )
+            if not price_editable(order):
+                raise WarehouseOrderNotEditableError(
+                    f"Price of manufacturing order '{code}' can no longer be changed "
+                    "(receipt confirmed or order cancelled)."
+                )
+            if added_price < 0:
+                raise WarehouseItemBadRequestError("Price must not be negative.")
+            item.added_price = added_price
+            item.save(update_fields=["added_price", "changed"])
+            audit_service.add_entry(
+                order,
+                action=AuditAction.UPDATE,
+                user=context.user_id,
+                reason=AuditMessages.MANUFACTURING_ITEM_PRICE_SET.CS.format(
+                    item=item.index + 1, price=added_price
+                ),
+                changes={"added_price": str(added_price)},
+            )
+        return manufacturing_order_item_orm_to_schema(item)
 
     @staticmethod
     def _get_item(code: str, item_id: int) -> ManufacturingOrderItem:

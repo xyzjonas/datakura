@@ -17,9 +17,11 @@
       <ManufacturingOrderItemRowCompact
         :item="item"
         :readonly="readonly"
+        :price-editable="priceEditable"
         @edit="emit('editItem', item)"
         @remove="emit('removeItem', item.id)"
         @inspection="emit('inspection', item)"
+        @price="emit('price', item)"
       />
     </template>
   </OrderItemsList>
@@ -35,9 +37,10 @@ const emit = defineEmits<{
   (e: 'editItem', item: ManufacturingOrderItemSchema): void
   (e: 'addItem'): void
   (e: 'inspection', item: ManufacturingOrderItemSchema): void
+  (e: 'price', item: ManufacturingOrderItemSchema): void
 }>()
 
-defineProps<{ readonly?: boolean }>()
+defineProps<{ readonly?: boolean; priceEditable?: boolean }>()
 
 const items = defineModel<ManufacturingOrderItemSchema[]>('items', { default: [] })
 </script>

@@ -188,10 +188,13 @@
           icon="sym_o_order_approve"
           label="potvrdit"
           data-test="cta-confirm"
-          :disable="itemsWithoutWeight.length > 0"
+          :disable="itemsWithoutWeight.length > 0 || order.prices_missing"
           @click="confirmDialog = true"
         />
-        <q-tooltip v-if="itemsWithoutWeight.length > 0" :offset="[0, 10]">
+        <q-tooltip v-if="order.prices_missing" :offset="[0, 10]" data-test="prices-missing-hint">
+          Nastavte ceny na výrobním příkazu {{ order.order.code }}
+        </q-tooltip>
+        <q-tooltip v-else-if="itemsWithoutWeight.length > 0" :offset="[0, 10]">
           Doplňte hmotnost u položek: {{ itemsWithoutWeight.join(', ') }}
         </q-tooltip>
       </div>

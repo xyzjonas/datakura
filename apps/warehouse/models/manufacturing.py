@@ -135,6 +135,11 @@ class ManufacturingOrderItem(BaseModel):
     out_unit_price = models.DecimalField(
         max_digits=10, decimal_places=4, null=True, blank=True
     )
+    # External orders only: total surcharge of the row (what the contractor charges
+    # for the process, in CZK). Required (0 allowed) before the ZP can be confirmed.
+    added_price = models.DecimalField(
+        max_digits=14, decimal_places=4, null=True, blank=True
+    )
 
     class Meta(BaseModel.Meta):
         ordering = ["index", "created"]

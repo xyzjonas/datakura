@@ -25,6 +25,7 @@ class ManufacturingOrderFactory(DjangoModelFactory):
     state = ManufacturingOrderState.IN_PROGRESS
 
     class Params:
+        external = factory.Trait(is_external=True)
         with_outbound_order = factory.Trait(
             outbound_order=factory.SubFactory(OutboundOrderFactory)
         )
@@ -44,6 +45,12 @@ class ManufacturingOrderItemFactory(DjangoModelFactory):
     out_product = factory.SubFactory(StockProductFactory)
     out_amount = Decimal("1")
     index = factory.Sequence(lambda n: n)
+
+    class Params:
+        # external order, contractor price not set yet (added_price stays None)
+        external = factory.Trait(
+            order=factory.SubFactory(ManufacturingOrderFactory, external=True)
+        )
 
 
 class ManufacturingOrderItemInspectionFactory(DjangoModelFactory):

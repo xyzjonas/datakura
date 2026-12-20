@@ -16,7 +16,12 @@ from apps.warehouse.core.invoice_money import (
     row_total,
 )
 from apps.warehouse.core.services.manufacturing_profit import (
+    item_issue_price,
     item_profit,
+    item_receipt_price,
+    order_total_price,
+    price_editable,
+    unpriced_item_ids,
     picked_cost_by_item,
 )
 from apps.warehouse.core.services.expedition_dates import expedition_date_service
@@ -1497,6 +1502,12 @@ def warehouse_inbound_order_orm_to_schema(
         total_amount=total_amount,
         remaining_amount=remaining_amount,
         total_price_at_receipt=total_price_at_receipt,
+        prices_missing=(
+            w_order.state == InboundWarehouseOrderState.DRAFT
+            # purchase / return receipts never carry manufacturing rows - no query
+            and bool(w_order.manufacturing_order_id or w_order.primary_order_id)
+            and bool(unpriced_item_ids(w_order))
+        ),
         currency=currency,
         order_code=linked_order.code,
         order=linked_order,
@@ -1680,8 +1691,7 @@ def manufacturing_order_item_orm_to_schema(
 ) -> ManufacturingOrderItemSchema:
     """picked_costs: per-item picked cost of the whole order (queried when omitted)."""
     if picked_costs is None:
-        has_override = item.out_unit_price is not None
-        picked_costs = picked_cost_by_item(item.order) if has_override else {}
+        picked_costs = picked_cost_by_item(item.order)
     return ManufacturingOrderItemSchema(
         id=item.pk,
         in_product=product_orm_to_schema(item.in_product),
@@ -1708,6 +1718,9 @@ def manufacturing_order_item_orm_to_schema(
         if item.out_unit_price is not None
         else None,
         profit=item_profit(item, picked_costs.get(item.pk)),
+        added_price=float(item.added_price) if item.added_price is not None else None,
+        issue_price=item_issue_price(item, picked_costs.get(item.pk)),
+        receipt_price=item_receipt_price(item, picked_costs.get(item.pk)),
         created=item.created,
         changed=item.changed,
     )
@@ -1781,6 +1794,8 @@ def manufacturing_order_orm_to_schema(
         inbound_warehouse_orders=inbound_wos,
         cancelled_date=order.cancelled_date,
         completed_date=order.completed_date,
+        total_price=order_total_price(order, picked_costs),
+        price_editable=price_editable(order),
         created=order.created,
         changed=order.changed,
         currency="CZK",

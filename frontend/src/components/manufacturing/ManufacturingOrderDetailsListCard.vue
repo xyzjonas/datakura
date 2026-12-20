@@ -60,6 +60,14 @@
         <q-item-section>Pracoviště</q-item-section>
         <q-item-section avatar>{{ order.customer.name }}</q-item-section>
       </q-item>
+      <q-item v-if="order.is_external">
+        <q-item-section>Celková cena (příjem − výdej)</q-item-section>
+        <q-item-section avatar>
+          <span class="font-bold tabular-nums" data-test="total-price">
+            {{ formatCurrency(order.total_price) }}
+          </span>
+        </q-item-section>
+      </q-item>
       <q-item clickable>
         <q-item-section>Datum dokončení</q-item-section>
         <q-item-section avatar>{{ formatDateLong(order.completed_date) }}</q-item-section>
@@ -77,6 +85,7 @@ import type { ManufacturingOrderSchema } from '@/client'
 import ForegroundPanel from '@/components/ForegroundPanel.vue'
 import CopyToClipBoardButton from '@/components/CopyToClipBoardButton.vue'
 import { formatDateLong } from '@/utils/date'
+import { formatCurrency } from '@/utils/format-number'
 
 defineProps<{ order: ManufacturingOrderSchema }>()
 const emit = defineEmits<{ (e: 'editOutboundOrder'): void }>()

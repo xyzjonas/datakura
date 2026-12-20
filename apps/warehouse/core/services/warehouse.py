@@ -82,6 +82,10 @@ from apps.warehouse.core.transformation import (
     warehouse_item_orm_to_schema,
     batch_orm_to_schema,
 )
+from apps.warehouse.core.services.manufacturing_profit import (
+    receipt_unit_price,
+    unpriced_item_ids,
+)
 from apps.warehouse.models.audit import AuditAction
 from apps.warehouse.models.barcode import BarcodeType, Barcode
 from apps.warehouse.models.manufacturing import (
@@ -1898,6 +1902,16 @@ class WarehouseService:
         return result
 
     @staticmethod
+    def _picked_cost(
+        mfg_order: ManufacturingOrder, mfg_item: ManufacturingOrderItem
+    ) -> Decimal:
+        """Frozen cost (sum of price_at_shipment) of the picked input of `mfg_item`."""
+        return OutboundWarehouseOrderItem.objects.filter(
+            warehouse_order__manufacturing_order=mfg_order,
+            source_manufacturing_item=mfg_item,
+        ).aggregate(total=Sum("price_at_shipment")).get("total") or Decimal("0")
+
+    @staticmethod
     def _picked_batch_barcode(
         mfg_order: ManufacturingOrder, mfg_item: ManufacturingOrderItem
     ) -> str | None:
@@ -1957,6 +1971,7 @@ class WarehouseService:
                     str | None,
                     str | None,
                     InboundOrderItem | None,
+                    ManufacturingOrderItem | None,
                 ]
             ]
             if w_order.order:
@@ -1968,6 +1983,7 @@ class WarehouseService:
                         batch_primary_barcode(pi.batch) if pi.batch else None,
                         pi.origin_country,
                         pi,
+                        None,
                     )
                     for pi in w_order.order.items.filter(
                         stock_product__type__non_physical=False
@@ -1981,18 +1997,7 @@ class WarehouseService:
                 for mi in mfg_order.items.filter(
                     out_product__type__non_physical=False
                 ).order_by("index", "created"):
-                    total_frozen_cost = OutboundWarehouseOrderItem.objects.filter(
-                        warehouse_order__manufacturing_order=mfg_order,
-                        source_manufacturing_item=mi,
-                    ).aggregate(total=Sum("price_at_shipment")).get("total") or Decimal(
-                        "0"
-                    )
-                    if mi.out_unit_price is not None:
-                        unit_price = mi.out_unit_price
-                    elif mi.out_amount > 0:
-                        unit_price = total_frozen_cost / mi.out_amount
-                    else:
-                        unit_price = Decimal("0")
+                    unit_price = receipt_unit_price(mi, cls._picked_cost(mfg_order, mi))
                     source_items.append(
                         (
                             mi.out_product,
@@ -2001,6 +2006,7 @@ class WarehouseService:
                             cls._picked_batch_barcode(mfg_order, mi),
                             None,
                             None,
+                            mi,
                         )
                     )
             elif w_order.return_order:
@@ -2014,6 +2020,7 @@ class WarehouseService:
                         else Decimal("0"),
                         None,
                         row.required_origin_country,
+                        None,
                         None,
                     )
                     for row in w_order.returned_order_items.select_related(
@@ -2030,6 +2037,7 @@ class WarehouseService:
                 batch_barcode,
                 origin_country,
                 parent_item,
+                mfg_item,
             ) in enumerate(source_items):
                 # Certified rows arrive pre-assigned to their batch (the
                 # tracking dialog pre-fills and locks it), so the worker cannot
@@ -2040,6 +2048,7 @@ class WarehouseService:
                     amount=amount,
                     unit_price_at_receipt=unit_price,
                     source_order_item=parent_item,
+                    source_manufacturing_item=mfg_item,
                     tracking_level=TrackingLevel.FUNGIBLE,
                     batch_barcode=batch_barcode,
                     origin_country=origin_country,
@@ -2389,6 +2398,7 @@ class WarehouseService:
                         package_type=package_type,
                         unit_price_at_receipt=source_item.unit_price_at_receipt,
                         source_order_item=source_item.source_order_item,
+                        source_manufacturing_item=source_item.source_manufacturing_item,
                         index=source_item.index,
                         batch_barcode=batch_barcode,
                         origin_country=source_item.origin_country,
@@ -2448,6 +2458,7 @@ class WarehouseService:
                         tracking_level=TrackingLevel.FUNGIBLE,
                         unit_price_at_receipt=item.unit_price_at_receipt,
                         source_order_item=item.source_order_item,
+                        source_manufacturing_item=item.source_manufacturing_item,
                         origin_country=item.origin_country,
                         index=item.index,
                     )
@@ -2646,6 +2657,16 @@ class WarehouseService:
         (manufacturing, legacy) keep their already derived price.
         """
         for order_item in order_items:
+            mfg_item = order_item.source_manufacturing_item
+            if mfg_item is not None:
+                # the contractor surcharge is set after the ZP was created, so the
+                # price is derived again from the (by now frozen) picked cost
+                order_item.unit_price_at_receipt = receipt_unit_price(
+                    mfg_item,
+                    WarehouseService._picked_cost(mfg_item.order, mfg_item),
+                )
+                order_item.save(update_fields=["unit_price_at_receipt", "changed"])
+                continue
             parent_item = order_item.source_order_item
             if parent_item is None:
                 continue
@@ -2694,6 +2715,12 @@ class WarehouseService:
             if not location:
                 raise WarehouseGenericError(
                     f"Warehouse order '{code}' has no pickup location set — cannot materialise items."
+                )
+
+            if unpriced_item_ids(w_order):
+                raise WarehouseItemBadRequestError(
+                    "Set the price of every row of the manufacturing order first - "
+                    "the receipt cannot be confirmed with unpriced rows."
                 )
 
             order_items = list(
@@ -3185,6 +3212,7 @@ class WarehouseService:
                             package_type=order_item.package_type,
                             unit_price_at_receipt=order_item.unit_price_at_receipt,
                             source_order_item=order_item.source_order_item,
+                            source_manufacturing_item=order_item.source_manufacturing_item,
                             index=order_item.index,
                             batch_barcode=order_item.batch_barcode,
                             origin_country=order_item.origin_country,
