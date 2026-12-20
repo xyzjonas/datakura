@@ -26,7 +26,9 @@ class WarehousePurgeJobService:
         if warehouse is None:
             raise NotFoundException(f"Warehouse {warehouse_id} not found")
         if confirm_name != warehouse.name:
-            raise WarehouseGenericError("Confirmation does not match the warehouse name")
+            raise WarehouseGenericError(
+                "Confirmation does not match the warehouse name"
+            )
 
         job_id = str(uuid.uuid4())
         run_warehouse_purge.apply_async(args=(warehouse.pk, user_id), task_id=job_id)
