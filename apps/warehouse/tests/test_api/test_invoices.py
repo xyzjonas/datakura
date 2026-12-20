@@ -1055,7 +1055,7 @@ def _completed_issue_note(order, completed: str | None, state) -> None:
 
 def test_backfill_duzp_migration(db) -> None:
     migration = import_module(
-        "apps.warehouse.migrations.0153_backfill_invoice_taxable_supply_date"
+        "apps.warehouse.migrations.0154_backfill_invoice_taxable_supply_date"
     )
     customer = CustomerFactory()
     done = OutboundWarehouseOrderState.COMPLETED

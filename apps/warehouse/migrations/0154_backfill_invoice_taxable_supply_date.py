@@ -1,5 +1,6 @@
 from django.db import migrations
 from django.db.models import Max
+from django.utils import timezone
 
 COMPLETED = 4  # OutboundWarehouseOrderState.COMPLETED
 
@@ -19,7 +20,7 @@ def backfill_duzp(apps, schema_editor):
             completed_date__isnull=False,
         ).aggregate(last=Max("completed_date"))["last"]
         if last is not None:
-            invoice.taxable_supply_date = last.date()
+            invoice.taxable_supply_date = timezone.localtime(last).date()
         else:
             invoice.taxable_supply_date = invoice.issued_date
         if invoice.taxable_supply_date is not None:
@@ -28,7 +29,7 @@ def backfill_duzp(apps, schema_editor):
 
 class Migration(migrations.Migration):
     dependencies = [
-        ("warehouse", "0152_conformity_declaration_issue_notes_placeholder"),
+        ("warehouse", "0153_warehouse_value_correction"),
     ]
 
     operations = [
