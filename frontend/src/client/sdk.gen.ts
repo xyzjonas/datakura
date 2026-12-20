@@ -674,6 +674,12 @@ import type {
   WarehouseApiRoutesWarehouseUpdateInboundWarehouseOrderItemsData,
   WarehouseApiRoutesWarehouseUpdateInboundWarehouseOrderItemsResponses,
   WarehouseApiRoutesWarehouseUpdateInboundWarehouseOrderResponses,
+  WarehouseApiRoutesWarehouseValueCorrectionGetWarehouseValueCorrectionJobData,
+  WarehouseApiRoutesWarehouseValueCorrectionGetWarehouseValueCorrectionJobResponses,
+  WarehouseApiRoutesWarehouseValueCorrectionPreviewWarehouseValueCorrectionData,
+  WarehouseApiRoutesWarehouseValueCorrectionPreviewWarehouseValueCorrectionResponses,
+  WarehouseApiRoutesWarehouseValueCorrectionStartWarehouseValueCorrectionData,
+  WarehouseApiRoutesWarehouseValueCorrectionStartWarehouseValueCorrectionResponses,
 } from './types.gen'
 
 export type Options<
@@ -9385,6 +9391,100 @@ export const warehouseApiRoutesBackupJobsGetBackupJob = <ThrowOnError extends bo
       },
     ],
     url: '/api/v1/backups/jobs/{job_id}',
+    ...options,
+  })
+}
+
+/**
+ * Preview Warehouse Value Correction
+ */
+export const warehouseApiRoutesWarehouseValueCorrectionPreviewWarehouseValueCorrection = <
+  ThrowOnError extends boolean = false,
+>(
+  options: Options<
+    WarehouseApiRoutesWarehouseValueCorrectionPreviewWarehouseValueCorrectionData,
+    ThrowOnError
+  >,
+) => {
+  return (options.client ?? client).post<
+    WarehouseApiRoutesWarehouseValueCorrectionPreviewWarehouseValueCorrectionResponses,
+    unknown,
+    ThrowOnError
+  >({
+    security: [
+      {
+        in: 'cookie',
+        name: 'sessionid',
+        type: 'apiKey',
+      },
+    ],
+    url: '/api/v1/warehouse-value-correction/preview',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  })
+}
+
+/**
+ * Start Warehouse Value Correction
+ * Queues the uniform rescaling of the purchase prices so that the total warehouse
+ * value hits the target. Poll `GET /jobs/{job_id}`.
+ */
+export const warehouseApiRoutesWarehouseValueCorrectionStartWarehouseValueCorrection = <
+  ThrowOnError extends boolean = false,
+>(
+  options: Options<
+    WarehouseApiRoutesWarehouseValueCorrectionStartWarehouseValueCorrectionData,
+    ThrowOnError
+  >,
+) => {
+  return (options.client ?? client).post<
+    WarehouseApiRoutesWarehouseValueCorrectionStartWarehouseValueCorrectionResponses,
+    unknown,
+    ThrowOnError
+  >({
+    security: [
+      {
+        in: 'cookie',
+        name: 'sessionid',
+        type: 'apiKey',
+      },
+    ],
+    url: '/api/v1/warehouse-value-correction',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  })
+}
+
+/**
+ * Get Warehouse Value Correction Job
+ */
+export const warehouseApiRoutesWarehouseValueCorrectionGetWarehouseValueCorrectionJob = <
+  ThrowOnError extends boolean = false,
+>(
+  options: Options<
+    WarehouseApiRoutesWarehouseValueCorrectionGetWarehouseValueCorrectionJobData,
+    ThrowOnError
+  >,
+) => {
+  return (options.client ?? client).get<
+    WarehouseApiRoutesWarehouseValueCorrectionGetWarehouseValueCorrectionJobResponses,
+    unknown,
+    ThrowOnError
+  >({
+    security: [
+      {
+        in: 'cookie',
+        name: 'sessionid',
+        type: 'apiKey',
+      },
+    ],
+    url: '/api/v1/warehouse-value-correction/jobs/{job_id}',
     ...options,
   })
 }

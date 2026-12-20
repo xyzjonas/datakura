@@ -10829,6 +10829,224 @@ export type BackupJobStatusSchema = {
   error?: string | null
 }
 
+/**
+ * WarehouseValueCorrectionPreviewResponse
+ */
+export type WarehouseValueCorrectionPreviewResponse = {
+  /**
+   * Success
+   */
+  success?: boolean
+  error?: ErrorInformation | null
+  data: WarehouseValueCorrectionPreviewSchema
+}
+
+/**
+ * WarehouseValueCorrectionPreviewSchema
+ */
+export type WarehouseValueCorrectionPreviewSchema = {
+  /**
+   * Currency
+   */
+  currency: string
+  /**
+   * Current Value
+   */
+  current_value: string
+  /**
+   * Target Value
+   */
+  target_value: string
+  /**
+   * Factor
+   */
+  factor: string
+  /**
+   * Expected Value
+   */
+  expected_value: string
+  /**
+   * Expected Residual
+   */
+  expected_residual: string
+  /**
+   * Affected Count
+   */
+  affected_count: number
+  /**
+   * Skipped Count
+   */
+  skipped_count: number
+  /**
+   * Products
+   */
+  products: Array<WarehouseValueCorrectionProductSchema>
+}
+
+/**
+ * WarehouseValueCorrectionProductSchema
+ */
+export type WarehouseValueCorrectionProductSchema = {
+  /**
+   * Product Id
+   */
+  product_id: number
+  /**
+   * Code
+   */
+  code: string
+  /**
+   * Name
+   */
+  name: string
+  /**
+   * Currency
+   */
+  currency: string
+  /**
+   * Amount
+   */
+  amount: string
+  /**
+   * Old Price
+   */
+  old_price: string
+  /**
+   * New Price
+   */
+  new_price: string
+  /**
+   * Skipped Reason
+   */
+  skipped_reason?: string | null
+}
+
+/**
+ * WarehouseValueCorrectionSchema
+ * Target total value of the stocked goods (in the base currency)
+ */
+export type WarehouseValueCorrectionSchema = {
+  /**
+   * Target Value
+   */
+  target_value: number | string
+}
+
+/**
+ * WarehouseValueCorrectionJobStartedResponse
+ */
+export type WarehouseValueCorrectionJobStartedResponse = {
+  /**
+   * Success
+   */
+  success?: boolean
+  error?: ErrorInformation | null
+  data: WarehouseValueCorrectionJobStartedSchema
+}
+
+/**
+ * WarehouseValueCorrectionJobStartedSchema
+ */
+export type WarehouseValueCorrectionJobStartedSchema = {
+  /**
+   * Job Id
+   */
+  job_id: string
+}
+
+/**
+ * WarehouseValueCorrectionJobStatusResponse
+ */
+export type WarehouseValueCorrectionJobStatusResponse = {
+  /**
+   * Success
+   */
+  success?: boolean
+  error?: ErrorInformation | null
+  data: WarehouseValueCorrectionJobStatusSchema
+}
+
+/**
+ * WarehouseValueCorrectionJobStatusSchema
+ */
+export type WarehouseValueCorrectionJobStatusSchema = {
+  /**
+   * Job Id
+   */
+  job_id: string
+  /**
+   * State
+   */
+  state: 'pending' | 'running' | 'succeeded' | 'failed'
+  /**
+   * Phase
+   */
+  phase?: string | null
+  /**
+   * Stage Done
+   */
+  stage_done?: number
+  /**
+   * Stage Total
+   */
+  stage_total?: number
+  /**
+   * Percent
+   */
+  percent?: number
+  result?: WarehouseValueCorrectionResultSchema | null
+  /**
+   * Error
+   */
+  error?: string | null
+}
+
+/**
+ * WarehouseValueCorrectionResultSchema
+ */
+export type WarehouseValueCorrectionResultSchema = {
+  /**
+   * Correction Id
+   */
+  correction_id: number
+  /**
+   * Currency
+   */
+  currency: string
+  /**
+   * Value Before
+   */
+  value_before: string
+  /**
+   * Target Value
+   */
+  target_value: string
+  /**
+   * Value After
+   */
+  value_after: string
+  /**
+   * Factor
+   */
+  factor: string
+  /**
+   * Residual
+   */
+  residual: string
+  /**
+   * Updated
+   */
+  updated: number
+  /**
+   * Skipped
+   */
+  skipped: number
+  /**
+   * Failed
+   */
+  failed: number
+}
+
 export type WarehouseApiRoutesAuthGetCsrfData = {
   body?: never
   path?: never
@@ -18850,3 +19068,59 @@ export type WarehouseApiRoutesBackupJobsGetBackupJobResponses = {
 
 export type WarehouseApiRoutesBackupJobsGetBackupJobResponse =
   WarehouseApiRoutesBackupJobsGetBackupJobResponses[keyof WarehouseApiRoutesBackupJobsGetBackupJobResponses]
+
+export type WarehouseApiRoutesWarehouseValueCorrectionPreviewWarehouseValueCorrectionData = {
+  body: WarehouseValueCorrectionSchema
+  path?: never
+  query?: never
+  url: '/api/v1/warehouse-value-correction/preview'
+}
+
+export type WarehouseApiRoutesWarehouseValueCorrectionPreviewWarehouseValueCorrectionResponses = {
+  /**
+   * OK
+   */
+  200: WarehouseValueCorrectionPreviewResponse
+}
+
+export type WarehouseApiRoutesWarehouseValueCorrectionPreviewWarehouseValueCorrectionResponse =
+  WarehouseApiRoutesWarehouseValueCorrectionPreviewWarehouseValueCorrectionResponses[keyof WarehouseApiRoutesWarehouseValueCorrectionPreviewWarehouseValueCorrectionResponses]
+
+export type WarehouseApiRoutesWarehouseValueCorrectionStartWarehouseValueCorrectionData = {
+  body: WarehouseValueCorrectionSchema
+  path?: never
+  query?: never
+  url: '/api/v1/warehouse-value-correction'
+}
+
+export type WarehouseApiRoutesWarehouseValueCorrectionStartWarehouseValueCorrectionResponses = {
+  /**
+   * Accepted
+   */
+  202: WarehouseValueCorrectionJobStartedResponse
+}
+
+export type WarehouseApiRoutesWarehouseValueCorrectionStartWarehouseValueCorrectionResponse =
+  WarehouseApiRoutesWarehouseValueCorrectionStartWarehouseValueCorrectionResponses[keyof WarehouseApiRoutesWarehouseValueCorrectionStartWarehouseValueCorrectionResponses]
+
+export type WarehouseApiRoutesWarehouseValueCorrectionGetWarehouseValueCorrectionJobData = {
+  body?: never
+  path: {
+    /**
+     * Job Id
+     */
+    job_id: string
+  }
+  query?: never
+  url: '/api/v1/warehouse-value-correction/jobs/{job_id}'
+}
+
+export type WarehouseApiRoutesWarehouseValueCorrectionGetWarehouseValueCorrectionJobResponses = {
+  /**
+   * OK
+   */
+  200: WarehouseValueCorrectionJobStatusResponse
+}
+
+export type WarehouseApiRoutesWarehouseValueCorrectionGetWarehouseValueCorrectionJobResponse =
+  WarehouseApiRoutesWarehouseValueCorrectionGetWarehouseValueCorrectionJobResponses[keyof WarehouseApiRoutesWarehouseValueCorrectionGetWarehouseValueCorrectionJobResponses]

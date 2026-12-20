@@ -28,6 +28,15 @@
           :loading="createLoading"
           @click="createSnapshot"
         />
+        <q-btn
+          v-if="isSuperuser"
+          outline
+          color="primary"
+          icon="sym_o_tune"
+          label="Opravit hodnotu"
+          data-test="value-correction"
+          @click="correctionOpen = true"
+        />
       </div>
     </div>
 
@@ -142,6 +151,8 @@
         </template>
       </q-table>
     </ForegroundPanel>
+
+    <WarehouseValueCorrectionDialog v-model="correctionOpen" @corrected="reload" />
   </div>
 </template>
 
@@ -158,6 +169,8 @@ import InventorySnapshotDeleteButton from '@/components/warehouse/InventorySnaps
 import InventorySnapshotReceiptCoverageBadge from '@/components/warehouse/InventorySnapshotReceiptCoverageBadge.vue'
 import InventorySnapshotTotalsPanel from '@/components/warehouse/InventorySnapshotTotalsPanel.vue'
 import InventorySnapshotValuationToggle from '@/components/warehouse/InventorySnapshotValuationToggle.vue'
+import WarehouseValueCorrectionDialog from '@/components/warehouse/WarehouseValueCorrectionDialog.vue'
+import { useAuth } from '@/composables/use-auth'
 import { useApi } from '@/composables/use-api'
 import {
   formatInventorySnapshotCadence,
@@ -172,6 +185,9 @@ import { useRouter } from 'vue-router'
 type Pagination = NonNullable<QTableProps['pagination']>
 
 const { onResponse } = useApi()
+const { user } = useAuth()
+const isSuperuser = computed(() => user.value.is_superuser === true)
+const correctionOpen = ref(false)
 const router = useRouter()
 
 const valuationMode = ref<InventorySnapshotValuationMode>('purchase')
