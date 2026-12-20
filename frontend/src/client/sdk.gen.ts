@@ -652,6 +652,10 @@ import type {
   WarehouseApiRoutesWarehouseOffloadOutboundItemsToChildOrderResponses,
   WarehouseApiRoutesWarehousePreviewUnassignOutboundWarehouseOrderItemData,
   WarehouseApiRoutesWarehousePreviewUnassignOutboundWarehouseOrderItemResponses,
+  WarehouseApiRoutesWarehousePurgeGetWarehousePurgeJobData,
+  WarehouseApiRoutesWarehousePurgeGetWarehousePurgeJobResponses,
+  WarehouseApiRoutesWarehousePurgeStartWarehousePurgeData,
+  WarehouseApiRoutesWarehousePurgeStartWarehousePurgeResponses,
   WarehouseApiRoutesWarehousePutawayInboundWarehouseOrderItemData,
   WarehouseApiRoutesWarehousePutawayInboundWarehouseOrderItemResponses,
   WarehouseApiRoutesWarehouseRemoveFromOrderToCreditNoteData,
@@ -1789,6 +1793,62 @@ export const warehouseApiRoutesWarehouseCreateMovement = <ThrowOnError extends b
       'Content-Type': 'application/json',
       ...options.headers,
     },
+  })
+}
+
+/**
+ * Start Warehouse Purge
+ * Queues the irreversible deletion of all the stock (items, movements, batches) of
+ * the warehouse. Poll `GET /jobs/{job_id}` for progress and the counts.
+ */
+export const warehouseApiRoutesWarehousePurgeStartWarehousePurge = <
+  ThrowOnError extends boolean = false,
+>(
+  options: Options<WarehouseApiRoutesWarehousePurgeStartWarehousePurgeData, ThrowOnError>,
+) => {
+  return (options.client ?? client).post<
+    WarehouseApiRoutesWarehousePurgeStartWarehousePurgeResponses,
+    unknown,
+    ThrowOnError
+  >({
+    security: [
+      {
+        in: 'cookie',
+        name: 'sessionid',
+        type: 'apiKey',
+      },
+    ],
+    url: '/api/v1/warehouse-purge/{warehouse_id}',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  })
+}
+
+/**
+ * Get Warehouse Purge Job
+ */
+export const warehouseApiRoutesWarehousePurgeGetWarehousePurgeJob = <
+  ThrowOnError extends boolean = false,
+>(
+  options: Options<WarehouseApiRoutesWarehousePurgeGetWarehousePurgeJobData, ThrowOnError>,
+) => {
+  return (options.client ?? client).get<
+    WarehouseApiRoutesWarehousePurgeGetWarehousePurgeJobResponses,
+    unknown,
+    ThrowOnError
+  >({
+    security: [
+      {
+        in: 'cookie',
+        name: 'sessionid',
+        type: 'apiKey',
+      },
+    ],
+    url: '/api/v1/warehouse-purge/jobs/{job_id}',
+    ...options,
   })
 }
 

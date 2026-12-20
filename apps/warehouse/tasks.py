@@ -24,6 +24,7 @@ from apps.warehouse.core.schemas.product_base_price import (
 )
 from apps.warehouse.core.services.product_base_price import product_base_price_service
 from apps.warehouse.core.services.norm_backfill import norm_backfill_service
+from apps.warehouse.core.services.warehouse_purge import warehouse_purge_service
 from apps.warehouse.core.services.product_backups import product_backups_service
 from apps.warehouse.core.services.settings_backups import settings_backups_service
 from apps.warehouse.models.backup import BackupStatus, BackupTrigger
@@ -182,6 +183,13 @@ def run_norm_backfill(self) -> dict[str, Any]:
         self.update_state(state=PROGRESS_STATE, meta=asdict(snapshot))
 
     result = norm_backfill_service.run(ImportProgress(publish))
+    return result.model_dump()
+
+
+@shared_task(bind=True, name="warehouse.purge", time_limit=3 * 60 * 60)
+def run_warehouse_purge(self, warehouse_id: int, user_id: int | None) -> dict[str, Any]:
+    """Irreversibly deletes all the stock of a warehouse (see `WarehousePurgeService`)"""
+    result = warehouse_purge_service.run(warehouse_id, user_id, _progress(self))
     return result.model_dump()
 
 

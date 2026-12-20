@@ -432,6 +432,10 @@ export type WarehouseWithCountsSchema = {
    */
   description: string | null
   /**
+   * Id
+   */
+  id: number
+  /**
    * Locations
    */
   locations: Array<WarehouseLocationWithCountSchema>
@@ -2255,6 +2259,103 @@ export type MoveItemRequest = {
    * Unpack
    */
   unpack?: boolean
+}
+
+/**
+ * WarehousePurgeJobStartedResponse
+ */
+export type WarehousePurgeJobStartedResponse = {
+  /**
+   * Success
+   */
+  success?: boolean
+  error?: ErrorInformation | null
+  data: WarehousePurgeJobStartedSchema
+}
+
+/**
+ * WarehousePurgeJobStartedSchema
+ */
+export type WarehousePurgeJobStartedSchema = {
+  /**
+   * Job Id
+   */
+  job_id: string
+}
+
+/**
+ * WarehousePurgeRequest
+ */
+export type WarehousePurgeRequest = {
+  /**
+   * Confirm Name
+   */
+  confirm_name: string
+}
+
+/**
+ * WarehousePurgeJobStatusResponse
+ */
+export type WarehousePurgeJobStatusResponse = {
+  /**
+   * Success
+   */
+  success?: boolean
+  error?: ErrorInformation | null
+  data: WarehousePurgeJobStatusSchema
+}
+
+/**
+ * WarehousePurgeJobStatusSchema
+ */
+export type WarehousePurgeJobStatusSchema = {
+  /**
+   * Job Id
+   */
+  job_id: string
+  /**
+   * State
+   */
+  state: 'pending' | 'running' | 'succeeded' | 'failed'
+  /**
+   * Phase
+   */
+  phase?: string | null
+  /**
+   * Stage Done
+   */
+  stage_done?: number
+  /**
+   * Stage Total
+   */
+  stage_total?: number
+  /**
+   * Percent
+   */
+  percent?: number
+  result?: WarehousePurgeResultSchema | null
+  /**
+   * Error
+   */
+  error?: string | null
+}
+
+/**
+ * WarehousePurgeResultSchema
+ */
+export type WarehousePurgeResultSchema = {
+  /**
+   * Items Deleted
+   */
+  items_deleted: number
+  /**
+   * Movements Deleted
+   */
+  movements_deleted: number
+  /**
+   * Batches Deleted
+   */
+  batches_deleted: number
 }
 
 /**
@@ -11718,6 +11819,50 @@ export type WarehouseApiRoutesWarehouseCreateMovementResponses = {
 
 export type WarehouseApiRoutesWarehouseCreateMovementResponse =
   WarehouseApiRoutesWarehouseCreateMovementResponses[keyof WarehouseApiRoutesWarehouseCreateMovementResponses]
+
+export type WarehouseApiRoutesWarehousePurgeStartWarehousePurgeData = {
+  body: WarehousePurgeRequest
+  path: {
+    /**
+     * Warehouse Id
+     */
+    warehouse_id: number
+  }
+  query?: never
+  url: '/api/v1/warehouse-purge/{warehouse_id}'
+}
+
+export type WarehouseApiRoutesWarehousePurgeStartWarehousePurgeResponses = {
+  /**
+   * Accepted
+   */
+  202: WarehousePurgeJobStartedResponse
+}
+
+export type WarehouseApiRoutesWarehousePurgeStartWarehousePurgeResponse =
+  WarehouseApiRoutesWarehousePurgeStartWarehousePurgeResponses[keyof WarehouseApiRoutesWarehousePurgeStartWarehousePurgeResponses]
+
+export type WarehouseApiRoutesWarehousePurgeGetWarehousePurgeJobData = {
+  body?: never
+  path: {
+    /**
+     * Job Id
+     */
+    job_id: string
+  }
+  query?: never
+  url: '/api/v1/warehouse-purge/jobs/{job_id}'
+}
+
+export type WarehouseApiRoutesWarehousePurgeGetWarehousePurgeJobResponses = {
+  /**
+   * OK
+   */
+  200: WarehousePurgeJobStatusResponse
+}
+
+export type WarehouseApiRoutesWarehousePurgeGetWarehousePurgeJobResponse =
+  WarehouseApiRoutesWarehousePurgeGetWarehousePurgeJobResponses[keyof WarehouseApiRoutesWarehousePurgeGetWarehousePurgeJobResponses]
 
 export type WarehouseApiRoutesProductGetTypesData = {
   body?: never

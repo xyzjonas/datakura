@@ -75,6 +75,7 @@ import UsersSettingsTab from '@/components/settings/UsersSettingsTab.vue'
 import AppSettingsTab from '@/components/settings/AppSettingsTab.vue'
 import DataImportSettingsTab from '@/components/settings/DataImportSettingsTab.vue'
 import BackupsSettingsTab from '@/components/settings/BackupsSettingsTab.vue'
+import DangerZoneSettingsTab from '@/components/settings/DangerZoneSettingsTab.vue'
 import CustomerSettingsTab from '@/components/settings/CustomerSettingsTab.vue'
 import DiscountSettingsTab from '@/components/settings/DiscountSettingsTab.vue'
 import PackagingSettingsTab from '@/components/settings/PackagingSettingsTab.vue'
@@ -119,11 +120,19 @@ const validTabs = new Set([
   'email-templates',
   'import',
   'backups',
+  'danger',
   'users',
   'account',
 ])
 
-const superuserTabs = new Set(['users', 'documents', 'labels', 'email', 'email-templates'])
+const superuserTabs = new Set([
+  'users',
+  'documents',
+  'labels',
+  'email',
+  'email-templates',
+  'danger',
+])
 
 const selectedTab = computed<string>({
   get() {
@@ -182,6 +191,8 @@ watch(
       selectedTabComponent.value = DataImportSettingsTab
     } else if (value === 'backups') {
       selectedTabComponent.value = BackupsSettingsTab
+    } else if (value === 'danger') {
+      selectedTabComponent.value = DangerZoneSettingsTab
     } else if (value === 'users') {
       selectedTabComponent.value = UsersSettingsTab
     } else if (value === 'account') {
@@ -286,6 +297,11 @@ const allItems = [
     key: 'backups',
     label: 'Zálohy',
     icon: 'sym_o_backup',
+  },
+  {
+    key: 'danger',
+    label: 'Nebezpečná zóna',
+    icon: 'sym_o_warning',
   },
 ]
 

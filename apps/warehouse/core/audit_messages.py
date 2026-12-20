@@ -505,3 +505,9 @@ class AuditMessages:
             AuditLanguage.CS: "Dokument '{document}' byl odeslán e-mailem na {recipients}",
         }
     )
+    WAREHOUSE_PURGED = LocalizedAuditMessage(
+        {
+            AuditLanguage.EN: "Warehouse purged: {items} items, {movements} movements and {batches} batches deleted",
+            AuditLanguage.CS: "Sklad byl vyčištěn: smazáno {items} položek, {movements} pohybů a {batches} šarží",
+        }
+    )
