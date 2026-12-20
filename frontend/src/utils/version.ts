@@ -7,10 +7,15 @@ export type ChangelogEntry = {
   rows: string[]
 }
 
-export const APP_VERSION = '0.1.0'
+export const APP_VERSION = '0.1.1'
 export const STORAGE_KEY = 'app-last-acknowledged-version'
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
+  {
+    version: '0.1.1',
+    releaseDate: '2026-12-20',
+    rows: ['Oprava: podepisování APK pomocí stabilního release keystore'],
+  },
   {
     version: '0.1.0',
     releaseDate: '2026-12-18',
