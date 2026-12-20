@@ -9,8 +9,7 @@ import { computed } from 'vue'
 const props = defineProps<{ status: InvoiceSchema['status'] }>()
 
 const mapping: Record<InvoiceSchema['status'], { label: string; color: string }> = {
-  awaiting_confirmation: { label: 'Čeká na potvrzení', color: 'orange-8' },
-  confirmed: { label: 'Potvrzeno', color: 'primary' },
+  awaiting_payment: { label: 'Čeká na úhradu', color: 'orange-8' },
   paid: { label: 'Uhrazeno', color: 'positive' },
 }
 

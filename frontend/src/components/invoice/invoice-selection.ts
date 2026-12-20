@@ -4,8 +4,6 @@ export type InvoiceSelection = {
   codes: string[]
   /** every invoice matching the current filter, whatever the page */
   allFiltered: boolean
-  /** checked invoices still awaiting confirmation (no DUZP), those can not be exported */
-  unconfirmed: number
   /** number of invoices matching the current filter */
   total: number
 }
@@ -13,6 +11,5 @@ export type InvoiceSelection = {
 export const emptyInvoiceSelection = (): InvoiceSelection => ({
   codes: [],
   allFiltered: false,
-  unconfirmed: 0,
   total: 0,
 })

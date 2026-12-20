@@ -77,6 +77,26 @@ export const getSelectableOutboundOrders = (
   }
 }
 
+const toLocalIsoDate = (date: Date) =>
+  [
+    date.getFullYear(),
+    String(date.getMonth() + 1).padStart(2, '0'),
+    String(date.getDate()).padStart(2, '0'),
+  ].join('-')
+
+/** DUZP default: day the last (non-cancelled) výdejka was completed, else today. */
+export const getDefaultTaxableSupplyDate = (selectedOrders: OutboundOrderSchema[]): string => {
+  const completed = selectedOrders
+    .flatMap((order) => order.warehouse_orders ?? [])
+    .filter((wo) => wo.state === 'completed' && wo.completed_date)
+    .map((wo) => new Date(wo.completed_date as string))
+    .filter((date) => !Number.isNaN(date.getTime()))
+  if (!completed.length) {
+    return toLocalIsoDate(new Date())
+  }
+  return toLocalIsoDate(new Date(Math.max(...completed.map((date) => date.getTime()))))
+}
+
 export const createDefaultOutboundInvoiceForm = (
   selectedOrders: OutboundOrderSchema[],
 ): OutboundInvoiceCreateSchema => {
@@ -89,6 +109,7 @@ export const createDefaultOutboundInvoiceForm = (
     due_date: toIsoDate(addDays(today, dueDays)),
     payment_method_name: selectedOrders[0]?.customer.default_payment_method?.name ?? undefined,
     bank_account_id: selectedOrders[0]?.customer.default_payment_method?.bank_account_id ?? null,
+    taxable_supply_date: getDefaultTaxableSupplyDate(selectedOrders),
     external_code: selectedOrders.map((order) => order.external_code?.trim()).find(Boolean),
     note: undefined,
     codes: selectedOrders.map((order) => order.code).join(', '),
