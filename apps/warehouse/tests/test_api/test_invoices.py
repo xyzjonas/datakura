@@ -11,7 +11,6 @@ from ninja.testing import TestClient
 
 from apps.warehouse.api.routes.invoices import routes
 from apps.warehouse.core.exceptions import (
-    NotFoundException,
     WarehouseItemBadRequestError,
 )
 from apps.warehouse.models.audit import AuditLog
@@ -1039,9 +1038,7 @@ def test_invoice_without_duzp_prints_today(db) -> None:
     assert _build_invoice(legacy.code).header["taxable_supply_date"] == (
         timezone.localdate()
     )
-    assert _build_invoice(dated.code).header["taxable_supply_date"] == date(
-        2026, 4, 1
-    )
+    assert _build_invoice(dated.code).header["taxable_supply_date"] == date(2026, 4, 1)
 
 
 def _completed_issue_note(order, completed: str | None, state) -> None:
@@ -1049,7 +1046,9 @@ def _completed_issue_note(order, completed: str | None, state) -> None:
         order=order,
         state=state,
         completed_date=(
-            timezone.make_aware(datetime.fromisoformat(completed)) if completed else None
+            timezone.make_aware(datetime.fromisoformat(completed))
+            if completed
+            else None
         ),
     )
 
@@ -1080,9 +1079,7 @@ def test_backfill_duzp_migration(db) -> None:
         OutboundWarehouseOrderState.PENDING,
     )
     # already dated -> untouched
-    dated = InvoiceFactory.it(
-        customer=customer, taxable_supply_date=date(2026, 1, 1)
-    )
+    dated = InvoiceFactory.it(customer=customer, taxable_supply_date=date(2026, 1, 1))
     _completed_issue_note(
         OutboundOrderFactory.it(customer=customer, invoice=dated),
         "2026-06-01T10:00:00",
