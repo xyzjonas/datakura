@@ -47,4 +47,4 @@ RUN uv run manage.py collectstatic --noinput
 EXPOSE 8000
 
 # Command to run the application
-CMD ["uv", "run", "python", "-m", "gunicorn", "--bind", "0.0.0.0:8000", "conf.wsgi:application"]
+CMD ["uv", "run", "python", "-m", "gunicorn", "-c", "conf/gunicorn.conf.py", "conf.wsgi:application"]

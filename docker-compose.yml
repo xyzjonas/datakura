@@ -21,7 +21,7 @@ services:
       sh -c "
       uv run manage.py migrate &&
       uv run manage.py collectstatic --noinput &&
-      uv run python -m gunicorn --bind 0.0.0.0:8000 conf.wsgi:application
+      uv run python -m gunicorn -c conf/gunicorn.conf.py conf.wsgi:application
       "
     volumes:
       - datakura_db:/app/data

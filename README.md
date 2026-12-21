@@ -96,6 +96,13 @@ Build frontend and run backend with Gunicorn:
 just preview
 ```
 
+### Gunicorn / Large Uploads
+
+Gunicorn is configured in `conf/gunicorn.conf.py` (threaded workers, 600 s timeout so big
+data-import uploads survive). Override with `WEB_CONCURRENCY` (2), `GUNICORN_THREADS` (4),
+`GUNICORN_TIMEOUT` (600) and `GUNICORN_BIND` (`0.0.0.0:8000`).
+A reverse proxy in front (nginx etc.) needs `client_max_body_size` and `proxy_read_timeout` raised too.
+
 ### Generate OpenAPI Client
 
 Start backend first so schema is available, then regenerate frontend client:

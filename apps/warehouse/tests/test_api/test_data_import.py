@@ -200,6 +200,18 @@ def test_staged_files_are_removed_after_success_and_failure(client, tmp_path):
 
 
 @pytest.mark.django_db
+def test_large_products_file_is_accepted(client, tmp_path):
+    padding = "x" * 1024
+    rows = [{**PRODUCT, "Code": f"BIG-{i}", "Note": padding} for i in range(50_000)]
+    big = upload(rows)
+    assert big.size > 50 * 1024 * 1024
+
+    response = start(client, {"products_file": big})
+
+    assert response.status_code == 202, response.content
+
+
+@pytest.mark.django_db
 @pytest.mark.parametrize(
     "ids, file_count",
     [(["A"], 0), ([], 1), (["A", "B"], 1), (["A"], 2)],
