@@ -8,11 +8,11 @@
       size="sm"
       icon="sym_o_payments"
       :color="item.added_price == null ? 'warning' : undefined"
-      :label="item.added_price == null ? 'Zadat cenu' : `Cena: ${formatCurrency(item.added_price)}`"
+      :label="item.added_price == null ? 'Zadat přirážku výroby' : `Přirážka výroby: ${formatCurrency(item.added_price)}`"
       data-test="price-open"
     />
     <span v-else class="text-xs text-muted tabular-nums" data-test="price-readonly">
-      Cena: {{ formatCurrency(item.added_price) }}
+      Přirážka výroby: {{ formatCurrency(item.added_price) }}
     </span>
   </div>
 </template>

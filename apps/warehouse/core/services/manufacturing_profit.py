@@ -50,16 +50,16 @@ def receipt_unit_price(
 ) -> Decimal:
     """Unit price the produced goods are received at (ZP).
 
-    An explicit out_unit_price override wins; otherwise the frozen input cost plus
-    the contractor surcharge (added_price, external orders), spread over out_amount.
+    Base is the explicit out_unit_price override when present, otherwise the frozen
+    input cost spread over out_amount. The contractor surcharge (added_price, external
+    orders) is added on top of either, spread over out_amount.
     """
-    if item.out_unit_price is not None:
-        return item.out_unit_price
     if item.out_amount <= 0:
-        return Decimal("0")
-    return ((picked_cost or Decimal("0")) + (item.added_price or Decimal("0"))) / (
-        item.out_amount
-    )
+        return item.out_unit_price if item.out_unit_price is not None else Decimal("0")
+    surcharge = (item.added_price or Decimal("0")) / item.out_amount
+    if item.out_unit_price is not None:
+        return item.out_unit_price + surcharge
+    return (picked_cost or Decimal("0")) / item.out_amount + surcharge
 
 
 def _issue_price(item: ManufacturingOrderItem, picked_cost: Decimal | None) -> Decimal:

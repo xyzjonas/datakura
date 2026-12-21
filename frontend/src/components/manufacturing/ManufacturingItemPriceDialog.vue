@@ -21,7 +21,11 @@
           :rules="[rules.notEmpty, rules.atLeastZero]"
         />
         <div class="flex flex-col gap-1 text-sm">
-          <div class="flex justify-between" data-test="issue-price">
+          <div v-if="hasOverride" class="flex justify-between" data-test="override-price">
+            <span class="text-muted">Výstupní jednotková cena (celkem)</span>
+            <span class="tabular-nums">{{ formatCurrency(baseTotal) }}</span>
+          </div>
+          <div v-else class="flex justify-between" data-test="issue-price">
             <span class="text-muted">Cena výdejky (vstup)</span>
             <span class="tabular-nums">{{ formatCurrency(item.issue_price) }}</span>
           </div>
@@ -57,7 +61,14 @@ watch(
 )
 
 const parsed = computed(() => (addedPrice.value === '' ? null : Number(addedPrice.value)))
-const receiptTotal = computed(() => (props.item.issue_price ?? 0) + (parsed.value ?? 0))
+// an output unit price override replaces the input cost as the base of the receipt value
+const hasOverride = computed(() => props.item.out_unit_price != null)
+const baseTotal = computed(() =>
+  hasOverride.value
+    ? (props.item.out_unit_price ?? 0) * props.item.out_amount
+    : (props.item.issue_price ?? 0),
+)
+const receiptTotal = computed(() => baseTotal.value + (parsed.value ?? 0))
 
 const submit = () => {
   if (parsed.value === null || Number.isNaN(parsed.value) || parsed.value < 0) return
