@@ -1,3 +1,5 @@
+from decimal import Decimal
+
 from django.http import HttpRequest
 from ninja import Router
 from ninja.pagination import paginate
@@ -13,6 +15,7 @@ from apps.warehouse.core.schemas.manufacturing import (
     GetManufacturingOrderResponse,
     ManufacturingInspectionSchema,
     ManufacturingOrderCreateOrUpdateSchema,
+    ManufacturingItemPriceSchema,
     ManufacturingOrderItemCreateSchema,
     ManufacturingOrderOutboundOrderLinkSchema,
     ManufacturingOrderSchema,
@@ -143,6 +146,25 @@ def update_item_in_manufacturing_order(
         context=RequestContext.from_django_request(request),
     )
     return CreateManufacturingOrderItemResponse(data=updated_item)
+
+
+@routes.put(
+    "/{order_code}/items/{item_id}/price",
+    response={200: CreateManufacturingOrderItemResponse},
+)
+def set_manufacturing_item_price(
+    request: HttpRequest,
+    order_code: str,
+    item_id: int,
+    payload: ManufacturingItemPriceSchema,
+):
+    item = manufacturing_orders_service.set_item_price(
+        order_code,
+        item_id,
+        Decimal(str(payload.added_price)),
+        context=RequestContext.from_django_request(request),
+    )
+    return CreateManufacturingOrderItemResponse(data=item)
 
 
 @routes.delete("/{order_code}/items/{item_id}", response={200: EmptyResponse})

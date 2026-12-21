@@ -34,6 +34,7 @@ Notes:
 - Creating a P (also ZP, PV; not child P) auto-prints it on the user's default document printer after commit if `GlobalSettings.auto_print_goods_receipt` is on or the request says `print: true`. Never blocks: failures return `print_warning` (`AutoPrintService.print_goods_receipt_on_commit`).
 - Manufacturing receipts (ZP) and customer return receipts (PV) have no OV, so no OV transition happens.
 - Manufacturing receipts (ZP) are value-neutral by default (unit price = frozen input cost / `out_amount`). `ManufacturingOrderItem.out_unit_price` (>= 0, 0 valid) overrides the ZP unit price; the item then exposes `profit = out_unit_price * out_amount - input cost` (picked `price_at_shipment`, estimated by `in_amount * purchase_price` before picking). Editable only while the order is editable.
+- External manufacturing orders (`is_external`): each row has a contractor surcharge `ManufacturingOrderItem.added_price` (total per row in CZK, 0 valid, null = not set; always null / rejected on internal orders). ZP unit price = (frozen input cost + `added_price`) / `out_amount` unless `out_unit_price` overrides it. `PUT /manufacturing-orders/{code}/items/{id}/price` sets it while no ZP of the order is past DRAFT (`price_editable`). ZP `confirm_draft` is blocked (`prices_missing`) while any row is unpriced; the unit price is recomputed there from `InboundWarehouseOrderItem.source_manufacturing_item` (copied on splits / child orders). Order `total_price` = total receipt value - total issue value (compare with the contractor invoice).
 
 ### State enums
 

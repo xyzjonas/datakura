@@ -80,10 +80,19 @@
     <ManufacturingOrderProductsList
       v-model:items="order.items"
       :readonly="!isManufacturingOrderEditable(order)"
+      :price-editable="order.price_editable"
       @edit-item="openEditItem"
       @remove-item="removeItem"
       @add-item="addItemDialog = true"
       @inspection="openInspection"
+      @price="openPrice"
+    />
+
+    <ManufacturingItemPriceDialog
+      v-if="priceItem"
+      v-model:show="priceDialog"
+      :item="priceItem"
+      @save="savePrice"
     />
 
     <ManufacturingInspectionDialog
@@ -184,7 +193,10 @@ import {
   type ManufacturingOrderItemSchema,
   type ManufacturingOrderSchema,
 } from '@/client'
-import { warehouseApiRoutesManufacturingOrdersSetManufacturingOrderOutboundOrder } from '@/client/sdk.gen'
+import {
+  warehouseApiRoutesManufacturingOrdersSetManufacturingItemPrice,
+  warehouseApiRoutesManufacturingOrdersSetManufacturingOrderOutboundOrder,
+} from '@/client/sdk.gen'
 import CommentCard from '@/components/CommentCard.vue'
 import DocumentHeaderActions from '@/components/document/DocumentHeaderActions.vue'
 import WorkflowActionBar from '@/components/document/WorkflowActionBar.vue'
@@ -197,6 +209,7 @@ import PrintReceiptOption from '@/components/warehouse/PrintReceiptOption.vue'
 import CopyToClipBoardButton from '@/components/CopyToClipBoardButton.vue'
 import ForegroundPanel from '@/components/ForegroundPanel.vue'
 import ManufacturingOrderDetailsListCard from '@/components/manufacturing/ManufacturingOrderDetailsListCard.vue'
+import ManufacturingItemPriceDialog from '@/components/manufacturing/ManufacturingItemPriceDialog.vue'
 import ManufacturingInspectionDialog from '@/components/manufacturing/ManufacturingInspectionDialog.vue'
 import ManufacturingOrderItemDialog from '@/components/manufacturing/ManufacturingOrderItemDialog.vue'
 import ManufacturingOrderProductsList from '@/components/manufacturing/ManufacturingOrderProductsList.vue'
@@ -280,6 +293,32 @@ const onInspectionChanged = (status: ManufacturingOrderItemSchema['inspection_st
   order.value.items = order.value.items?.map((it) =>
     it.id === id ? { ...it, inspection_status: status } : it,
   )
+}
+
+const priceDialog = ref(false)
+const priceItem = ref<ManufacturingOrderItemSchema>()
+
+const openPrice = (item: ManufacturingOrderItemSchema) => {
+  priceItem.value = item
+  priceDialog.value = true
+}
+
+const savePrice = async (added_price: number) => {
+  if (!order.value || !priceItem.value) return
+  const code = order.value.code
+  const res = await warehouseApiRoutesManufacturingOrdersSetManufacturingItemPrice({
+    path: { order_code: code, item_id: priceItem.value.id },
+    body: { added_price },
+  })
+  if (!onResponse(res)) return
+  // totals depend on all rows - reload the whole order
+  const fresh = onResponse(
+    await warehouseApiRoutesManufacturingOrdersGetManufacturingOrder({
+      path: { order_code: code },
+    }),
+  )
+  if (fresh) order.value = fresh.data
+  priceDialog.value = false
 }
 
 const removeItem = async (itemId: number) => {
