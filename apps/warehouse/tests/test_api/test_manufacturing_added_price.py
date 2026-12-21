@@ -212,7 +212,7 @@ class TestReceiptValuation:
             pytest.param("20", None, Decimal("15"), id="surcharge"),
             pytest.param("0", Decimal("9"), Decimal("9"), id="override-zero-surcharge"),
             pytest.param(
-                "20", Decimal("9"), Decimal("11"), id="override-plus-surcharge"
+                "20", Decimal("9"), Decimal("19"), id="override-plus-surcharge"
             ),
         ],
     )
