@@ -64,11 +64,14 @@ def run(client: Client, target) -> dict:
 
 # ---------------------------------------------------------------- permissions
 
+# Fixed (not uuid4()) so parametrize ids are identical across xdist workers.
+UNKNOWN_JOB_ID = "6f1c2b5e-3a47-4c1e-9d0a-5b8e7f2a4c10"
+
 
 @pytest.mark.django_db
 @pytest.mark.parametrize(
     "method, path",
-    [("post", "/preview"), ("post", ""), ("get", f"/jobs/{uuid.uuid4()}")],
+    [("post", "/preview"), ("post", ""), ("get", f"/jobs/{UNKNOWN_JOB_ID}")],
 )
 def test_anonymous_is_rejected(method, path):
     response = getattr(Client(), method)(
@@ -80,7 +83,7 @@ def test_anonymous_is_rejected(method, path):
 @pytest.mark.django_db
 @pytest.mark.parametrize(
     "method, path",
-    [("post", "/preview"), ("post", ""), ("get", f"/jobs/{uuid.uuid4()}")],
+    [("post", "/preview"), ("post", ""), ("get", f"/jobs/{UNKNOWN_JOB_ID}")],
 )
 def test_regular_user_is_forbidden(method, path, user):
     stock("10.00")
