@@ -161,6 +161,16 @@
                   routeName: 'settings',
                   routeMatch: 'settings',
                 },
+                ...(scannerMode
+                  ? []
+                  : [
+                      {
+                        label: 'Nápověda',
+                        icon: 'sym_o_help',
+                        routeName: 'help',
+                        routeMatch: 'help',
+                      },
+                    ]),
               ]"
             />
           </q-list>

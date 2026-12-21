@@ -2,6 +2,8 @@
 
 Concise map of how a regular order moves through the system. Code in `apps/warehouse/core/services/`, states in `apps/warehouse/models/{orders,warehouse}.py`. Older Czech fragments: [Prijem.md](Prijem.md), [Objednavka.md](Objednavka.md).
 
+User-facing help (`/help`) is typed content in `frontend/src/constants/help/`. Update it when a flow or setting changes.
+
 ## Glossary
 
 | Cs term | Code | Model |

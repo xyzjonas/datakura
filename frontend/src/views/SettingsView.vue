@@ -94,6 +94,7 @@ import { computed, ref, shallowRef, watch, type Component } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuth } from '@/composables/use-auth'
 import { APP_VERSION } from '@/utils/version'
+import { SETTINGS_TABS, SUPERUSER_SETTINGS_TABS } from '@/constants/settings-tabs'
 import ReleaseNotesDialog from '@/components/ReleaseNotesDialog.vue'
 
 const route = useRoute()
@@ -102,37 +103,8 @@ const { user } = useAuth()
 const isSuperuser = computed(() => user.value.is_superuser === true)
 const selectedTabComponent = shallowRef<Component>()
 
-const validTabs = new Set([
-  'app',
-  'currency',
-  'location',
-  'packaging',
-  'products',
-  'customers',
-  'discounts',
-  'payments',
-  'shipping',
-  'printers',
-  'snapshots',
-  'documents',
-  'labels',
-  'email',
-  'email-templates',
-  'import',
-  'backups',
-  'danger',
-  'users',
-  'account',
-])
-
-const superuserTabs = new Set([
-  'users',
-  'documents',
-  'labels',
-  'email',
-  'email-templates',
-  'danger',
-])
+const validTabs: ReadonlySet<string> = new Set(SETTINGS_TABS)
+const superuserTabs = SUPERUSER_SETTINGS_TABS
 
 const selectedTab = computed<string>({
   get() {
