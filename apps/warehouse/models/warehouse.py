@@ -36,7 +36,7 @@ class WarehouseLocation(BaseModel):
 
     code = models.CharField(max_length=50, null=False, unique=True)
     warehouse = models.ForeignKey(
-        Warehouse, null=False, on_delete=models.PROTECT, related_name="locations"
+        Warehouse, null=False, on_delete=models.CASCADE, related_name="locations"
     )
     items: QuerySet["WarehouseItem"]
     is_putaway = models.BooleanField(default=False)
