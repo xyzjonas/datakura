@@ -43,7 +43,7 @@ from .routes.warehouse_value_correction import routes as value_correction_routes
 api = NinjaAPI(
     auth=django_auth,
     urls_namespace="api/v1",
-    version="0.1.2",
+    version="0.1.3",
     title="DATAKURA",
     description="Datakura system API",
 )
