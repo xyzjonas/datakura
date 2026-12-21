@@ -211,7 +211,9 @@ class TestReceiptValuation:
             pytest.param("0", None, Decimal("5"), id="zero-surcharge"),
             pytest.param("20", None, Decimal("15"), id="surcharge"),
             pytest.param("0", Decimal("9"), Decimal("9"), id="override-zero-surcharge"),
-            pytest.param("20", Decimal("9"), Decimal("11"), id="override-plus-surcharge"),
+            pytest.param(
+                "20", Decimal("9"), Decimal("11"), id="override-plus-surcharge"
+            ),
         ],
     )
     def test_unit_price_is_frozen_on_confirm(
