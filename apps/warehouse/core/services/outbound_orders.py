@@ -55,6 +55,8 @@ from apps.warehouse.core.services.customer_codes import customer_product_codes_s
 from apps.warehouse.core.services.printing.auto_print import auto_print_service
 from apps.warehouse.core.services.picking_planner import plan_for_order_item
 from apps.warehouse.core.services.shipping import shipping_service
+from apps.warehouse.core.services.gate_emails import gate_email_service
+from apps.warehouse.models.settings import EmailGate
 from apps.warehouse.core.services.warehouse_order_factory import (
     WarehouseOrderKind,
     create_warehouse_order,
@@ -1029,6 +1031,7 @@ class OutboundOrdersService:
             order = OutboundOrder.objects.get(code=created.code)
             order.is_quick = True
             order.save(update_fields=["is_quick", "changed"])
+            shipping_service.apply_quick_sell_shipping(order, context)
             # target_state skips the "at least one item" check of a regular confirm
             cls.transition_order(
                 order.code, context, target_state=OutboundOrderState.PICKING
@@ -1075,6 +1078,16 @@ class OutboundOrdersService:
                 warehouse_service.complete_quick_warehouse_order(
                     warehouse_order, context
                 )
+            # the customer takes the goods right away: the delivery note follows
+            # without a prompt (after the commit, a failure never undoes the close)
+            transaction.on_commit(
+                lambda: gate_email_service.auto_send(
+                    EmailGate.DELIVERY_NOTE,
+                    code,
+                    context,
+                    also_audit=open_orders,
+                )
+            )
         return cls.get_outbound_order(code)
 
     @classmethod

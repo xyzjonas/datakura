@@ -125,6 +125,41 @@ class ShippingService:
             },
         )[0]
 
+    @staticmethod
+    def first_personal_pickup_type() -> ShippingType | None:
+        """First (by name) personal pickup type - the "unknown" sentinel never counts"""
+        return (
+            ShippingType.objects.filter(is_personal_pickup=True)
+            .exclude(pk=UNKNOWN_SHIPPING_TYPE_ID)
+            .order_by("name")
+            .first()
+        )
+
+    @classmethod
+    def apply_quick_sell_shipping(
+        cls, order: OutboundOrder, context: RequestContext
+    ) -> ShippingType | None:
+        """
+        A quick sell is taken away on the spot: its shipping type becomes a personal
+        pickup one (overrides the customer's default). None configured = untouched.
+        """
+        shipping_type = cls.first_personal_pickup_type()
+        if shipping_type is None:
+            return None
+        shipping = cls.ensure_order_shipping(order)
+        shipping.shipping_type = shipping_type
+        shipping.save(update_fields=["shipping_type", "changed"])
+        audit_service.add_entry(
+            order,
+            action=AuditAction.UPDATE,
+            user=context.user_id,
+            reason=AuditMessages.ORDER_SHIPPING_TYPE_AUTO.CS.format(
+                shipping_type=shipping_type.name
+            ),
+            changes={"shipping_type": {"new": shipping_type.name}},
+        )
+        return shipping_type
+
     @classmethod
     def sync_address_with_contact(cls, order: OutboundOrder) -> None:
         """Rewrite the shipping address from the order's (just changed) contact."""

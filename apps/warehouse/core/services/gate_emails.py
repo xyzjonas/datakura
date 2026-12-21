@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import html
 import re
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -20,6 +21,7 @@ from django.contrib.auth.models import User
 from django.db import models, transaction
 from loguru import logger
 
+from apps.warehouse.core.audit_messages import AuditMessages
 from apps.warehouse.core.email_html import plain_to_html, sanitize_html
 from apps.warehouse.core.exceptions import (
     NotFoundException,
@@ -40,6 +42,7 @@ from apps.warehouse.core.services.email import (
     EmailAttachment,
     email_service,
 )
+from apps.warehouse.models.audit import AuditAction
 from apps.warehouse.models.customer import Customer
 from apps.warehouse.models.document_template import DocumentTarget
 from apps.warehouse.models.orders import (
@@ -469,6 +472,98 @@ class GateEmailService:
             )
             logger.info("Gate e-mail '{}' of '{}' queued", spec.gate, code)
         return EmailGateDispatchSchema(confirmed=confirmed, email=result)
+
+    @classmethod
+    def auto_send(
+        cls,
+        gate: EmailGate,
+        code: str,
+        context: RequestContext,
+        also_audit: Sequence[models.Model] = (),
+    ) -> bool:
+        """
+        Mails the record's document with the saved template and no prompt (a quick
+        sell's delivery note). Best effort: no recipient / no SMTP server is skipped
+        and a failure is only logged, nothing is raised. The outcome lands on the
+        record's audit trail (and `also_audit`, e.g. the výdejka). True = queued.
+        """
+        record: models.Model | None = None
+        try:
+            spec = cls._spec(gate)
+            record_context = cls._context(spec, code)
+            record = record_context.record
+            targets = [record, *also_audit]
+
+            def audit(message: str, **changes: Any) -> None:
+                for target in targets:
+                    audit_service.add_entry(
+                        target,
+                        action=AuditAction.OTHER,
+                        user=context.user_id,
+                        reason=message,
+                        changes=changes or None,
+                    )
+
+            skip = cls._applies(spec, record_context)
+            if skip is None and not record_context.emails:
+                skip = "příjemce nemá zadanou e-mailovou adresu."
+            if skip is None and not email_service.any_configured():
+                skip = "E-mailový server není nastaven."
+            if skip is not None:
+                audit(AuditMessages.DELIVERY_NOTE_AUTO_SKIPPED.CS.format(reason=skip))
+                logger.info("Automatic '{}' mail of '{}' skipped: {}", gate, code, skip)
+                return False
+
+            template = cls._effective(spec)
+            values = cls._placeholder_values(record_context, context)
+            body, logo = cls._with_logo(
+                sanitize_html(
+                    fill_placeholders(cls._html_body(template), values, escape=True)
+                )
+            )
+            attachments = [
+                EmailAttachment(
+                    filename=f"{code}.pdf",
+                    content=cls._render_pdf(spec, code),
+                    mimetype="application/pdf",
+                ),
+                *logo,
+            ]
+            recipient = record_context.emails[0]
+            user = (
+                User.objects.filter(pk=context.user_id).first()
+                if context.user_id is not None
+                else None
+            )
+            email_service.send(
+                to=[recipient],
+                subject=fill_placeholders(template.subject, values),
+                body=body,
+                attachments=attachments,
+                audit=audit_service.encode_ref(record, user),
+                account_id=template.account_id,
+                html=True,
+            )
+            audit(
+                AuditMessages.DELIVERY_NOTE_AUTO_QUEUED.CS.format(recipients=recipient),
+                recipient=recipient,
+            )
+            return True
+        except Exception as exc:
+            logger.exception("Automatic '{}' mail of '{}' failed", gate, code)
+            try:
+                for target in [record, *also_audit] if record else also_audit:
+                    audit_service.add_entry(
+                        target,
+                        action=AuditAction.ERROR,
+                        user=context.user_id,
+                        reason=AuditMessages.DELIVERY_NOTE_AUTO_FAILED.CS.format(
+                            error=exc
+                        ),
+                    )
+            except Exception:
+                logger.exception("Audit of the failed automatic mail failed too")
+            return False
 
     @staticmethod
     def _with_logo(body: str) -> tuple[str, list[EmailAttachment]]:

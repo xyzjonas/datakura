@@ -6,9 +6,11 @@ from unittest import mock
 
 import pytest
 from django.contrib.auth.models import User
+from django.core import mail
 from django.test import Client
 from django.utils import timezone
 
+from apps.warehouse.models.audit import AuditLog
 from apps.warehouse.models.orders import OutboundOrder, OutboundOrderState
 from apps.warehouse.models.warehouse import (
     InboundWarehouseOrderState,
@@ -18,7 +20,11 @@ from apps.warehouse.models.warehouse import (
     WarehouseItem,
 )
 from apps.warehouse.tests.factories.customer import CustomerFactory
-from apps.warehouse.tests.factories.order import OutboundOrderFactory
+from apps.warehouse.tests.factories.order import (
+    OutboundOrderFactory,
+    ShippingTypeFactory,
+)
+from apps.warehouse.tests.factories.settings import EmailAccountFactory
 from apps.warehouse.tests.factories.packaging import BatchFactory
 from apps.warehouse.tests.factories.product import (
     ProductTypeFactory,
@@ -531,3 +537,206 @@ def test_regular_order_v_completes_on_full_pick(
     assert v.state == OutboundWarehouseOrderState.COMPLETED
     assert not v.is_quick
     assert Decimal(str(row.amount)) == 10
+
+
+# --- personal pickup type + automatic delivery note --------------------------
+
+RENDER = "apps.warehouse.core.services.gate_emails.GateEmailService._render_pdf"
+
+
+@pytest.fixture
+def pdf():
+    with mock.patch(RENDER, return_value=b"%PDF-1.4 test") as render:
+        yield render
+
+
+@pytest.fixture
+def smtp(db):
+    return EmailAccountFactory(default=True)
+
+
+def shipping_type_of(order_code: str):
+    return OutboundOrder.objects.get(code=order_code).shipping.shipping_type
+
+
+def audit_texts(obj) -> list[str]:
+    return [log.reason or "" for log in AuditLog.objects.for_object(obj).order_by("pk")]
+
+
+@pytest.mark.parametrize(
+    "types, expected",
+    [
+        ([], None),
+        ([("Osobně", True)], "Osobně"),
+        ([("Zásilkovna", False)], None),
+        # first by name wins, carriers are ignored
+        ([("Zásilkovna", False), ("Osobně B", True), ("Osobně A", True)], "Osobně A"),
+    ],
+)
+def test_create_sets_first_personal_pickup_type(client, types, expected) -> None:
+    for name, pickup in types:
+        ShippingTypeFactory(name=name, is_personal_pickup=pickup)
+
+    order_code, _ = start_quick(client)
+
+    shipping_type = shipping_type_of(order_code)
+    if expected is None:
+        assert shipping_type.is_unknown
+    else:
+        assert shipping_type.name == expected
+        assert any(
+            expected in text
+            for text in audit_texts(OutboundOrder.objects.get(code=order_code))
+        )
+
+
+def test_create_overrides_customer_default_shipping_type(client) -> None:
+    carrier = ShippingTypeFactory(name="Balík", is_personal_pickup=False)
+    pickup = ShippingTypeFactory(name="Osobně", is_personal_pickup=True)
+    customer = CustomerFactory(default_shipping_type=carrier)
+
+    response = client.post("/orders-outgoing/quick", {"customer_code": customer.code})
+
+    assert response.status_code == 200, response.content
+    order_code = response.json()["data"]["order_code"]
+    assert shipping_type_of(order_code) == pickup
+
+
+def test_create_without_pickup_type_keeps_customer_default(client) -> None:
+    carrier = ShippingTypeFactory(name="Balík", is_personal_pickup=False)
+    customer = CustomerFactory(default_shipping_type=carrier)
+
+    response = client.post("/orders-outgoing/quick", {"customer_code": customer.code})
+
+    assert shipping_type_of(response.json()["data"]["order_code"]) == carrier
+
+
+def picked_quick(client, product, inbound, customer=None) -> tuple[str, str]:
+    order_code, v_code = start_quick(client)
+    item = stock(product, inbound, 10)
+    client.post(
+        f"/warehouse/orders-outgoing/{v_code}/quick/add-and-pick",
+        {"warehouse_item_id": item.pk, "amount": 2},
+    )
+    return order_code, v_code
+
+
+def close(client, order_code, capture):
+    with capture(execute=True):
+        return client.post(f"/orders-outgoing/{order_code}/quick/close")
+
+
+def test_close_mails_delivery_note_automatically(
+    product,
+    inbound,
+    client,
+    smtp,
+    pdf,
+    celery_inline,
+    django_capture_on_commit_callbacks,
+) -> None:
+    ShippingTypeFactory(name="Osobně", is_personal_pickup=True)
+    order_code, v_code = picked_quick(client, product, inbound)
+    order = OutboundOrder.objects.get(code=order_code)
+    order.customer.email = "walkin@example.com"
+    order.customer.save()
+
+    response = close(client, order_code, django_capture_on_commit_callbacks)
+
+    assert response.status_code == 200, response.content
+    assert len(mail.outbox) == 1
+    message = mail.outbox[0]
+    assert message.to == ["walkin@example.com"]
+    assert order_code in message.subject
+    assert [a[0] for a in message.attachments][0] == f"{order_code}.pdf"
+    v = OutboundWarehouseOrder.objects.get(code=v_code)
+    for record in (order, v):
+        assert any(
+            "automaticky na walkin@example.com" in text for text in audit_texts(record)
+        )
+    # the delivery itself is audited by the mail service on the OP
+    assert any("odeslán e-mailem" in text for text in audit_texts(order))
+
+
+@pytest.mark.parametrize(
+    "email, with_smtp, with_pickup, reason",
+    [
+        ("", True, True, "e-mailovou adresu"),
+        ("walkin@example.com", False, True, "E-mailový server"),
+        ("walkin@example.com", True, False, "nevyzvedává osobně"),
+    ],
+)
+def test_close_skips_mail_but_still_closes(
+    product,
+    inbound,
+    client,
+    pdf,
+    celery_inline,
+    django_capture_on_commit_callbacks,
+    email,
+    with_smtp,
+    with_pickup,
+    reason,
+) -> None:
+    if with_smtp:
+        EmailAccountFactory(default=True)
+    if with_pickup:
+        ShippingTypeFactory(name="Osobně", is_personal_pickup=True)
+    order_code, v_code = picked_quick(client, product, inbound)
+    order = OutboundOrder.objects.get(code=order_code)
+    order.customer.email = email
+    order.customer.save()
+
+    response = close(client, order_code, django_capture_on_commit_callbacks)
+
+    assert response.status_code == 200, response.content
+    assert mail.outbox == []
+    assert OutboundOrder.objects.get(code=order_code).state == OutboundOrderState.SENT
+    v = OutboundWarehouseOrder.objects.get(code=v_code)
+    for record in (order, v):
+        assert any(
+            "nebyl automaticky odeslán" in t and reason in t
+            for t in audit_texts(record)
+        )
+
+
+def test_close_survives_mail_failure_and_audits_it(
+    product,
+    inbound,
+    client,
+    smtp,
+    pdf,
+    django_capture_on_commit_callbacks,
+) -> None:
+    ShippingTypeFactory(name="Osobně", is_personal_pickup=True)
+    order_code, v_code = picked_quick(client, product, inbound)
+    order = OutboundOrder.objects.get(code=order_code)
+    order.customer.email = "walkin@example.com"
+    order.customer.save()
+
+    with mock.patch(
+        "apps.warehouse.core.services.email.EmailService.send",
+        side_effect=RuntimeError("broker down"),
+    ):
+        response = close(client, order_code, django_capture_on_commit_callbacks)
+
+    assert response.status_code == 200, response.content
+    assert OutboundOrder.objects.get(code=order_code).state == OutboundOrderState.SENT
+    for record in (order, OutboundWarehouseOrder.objects.get(code=v_code)):
+        assert any("selhalo: broker down" in t for t in audit_texts(record))
+
+
+def test_close_empty_quick_order_sends_nothing(
+    client, smtp, pdf, django_capture_on_commit_callbacks
+) -> None:
+    ShippingTypeFactory(name="Osobně", is_personal_pickup=True)
+    order_code, _ = start_quick(client)
+
+    response = close(client, order_code, django_capture_on_commit_callbacks)
+
+    assert response.status_code == 200, response.content
+    assert mail.outbox == []
+    assert not any(
+        "automatick" in t
+        for t in audit_texts(OutboundOrder.objects.get(code=order_code))
+    )
