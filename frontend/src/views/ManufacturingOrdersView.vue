@@ -129,9 +129,15 @@ const columns: QTableColumn[] = [
     format: (val: string | null) => val ?? '',
   },
   {
+    name: 'supplier',
+    field: (row: ManufacturingOrderSchema) => row.supplier?.name ?? '',
+    label: 'Pracoviště',
+    align: 'left',
+  },
+  {
     name: 'customer',
     field: (row: ManufacturingOrderSchema) => row.customer?.name ?? '',
-    label: 'Pracoviště',
+    label: 'Zadavatel',
     align: 'left',
   },
   {

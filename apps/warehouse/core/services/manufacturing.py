@@ -177,13 +177,13 @@ class ManufacturingOrdersService:
         if existing:
             cls._ensure_editable(existing)
 
-        customer = None
+        # Both parties are NOT NULL: when a code is omitted keep the current value
+        # (model default - the ghost customer - on create).
+        parties: dict[str, Customer] = {}
         if params.customer_code:
-            customer = Customer.objects.get(code=params.customer_code)
-
-        supplier = None
+            parties["customer"] = Customer.objects.get(code=params.customer_code)
         if params.supplier_code:
-            supplier = Customer.objects.get(code=params.supplier_code)
+            parties["supplier"] = Customer.objects.get(code=params.supplier_code)
 
         outbound_order = cls._resolve_outbound_order(params.outbound_order_code)
 
@@ -195,8 +195,7 @@ class ManufacturingOrdersService:
                     description=params.description,
                     note=params.note,
                     is_external=params.is_external,
-                    customer=customer,
-                    supplier=supplier,
+                    **parties,
                 ),
             )
             if created:
