@@ -6,7 +6,7 @@ from django.db import migrations, models
 
 class Migration(migrations.Migration):
     dependencies = [
-        ("warehouse", "0153_warehouse_value_correction"),
+        ("warehouse", "0154_backfill_invoice_taxable_supply_date"),
     ]
 
     operations = [
