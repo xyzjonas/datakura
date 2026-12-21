@@ -7,7 +7,7 @@ from django.db import migrations, models
 
 class Migration(migrations.Migration):
     dependencies = [
-        ("warehouse", "0153_warehouse_value_correction"),
+        ("warehouse", "0155_mfg_item_added_price"),
     ]
 
     operations = [
