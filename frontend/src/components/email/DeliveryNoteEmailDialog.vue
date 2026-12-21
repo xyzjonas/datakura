@@ -14,6 +14,8 @@ const props = defineProps<{
   orderCode: string
   // the výdejka is complete - the moment the delivery note is due
   completed: boolean
+  // quick sells mail the delivery note by themselves: no popup, button only
+  quick?: boolean
 }>()
 
 const { onResponse } = useApi()
@@ -46,7 +48,7 @@ watch(
       available.value = false
       return
     }
-    if (!wasCompleted && (await check())) open.value = true
+    if (!wasCompleted && (await check()) && !props.quick) open.value = true
   },
 )
 </script>

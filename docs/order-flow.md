@@ -86,6 +86,8 @@ Walk-in customer takes the goods right away. `OutboundOrder.is_quick` marks the 
 - Add items: ordinary `POST /orders-outgoing/{code}/items`, or from the scanner V: scan a warehouse item, `POST /warehouse/orders-outgoing/{V}/quick/add-and-pick` (OP row + V row planned exactly on that item + pick, one transaction, `WarehouseService.add_and_pick_item`).
 - Availability: a quick OP REJECTS items the free stock cannot cover (`QuickSellError`, Czech, 400). Free = in stock and not reserved by other V rows, other orders keep priority. Non-physical products are exempt. Regular orders still create `unavailable` rows.
 - A quick V never completes on picking (stays `STARTED`/`PENDING`). `POST /orders-outgoing/{code}/quick/close` ("Uzavřít") completes the V (OP → `SENT`); an empty quick sale is cancelled instead. Refused while rows are unpicked or when already closed. Items cannot be added to a closed quick order.
+- Shipping type: on creation it is set to the first (by name) `ShippingType` with `is_personal_pickup` (overrides the customer default; none configured = untouched), audited on the OP.
+- Delivery note: closing a non-empty quick sell mails the delivery note automatically, no prompt (`GateEmailService.auto_send`, gate `delivery_note`, default template/account, after commit). No recipient or no SMTP account = skipped; a failure never undoes the close. Sent / skipped / failed is audited on the OP and the V. The UI pops no dialog for quick sells, the manual button stays.
 - Invoicing is the regular flow after closing. There is no cleanup of forgotten open quick sales.
 
 ### State enums

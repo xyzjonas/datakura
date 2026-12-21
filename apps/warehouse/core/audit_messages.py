@@ -511,6 +511,30 @@ class AuditMessages:
             AuditLanguage.CS: "Dokument '{document}' byl odeslán e-mailem na {recipients}",
         }
     )
+    DELIVERY_NOTE_AUTO_QUEUED = LocalizedAuditMessage(
+        {
+            AuditLanguage.EN: "Delivery note sent automatically to {recipients}",
+            AuditLanguage.CS: "Dodací list odeslán automaticky na {recipients}",
+        }
+    )
+    DELIVERY_NOTE_AUTO_SKIPPED = LocalizedAuditMessage(
+        {
+            AuditLanguage.EN: "Delivery note not sent automatically: {reason}",
+            AuditLanguage.CS: "Dodací list nebyl automaticky odeslán: {reason}",
+        }
+    )
+    DELIVERY_NOTE_AUTO_FAILED = LocalizedAuditMessage(
+        {
+            AuditLanguage.EN: "Automatic delivery note e-mail failed: {error}",
+            AuditLanguage.CS: "Automatické odeslání dodacího listu selhalo: {error}",
+        }
+    )
+    ORDER_SHIPPING_TYPE_AUTO = LocalizedAuditMessage(
+        {
+            AuditLanguage.EN: "Shipping type of the quick sell set to '{shipping_type}'",
+            AuditLanguage.CS: "Druh dopravy rychlého prodeje nastaven na '{shipping_type}'",
+        }
+    )
     WAREHOUSE_PURGED = LocalizedAuditMessage(
         {
             AuditLanguage.EN: "Warehouse purged: {items} items, {movements} movements and {batches} batches deleted",

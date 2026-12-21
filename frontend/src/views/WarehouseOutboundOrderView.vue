@@ -126,6 +126,7 @@
       v-model:open="deliveryNoteDialog"
       :order-code="order.order.code"
       :completed="order.state === 'completed'"
+      :quick="order.is_quick"
     />
   </div>
   <ForegroundPanel v-else class="grid justify-center w-full content-center text-center">
