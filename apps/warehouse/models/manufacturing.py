@@ -34,7 +34,11 @@ class ManufacturingOrderState(models.IntegerChoices):
 
 
 class ManufacturingOrder(BaseModel):
-    """Manufacturing / production order - items dispatched to a customer and returned refined."""
+    """Manufacturing / production order - items dispatched to a workplace and returned refined.
+
+    ``customer`` is the requester (zadavatel); ``supplier`` is the workplace (dodavatel / výrobce)
+    where the work is carried out. Internal orders have our own company in both roles.
+    """
 
     code = models.CharField(max_length=50, unique=True, null=False)
     description = models.TextField(null=True, blank=True)
@@ -51,14 +55,14 @@ class ManufacturingOrder(BaseModel):
         Customer,
         on_delete=models.PROTECT,
         related_name="manufacturing_orders_as_customer",
-        help_text="Internal department or external contractor performing the work",
+        help_text="Requester (zadavatel) of the manufacturing order",
         default=Customer.get_ghost_customer,
     )
     supplier = models.ForeignKey(
         Customer,
         on_delete=models.SET_DEFAULT,
         related_name="manufacturing_orders_as_supplier",
-        help_text="Supplier performing the manufacturing service",
+        help_text="Workplace (supplier / manufacturer) where the work is carried out",
         default=Customer.get_ghost_customer,
     )
     outbound_order = models.ForeignKey(
