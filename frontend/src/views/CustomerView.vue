@@ -3,11 +3,11 @@
     <CustomerProfileHeader :customer="customer" @edit="openEditor('identity')" />
     <CustomerQuickFacts :customer="customer" class="mb-3" />
     <div class="flex flex-col lg:flex-row gap-2 items-start">
-      <div class="flex flex-col gap-2 w-full lg:flex-1 min-w-0">
+      <div class="flex flex-col gap-2 w-full lg:flex-1">
         <CustomerFlagsPanel v-model="customer" @edit="openEditor('flags')" />
         <CustomerWorkspaceTabs v-model:contacts="customerContacts" :customer="customer" />
       </div>
-      <div class="flex flex-col gap-2 w-full lg:flex-1 min-w-0">
+      <div class="flex flex-col gap-2 w-full lg:flex-1">
         <CustomerIdentityPanel :customer="customer" @edit="openEditor('identity')" />
         <CustomerTermsPanel :customer="customer" @edit="openEditor('terms')" />
       </div>
