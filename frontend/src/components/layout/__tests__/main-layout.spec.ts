@@ -57,4 +57,16 @@ describe('MainLayout', () => {
       expect(page.find('[data-test="view"]').exists()).toBe(true)
     },
   )
+
+  it.each([
+    [false, true],
+    [true, false],
+  ])('shows the help menu entry (scannerMode=%s -> %s)', (mode, shown) => {
+    scannerMode.value = mode
+    const wrapper = mount(MainLayout, { global: { stubs } })
+    const labels = wrapper
+      .findAllComponents({ name: 'MenuList' })
+      .flatMap((c) => (c.props('items') as { label: string }[]).map((i) => i.label))
+    expect(labels.includes('Nápověda')).toBe(shown)
+  })
 })

@@ -10,6 +10,7 @@ import CreditNoteView from '@/views/CreditNoteView.vue'
 import CustomersView from '@/views/CustomersView.vue'
 import CustomerView from '@/views/CustomerView.vue'
 import GroupsView from '@/views/GroupsView.vue'
+import HelpView from '@/views/HelpView.vue'
 import HomeView from '@/views/HomeView.vue'
 import InboundOrderView from '@/views/InboundOrderView.vue'
 import InventorySnapshotView from '@/views/InventorySnapshotView.vue'
@@ -45,6 +46,11 @@ const router = createRouter({
       path: '/',
       name: 'home',
       component: HomeView,
+    },
+    {
+      path: '/help',
+      name: 'help',
+      component: HelpView,
     },
     {
       path: '/warehouse/inbound-orders/:code',
