@@ -23,8 +23,8 @@
           />
           <CustomerSearchSelect
             v-model="customer"
-            label="Zákazník"
-            hint="Zákazník objednávající výrobu (volitelné)"
+            label="Zadavatel"
+            hint="Zákazník zadávající výrobu (volitelné)"
             :required="false"
           />
           <OutboundOrderSearchSelect
@@ -35,8 +35,8 @@
           <CustomerSearchSelect
             v-show="item.is_external"
             v-model="supplier"
-            label="Dodavatel"
-            hint="Zákazník zajišťující výrobu (volitelné)"
+            label="Pracoviště (dodavatel / výrobce)"
+            hint="Pracoviště, kde se výroba provádí (volitelné)"
             :required="false"
           />
           <q-btn

@@ -53,12 +53,12 @@
         </q-item-section>
       </q-item>
       <q-item clickable>
-        <q-item-section>Dodavatel / výrobce</q-item-section>
-        <q-item-section avatar>{{ order.supplier?.name }}</q-item-section>
+        <q-item-section>Zadavatel</q-item-section>
+        <q-item-section avatar>{{ order.customer?.name }}</q-item-section>
       </q-item>
-      <q-item v-if="order.customer" clickable>
-        <q-item-section>Pracoviště</q-item-section>
-        <q-item-section avatar>{{ order.customer.name }}</q-item-section>
+      <q-item clickable>
+        <q-item-section>Pracoviště (dodavatel / výrobce)</q-item-section>
+        <q-item-section avatar>{{ order.supplier?.name }}</q-item-section>
       </q-item>
       <q-item v-if="order.is_external">
         <q-item-section>Celková cena (příjem − výdej)</q-item-section>
