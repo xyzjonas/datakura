@@ -102,7 +102,7 @@ const props = defineProps<{
 }>()
 
 const selection = defineModel<InvoiceSelection>('selection', {
-  default: () => ({ codes: [], allFiltered: false, unconfirmed: 0, total: 0 }),
+  default: () => ({ codes: [], allFiltered: false, total: 0 }),
 })
 
 const { page, pageSize, filters } = useInvoicesQuery()
@@ -166,8 +166,6 @@ watch(
     selection.value = {
       codes: selectedRows.value.map((row) => row.code),
       allFiltered: allFiltered.value,
-      unconfirmed: selectedRows.value.filter((row) => row.status === 'awaiting_confirmation')
-        .length,
       total: pagination.value.rowsNumber ?? 0,
     }
   },

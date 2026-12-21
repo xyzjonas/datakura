@@ -53,6 +53,13 @@
             :rules="[rules.notEmpty]"
           />
           <q-input
+            v-model="form.taxable_supply_date"
+            outlined
+            label="Datum zdanitelného plnění (DUZP)"
+            type="date"
+            :rules="[rules.notEmpty]"
+          />
+          <q-input
             v-model="form.due_date"
             outlined
             label="Splatnost"

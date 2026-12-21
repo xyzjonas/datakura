@@ -105,6 +105,71 @@ describe('outbound invoice helpers', () => {
     vi.useRealTimers()
   })
 
+  const completedWo = (state: string, completed_date: string | null) =>
+    ({
+      ...buildOrder().warehouse_orders![0],
+      state,
+      completed_date,
+    }) as NonNullable<OutboundOrderSchema['warehouse_orders']>[number]
+
+  it.each([
+    ['latest completed wins', [['completed', '2026-04-03T10:00:00']], '2026-04-03'],
+    [
+      'max over several',
+      [
+        ['completed', '2026-04-03T10:00:00'],
+        ['completed', '2026-04-08T10:00:00'],
+        ['completed', '2026-04-05T10:00:00'],
+      ],
+      '2026-04-08',
+    ],
+    [
+      'ignores cancelled',
+      [
+        ['completed', '2026-04-03T10:00:00'],
+        ['cancelled', '2026-04-20T10:00:00'],
+      ],
+      '2026-04-03',
+    ],
+    [
+      'ignores uncompleted',
+      [
+        ['completed', '2026-04-03T10:00:00'],
+        ['started', null],
+      ],
+      '2026-04-03',
+    ],
+    ['falls back to today', [['started', null]], '2026-04-10'],
+    ['falls back to today without výdejky', [], '2026-04-10'],
+  ])('prefills DUZP: %s', (_name, wos, expected) => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2026-04-10T12:00:00'))
+    const order = buildOrder({
+      warehouse_orders: wos.map(([state, date]) =>
+        completedWo(state as string, date as string | null),
+      ),
+    })
+
+    expect(createDefaultOutboundInvoiceForm([order]).taxable_supply_date).toBe(expected)
+
+    vi.useRealTimers()
+  })
+
+  it('prefills DUZP from the latest výdejka across selected orders', () => {
+    const orders = [
+      buildOrder({
+        code: 'a',
+        warehouse_orders: [completedWo('completed', '2026-04-02T10:00:00')],
+      }),
+      buildOrder({
+        code: 'b',
+        warehouse_orders: [completedWo('completed', '2026-04-06T10:00:00')],
+      }),
+    ]
+
+    expect(createDefaultOutboundInvoiceForm(orders).taxable_supply_date).toBe('2026-04-06')
+  })
+
   it('prefills the bank account of the customer default payment method', () => {
     const order = buildOrder()
     order.customer.default_payment_method!.bank_account_id = 7

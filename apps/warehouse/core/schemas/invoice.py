@@ -58,12 +58,12 @@ class GetInvoicePaymentMethodsResponse(
 ): ...
 
 
-InvoiceStatus = Literal["awaiting_confirmation", "confirmed", "paid"]
+InvoiceStatus = Literal["awaiting_payment", "paid"]
 
 
 class InvoiceSchema(BaseSchema):
     code: str
-    # derived: paid_date set -> paid, else DUZP set -> confirmed, else awaiting_confirmation
+    # derived: paid_date set -> paid, else awaiting_payment
     status: InvoiceStatus
     customer: CustomerSchema | None = None
     supplier: CustomerSchema | None = None
@@ -119,8 +119,8 @@ class OutboundInvoiceCreateSchema(Schema):
     payment_method_name: str | None = None
     bank_account_id: int | None = None
     external_code: str | None = None
-    # ignored: the DUZP is filled when the invoice gets confirmed
-    taxable_supply_date: date | None = None
+    # DUZP: required, defaults (UI) to the completion date of the last issue order
+    taxable_supply_date: date
     paid_date: date | None = None
     note: str | None = None
     # null = default to the comma-separated invoiced order codes
@@ -150,11 +150,6 @@ class InvoiceItemUpdateSchema(Schema):
 
 class InvoiceItemsUpdateSchema(Schema):
     items: list[InvoiceItemUpdateSchema] = Field(min_length=1)
-
-
-class InvoiceConfirmSchema(Schema):
-    # null = today
-    taxable_supply_date: date | None = None
 
 
 class InvoiceMarkPaidSchema(Schema):

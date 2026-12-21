@@ -1137,6 +1137,7 @@ def outbound_order_orm_to_schema(order: OutboundOrder) -> OutboundOrderSchema:
             is_quick=order.is_quick,
             created=warehouse_order.created,
             changed=warehouse_order.changed,
+            completed_date=warehouse_order.completed_date,
             parent_order=None,
             child_orders=[],
         )
@@ -1149,6 +1150,7 @@ def outbound_order_orm_to_schema(order: OutboundOrder) -> OutboundOrderSchema:
             is_quick=order.is_quick,
             created=wo.created,
             changed=wo.changed,
+            completed_date=wo.completed_date,
             parent_order=(
                 to_outbound_warehouse_base(wo.primary_order, order.code)
                 if wo.primary_order
@@ -1551,6 +1553,7 @@ def warehouse_outbound_order_to_base_schema(
             is_quick=order.is_quick,
             created=order.created,
             changed=order.changed,
+            completed_date=order.completed_date,
             parent_order=None,
             child_orders=[],
         )
@@ -1563,6 +1566,7 @@ def warehouse_outbound_order_to_base_schema(
         is_quick=w_order.is_quick,
         created=w_order.created,
         changed=w_order.changed,
+        completed_date=w_order.completed_date,
         parent_order=to_shallow_base(parent_order) if parent_order else None,
         child_orders=[to_shallow_base(child) for child in w_order.derived_orders.all()],
     )
@@ -1741,6 +1745,7 @@ def manufacturing_order_orm_to_schema(
             state=OutboundWarehouseOrderState.get_label(wo.state),
             created=wo.created,
             changed=wo.changed,
+            completed_date=wo.completed_date,
             order_code=order.code,
         )
         for wo in order.outbound_warehouse_orders.order_by("-created").all()

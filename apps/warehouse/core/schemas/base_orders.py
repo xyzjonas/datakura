@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, datetime
 from enum import StrEnum
 
 from apps.warehouse.core.schemas.base import BaseSchema
@@ -72,6 +72,8 @@ class OutboundWarehouseOrderBaseSchema(BaseSchema):
     state: str
     # belongs to a quick sale (rychlý prodej)
     is_quick: bool = False
+    # when the issue note got completed (null = not completed yet)
+    completed_date: datetime | None = None
     parent_order: "OutboundWarehouseOrderBaseSchema | None" = None
     child_orders: list["OutboundWarehouseOrderBaseSchema"] = []
 

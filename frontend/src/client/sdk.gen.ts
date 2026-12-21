@@ -256,8 +256,6 @@ import type {
   WarehouseApiRoutesInvoicePaymentMethodsGetInvoicePaymentMethodsResponses,
   WarehouseApiRoutesInvoicePaymentMethodsUpdateInvoicePaymentMethodData,
   WarehouseApiRoutesInvoicePaymentMethodsUpdateInvoicePaymentMethodResponses,
-  WarehouseApiRoutesInvoicesConfirmInvoiceData,
-  WarehouseApiRoutesInvoicesConfirmInvoiceResponses,
   WarehouseApiRoutesInvoicesCreateOutboundInvoiceData,
   WarehouseApiRoutesInvoicesCreateOutboundInvoiceResponses,
   WarehouseApiRoutesInvoicesExportInvoiceData,
@@ -6013,33 +6011,6 @@ export const warehouseApiRoutesInvoicesUpdateInvoiceItems = <ThrowOnError extend
       },
     ],
     url: '/api/v1/invoices/{invoice_code}/items',
-    ...options,
-    headers: {
-      'Content-Type': 'application/json',
-      ...options.headers,
-    },
-  })
-}
-
-/**
- * Confirm Invoice
- */
-export const warehouseApiRoutesInvoicesConfirmInvoice = <ThrowOnError extends boolean = false>(
-  options: Options<WarehouseApiRoutesInvoicesConfirmInvoiceData, ThrowOnError>,
-) => {
-  return (options.client ?? client).post<
-    WarehouseApiRoutesInvoicesConfirmInvoiceResponses,
-    unknown,
-    ThrowOnError
-  >({
-    security: [
-      {
-        in: 'cookie',
-        name: 'sessionid',
-        type: 'apiKey',
-      },
-    ],
-    url: '/api/v1/invoices/{invoice_code}/confirm',
     ...options,
     headers: {
       'Content-Type': 'application/json',

@@ -14,7 +14,6 @@ from apps.warehouse.core.schemas.invoice import (
     GetInvoicePreviewResponse,
     GetInvoiceResponse,
     InvoiceBulkExportSchema,
-    InvoiceConfirmSchema,
     InvoiceFiltersSchema,
     InvoiceItemsUpdateSchema,
     InvoiceMarkPaidSchema,
@@ -123,20 +122,6 @@ def update_invoice_items(
         invoice_code,
         body,
         context=RequestContext.from_django_request(request),
-    )
-    return GetInvoiceResponse(data=invoice)
-
-
-@routes.post("/{invoice_code}/confirm", response={200: GetInvoiceResponse})
-def confirm_invoice(
-    request: HttpRequest,
-    invoice_code: str,
-    body: InvoiceConfirmSchema,
-):
-    invoice = invoice_service.confirm_invoice(
-        invoice_code,
-        context=RequestContext.from_django_request(request),
-        taxable_supply_date=body.taxable_supply_date,
     )
     return GetInvoiceResponse(data=invoice)
 
