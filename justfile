@@ -54,7 +54,10 @@ type-check:
     uv run mypy
 
 test:
-    uv run pytest
+    uv run pytest -n auto
+
+test-serial *ARGS:
+    uv run pytest {{ARGS}}
 
 check-migrations:
     uv run manage.py check_migrations

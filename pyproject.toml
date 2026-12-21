@@ -32,6 +32,7 @@ dev = [
     "ipython>=9.13.0",
     "mypy>=1.18.2",
     "pytest-django>=4.11.1",
+    "pytest-xdist>=3.8.0",
     "ruff>=0.14.1",
     "types-openpyxl>=3.1.5.20261204",
 ]
