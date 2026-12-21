@@ -3,14 +3,15 @@ import type { HelpFlow } from './types'
 export const manufacturingFlow: HelpFlow = {
   id: 'manufacturing',
   label: 'Výroba',
-  summary: 'Výrobní požadavek: výdej materiálu, výroba (interní i externí) a příjem hotových výrobků.',
+  summary:
+    'Výrobní požadavek: výdej materiálu, výroba (interní i externí) a příjem hotových výrobků.',
   steps: [
     {
       id: 'create',
       title: 'Vytvoření výrobního požadavku',
       icon: 'sym_o_factory',
       description:
-        'Požadavek je buď interní (vyrábíme sami), nebo externí (vyrábí kooperant). Každá řádka určuje vstupní materiál (výdej) a výrobek (příjem).',
+        'Požadavek je buď interní (vyrábíme sami), nebo externí (vyrábí dodavatel). Každá řádka určuje vstupní materiál (výdej) a výrobek (příjem).',
     },
     {
       id: 'items',
@@ -37,11 +38,13 @@ export const manufacturingFlow: HelpFlow = {
     },
     {
       id: 'price',
-      title: 'Cena výrobku a přirážka kooperanta',
+      title: 'Cena výrobku a přirážka dodavatele',
       icon: 'sym_o_payments',
       description:
-        'Standardně je příjem hodnotově neutrální: jednotková cena výrobku = zmrazená cena vstupů / vyrobené množství. Cenu výrobku lze přepsat (0 je platná hodnota) – pak se u řádky ukáže zisk. U externí výroby se k řádce zadává přirážka kooperanta (celková částka za řádku v CZK): jednotková cena = (cena vstupů + přirážka) / vyrobené množství. Dokud nejsou všechny řádky oceněny, nelze příjemku potvrdit.',
-      sideEffects: ['Celková cena požadavku = hodnota příjmu − hodnota výdeje (k porovnání s fakturou kooperanta).'],
+        'Standardně je příjem hodnotově neutrální: jednotková cena výrobku = zmrazená cena vstupů / vyrobené množství. Cenu výrobku lze přepsat (0 je platná hodnota) – pak se u řádky ukáže zisk. U externí výroby se k řádce zadává přirážka dodavatele (celková částka za řádku v CZK): jednotková cena = (cena vstupů + přirážka) / vyrobené množství. Dokud nejsou všechny řádky oceněny, nelze příjemku potvrdit.',
+      sideEffects: [
+        'Celková cena požadavku = hodnota příjmu − hodnota výdeje (k porovnání s fakturou dodavatele).',
+      ],
     },
     {
       id: 'measurements',
