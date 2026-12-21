@@ -16,11 +16,12 @@ const EmailGateDialog = {
 }
 
 // v-model:available / v-model:open are wired back like a parent would do it
-const mountButton = (completed: boolean) => {
+const mountButton = (completed: boolean, quick = false) => {
   const wrapper = mount(DeliveryNoteEmailDialog, {
     props: {
       orderCode: 'OP1',
       completed,
+      quick,
       available: false,
       open: false,
       'onUpdate:available': (value: boolean) => wrapper.setProps({ available: value }),
@@ -56,6 +57,17 @@ describe('DeliveryNoteEmailDialog', () => {
     await flushPromises()
 
     expect(wrapper.find('[data-test="dialog"]').attributes('data-open')).toBe('true')
+  })
+
+  it('does not pop up for a quick sell, the entry point stays', async () => {
+    mocks.draft.mockResolvedValue(draft(true))
+    const wrapper = mountButton(false, true)
+
+    await wrapper.setProps({ completed: true })
+    await flushPromises()
+
+    expect(wrapper.props('available')).toBe(true)
+    expect(wrapper.find('[data-test="dialog"]').attributes('data-open')).toBe('false')
   })
 
   it.each([
