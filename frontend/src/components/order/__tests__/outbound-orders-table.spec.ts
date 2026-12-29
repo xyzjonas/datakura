@@ -214,7 +214,7 @@ describe('OutboundOrdersTable', () => {
     const headers = (wrapper: ReturnType<typeof mount>) =>
       wrapper.findAll('thead th').map((th) => th.text())
 
-    it.each([
+    it.each<{ name: string; props: Record<string, boolean>; expected: string[] }>([
       {
         name: 'orders',
         props: {},
