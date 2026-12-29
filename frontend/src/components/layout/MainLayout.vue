@@ -57,12 +57,16 @@
             <MenuList
               v-if="!scannerMode"
               :items="[
-                {
-                  label: 'Nabídky',
-                  icon: 'sym_o_calculate',
-                  routeName: 'outboundCalculations',
-                  routeMatch: 'outboundCalculations',
-                },
+                ...(isAdmin
+                  ? [
+                      {
+                        label: 'Nabídky',
+                        icon: 'sym_o_calculate',
+                        routeName: 'outboundCalculations',
+                        routeMatch: 'outboundCalculations',
+                      },
+                    ]
+                  : []),
                 // {
                 //   label: 'Poptávky',
                 //   icon: 'sym_o_shopping_cart',
@@ -76,18 +80,22 @@
                   routeName: 'orders',
                   routeMatch: 'orders',
                 },
-                {
-                  label: 'Faktury',
-                  icon: 'sym_o_attach_money',
-                  routeName: 'invoices',
-                  routeMatch: 'invoices,invoiceDetail',
-                },
-                {
-                  label: 'Dobropisy',
-                  icon: 'sym_o_undo',
-                  routeName: 'creditNotes',
-                  routeMatch: 'creditNotes,creditNoteDetail',
-                },
+                ...(isAdmin
+                  ? [
+                      {
+                        label: 'Faktury',
+                        icon: 'sym_o_attach_money',
+                        routeName: 'invoices',
+                        routeMatch: 'invoices,invoiceDetail',
+                      },
+                      {
+                        label: 'Dobropisy',
+                        icon: 'sym_o_undo',
+                        routeName: 'creditNotes',
+                        routeMatch: 'creditNotes,creditNoteDetail',
+                      },
+                    ]
+                  : []),
               ]"
             />
             <q-item-label header class="text-gray-4">Sklad</q-item-label>
@@ -203,6 +211,7 @@
 </template>
 
 <script setup lang="ts">
+import { useAuth } from '@/composables/use-auth'
 import { useAppSettings } from '@/composables/use-app-settings'
 import { useDrawer } from '@/composables/use-drawer'
 import { useGlobalLoading } from '@/composables/use-global-loading'
@@ -220,6 +229,7 @@ import ToggleDrawerButton from './ToggleDrawerButton.vue'
 
 const { isOpened, mobileOpened } = useDrawer()
 const { scannerMode } = useAppSettings()
+const { isAdmin } = useAuth()
 
 // scanner layout: the drawer is an overlay that is not remembered between visits
 const drawerOpened = computed({

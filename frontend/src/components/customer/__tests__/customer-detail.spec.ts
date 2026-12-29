@@ -1,6 +1,7 @@
 import { installQuasarPlugin } from '@quasar/quasar-app-extension-testing-unit-vitest'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { ref } from 'vue'
 import type { CustomerSchema } from '@/client'
 import CustomerFlagsPanel from '../CustomerFlagsPanel.vue'
 import CustomerIdentityPanel from '../CustomerIdentityPanel.vue'
@@ -249,7 +250,14 @@ describe('CustomerUpsertDialog', () => {
   })
 })
 
+const isAdmin = ref(true)
+vi.mock('@/composables/use-auth', () => ({ useAuth: () => ({ isAdmin }) }))
+
 describe('CustomerWorkspaceTabs', () => {
+  beforeEach(() => {
+    isAdmin.value = true
+  })
+
   const tabNames = (customer: CustomerSchema) =>
     mount(CustomerWorkspaceTabs, {
       props: { customer, contacts: [] },
@@ -260,6 +268,11 @@ describe('CustomerWorkspaceTabs', () => {
 
   it('buyers get orders, quotes and contacts', () => {
     expect(tabNames(makeCustomer())).toEqual(['tab-orders', 'tab-quotes', 'tab-contacts'])
+  })
+
+  it('non-admin buyers get no quotes tab', () => {
+    isAdmin.value = false
+    expect(tabNames(makeCustomer())).toEqual(['tab-orders', 'tab-contacts'])
   })
 
   it('suppliers have no quotes tab', () => {

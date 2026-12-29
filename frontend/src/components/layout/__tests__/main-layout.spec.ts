@@ -5,9 +5,13 @@ import { ref } from 'vue'
 import MainLayout from '../MainLayout.vue'
 
 const scannerMode = ref(false)
+const isAdmin = ref(true)
 
 vi.mock('@/composables/use-app-settings', () => ({
   useAppSettings: () => ({ scannerMode }),
+}))
+vi.mock('@/composables/use-auth', () => ({
+  useAuth: () => ({ isAdmin }),
 }))
 vi.mock('@/composables/use-global-loading', () => ({
   useGlobalLoading: () => ({ isLoading: ref(false) }),
@@ -69,4 +73,25 @@ describe('MainLayout', () => {
       .flatMap((c) => (c.props('items') as { label: string }[]).map((i) => i.label))
     expect(labels.includes('Nápověda')).toBe(shown)
   })
+
+  it.each([
+    [true, false, true],
+    [false, false, false],
+    [true, true, false],
+    [false, true, false],
+  ])(
+    'offers/invoices/credit notes nav only for admins (admin=%s, scannerMode=%s -> %s)',
+    (admin, mode, shown) => {
+      isAdmin.value = admin
+      scannerMode.value = mode
+      const wrapper = mount(MainLayout, { global: { stubs } })
+      const labels = wrapper
+        .findAllComponents({ name: 'MenuList' })
+        .flatMap((c) => (c.props('items') as { label: string }[]).map((i) => i.label))
+      for (const label of ['Nabídky', 'Faktury', 'Dobropisy']) {
+        expect(labels.includes(label)).toBe(shown)
+      }
+      expect(labels.includes('Objednávky') || mode).toBe(true)
+    },
+  )
 })

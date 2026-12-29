@@ -13,6 +13,7 @@
 
       <div class="flex flex-wrap items-center gap-2">
         <q-btn
+          v-if="isAdmin"
           outline
           :color="invoiceMode ? 'grey-8' : 'secondary'"
           :icon="invoiceMode ? 'sym_o_close' : 'sym_o_receipt_long'"
@@ -28,6 +29,7 @@
           @click="invoiceDialog = true"
         />
         <q-btn
+          v-if="isAdmin"
           flat
           color="primary"
           label="kalkulace"
@@ -51,6 +53,7 @@
 </template>
 
 <script setup lang="ts">
+import { useAuth } from '@/composables/use-auth'
 import {
   type CustomerSchema,
   type GetCustomerResponse,
@@ -68,6 +71,7 @@ import { ref } from 'vue'
 import OutboundOrdersTable from './OutboundOrdersTable.vue'
 
 const { onResponse } = useApi()
+const { isAdmin } = useAuth()
 
 const selectedOrders = ref<OutboundOrderSchema[]>([])
 const invoiceMode = ref(false)
