@@ -44,6 +44,12 @@
             <OrderProgress :order="order" height="14px" />
           </div>
         </div>
+        <div v-if="order.completed_date" class="flex items-center justify-between gap-2">
+          <span class="text-gray-4">Ukončeno</span>
+          <span data-test="completed-date">{{
+            new Date(order.completed_date).toLocaleString()
+          }}</span>
+        </div>
       </q-card-section>
     </q-card>
   </ForegroundPanel>

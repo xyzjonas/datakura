@@ -175,6 +175,23 @@ export function useQueryProducts() {
     },
   })
 
+  const showCompleted = computed<boolean>({
+    get() {
+      return route.query.show_completed === '1'
+    },
+    set(val: boolean) {
+      const query = { ...route.query }
+      // a different result set - start from the first page again
+      delete query.page
+      if (val) {
+        query.show_completed = '1'
+      } else {
+        delete query.show_completed
+      }
+      router.push({ query })
+    },
+  })
+
   /** Outbound orders: invoice state filter (`with_invoice` | `without_invoice`, null = all). */
   const invoiceState = computed<'with_invoice' | 'without_invoice' | null>({
     get() {
@@ -232,6 +249,7 @@ export function useQueryProducts() {
     productGroup,
     stockProductCode,
     includeAll,
+    showCompleted,
     hideManufacturing,
     customerCode,
   }

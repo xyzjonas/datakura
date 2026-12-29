@@ -51,9 +51,7 @@ def test_search_ignores_state_filter(client, by_state, query) -> None:
 
 
 @pytest.mark.parametrize("parent_state", list(OutboundOrderState))
-def test_filter_uses_own_state_not_parent_order_state(
-    client, db, parent_state
-) -> None:
+def test_filter_uses_own_state_not_parent_order_state(client, db, parent_state) -> None:
     order = OutboundOrderFactory.it(state=parent_state)
     open_wo = WarehouseOrderOutFactory.it(order=order, state=S.PENDING)
     done_wo = WarehouseOrderOutFactory.it(order=order, state=S.COMPLETED)
@@ -74,9 +72,7 @@ def test_ordering_by_completed_date(client, db, descending) -> None:
     ).code
     ordering = "-completed_date" if descending else "completed_date"
 
-    got = _codes(
-        client.get(f"orders-outgoing?show_completed=true&ordering={ordering}")
-    )
+    got = _codes(client.get(f"orders-outgoing?show_completed=true&ordering={ordering}"))
 
     assert got == ([newer, older] if descending else [older, newer])
 
