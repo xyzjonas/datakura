@@ -129,6 +129,8 @@ import type {
   WarehouseApiRoutesCustomerDeleteCustomerContactResponses,
   WarehouseApiRoutesCustomerDeleteCustomerData,
   WarehouseApiRoutesCustomerDeleteCustomerResponses,
+  WarehouseApiRoutesCustomerGetAresCompanyData,
+  WarehouseApiRoutesCustomerGetAresCompanyResponses,
   WarehouseApiRoutesCustomerGetCustomerContactsData,
   WarehouseApiRoutesCustomerGetCustomerContactsResponses,
   WarehouseApiRoutesCustomerGetCustomerData,
@@ -2974,6 +2976,30 @@ export const warehouseApiRoutesCustomerGetSelfCustomer = <ThrowOnError extends b
       },
     ],
     url: '/api/v1/customers/self',
+    ...options,
+  })
+}
+
+/**
+ * Get Ares Company
+ * Load company data from ARES (Czech business registry) by IČO
+ */
+export const warehouseApiRoutesCustomerGetAresCompany = <ThrowOnError extends boolean = false>(
+  options: Options<WarehouseApiRoutesCustomerGetAresCompanyData, ThrowOnError>,
+) => {
+  return (options.client ?? client).get<
+    WarehouseApiRoutesCustomerGetAresCompanyResponses,
+    unknown,
+    ThrowOnError
+  >({
+    security: [
+      {
+        in: 'cookie',
+        name: 'sessionid',
+        type: 'apiKey',
+      },
+    ],
+    url: '/api/v1/customers/ares/{ico}',
     ...options,
   })
 }

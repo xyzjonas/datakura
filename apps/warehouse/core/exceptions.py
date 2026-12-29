@@ -61,6 +61,10 @@ class ErrorCode(enum.Enum):
     EMAIL_NOT_CONFIGURED = ("EMAIL_0001", "Email is not configured")
     EMAIL_SEND_FAILED = ("EMAIL_0002", "Email could not be sent")
 
+    ARES_INVALID_ICO = ("ARES_0001", "Invalid company ID (IČO)")
+    ARES_NOT_FOUND = ("ARES_0002", "Company not found in ARES")
+    ARES_UNAVAILABLE = ("ARES_0003", "ARES registry is unavailable")
+
     INVALID_DOCUMENT_LAYOUT = ("TEMPLATE_0001", "Invalid document layout")
     INVALID_LABEL_LAYOUT = ("TEMPLATE_0003", "Invalid label layout")
     INVALID_TEMPLATE_ARCHIVE = ("TEMPLATE_0002", "Invalid document templates archive")
@@ -223,4 +227,19 @@ class EmailNotConfiguredError(ApiBaseException):
 
 class EmailSendError(ApiBaseException):
     code = ErrorCode.EMAIL_SEND_FAILED
+    http_status = 502
+
+
+class AresInvalidIcoError(ApiBaseException):
+    code = ErrorCode.ARES_INVALID_ICO
+    http_status = 400
+
+
+class AresNotFoundError(ApiBaseException):
+    code = ErrorCode.ARES_NOT_FOUND
+    http_status = 404
+
+
+class AresUnavailableError(ApiBaseException):
+    code = ErrorCode.ARES_UNAVAILABLE
     http_status = 502

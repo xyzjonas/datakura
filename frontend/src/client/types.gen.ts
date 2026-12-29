@@ -3830,6 +3830,53 @@ export type CustomerCreateOrUpdateSchema = {
 }
 
 /**
+ * AresCompanySchema
+ * Company data loaded from ARES, used to prefill the customer form
+ */
+export type AresCompanySchema = {
+  /**
+   * Name
+   */
+  name: string
+  /**
+   * Identification
+   */
+  identification: string
+  /**
+   * Tax Identification
+   */
+  tax_identification?: string | null
+  /**
+   * Street
+   */
+  street?: string | null
+  /**
+   * City
+   */
+  city?: string | null
+  /**
+   * Postal Code
+   */
+  postal_code?: string | null
+  /**
+   * State
+   */
+  state?: string
+}
+
+/**
+ * GetAresCompanyResponse
+ */
+export type GetAresCompanyResponse = {
+  /**
+   * Success
+   */
+  success?: boolean
+  error?: ErrorInformation | null
+  data: AresCompanySchema
+}
+
+/**
  * CustomerDiscountGroupAssignSchema
  */
 export type CustomerDiscountGroupAssignSchema = {
@@ -13142,6 +13189,28 @@ export type WarehouseApiRoutesCustomerGetSelfCustomerResponses = {
 
 export type WarehouseApiRoutesCustomerGetSelfCustomerResponse =
   WarehouseApiRoutesCustomerGetSelfCustomerResponses[keyof WarehouseApiRoutesCustomerGetSelfCustomerResponses]
+
+export type WarehouseApiRoutesCustomerGetAresCompanyData = {
+  body?: never
+  path: {
+    /**
+     * Ico
+     */
+    ico: string
+  }
+  query?: never
+  url: '/api/v1/customers/ares/{ico}'
+}
+
+export type WarehouseApiRoutesCustomerGetAresCompanyResponses = {
+  /**
+   * OK
+   */
+  200: GetAresCompanyResponse
+}
+
+export type WarehouseApiRoutesCustomerGetAresCompanyResponse =
+  WarehouseApiRoutesCustomerGetAresCompanyResponses[keyof WarehouseApiRoutesCustomerGetAresCompanyResponses]
 
 export type WarehouseApiRoutesCustomerDeleteCustomerData = {
   body?: never
