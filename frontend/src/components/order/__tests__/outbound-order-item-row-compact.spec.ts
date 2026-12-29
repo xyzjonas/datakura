@@ -115,6 +115,30 @@ describe('OutboundOrderItemRowCompact margin', () => {
   })
 })
 
+describe('OutboundOrderItemRowCompact customer price indicator', () => {
+  const withPricing = (source: string, unit: number, suggested: number) => {
+    const item = makeItem(unit, 60)
+    item.pricing_details = {
+      ...item.pricing_details!,
+      source,
+      suggested_unit_price: suggested,
+    } as typeof item.pricing_details
+    return item
+  }
+
+  it.each([
+    { source: 'CUSTOMER_OVERRIDE', unit: 100, suggested: 100, shown: true },
+    { source: 'CUSTOMER_OVERRIDE', unit: 100, suggested: 100.005, shown: true },
+    { source: 'CUSTOMER_OVERRIDE', unit: 90, suggested: 100, shown: false },
+    { source: 'BASE_PRICE', unit: 100, suggested: 100, shown: false },
+    { source: 'NO_DISCOUNT', unit: 100, suggested: 100, shown: false },
+  ])('$source unit $unit suggested $suggested -> $shown', ({ source, unit, suggested, shown }) => {
+    const wrapper = mountRow(withPricing(source, unit, suggested))
+
+    expect(wrapper.find('[data-test="customer-price-indicator"]').exists()).toBe(shown)
+  })
+})
+
 describe('OutboundOrderItemRowCompact foreign currency', () => {
   const foreignItem = () =>
     ({

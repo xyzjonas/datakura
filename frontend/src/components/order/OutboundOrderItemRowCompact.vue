@@ -109,6 +109,7 @@
             </div>
             <span>{{ currency }}</span>
           </div>
+          <CustomerPriceBadge v-if="isCustomerPrice" />
           <div class="text-xs text-muted">za {{ item.product.unit }}</div>
           <div v-if="foreign" class="text-xs text-muted" data-test="item-unit-price-base">
             ≈ {{ Number(item.unit_price).toFixed(2) }} {{ baseCurrency }}
@@ -196,6 +197,7 @@ import ReturnedBadge from './ReturnedBadge.vue'
 import MarginPercent from './MarginPercent.vue'
 import MarginText from './MarginText.vue'
 import OutboundOrderItemEditDialog from './OutboundOrderItemEditDialog.vue'
+import CustomerPriceBadge from './CustomerPriceBadge.vue'
 import PriceExplanationButton from './PriceExplanationButton.vue'
 
 const { incognitoMode } = useAppSettings()
@@ -257,6 +259,12 @@ const pricing = computed(() => {
     source: details?.source ?? 'BASE_PRICE',
   }
 })
+
+const isCustomerPrice = computed(
+  () =>
+    pricing.value.source === 'CUSTOMER_OVERRIDE' &&
+    Math.abs(Number(item.value.unit_price) - pricing.value.suggestedPrice) < 0.01,
+)
 
 const margin = computed(() =>
   calculateMargin(shownBaseTotal.value, Number(shownAmount.value) * pricing.value.avgPurchasePrice),
