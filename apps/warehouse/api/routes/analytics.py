@@ -130,6 +130,12 @@ def get_warehouse_movements(
     location_to_id: int | None = Query(None),
     batch_id: int | None = Query(None),
     worker_id: int | None = Query(None),
+    order_code: str | None = Query(None),
+    stock_product_code: str | None = Query(None),
+    location_from_code: str | None = Query(None),
+    location_to_code: str | None = Query(None),
+    batch_code: str | None = Query(None),
+    search: str | None = Query(None),
 ):
     return movement_service.get_movements_queryset(
         from_date=from_date,
@@ -139,6 +145,12 @@ def get_warehouse_movements(
         location_to_id=location_to_id,
         batch_id=batch_id,
         worker_id=worker_id,
+        order_code=order_code,
+        stock_product_code=stock_product_code,
+        location_from_code=location_from_code,
+        location_to_code=location_to_code,
+        batch_code=batch_code,
+        search=search,
     )
 
 
