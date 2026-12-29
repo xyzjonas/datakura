@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 
-CARD=$1
-if [ -z $CARD ]; then
-  echo "specify card you're working on"
-  echo "usage: wt-claim <card-name>"
-  echo "example: wt-claim TZ-74"
+ISSUE=$1
+if [ -z $ISSUE ]; then
+  echo "specify issue you're working on"
+  echo "usage: wt-claim <issue-ref>"
+  echo "example: wt-claim gh-74"
   exit 1
 fi
 
@@ -17,10 +17,10 @@ for n in $(seq 1 $MAX); do
   # stale takeover: mtime older than 120 min
   [ -d "$L" ] && [ -n "$(find "$L" -maxdepth 0 -mmin +120)" ] && rm -rf "$L" && STALE=1
   if mkdir "$L" 2>/dev/null; then
-    echo "$RUN_ID $CARD $(date -Iseconds)" > "$L/info"
+    echo "$RUN_ID $ISSUE $(date -Iseconds)" > "$L/info"
     SLOT="$n"; WT="$POOL/slot-$n"
     [ -d "$WT" ] || git worktree add --detach "$WT" origin/main
-    # if STALE: git -C "$WT" stash push -u -m "stale-takeover $CARD"
+    # if STALE: git -C "$WT" stash push -u -m "stale-takeover $ISSUE"
     echo "Good, worktree '$WT' claimed, it's all yours"
     exit 0
   fi
