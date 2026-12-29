@@ -55,6 +55,38 @@ const pickProduct = async (items: unknown[]) => {
   return wrapper
 }
 
+describe('DesktopMovementForm other locations', () => {
+  beforeEach(() => vi.clearAllMocks())
+
+  it('shows other locations of the selected item, without its own', async () => {
+    const wrapper = await pickProduct([
+      item(1, 'FUNGIBLE'),
+      { ...item(2, 'FUNGIBLE'), location: { code: 'B2' } },
+    ])
+    expect(wrapper.find('[data-test="other-locations"]').exists()).toBe(false)
+
+    wrapper.findComponent({ name: 'QSelect' }).vm.$emit('update:modelValue', 1)
+    await flushPromises()
+    const rows = wrapper.findAll('[data-test="other-location-row"]')
+    expect(rows).toHaveLength(1)
+    expect(rows[0].text()).toContain('B2')
+  })
+
+  it('hides the list when the product has a single location', async () => {
+    const wrapper = await pickProduct([item(1, 'FUNGIBLE')])
+    expect(wrapper.find('[data-test="other-locations"]').exists()).toBe(false)
+  })
+
+  it('keeps the form usable when the preview lookup fails', async () => {
+    const wrapper = await pickProduct([item(1, 'FUNGIBLE')])
+    infoMock.mockRejectedValue(new Error('boom'))
+    wrapper.findComponent({ name: 'QSelect' }).vm.$emit('update:modelValue', 1)
+    await flushPromises()
+    expect(wrapper.find('[data-test="other-locations"]').exists()).toBe(false)
+    expect(wrapper.find('input[type="number"]').exists()).toBe(true)
+  })
+})
+
 describe('DesktopMovementForm autofocus', () => {
   beforeEach(() => vi.clearAllMocks())
 

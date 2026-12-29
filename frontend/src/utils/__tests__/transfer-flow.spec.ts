@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import type { BarcodeLookupResponse, WarehouseItemSchema } from '@/client'
-import { classifyTransferScan, itemsAtLocation, validateTransferAmount } from '../transfer-flow'
+import {
+  classifyTransferScan,
+  itemsAtLocation,
+  otherLocations,
+  validateTransferAmount,
+} from '../transfer-flow'
 
 const item = (over: Record<string, unknown> = {}) =>
   ({
@@ -72,5 +77,30 @@ describe('validateTransferAmount', () => {
     [0.5, 10, null],
   ])('amount %s with max %s -> %s', (amount, max, expected) => {
     expect(validateTransferAmount(amount, max)).toBe(expected)
+  })
+})
+
+describe('otherLocations', () => {
+  const stock = [
+    item({ id: 1, location: { code: 'B-02' }, amount: 3 }),
+    item({ id: 2, location: { code: 'A-01' }, amount: 4, batch: { id: 7 } }),
+    item({ id: 3, location: { code: 'A-01' }, amount: 6, batch: { id: 8 } }),
+    item({ id: 4, location: null }),
+  ]
+
+  it.each([
+    ['empty stock', [], {}, []],
+    [
+      'no filter: grouped per location, sorted, no-location ignored',
+      stock,
+      {},
+      ['A-01:10', 'B-02:3'],
+    ],
+    ['excluded source (case-insensitive)', stock, { excludeLocationCode: 'a-01' }, ['B-02:3']],
+    ['batch filter', stock, { batchId: 7 }, ['A-01:4']],
+    ['only the source holds it', [stock[1]], { excludeLocationCode: 'A-01' }, []],
+  ])('%s', (_n, items, opts, expected) => {
+    const rows = otherLocations(items as WarehouseItemSchema[], opts)
+    expect(rows.map((r) => `${r.code}:${r.amount}`)).toEqual(expected)
   })
 })
