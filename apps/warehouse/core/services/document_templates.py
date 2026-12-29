@@ -711,6 +711,25 @@ def _issue_notes_text(data: DocumentData) -> str:
     return ", ".join(parts)
 
 
+_SHIPPING_TITLES = {
+    "cs": {"address": "Adresa doručení", "contact": "Kontakt"},
+    "en": {"address": "Delivery address", "contact": "Contact"},
+}
+
+
+def _shipping_footer(data: DocumentData) -> list[dict[str, Any]] | None:
+    """Ship-to columns of the delivery note footer (only the non-empty ones)."""
+    if not data.shipping_footer:
+        return None
+    titles = _SHIPPING_TITLES.get(data.lang, _SHIPPING_TITLES["cs"])
+    columns = [
+        {"title": titles[key], "lines": data.shipping_footer[key]}
+        for key in ("address", "contact")
+        if data.shipping_footer.get(key)
+    ]
+    return columns or None
+
+
 def _text_block(block: TextBlockSchema, data: DocumentData) -> SafeString | None:
     """Formatted text with `{{placeholders}}` replaced by the escaped record values
     (empty when the record has none, unknown placeholders stay as typed)."""
@@ -1139,6 +1158,9 @@ class DocumentTemplateService:
             else None,
             "report": _report(spec, layout, data, printed) if spec.is_report else None,
             "conformity": _conformity(layout, data) if spec.has_text_blocks else None,
+            "shipping_footer": _shipping_footer(data)
+            if spec.target == DocumentTarget.DELIVERY_NOTE
+            else None,
             "footer": render_inline_markup(layout.footer.text.strip())
             if layout.footer.enabled and layout.footer.text.strip()
             else None,
