@@ -53,6 +53,9 @@ const KIND_KEY: InjectionKey<OutboundDocumentKind> = Symbol('outbound-document-k
 /** Lets all descendants (item rows, dialogs...) talk to the right API without prop drilling. */
 export const provideOutboundDocumentKind = (kind: OutboundDocumentKind) => provide(KIND_KEY, kind)
 
+/** Kind of the surrounding document (defaults to an order when none is provided). */
+export const useOutboundDocumentKind = (): OutboundDocumentKind => inject(KIND_KEY, 'order')
+
 const REQUIRES_ORIGIN_COUNTRY_KEY: InjectionKey<MaybeRefOrGetter<boolean>> = Symbol(
   'outbound-requires-origin-country',
 )

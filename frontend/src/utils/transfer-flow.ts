@@ -54,3 +54,31 @@ export const validateTransferAmount = (
   if (amount > max) return `Maximálně ${max}`
   return null
 }
+
+export interface OtherLocation {
+  code: string
+  amount: number
+  unit: string
+}
+
+/**
+ * Stock of the same product (and batch, when given) grouped per location,
+ * without `excludeLocationCode`, sorted by location code. Items without location are ignored.
+ */
+export const otherLocations = (
+  items: WarehouseItemSchema[],
+  opts: { excludeLocationCode?: string | null; batchId?: number | null } = {},
+): OtherLocation[] => {
+  const perLocation = new Map<string, OtherLocation>()
+  for (const item of items) {
+    const code = item.location?.code
+    if (!code) continue
+    if (opts.excludeLocationCode && sameCode(code, opts.excludeLocationCode)) continue
+    if (opts.batchId != null && item.batch?.id !== opts.batchId) continue
+    const key = `${code}|${item.unit_of_measure}`
+    const row = perLocation.get(key)
+    if (row) row.amount += item.amount
+    else perLocation.set(key, { code, amount: item.amount, unit: item.unit_of_measure })
+  }
+  return [...perLocation.values()].sort((a, b) => a.code.localeCompare(b.code))
+}

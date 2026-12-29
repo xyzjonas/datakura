@@ -432,6 +432,10 @@ export type WarehouseWithCountsSchema = {
    */
   description: string | null
   /**
+   * Priority
+   */
+  priority: number
+  /**
    * Id
    */
   id: number
@@ -3827,6 +3831,53 @@ export type CustomerCreateOrUpdateSchema = {
    * Register Information
    */
   register_information?: string | null
+}
+
+/**
+ * AresCompanySchema
+ * Company data loaded from ARES, used to prefill the customer form
+ */
+export type AresCompanySchema = {
+  /**
+   * Name
+   */
+  name: string
+  /**
+   * Identification
+   */
+  identification: string
+  /**
+   * Tax Identification
+   */
+  tax_identification?: string | null
+  /**
+   * Street
+   */
+  street?: string | null
+  /**
+   * City
+   */
+  city?: string | null
+  /**
+   * Postal Code
+   */
+  postal_code?: string | null
+  /**
+   * State
+   */
+  state?: string
+}
+
+/**
+ * GetAresCompanyResponse
+ */
+export type GetAresCompanyResponse = {
+  /**
+   * Success
+   */
+  success?: boolean
+  error?: ErrorInformation | null
+  data: AresCompanySchema
 }
 
 /**
@@ -13143,6 +13194,28 @@ export type WarehouseApiRoutesCustomerGetSelfCustomerResponses = {
 export type WarehouseApiRoutesCustomerGetSelfCustomerResponse =
   WarehouseApiRoutesCustomerGetSelfCustomerResponses[keyof WarehouseApiRoutesCustomerGetSelfCustomerResponses]
 
+export type WarehouseApiRoutesCustomerGetAresCompanyData = {
+  body?: never
+  path: {
+    /**
+     * Ico
+     */
+    ico: string
+  }
+  query?: never
+  url: '/api/v1/customers/ares/{ico}'
+}
+
+export type WarehouseApiRoutesCustomerGetAresCompanyResponses = {
+  /**
+   * OK
+   */
+  200: GetAresCompanyResponse
+}
+
+export type WarehouseApiRoutesCustomerGetAresCompanyResponse =
+  WarehouseApiRoutesCustomerGetAresCompanyResponses[keyof WarehouseApiRoutesCustomerGetAresCompanyResponses]
+
 export type WarehouseApiRoutesCustomerDeleteCustomerData = {
   body?: never
   path: {
@@ -15826,6 +15899,30 @@ export type WarehouseApiRoutesAnalyticsGetWarehouseMovementsData = {
      * Worker Id
      */
     worker_id?: number | null
+    /**
+     * Order Code
+     */
+    order_code?: string | null
+    /**
+     * Stock Product Code
+     */
+    stock_product_code?: string | null
+    /**
+     * Location From Code
+     */
+    location_from_code?: string | null
+    /**
+     * Location To Code
+     */
+    location_to_code?: string | null
+    /**
+     * Batch Code
+     */
+    batch_code?: string | null
+    /**
+     * Search
+     */
+    search?: string | null
     /**
      * Page
      */

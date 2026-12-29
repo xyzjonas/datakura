@@ -182,12 +182,14 @@ PACKAGE_TYPE = F("package_type", "Typ balení")
 
 ITEMS_COUNT = F("items_count", "Počet položek", Kind.QUANTITY)
 TOTAL_QUANTITY = F("total_quantity", "Celkové množství", Kind.QUANTITY)
+TOTAL_WEIGHT = F("total_weight", "Celková hmotnost", Kind.QUANTITY)
 TOTAL_AMOUNT = F("total_amount", "Celkem", Kind.MONEY)
 TOTAL_AMOUNT_WITH_TAX = F("total_amount_with_tax", "Celkem s DPH", Kind.MONEY)
 
 # English captions of the attributes (documents in English; the keys are the same)
 EN_LABELS = {
     "name": "Name",
+    "total_weight": "Total weight",
     "address": "Address",
     "street": "Street",
     "city": "City",
@@ -471,6 +473,8 @@ def _price_item(item: dict[str, Any], *, unit_price: Any, total_price: Any) -> d
         "product_name": product["name"] + (RETURNED_SUFFIX if returned else ""),
         "norm": (product.get("norm") or {}).get("label"),
         "amount": item["amount"],
+        # kg; rows without a known product weight weigh nothing
+        "weight": _dec(item["amount"]) * _dec(product.get("unit_weight")) * sign,
         "unit": product.get("unit"),
         "unit_price": unit_price,
         "unit_price_with_tax": _with_tax(unit_price, product.get("tax_rate")),
@@ -488,6 +492,7 @@ def _priced_summaries(items: list[dict[str, Any]]) -> dict[str, Any]:
     return {
         "items_count": len(items),
         "total_quantity": _sum(items, "amount"),
+        "total_weight": _sum(items, "weight"),
         "total_amount": _sum(items, "total_price"),
         "total_amount_with_tax": _total_with_tax(items),
     }
@@ -1112,7 +1117,7 @@ def _stock_item(item: Any, position: int, **extra: Any) -> dict[str, Any]:
     }
 
 
-_SUMMED = ("amount", "total_price", "total_price_with_tax")
+_SUMMED = ("amount", "weight", "total_price", "total_price_with_tax")
 
 
 def _aggregate(rows: list[dict[str, Any]], *keys: str) -> list[dict[str, Any]]:
@@ -1302,6 +1307,7 @@ _PRICED_SUMMARIES = [
     TOTAL_AMOUNT_WITH_TAX,
     ITEMS_COUNT,
     TOTAL_QUANTITY,
+    TOTAL_WEIGHT,
 ]
 _ORDER_HEADER_FIELDS = [
     F("order_code", "Objednávka"),

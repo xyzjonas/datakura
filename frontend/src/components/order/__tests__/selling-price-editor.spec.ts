@@ -64,4 +64,40 @@ describe('SellingPriceEditor', () => {
 
     expect(wrapper.find('[data-test="base-price-hint"]').exists()).toBe(false)
   })
+
+  it.each([
+    { source: 'CUSTOMER_OVERRIDE', model: 2, shown: true }, // customer price kept
+    { source: 'CUSTOMER_OVERRIDE', model: 2.005, shown: true }, // within tolerance
+    { source: 'CUSTOMER_OVERRIDE', model: 2.02, shown: false }, // edited away
+    { source: 'CUSTOMER_OVERRIDE', model: 1, shown: false },
+    { source: 'NO_DISCOUNT', model: 2, shown: false },
+    { source: 'DISCOUNT_GROUP', model: 2, shown: false },
+    { source: 'BASE_PRICE', model: 2, shown: false },
+    { source: null, model: 2, shown: false },
+  ])('customer price indicator for $source at $model: $shown', ({ source, model, shown }) => {
+    const wrapper = mountEditor({ priceSource: source, modelValue: model })
+
+    expect(wrapper.find('[data-test="customer-price-indicator"]').exists()).toBe(shown)
+  })
+
+  it('shows the indicator again after reset to the suggested price', async () => {
+    const wrapper = mountEditor({ priceSource: 'CUSTOMER_OVERRIDE', modelValue: 5 })
+    expect(wrapper.find('[data-test="customer-price-indicator"]').exists()).toBe(false)
+
+    const reset = wrapper.findAll('button').find((b) => b.text().includes('Resetovat'))
+    await reset!.trigger('click')
+    await wrapper.setProps({ modelValue: wrapper.emitted('update:modelValue')!.at(-1)![0] as number })
+
+    expect(wrapper.find('[data-test="customer-price-indicator"]').exists()).toBe(true)
+  })
+
+  it('shows the indicator for a foreign currency document', () => {
+    const wrapper = mountEditor({
+      priceSource: 'CUSTOMER_OVERRIDE',
+      baseCurrency: 'CZK',
+      exchangeRate: 25,
+    })
+
+    expect(wrapper.find('[data-test="customer-price-indicator"]').exists()).toBe(true)
+  })
 })

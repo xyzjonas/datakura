@@ -283,3 +283,19 @@ class CustomerCreateOrUpdateSchema(Schema):
         if len(normalized) > 500:
             raise ValueError("Billing e-mails are too long (max 500 characters)")
         return normalized
+
+
+class AresCompanySchema(Schema):
+    """Company data loaded from ARES, used to prefill the customer form"""
+
+    name: str
+    identification: str
+    tax_identification: Optional[str] = None
+    street: Optional[str] = None
+    city: Optional[str] = None
+    postal_code: Optional[str] = None
+    state: str = "CZ"
+
+
+class GetAresCompanyResponse(BaseResponse):
+    data: AresCompanySchema
