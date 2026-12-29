@@ -3,6 +3,7 @@ import json
 import re
 import zipfile
 from datetime import date
+from decimal import Decimal
 from typing import cast
 
 import pytest
@@ -2456,3 +2457,37 @@ def test_other_documents_ignore_the_tax_summary_flag(admin_client) -> None:
     )
 
     assert TAX_TABLE not in html
+
+
+def test_catalog_offers_total_weight_summary(admin_client) -> None:
+    summaries = {
+        f["key"]: f["label"]
+        for f in admin_client.get(f"{URL}/outbound_order").json()["data"]["catalog"][
+            "summaries"
+        ]
+    }
+
+    assert summaries["total_weight"] == "Celková hmotnost"
+
+
+def test_preview_prints_total_order_weight(admin_client) -> None:
+    order = OutboundOrderFactory.it(customer=CustomerFactory(), currency="CZK")
+    OutboundOrderItemFactory.it(
+        order=order,
+        amount=Decimal("4"),
+        stock_product=StockProductFactory.it(unit_weight=Decimal("2.5")),
+    )
+    layout = _layout("outbound_order")
+    layout["items"]["summaries"] = [{"key": "total_weight", "label": "WEIGHTROW"}]
+
+    response = _send(
+        admin_client,
+        "post",
+        f"{URL}/outbound_order/preview",
+        {"record_code": order.code, "layout": layout},
+    )
+
+    assert response.status_code == 200
+    html = response.json()["data"]
+    assert "WEIGHTROW" in html
+    assert "10" in html
