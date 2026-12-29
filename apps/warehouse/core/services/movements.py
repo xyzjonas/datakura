@@ -2,7 +2,8 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from django.db.models import QuerySet
+from django.contrib.contenttypes.models import ContentType
+from django.db.models import Q, QuerySet
 
 from apps.warehouse.core.schemas.analytics import (
     PackageInfo,
@@ -10,7 +11,8 @@ from apps.warehouse.core.schemas.analytics import (
     WarehouseItemMinimalSchema,
     WarehouseMovementSchema,
 )
-from apps.warehouse.models.warehouse import WarehouseMovement
+from apps.warehouse.models.barcode import Barcode
+from apps.warehouse.models.warehouse import Batch, WarehouseMovement
 
 
 class MovementService:
@@ -24,6 +26,12 @@ class MovementService:
         location_to_id: int | None = None,
         batch_id: int | None = None,
         worker_id: int | None = None,
+        order_code: str | None = None,
+        stock_product_code: str | None = None,
+        location_from_code: str | None = None,
+        location_to_code: str | None = None,
+        batch_code: str | None = None,
+        search: str | None = None,
     ) -> QuerySet[WarehouseMovement]:
         queryset = WarehouseMovement.objects.select_related(
             "stock_product",
@@ -58,6 +66,36 @@ class MovementService:
 
         if worker_id:
             queryset = queryset.filter(worker_id=worker_id)
+
+        if stock_product_code:
+            queryset = queryset.filter(stock_product__code=stock_product_code)
+
+        if location_from_code:
+            queryset = queryset.filter(location_from__code=location_from_code)
+
+        if location_to_code:
+            queryset = queryset.filter(location_to__code=location_to_code)
+
+        if batch_code and batch_code.strip():
+            batch_ids = Barcode.objects.filter(
+                content_type=ContentType.objects.get_for_model(Batch),
+                code__icontains=batch_code.strip(),
+            ).values("object_id")
+            queryset = queryset.filter(batch_id__in=batch_ids)
+
+        if order_code and order_code.strip():
+            code = order_code.strip()
+            queryset = queryset.filter(
+                Q(inbound_order_code__code__icontains=code)
+                | Q(outbound_order_code__code__icontains=code)
+            )
+
+        if search and search.strip():
+            term = search.strip()
+            queryset = queryset.filter(
+                Q(stock_product__code__icontains=term)
+                | Q(stock_product__name__icontains=term)
+            )
 
         return queryset
 
