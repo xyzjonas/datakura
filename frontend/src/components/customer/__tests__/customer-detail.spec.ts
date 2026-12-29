@@ -2,6 +2,7 @@ import { installQuasarPlugin } from '@quasar/quasar-app-extension-testing-unit-v
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { CustomerSchema } from '@/client'
+import CustomerCard from '../CustomerCard.vue'
 import CustomerFlagsPanel from '../CustomerFlagsPanel.vue'
 import CustomerIdentityPanel from '../CustomerIdentityPanel.vue'
 import CustomerProfileHeader from '../CustomerProfileHeader.vue'
@@ -164,6 +165,18 @@ describe('read-only panels', () => {
     })
     expect(wrapper.text()).toContain('—')
     expect(wrapper.text()).toContain('Bez slevy')
+  })
+})
+
+describe('CustomerCard group', () => {
+  it.each([
+    [{ code: 'G', name: 'Skupina' }, 'Skupina'],
+    [null, 'Žádná skupina'],
+  ])('renders group %j as "%s"', (group, label) => {
+    const wrapper = mount(CustomerCard, {
+      props: { customer: makeCustomer({ group } as Partial<CustomerSchema>) },
+    })
+    expect(wrapper.text()).toContain(label)
   })
 })
 

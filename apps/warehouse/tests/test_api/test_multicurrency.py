@@ -151,7 +151,7 @@ def test_customer_currency_defaults_to_null_and_can_be_set(db) -> None:
         "name": customer.name,
         "customer_type": customer.customer_type,
         "price_type": customer.price_type,
-        "customer_group_code": customer.customer_group.code,
+        "customer_group_code": customer.customer_group.code,  # type: ignore[union-attr]
     }
 
     assert client.get(f"/{customer.code}").json()["data"]["currency"] is None
@@ -175,7 +175,7 @@ def test_customer_currency_must_be_supported(db) -> None:
                 "name": customer.name,
                 "customer_type": customer.customer_type,
                 "price_type": customer.price_type,
-                "customer_group_code": customer.customer_group.code,
+                "customer_group_code": customer.customer_group.code,  # type: ignore[union-attr]
                 "currency": "USD",
             },
         )

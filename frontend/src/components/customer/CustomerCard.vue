@@ -22,7 +22,7 @@
       </span>
 
       <q-badge class="w-fit px-2 py-1 bg-muted light:text-dark dark:text-light">{{
-        customer.group.name ?? 'Žádná skupina'
+        customer.group?.name ?? 'Žádná skupina'
       }}</q-badge>
       <span class="flex items-center gap-1 mt-auto">
         <small class="text-muted">kód:</small>

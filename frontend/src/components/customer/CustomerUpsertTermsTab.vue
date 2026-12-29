@@ -40,7 +40,7 @@
         map-options
         outlined
         label="Skupina"
-        :rules="[rules.notEmpty]"
+        clearable
       />
     </div>
     <CustomerMinimumValueFields

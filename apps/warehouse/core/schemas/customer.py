@@ -85,7 +85,7 @@ class CustomerBaseSchema(BaseSchema):
     name: str
     code: str
     customer_type: str
-    group: CustomerGroupSchema
+    group: CustomerGroupSchema | None = None
     discount_group: DiscountGroupSchema | None = None
     default_payment_method: CustomerDefaultPaymentMethodSchema | None = None
     default_shipping_type: ShippingTypeSchema | None = None
@@ -265,7 +265,7 @@ class CustomerCreateOrUpdateSchema(Schema):
     is_deleted: bool = False
 
     # Relationships - use group code
-    customer_group_code: str
+    customer_group_code: str | None = None
 
     # Optional relationships
     owner: Optional[str] = None
