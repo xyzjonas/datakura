@@ -15827,6 +15827,30 @@ export type WarehouseApiRoutesAnalyticsGetWarehouseMovementsData = {
      */
     worker_id?: number | null
     /**
+     * Order Code
+     */
+    order_code?: string | null
+    /**
+     * Stock Product Code
+     */
+    stock_product_code?: string | null
+    /**
+     * Location From Code
+     */
+    location_from_code?: string | null
+    /**
+     * Location To Code
+     */
+    location_to_code?: string | null
+    /**
+     * Batch Code
+     */
+    batch_code?: string | null
+    /**
+     * Search
+     */
+    search?: string | null
+    /**
      * Page
      */
     page?: number
