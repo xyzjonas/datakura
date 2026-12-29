@@ -5,6 +5,7 @@ from django.core.files.uploadedfile import UploadedFile as DjangoUploadedFile
 from django.db.models import QuerySet
 from django.http import HttpRequest, HttpResponse
 from ninja import File, Form, Router
+from apps.warehouse.core.auth import admin_auth
 from ninja.files import UploadedFile
 from ninja.pagination import paginate
 
@@ -130,7 +131,9 @@ def update_inbound_order(
     return GetInboundOrderResponse(data=updated_order)
 
 
-@routes.post("/{order_code}/invoice", response={200: GetInboundOrderResponse})
+@routes.post(
+    "/{order_code}/invoice", response={200: GetInboundOrderResponse}, auth=admin_auth
+)
 def store_inbound_order_invoice(
     request: HttpRequest,
     order_code: str,

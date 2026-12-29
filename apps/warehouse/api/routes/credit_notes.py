@@ -1,5 +1,6 @@
 from django.http import HttpRequest, HttpResponse
 from ninja import Query
+from apps.warehouse.core.auth import admin_auth
 from ninja.pagination import paginate
 from ninja.router import Router
 
@@ -21,7 +22,7 @@ from apps.warehouse.core.services.accounting_export.service import (
 )
 from apps.warehouse.core.services.credit_notes import credit_notes_service
 
-routes = Router(tags=["credit_note"])
+routes = Router(tags=["credit_note"], auth=admin_auth)
 
 
 @routes.get("/{direction}", response={200: list[CreditNoteSchema]})

@@ -21,3 +21,4 @@ class UserFactory(DjangoModelFactory):
 
     class Params:
         superuser = factory.Trait(is_superuser=True, is_staff=True)
+        staff = factory.Trait(is_staff=True)

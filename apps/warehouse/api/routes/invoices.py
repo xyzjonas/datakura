@@ -4,6 +4,7 @@ from django.db.models import QuerySet
 from django.core.files.uploadedfile import UploadedFile as DjangoUploadedFile
 from django.http import HttpRequest, HttpResponse
 from ninja import File, Form, Query, Router
+from apps.warehouse.core.auth import admin_auth
 from ninja.files import UploadedFile
 from ninja.pagination import paginate
 
@@ -28,7 +29,7 @@ from apps.warehouse.core.services.accounting_export.service import (
 from apps.warehouse.core.services.invoices import invoice_service
 from apps.warehouse.models.orders import Invoice
 
-routes = Router(tags=["invoice"])
+routes = Router(tags=["invoice"], auth=admin_auth)
 
 
 @routes.get("/outbound", response={200: list[InvoiceSchema]})
