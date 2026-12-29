@@ -94,6 +94,34 @@ describe('MobileTransferFlow', () => {
     expect(w.text()).toContain('A-01 → C-03')
   })
 
+  it('lists other locations once the item is known, without the chosen source', async () => {
+    mocks.lookup.mockResolvedValueOnce(productHit)
+    const w = mountFlow()
+    await scan(w, 'PROD')
+    expect(w.findAll('[data-test="other-location-row"]')).toHaveLength(2)
+
+    await scan(w, 'A-01')
+    const rows = w.findAll('[data-test="other-location-row"]')
+    expect(rows).toHaveLength(1)
+    expect(rows[0].text()).toContain('B-02')
+  })
+
+  it('hides other locations when there are none or the lookup fails', async () => {
+    mocks.lookup.mockResolvedValue(
+      found({ entity_type: 'warehouse_item', warehouse_item: serialized }),
+    )
+    mocks.info.mockResolvedValue({ data: { data: [{ locations: [{ items: [serialized] }] }] } })
+    const w = mountFlow()
+    await scan(w, 'ITEM')
+    expect(w.find('[data-test="other-locations"]').exists()).toBe(false)
+
+    mocks.info.mockRejectedValue(new Error('boom'))
+    const w2 = mountFlow()
+    await scan(w2, 'ITEM')
+    expect(w2.text()).toContain('Cílové místo')
+    expect(w2.find('[data-test="other-locations"]').exists()).toBe(false)
+  })
+
   it.each([
     ['unknown barcode', { found: false }, 'nebyl nalezen'],
     ['a location', locationHit('A-01'), 'ne skladové místo'],
