@@ -25,6 +25,7 @@ from apps.warehouse.tests.factories.product import StockProductFactory
 from apps.warehouse.tests.factories.warehouse import (
     InboundWarehouseOrderFactory,
     OutboundWarehouseOrderItemFactory,
+    WarehouseFactory,
     WarehouseItemFactory,
     WarehouseLocationFactory,
     WarehouseOrderOutFactory,
@@ -285,3 +286,116 @@ def test_plan_never_proposes_items_violating_requirements(
     )
 
     assert picks(result) == [(good.pk, Decimal(4))]
+
+
+# --- warehouse priority ---------------------------------------------------
+
+
+def stock_in(product, inbound, priority, amount, **kwargs):
+    """Stock in a fresh warehouse with the given priority (None = factory default)."""
+    warehouse = WarehouseFactory(**({} if priority is None else {"priority": priority}))
+    location = WarehouseLocationFactory(warehouse=warehouse, is_putaway=False)
+    return WarehouseItemFactory(
+        stock_product=product,
+        order_in=inbound,
+        amount=amount,
+        location=location,
+        **kwargs,
+    )
+
+
+@pytest.mark.parametrize(
+    "priorities",
+    [(1, 2, 3), (3, 2, 1), (2, 3, 1), (None, 5, 1)],
+)
+def test_plan_picks_from_lowest_priority_number_first(product, inbound, priorities):
+    items = [stock_in(product, inbound, p, 10) for p in priorities]
+    best = (
+        items[priorities.index(min(p if p is not None else 100 for p in priorities))]
+        if None not in priorities
+        else items[priorities.index(1)]
+    )
+
+    result = plan(Decimal(4), lines(items))
+
+    assert picks(result) == [(best.pk, Decimal(4))]
+
+
+def test_plan_spills_over_warehouses_by_priority(product, inbound):
+    n = stock_in(product, inbound, 3, 10)
+    c = stock_in(product, inbound, 1, 4)
+    p = stock_in(product, inbound, 2, 3)
+
+    result = plan(Decimal(12), lines([n, c, p]))
+
+    assert picks(result) == [(c.pk, Decimal(4)), (p.pk, Decimal(3)), (n.pk, Decimal(5))]
+    assert result.missing == 0
+
+
+def test_plan_priority_outranks_batch_sealed_and_fifo_rules(product, inbound):
+    batch = Batch.objects.create()
+    prioritised = stock_in(product, inbound, 1, 50, batch=batch)
+    other = stock_in(product, inbound, 2, 5)
+    WarehouseItem.objects.filter(pk=other.pk).update(
+        created=timezone.now() - timedelta(days=30)
+    )
+    prioritised.refresh_from_db()
+    other.refresh_from_db()
+
+    result = plan(Decimal(4), lines([other, prioritised]))
+
+    assert picks(result) == [(prioritised.pk, Decimal(4))]
+
+
+def test_plan_equal_priorities_fall_back_to_old_order(product, inbound):
+    big = stock_in(product, inbound, 1, 100)
+    small = stock_in(product, inbound, 1, 10)
+
+    result = plan(Decimal(4), lines([big, small]))
+
+    assert picks(result) == [(small.pk, Decimal(4))]
+
+
+def test_plan_old_order_applies_within_one_priority_warehouse(product, inbound):
+    warehouse = WarehouseFactory(priority=1)
+    items = [
+        WarehouseItemFactory(
+            stock_product=product,
+            order_in=inbound,
+            amount=a,
+            location=WarehouseLocationFactory(warehouse=warehouse, is_putaway=False),
+        )
+        for a in (30, 10)
+    ]
+
+    result = plan(Decimal(4), lines(items))
+
+    assert picks(result) == [(items[1].pk, Decimal(4))]
+
+
+def test_plan_item_without_location_sorts_with_default_priority(product, inbound):
+    located = stock_in(product, inbound, 5, 10)
+    loose = stock(product, inbound, 10)
+    WarehouseItem.objects.filter(pk=loose.pk).update(location=None)
+    loose.refresh_from_db()
+
+    result = plan(Decimal(4), lines([loose, located]))
+
+    assert picks(result) == [(located.pk, Decimal(4))]
+
+
+def test_plan_for_order_item_skips_reserved_stock_in_priority_warehouse(
+    product, inbound
+):
+    first = stock_in(product, inbound, 1, 10)
+    second = stock_in(product, inbound, 2, 10)
+    _reserve(first, 10)
+
+    result = plan_for_order_item(
+        stock_product_id=product.pk,
+        package_type_id=None,
+        batch_id=None,
+        amount=Decimal(4),
+    )
+
+    assert picks(result) == [(second.pk, Decimal(4))]

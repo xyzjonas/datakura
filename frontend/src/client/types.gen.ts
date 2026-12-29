@@ -432,6 +432,10 @@ export type WarehouseWithCountsSchema = {
    */
   description: string | null
   /**
+   * Priority
+   */
+  priority: number
+  /**
    * Id
    */
   id: number

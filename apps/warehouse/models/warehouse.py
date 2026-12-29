@@ -25,6 +25,10 @@ class Warehouse(BaseModel):
 
     name = models.CharField(max_length=50, null=False, unique=True)
     description = models.TextField(null=True, blank=True)
+    priority = models.PositiveIntegerField(
+        default=100,
+        help_text="Picking priority: stock from warehouses with a lower number is suggested first.",
+    )
     locations: QuerySet["WarehouseLocation"]
 
     def __str__(self) -> str:

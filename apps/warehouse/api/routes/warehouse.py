@@ -74,6 +74,7 @@ def get_warehouses(request: HttpRequest):
                 id=warehouse.pk,
                 name=warehouse.name,
                 description=warehouse.description,
+                priority=warehouse.priority,
                 created=warehouse.created,
                 changed=warehouse.changed,
                 locations=[
