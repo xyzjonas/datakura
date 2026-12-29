@@ -19,6 +19,10 @@
       <OutboundItemReturnControl :item="item" />
     </template>
 
+    <template v-if="showAvailability" #availability>
+      <ProductAvailability class="mt-1" :product-code="item.product.code" />
+    </template>
+
     <template #requirements>
       <OutboundItemRequirementBadges
         class="mt-1"
@@ -61,6 +65,11 @@
         <MissingOwnCodeBadge v-if="ownCodeMissing" class="mt-1" />
         <NonPhysicalBadge v-if="item.product.non_physical" class="mt-1" />
         <BelowMinimumProfitBadge v-if="belowMinimumProfit" class="mt-1" />
+        <ProductAvailability
+          v-if="showAvailability"
+          class="mt-1"
+          :product-code="item.product.code"
+        />
         <OutboundItemRequirementBadges
           class="mt-1"
           :package-type="item.desired_package_type_name"
@@ -177,11 +186,13 @@ import { useAppSettings } from '@/composables/use-app-settings'
 import type { OutboundOrderItemSchema } from '@/client'
 import { useOrderItemCardLayout } from '@/composables/use-order-item-card-layout'
 import { useMinimumProfit } from '@/composables/use-minimum-profit'
+import { useOutboundDocumentKind } from '@/composables/use-outbound-document-api'
 import { useReturnSelection } from '@/composables/use-return-selection'
 import { calculateMargin } from '@/utils/margin'
 import { itemIsBelowMinimumProfit } from '@/utils/minimum-profit'
 import { computed, defineEmits, defineModel, defineProps, ref } from 'vue'
 import CommentCard from '../CommentCard.vue'
+import ProductAvailability from '../product/ProductAvailability.vue'
 import OrderItemCard from './OrderItemCard.vue'
 import CloseIconButton from '../common/buttons/CloseIconButton.vue'
 import EditIconButton from '../common/buttons/EditIconButton.vue'
@@ -225,6 +236,11 @@ const belowMinimumProfit = computed(() =>
 )
 
 const returnSelection = useReturnSelection()
+
+// stock status only makes sense on orders (not on calculations) and for physical goods
+const showAvailability = computed(
+  () => useOutboundDocumentKind() === 'order' && !item.value.product.non_physical,
+)
 
 const cardLayout = useOrderItemCardLayout()
 const editDialog = ref(false)

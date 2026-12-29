@@ -1,10 +1,18 @@
 import { installQuasarPlugin } from '@quasar/quasar-app-extension-testing-unit-vitest'
 import { mount } from '@vue/test-utils'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+import { provideOutboundDocumentKind } from '@/composables/use-outbound-document-api'
 import type { OutboundOrderItemSchema } from '@/client'
 import OutboundOrderItemRowCompact from '../OutboundOrderItemRowCompact.vue'
 import ConfirmDialog from '../../ConfirmDialog.vue'
 import CloseIconButton from '../../common/buttons/CloseIconButton.vue'
+
+const cardLayout = vi.hoisted(() => ({ current: null as unknown as { value: boolean } }))
+vi.mock('@/composables/use-order-item-card-layout', async () => {
+  const { ref } = await import('vue')
+  cardLayout.current = ref(false)
+  return { useOrderItemCardLayout: () => cardLayout.current }
+})
 
 installQuasarPlugin()
 
@@ -46,7 +54,7 @@ const mountRow = (item: OutboundOrderItemSchema) =>
     global: {
       stubs: {
         RouterLink: true,
-        ProductAvailability: true,
+        ProductAvailability: { template: '<i />' },
         OutboundOrderItemEditDialog: true,
         QPopupProxy: true,
       },
@@ -66,7 +74,7 @@ describe('OutboundOrderItemRowCompact remove', () => {
       global: {
         stubs: {
           RouterLink: true,
-          ProductAvailability: true,
+          ProductAvailability: { template: '<i />' },
           OutboundOrderItemEditDialog: true,
           QPopupProxy: true,
           ConfirmDialog: true,
@@ -137,7 +145,7 @@ describe('OutboundOrderItemRowCompact foreign currency', () => {
       global: {
         stubs: {
           RouterLink: true,
-          ProductAvailability: true,
+          ProductAvailability: { template: '<i />' },
           OutboundOrderItemEditDialog: true,
           QPopupProxy: true,
         },
@@ -223,4 +231,52 @@ describe('OutboundOrderItemRowCompact with returned goods', () => {
     expect(wrapper.get('[data-test="item-amount"]').text()).toBe('0')
     expect(wrapper.text()).toContain('0.00')
   })
+})
+
+describe('OutboundOrderItemRowCompact stock availability', () => {
+  const mountKind = (kind: 'order' | 'calculation' | undefined, nonPhysical: boolean) => {
+    const item = makeItem(100, 60)
+    item.product.non_physical = nonPhysical
+    return mount(
+      {
+        components: { Row: OutboundOrderItemRowCompact },
+        props: ['item'],
+        setup() {
+          if (kind) provideOutboundDocumentKind(kind)
+        },
+        template:
+          '<Row :item="item" currency="CZK" base-currency="CZK" :exchange-rate="1" order-code="K1" readonly />',
+      },
+      {
+        props: { item },
+        global: {
+          stubs: {
+            RouterLink: true,
+            ProductAvailability: { template: '<i data-test="availability" />' },
+            OutboundOrderItemEditDialog: true,
+            QPopupProxy: true,
+          },
+        },
+      },
+    )
+  }
+
+  it.each([
+    ['order', false, false, true],
+    ['order', false, true, true],
+    [undefined, false, false, true], // no provider -> order
+    ['calculation', false, false, false],
+    ['calculation', false, true, false],
+    ['order', true, false, false],
+    ['order', true, true, false],
+  ] as const)(
+    'kind=%s nonPhysical=%s cardLayout=%s -> chip shown=%s',
+    (kind, nonPhysical, card, shown) => {
+      cardLayout.current.value = card
+      const wrapper = mountKind(kind, nonPhysical)
+      expect(wrapper.find('[data-test="availability"]').exists()).toBe(shown)
+      expect(wrapper.find('[data-test="order-item-card"]').exists()).toBe(card)
+      cardLayout.current.value = false
+    },
+  )
 })

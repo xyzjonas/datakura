@@ -41,6 +41,16 @@ describe('OrderItemCard', () => {
     expect(mountCard().find('[data-test="certification-badge"]').exists()).toBe(false)
   })
 
+  it('renders the availability slot below the product, nothing without it', () => {
+    const wrapper = mount(OrderItemCard, {
+      props: { item: item(), currency: 'CZK', purchasePrice: 1 },
+      slots: { availability: '<span data-test="avail-slot">skladem</span>' },
+      global: { stubs: { RouterLink: { template: '<a><slot /></a>' } } },
+    })
+    expect(wrapper.get('[data-test="avail-slot"]').text()).toBe('skladem')
+    expect(mountCard().find('[data-test="avail-slot"]').exists()).toBe(false)
+  })
+
   it('renders the requirements slot below the product', () => {
     const wrapper = mount(OrderItemCard, {
       props: { item: item(), currency: 'CZK', purchasePrice: 1 },
