@@ -76,7 +76,7 @@ const mounters: Record<string, () => ReturnType<typeof mount>> = {
         stubs: {
           RouterLink: true,
           ProductAvailability: true,
-          OutboundOrderItemEditDialog: true,
+          OutboundOrderItemUpsertDialog: true,
           QPopupProxy: true,
         },
       },
@@ -170,7 +170,7 @@ describe('incognito mode', () => {
         stubs: {
           RouterLink: true,
           ProductAvailability: true,
-          OutboundOrderItemEditDialog: true,
+          OutboundOrderItemUpsertDialog: true,
           QPopupProxy: true,
         },
       },
