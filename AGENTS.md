@@ -11,6 +11,12 @@
 
 - Order flow (in and out, states, owning services): [docs/order-flow.md](docs/order-flow.md)
 
+## Task workflow (GitHub issues)
+
+- Tasks live in GitHub issues; state = one state label: `new` -> `refined` -> `wip` -> `in review`, closed by the PR (`Closes #<n>`).
+- `needs input` = blocked on a human, `booked` = agent lock. Details: [scripts/gh-worker.md](scripts/gh-worker.md), runner: `scripts/agent-loop.sh`.
+- Branch names: `gh/<issue-number>-<slug>`.
+
 ## Git
 - use git worktree
 - each feature is to be started in a new clean worktree / feature branch
