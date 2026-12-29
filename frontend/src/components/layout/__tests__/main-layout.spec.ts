@@ -94,4 +94,15 @@ describe('MainLayout', () => {
       expect(labels.includes('Objednávky') || mode).toBe(true)
     },
   )
+
+  it('has the warehouse movements entry in the drawer', () => {
+    scannerMode.value = false
+    const wrapper = mount(MainLayout, { global: { stubs } })
+    const items = wrapper
+      .findAllComponents({ name: 'MenuList' })
+      .flatMap((c) => c.props('items') as { label: string; routeName: string }[])
+    expect(items).toContainEqual(
+      expect.objectContaining({ label: 'Pohyby', routeName: 'warehouseMovements' }),
+    )
+  })
 })

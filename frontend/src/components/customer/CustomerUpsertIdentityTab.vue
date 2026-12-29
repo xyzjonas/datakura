@@ -16,7 +16,28 @@
       />
     </div>
     <div class="grid grid-cols-2 gap-2">
-      <q-input v-model.trim="form.identification" outlined label="IČ" />
+      <q-input
+        v-model.trim="form.identification"
+        data-test="ico-input"
+        outlined
+        label="IČ"
+        @keydown.enter.prevent="loadFromAres"
+      >
+        <template #append>
+          <q-btn
+            flat
+            dense
+            round
+            icon="cloud_download"
+            data-test="ares-btn"
+            :loading="aresLoading"
+            :disable="!canLoadFromAres"
+            @click="loadFromAres"
+          >
+            <q-tooltip>Načíst z ARES</q-tooltip>
+          </q-btn>
+        </template>
+      </q-input>
       <q-input v-model.trim="form.tax_identification" outlined label="DIČ" />
     </div>
     <div class="grid grid-cols-2 gap-2">
@@ -46,11 +67,50 @@
 </template>
 
 <script setup lang="ts">
-import type { CustomerCreateOrUpdateSchema } from '@/client'
+import { computed, ref } from 'vue'
+import {
+  warehouseApiRoutesCustomerGetAresCompany,
+  type CustomerCreateOrUpdateSchema,
+} from '@/client'
+import { useApi } from '@/composables/use-api'
 import CountrySelect from '@/components/selects/CountrySelect.vue'
 import { rules } from '@/utils/rules'
 
 const form = defineModel<CustomerCreateOrUpdateSchema>({ required: true })
+
+const { onResponse } = useApi()
+
+const aresLoading = ref(false)
+const canLoadFromAres = computed(() =>
+  /^\d{1,8}$/.test((form.value.identification ?? '').replace(/\s/g, '')),
+)
+
+const loadFromAres = async () => {
+  if (!canLoadFromAres.value || aresLoading.value) return
+  aresLoading.value = true
+  try {
+    const result = await warehouseApiRoutesCustomerGetAresCompany({
+      path: { ico: form.value.identification!.replace(/\s/g, '') },
+    })
+    const company = onResponse(result)?.data
+    if (!company) return
+    // only what ARES delivers; code, type, terms and flags stay untouched
+    const patch: Partial<CustomerCreateOrUpdateSchema> = {
+      name: company.name,
+      identification: company.identification,
+      tax_identification: company.tax_identification,
+      street: company.street,
+      city: company.city,
+      postal_code: company.postal_code,
+      state: company.state,
+    }
+    for (const [key, value] of Object.entries(patch)) {
+      if (value) (form.value as Record<string, unknown>)[key] = value
+    }
+  } finally {
+    aresLoading.value = false
+  }
+}
 
 const customerTypeOptions = [
   { label: 'Firma', value: 'FIRMA' },

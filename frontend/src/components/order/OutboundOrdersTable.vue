@@ -211,7 +211,7 @@ import { useCustomerFilter } from '@/composables/use-customer-filter'
 import { useApi } from '@/composables/use-api'
 import { useTableSort } from '@/composables/use-table-sort'
 import { useOutboundDocumentApi } from '@/composables/use-outbound-document-api'
-import { currentMonthRange } from '@/utils/date'
+import { currentMonthRange, formatDateWithYear } from '@/utils/date'
 import { calculateTotalPrice } from '@/utils/total-price'
 import { useQuasar, type QTableColumn, type QTableProps } from 'quasar'
 import { computed, onMounted, ref, watch } from 'vue'
@@ -489,65 +489,32 @@ const primaryWarehouseOrder = (order: OutboundOrderSchema) => {
 
 const columns = computed<QTableColumn[]>(() => {
   const baseColumns: QTableColumn[] = [
+    { name: 'code', field: 'code', label: 'Kod', align: 'left' },
     {
-      name: 'code',
-      field: 'code',
-      label: 'Kod',
+      name: 'customer',
+      field: (order: OutboundOrderSchema) => order.customer.name,
+      label: 'Odberatel',
       align: 'left',
     },
-    {
-      name: 'state',
-      field: 'state',
-      label: 'Stav',
-      align: 'left',
-    },
-    {
-      name: 'description',
-      field: (order: OutboundOrderSchema) => order.description ?? '',
-      label: 'Popis',
-      align: 'left',
-      style: 'max-width: 20rem; white-space: normal',
-    },
-    ...(props.calculations
-      ? []
-      : [
-          {
-            name: 'calculationCode',
-            field: (order: OutboundOrderSchema) => order.calculation_code ?? '',
-            label: 'Kalkulace',
-            align: 'left',
-          } satisfies QTableColumn,
-          {
-            name: 'warehouseOrder',
-            field: (order: OutboundOrderSchema) => order.warehouse_order_codes?.join(', '),
-            label: 'Vydejka',
-            align: 'left',
-          } satisfies QTableColumn,
-        ]),
-    {
-      name: 'created',
-      field: 'created',
-      label: 'Datum vytvoreni',
-      format: (val: string) =>
-        `${new Date(val).toLocaleDateString()} - ${new Date(val).toLocaleTimeString()}`,
-      align: 'left',
-    },
+    { name: 'externalCode', field: 'external_code', label: 'Externi kod', align: 'left' },
     ...(props.calculations
       ? []
       : [
           {
             name: 'expeditionDate',
             field: 'expedition_date',
-            label: 'Plánovaná expedice',
+            label: 'Datum expedice',
             align: 'left',
           } satisfies QTableColumn,
         ]),
     {
-      name: 'externalCode',
-      field: 'external_code',
-      label: 'Externi kod',
+      name: 'deliveryDate',
+      field: 'requested_delivery_date',
+      label: 'Datum dodani',
+      format: (val: string | null) => formatDateWithYear(val),
       align: 'left',
     },
+    { name: 'state', field: 'state', label: 'Stav', align: 'left' },
     {
       name: 'itemsCount',
       field: (order: OutboundOrderSchema) => order.items?.length ?? 0,
@@ -555,16 +522,41 @@ const columns = computed<QTableColumn[]>(() => {
       align: 'left',
     },
     {
-      name: 'customer',
-      field: (order: OutboundOrderSchema) => order.customer.name,
-      label: 'Odberatel',
-      align: 'left',
-    },
-    {
       name: 'price',
       field: (order: OutboundOrderSchema) =>
         `${calculateTotalPrice(order.items)} ${order.currency}`,
       label: 'Celkova castka',
+      align: 'left',
+    },
+    ...(props.calculations
+      ? []
+      : [
+          {
+            name: 'warehouseOrder',
+            field: (order: OutboundOrderSchema) => order.warehouse_order_codes?.join(', '),
+            label: 'Dodaci list / Vydejka',
+            align: 'left',
+          } satisfies QTableColumn,
+          {
+            name: 'calculationCode',
+            field: (order: OutboundOrderSchema) => order.calculation_code ?? '',
+            label: 'Kalkulace',
+            align: 'left',
+          } satisfies QTableColumn,
+        ]),
+    {
+      name: 'description',
+      field: (order: OutboundOrderSchema) => order.description ?? '',
+      label: 'Popis',
+      align: 'left',
+      style: 'max-width: 20rem; white-space: normal',
+    },
+    {
+      name: 'created',
+      field: 'created',
+      label: 'Datum vytvoreni',
+      format: (val: string) =>
+        `${new Date(val).toLocaleDateString()} - ${new Date(val).toLocaleTimeString()}`,
       align: 'left',
     },
   ]

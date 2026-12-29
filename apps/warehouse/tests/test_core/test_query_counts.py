@@ -442,3 +442,21 @@ def test_credit_note_list_query_count_is_constant(
         ).json()
 
     _assert_constant_queries(build)
+
+
+@pytest.mark.django_db
+def test_warehouse_movements_list_query_count_is_constant() -> None:
+    client = TestClient(analytics_routes)
+
+    def build(n: int):
+        for _ in range(n):
+            WarehouseMovementFactory(
+                outbound_order_code=WarehouseOrderOutFactory(),
+                batch=_make_batch(),
+            )
+        return lambda: client.get(
+            "warehouse-movements",
+            query_params={"page_size": 50, "search": "", "order_code": "ORD"},
+        ).json()
+
+    _assert_constant_queries(build)

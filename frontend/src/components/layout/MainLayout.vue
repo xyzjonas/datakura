@@ -112,6 +112,11 @@
                   routeName: 'warehouseTransfer',
                 },
                 {
+                  label: 'Pohyby',
+                  icon: 'sym_o_swap_vert',
+                  routeName: 'warehouseMovements',
+                },
+                {
                   label: 'Příjemky',
                   icon: 'sym_o_input',
                   routeName: 'warehouseInboundOrders',

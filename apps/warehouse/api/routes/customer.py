@@ -14,7 +14,9 @@ from apps.warehouse.core.schemas.customer import (
     CustomerCreateOrUpdateSchema,
     ContactPersonCreateOrUpdateSchema,
     ContactPersonSchema,
+    GetAresCompanyResponse,
 )
+from apps.warehouse.core.services.ares import ares_service
 from apps.warehouse.core.transformation import customer_orm_to_schema
 from apps.warehouse.core.services.customers import (
     customer_service,
@@ -57,6 +59,12 @@ def create_customer(request: HttpRequest, body: CustomerCreateOrUpdateSchema):
 @routes.get("/self", response={200: GetCustomerResponse})
 def get_self_customer(request: HttpRequest):
     return GetCustomerResponse(data=customer_service.get_self_customer())
+
+
+@routes.get("/ares/{ico}", response={200: GetAresCompanyResponse})
+def get_ares_company(request: HttpRequest, ico: str):
+    """Load company data from ARES (Czech business registry) by IČO"""
+    return GetAresCompanyResponse(data=ares_service.lookup(ico))
 
 
 @routes.get("/{customer_code}", response={200: GetCustomerResponse})

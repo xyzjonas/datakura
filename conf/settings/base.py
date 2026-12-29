@@ -249,3 +249,10 @@ CELERY_BROKER_CONNECTION_RETRY_ON_STARTUP = True
 # Periodic tasks live in the DB (django-celery-beat), editable from the app settings
 CELERY_BEAT_SCHEDULER = "django_celery_beat.schedulers:DatabaseScheduler"
 CELERY_TIMEZONE = TIME_ZONE
+
+# ARES (Czech business registry) - customer prefill by IČO
+ARES_API_URL = config(
+    "ARES_API_URL",
+    default="https://ares.gov.cz/ekonomicke-subjekty-v-be/rest/ekonomicke-subjekty",
+)
+ARES_TIMEOUT_SECONDS = 5
