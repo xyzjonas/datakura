@@ -78,7 +78,10 @@ class BatchAdmin(admin.ModelAdmin):
     search_fields = ["code"]
 
 
-admin.site.register(Warehouse)
+@admin.register(Warehouse)
+class WarehouseAdmin(admin.ModelAdmin):
+    list_display = ("name", "priority")
+    ordering = ("priority", "name")
 
 
 @admin.register(WarehouseLocation)

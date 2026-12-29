@@ -18,6 +18,7 @@ from typing import Any
 from django.db.models import QuerySet
 
 from apps.warehouse.models.warehouse import (
+    Warehouse,
     OutboundWarehouseOrderItem,
     TrackingLevel,
     WarehouseItem,
@@ -57,9 +58,13 @@ def is_sealed(item: WarehouseItem) -> bool:
     return Decimal(str(item.amount)) >= Decimal(str(package_amount))
 
 
+DEFAULT_PRIORITY = Warehouse._meta.get_field("priority").default
+
+
 def candidate_sort_key(line: StockLine) -> tuple[Any, ...]:
     """
     Preference order (lowest first):
+    0. warehouse priority (`Warehouse.priority`, lower first; no location = default)
     1. goods without batch/certificates (keep certified stock for those who need it)
     2. opened / partial before sealed
     3. smaller free stock first (empties locations)
@@ -68,6 +73,7 @@ def candidate_sort_key(line: StockLine) -> tuple[Any, ...]:
     """
     item = line.item
     return (
+        item.location.warehouse.priority if item.location else DEFAULT_PRIORITY,
         item.batch_id is not None,
         is_sealed(item),
         line.free,
@@ -141,6 +147,7 @@ def load_stock(
         .select_related(
             "stock_product",
             "location",
+            "location__warehouse",
             "batch",
             "package_type",
             "package_type__unit_of_measure",
