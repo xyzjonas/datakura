@@ -9,7 +9,13 @@ import { HELP_FLOWS } from '@/constants/help'
 
 const isSuperuser = ref(false)
 vi.mock('@/composables/use-auth', () => ({
-  useAuth: () => ({ user: ref({ get is_superuser() { return isSuperuser.value } }) }),
+  useAuth: () => ({
+    user: ref({
+      get is_superuser() {
+        return isSuperuser.value
+      },
+    }),
+  }),
 }))
 
 installQuasarPlugin()

@@ -63,10 +63,10 @@
               >{{ product.group ?? '-' }}</q-item-section
             >
           </q-item>
-          <q-item>
+          <q-item v-if="canSeeCosts">
             <q-item-section>
               <span>Průměrná nákupní cena</span>
-              <PriceChangedHint :date="product.purchase_price_changed" />
+              <PriceChangedHint :date="product.purchase_price_changed ?? undefined" />
             </q-item-section>
             <q-item-section avatar>
               <span
@@ -83,7 +83,7 @@
               </span>
             </q-item-section>
           </q-item>
-          <q-item>
+          <q-item v-if="canSeeCosts">
             <q-item-section>Slevové skupiny</q-item-section>
             <q-item-section avatar>
               <q-badge :color="product.no_discount ? 'negative' : 'positive'">
@@ -291,6 +291,7 @@
 </template>
 
 <script setup lang="ts">
+import { useCostVisibility } from '@/composables/use-cost-visibility'
 import {
   warehouseApiRoutesProductDuplicateProduct,
   warehouseApiRoutesProductGetProduct,
@@ -326,6 +327,7 @@ import { useQuasar } from 'quasar'
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
 
+const { canSeeCosts } = useCostVisibility()
 const { onResponse } = useApi()
 const $q = useQuasar()
 
@@ -361,8 +363,8 @@ const toFormSchema = (item: ProductSchema): ProductCreateOrUpdateSchema => ({
   group: item.group ?? '',
   unit_weight: item.unit_weight,
   base_price: item.base_price,
-  purchase_price: item.purchase_price,
-  no_discount: item.no_discount,
+  purchase_price: item.purchase_price ?? undefined,
+  no_discount: item.no_discount ?? undefined,
   disallow_unpacking: item.disallow_unpacking,
   currency: item.currency,
   customs_declaration_group: item.customs_declaration_group ?? '',

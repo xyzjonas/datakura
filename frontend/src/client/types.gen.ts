@@ -774,21 +774,21 @@ export type ProductSchema = {
    */
   base_price: number
   /**
-   * Purchase Price
-   */
-  purchase_price: number
-  /**
    * Base Price Changed
    */
-  base_price_changed: string
+  base_price_changed: string | null
+  /**
+   * Purchase Price
+   */
+  purchase_price?: number | null
   /**
    * Purchase Price Changed
    */
-  purchase_price_changed: string
+  purchase_price_changed?: string | null
   /**
    * No Discount
    */
-  no_discount: boolean
+  no_discount?: boolean | null
   /**
    * Disallow Unpacking
    */
@@ -1499,7 +1499,7 @@ export type InboundWarehouseOrderItemSchema = {
   /**
    * Unit Price At Receipt
    */
-  unit_price_at_receipt: string
+  unit_price_at_receipt?: string | null
   /**
    * Index
    */
@@ -1583,7 +1583,7 @@ export type InboundWarehouseOrderSchema = {
   /**
    * Total Price At Receipt
    */
-  total_price_at_receipt: string
+  total_price_at_receipt?: string | null
   /**
    * Prices Missing
    */
@@ -1913,7 +1913,7 @@ export type OutboundWarehouseOrderSchema = {
   /**
    * Total Price At Shipment
    */
-  total_price_at_shipment: string
+  total_price_at_shipment?: string | null
   order: BaseOrder
 }
 
@@ -4211,11 +4211,11 @@ export type InboundOrderItemSchema = {
   /**
    * Unit Price
    */
-  unit_price: number
+  unit_price?: number | null
   /**
    * Total Price
    */
-  total_price: number
+  total_price?: number | null
   /**
    * Index
    */
@@ -4707,7 +4707,7 @@ export type OutboundOrderItemPricingDetailsSchema = {
   /**
    * Avg Purchase Price
    */
-  avg_purchase_price: number
+  avg_purchase_price?: number | null
   /**
    * Suggested Unit Price
    */
@@ -4719,23 +4719,23 @@ export type OutboundOrderItemPricingDetailsSchema = {
   /**
    * Discount Percent
    */
-  discount_percent: number
+  discount_percent?: number | null
   /**
    * Reason
    */
-  reason: string
+  reason?: string | null
   /**
    * Source
    */
-  source: string
+  source?: string | null
   /**
    * Margin Amount
    */
-  margin_amount: number
+  margin_amount?: number | null
   /**
    * Margin Percent
    */
-  margin_percent: number
+  margin_percent?: number | null
 }
 
 /**

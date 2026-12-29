@@ -38,8 +38,9 @@ class InboundOrderItemCreateSchema(Schema):
 class InboundOrderItemSchema(BaseSchema):
     product: ProductSchema
     amount: float
-    unit_price: float
-    total_price: float
+    # purchase prices, omitted for non-admins
+    unit_price: float | None = None
+    total_price: float | None = None
     index: int
     requires_certification: bool = False
     origin_country: str | None = None
@@ -121,14 +122,15 @@ class OutboundOrderItemCreateSchema(Schema):
 
 class OutboundOrderItemPricingDetailsSchema(Schema):
     base_price: float
-    avg_purchase_price: float
+    # cost data, omitted for non-admins
+    avg_purchase_price: float | None = None
     suggested_unit_price: float
     selected_unit_price: float
-    discount_percent: float
-    reason: str
-    source: str
-    margin_amount: float
-    margin_percent: float
+    discount_percent: float | None = None
+    reason: str | None = None
+    source: str | None = None
+    margin_amount: float | None = None
+    margin_percent: float | None = None
 
 
 class OutboundOrderItemSchema(BaseSchema):

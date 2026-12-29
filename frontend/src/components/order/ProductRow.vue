@@ -37,7 +37,7 @@
         </template>
       </q-input>
       <q-input
-        v-if="props.orderType === 'inbound'"
+        v-if="props.orderType === 'inbound' && canSeeCosts"
         v-model.number="unitPrice"
         :readonly="isUnitPriceReadonly"
         dense
@@ -89,6 +89,7 @@
 </template>
 
 <script setup lang="ts">
+import { useCostVisibility } from '@/composables/use-cost-visibility'
 import {
   warehouseApiRoutesOutboundOrdersUpdateItemInOutboundOrder,
   warehouseApiRoutesInboundOrdersUpdateItemInInboundOrder,
@@ -111,6 +112,7 @@ import { isIndexedOrderItem } from '../type-guards/order.ts'
 import { rules } from '@/utils/rules.ts'
 import CloseIconButton from '../common/buttons/CloseIconButton.vue'
 
+const { canSeeCosts } = useCostVisibility()
 const $q = useQuasar()
 const { onResponse } = useApi()
 
@@ -130,8 +132,8 @@ const item = defineModel<InboundOrderItemSchema | OutboundOrderItemSchema | Cred
   },
 )
 
-const totalPrice = ref(round(item.value.unit_price * item.value.amount))
-const unitPrice = ref(round(item.value.unit_price))
+const totalPrice = ref(round((item.value.unit_price ?? 0) * item.value.amount))
+const unitPrice = ref(round(item.value.unit_price ?? 0))
 const computeUnitFromTotal = () => {
   if (!item.value.amount) {
     return 0
@@ -216,8 +218,8 @@ const update = async (changedField: 'amount' | 'unit' | 'total') => {
   const data = onResponse<CreateOutboundOrderItemResponse | CreateInboundOrderItemResponse>(res)
   if (data?.data) {
     item.value = data.data
-    totalPrice.value = data.data.total_price
-    unitPrice.value = data.data.unit_price
+    totalPrice.value = data.data.total_price ?? 0
+    unitPrice.value = data.data.unit_price ?? 0
     $q.notify({ type: 'positive', message: 'Položka aktualizována' })
   }
 }

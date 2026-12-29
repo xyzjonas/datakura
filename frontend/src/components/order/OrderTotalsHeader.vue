@@ -1,6 +1,6 @@
 <template>
   <div class="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6" data-test="order-totals-header">
-    <div v-if="showMargin" class="flex justify-between">
+    <div v-if="showMargin && canSeeCosts" class="flex justify-between">
       <div class="flex flex-col gap-2 p-4">
         <span>Hodnota ve skladové ceně</span>
         <span>
@@ -10,7 +10,7 @@
       <q-separator vertical />
     </div>
 
-    <div class="flex justify-between">
+    <div v-if="showMargin || canSeeCosts" class="flex justify-between">
       <div class="flex flex-col gap-2 p-4">
         <span>{{ showMargin ? 'Celková prodejní cena' : 'Celková nákupní cena' }}</span>
         <span class="text-primary">
@@ -71,12 +71,14 @@
 </template>
 
 <script setup lang="ts">
+import { useCostVisibility } from '@/composables/use-cost-visibility'
 import { computed } from 'vue'
 import { useAppSettings } from '@/composables/use-app-settings'
 import { useOrderTotals, type OrderTotalsSource } from '@/composables/use-order-totals'
 
 // Accepts any order-like object with items. Inbound orders have no selling side,
 // so they pass `show-margin="false"` and only get price + weight.
+const { canSeeCosts } = useCostVisibility()
 const { incognitoMode } = useAppSettings()
 const props = withDefaults(defineProps<{ order: OrderTotalsSource; showMargin?: boolean }>(), {
   showMargin: true,

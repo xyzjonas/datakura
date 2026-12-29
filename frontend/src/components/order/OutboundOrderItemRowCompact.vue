@@ -85,11 +85,12 @@
         </div>
 
         <!-- Purchase price -->
-        <div class="flex flex-col" data-test="item-purchase-price">
+        <div v-if="canSeeCosts" class="flex flex-col" data-test="item-purchase-price">
           <span class="tabular-nums">{{ pricing.avgPurchasePrice.toFixed(2) }}</span>
           <span>{{ baseCurrency }}</span>
           <span class="text-xs text-muted">za {{ item.product.unit }}</span>
         </div>
+        <div v-else />
 
         <!-- Unit price (asking price) -->
         <div>
@@ -116,7 +117,7 @@
         </div>
 
         <!-- Margin -->
-        <div data-test="item-margin" class="flex flex-col">
+        <div v-if="canSeeCosts" data-test="item-margin" class="flex flex-col">
           <template v-if="!item.is_returned && !incognitoMode">
             <span class="text-lg tabular-nums text-nowrap"
               ><MarginPercent :margin="margin" :danger="belowMinimumProfit" />
@@ -126,6 +127,7 @@
             </span>
           </template>
         </div>
+        <div v-else />
 
         <!-- Total price -->
         <div class="flex flex-col">
@@ -173,6 +175,7 @@
 </template>
 
 <script setup lang="ts">
+import { useCostVisibility } from '@/composables/use-cost-visibility'
 import { useAppSettings } from '@/composables/use-app-settings'
 import type { OutboundOrderItemSchema } from '@/client'
 import { useOrderItemCardLayout } from '@/composables/use-order-item-card-layout'
@@ -198,6 +201,7 @@ import MarginText from './MarginText.vue'
 import OutboundOrderItemEditDialog from './OutboundOrderItemEditDialog.vue'
 import PriceExplanationButton from './PriceExplanationButton.vue'
 
+const { canSeeCosts } = useCostVisibility()
 const { incognitoMode } = useAppSettings()
 const props = defineProps<{
   /** Document currency (what the customer sees): selling prices and totals are in it. */

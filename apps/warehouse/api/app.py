@@ -2,6 +2,8 @@ from django.core.exceptions import ObjectDoesNotExist
 from ninja import NinjaAPI
 from ninja.security import django_auth
 
+from apps.warehouse.core.services.field_visibility import RedactingRenderer
+
 from apps.warehouse.core.exceptions import ApiBaseException, NotFoundException
 from apps.warehouse.core.schemas.base import BaseResponse, ErrorInformation
 from .routes.auth import routes as auth_routes
@@ -42,6 +44,7 @@ from .routes.warehouse_value_correction import routes as value_correction_routes
 
 api = NinjaAPI(
     auth=django_auth,
+    renderer=RedactingRenderer(),
     urls_namespace="api/v1",
     version="0.1.3",
     title="DATAKURA",

@@ -3,8 +3,8 @@
     <div>
       <h1 class="text-3xl font-700">Nápověda</h1>
       <p class="text-muted mt-1">
-        Jak probíhají nákup, prodej a výroba krok za krokem, co se při tom děje automaticky a kde
-        se chování dá nastavit.
+        Jak probíhají nákup, prodej a výroba krok za krokem, co se při tom děje automaticky a kde se
+        chování dá nastavit.
       </p>
     </div>
     <q-select

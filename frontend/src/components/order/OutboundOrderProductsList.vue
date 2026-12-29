@@ -8,9 +8,9 @@
   >
     <template #header>
       <div>Množství</div>
-      <div>{{ incognitoMode ? '' : 'Nákupní cena' }}</div>
+      <div>{{ incognitoMode || !canSeeCosts ? '' : 'Nákupní cena' }}</div>
       <div>Prodejní cena</div>
-      <div>Marže</div>
+      <div>{{ canSeeCosts ? 'Marže' : '' }}</div>
       <div>Celkem</div>
       <div>Akce</div>
     </template>
@@ -31,11 +31,13 @@
 </template>
 
 <script setup lang="ts">
+import { useCostVisibility } from '@/composables/use-cost-visibility'
 import type { OutboundOrderItemSchema } from '@/client'
 import { useAppSettings } from '@/composables/use-app-settings'
 import OrderItemsList from './OrderItemsList.vue'
 import OutboundOrderItemRowCompact from './OutboundOrderItemRowCompact.vue'
 
+const { canSeeCosts } = useCostVisibility()
 const emit = defineEmits<{
   (e: 'removeItem', itemIndex: number): void
   (e: 'addItem'): void

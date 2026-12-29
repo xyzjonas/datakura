@@ -182,8 +182,8 @@ const itemFromSource = (source: InboundOrderItemSchema): InboundOrderItemCreateS
   product_code: source.product.code,
   product_name: source.product.name,
   amount: source.amount,
-  total_price: round(source.total_price),
-  unit_price: round(source.unit_price),
+  total_price: round(source.total_price ?? 0),
+  unit_price: round(source.unit_price ?? 0),
   origin_country: source.origin_country ?? null,
   requires_certification: source.requires_certification,
 })

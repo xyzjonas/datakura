@@ -1,6 +1,6 @@
 <template>
   <div
-    v-if="product"
+    v-if="product && canSeeCosts"
     class="flex flex-col gap-2 rounded border border-solid border-gray-3 p-3"
     data-test="pricing-panel"
   >
@@ -121,6 +121,7 @@
 </template>
 
 <script setup lang="ts">
+import { useCostVisibility } from '@/composables/use-cost-visibility'
 import { useAppSettings } from '@/composables/use-app-settings'
 import { warehouseApiRoutesProductUpdateProductBasePrice, type ProductSchema } from '@/client'
 import { loadMinimumMarkupPercent, useMinimumProfit } from '@/composables/use-minimum-profit'
@@ -147,6 +148,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 import MarginPercent from './MarginPercent.vue'
 import MarginText from './MarginText.vue'
 
+const { canSeeCosts } = useCostVisibility()
 const { incognitoMode } = useAppSettings()
 const props = defineProps<{
   currency: string

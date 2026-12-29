@@ -1,7 +1,7 @@
 <template>
   <div class="flex flex-col min-w-70">
     <div class="flex items-center justify-between my-1">
-      <span class="text-muted" data-test="purchase-price">
+      <span v-if="canSeeCosts" class="text-muted" data-test="purchase-price">
         Skladová cena: <strong>{{ avgPurchasePrice.toFixed(2) }} {{ currency }}</strong> /
         {{ unit }}
       </span>
@@ -16,7 +16,9 @@
           :reason="reason"
           :price-source="priceSource"
         />
-        <span v-if="!incognitoMode" class="text-xs">Marže: <MarginPercent :margin="margin" /></span>
+        <span v-if="canSeeCosts && !incognitoMode" class="text-xs"
+          >Marže: <MarginPercent :margin="margin"
+        /></span>
       </div>
     </div>
     <q-input
@@ -79,12 +81,14 @@
 </template>
 
 <script setup lang="ts">
+import { useCostVisibility } from '@/composables/use-cost-visibility'
 import { useAppSettings } from '@/composables/use-app-settings'
 import { calculateMargin } from '@/utils/margin'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import MarginPercent from './MarginPercent.vue'
 import PriceExplanationButton from './PriceExplanationButton.vue'
 
+const { canSeeCosts } = useCostVisibility()
 const { incognitoMode } = useAppSettings()
 const props = withDefaults(
   defineProps<{

@@ -105,10 +105,11 @@ class ProductSchema(BaseSchema):
     group: str | None = None
     unit_weight: float
     base_price: float
-    purchase_price: float
     base_price_changed: datetime
-    purchase_price_changed: datetime
-    no_discount: bool
+    # purchase price, its timestamp, discount flag and dynamic prices are omitted for non-admins
+    purchase_price: float | None = None
+    purchase_price_changed: datetime | None = None
+    no_discount: bool | None = None
     disallow_unpacking: bool
     currency: str
     customs_declaration_group: str | None = None
@@ -119,9 +120,9 @@ class ProductSchema(BaseSchema):
     dynamic_prices: list[DynamicProductPriceSchema] = Field(default_factory=list)
 
     @field_serializer("base_price_changed", "purchase_price_changed")
-    def serialize_price_changed(self, dt: datetime) -> datetime:
+    def serialize_price_changed(self, dt: datetime | None) -> datetime | None:
         # same as `created` / `changed`: no microseconds
-        return dt.replace(microsecond=0)
+        return dt.replace(microsecond=0) if dt else None
 
 
 class ProductCreateOrUpdateSchema(Schema):

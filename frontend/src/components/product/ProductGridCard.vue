@@ -33,7 +33,7 @@
           <span class="text-gray-4">Norma</span>
           <NormLabel :norm="product.norm" />
         </div>
-        <div class="flex items-center justify-between gap-2">
+        <div v-if="product.purchase_price != null" class="flex items-center justify-between gap-2">
           <span class="text-gray-4">Nákupní cena</span>
           <span>{{ formatPrice(product.purchase_price) }}</span>
         </div>

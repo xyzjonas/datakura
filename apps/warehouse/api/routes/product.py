@@ -49,6 +49,7 @@ from apps.warehouse.core.schemas.product_base_price import (
     ProductBasePricePreviewResponse,
     ProductBasePriceRecalculationSchema,
 )
+from apps.warehouse.core.services import field_visibility
 from apps.warehouse.core.services.product_base_price import product_base_price_service
 from apps.warehouse.core.services.product_base_price_jobs import (
     ProductBasePriceJobService,
@@ -211,6 +212,7 @@ def get_base_price_recalculation_job(request: HttpRequest, job_id: str):
 
 @routes.post("", response={200: GetProductResponse})
 def create_product(request: HttpRequest, body: ProductCreateOrUpdateSchema):
+    field_visibility.keep_cost_fields(request.user, body)
     return GetProductResponse(data=stock_product_service.create_product(body))
 
 
@@ -247,6 +249,7 @@ def upsert_product_customer_price_override(
     product_code: str,
     body: CustomerPriceOverrideUpsertSchema,
 ):
+    field_visibility.require_admin(request.user)
     return GetSellingPriceLookupResponse(
         data=stock_product_service.upsert_customer_price_override(product_code, body)
     )
@@ -258,6 +261,7 @@ def update_product(
     product_code: str,
     body: ProductCreateOrUpdateSchema,
 ):
+    field_visibility.keep_cost_fields(request.user, body, product_code)
     return GetProductResponse(
         data=stock_product_service.update_product(product_code, body)
     )
@@ -378,6 +382,7 @@ def add_product_dynamic_price(
     product_code: str,
     body: DynamicProductPriceCreateSchema,
 ):
+    field_visibility.require_admin(request.user)
     return GetProductResponse(
         data=stock_product_service.add_dynamic_price(product_code, body)
     )
@@ -441,6 +446,7 @@ def delete_product_customer_code(
 
 @routes.get("/pricing/discount-groups", response={200: GetDiscountGroupsResponse})
 def get_discount_groups(request: HttpRequest):
+    field_visibility.require_admin(request.user)
     groups = stock_product_service.list_discount_groups()
     return GetDiscountGroupsResponse(
         data=[discount_group_orm_to_schema(group) for group in groups]
@@ -456,6 +462,7 @@ def create_discount_group(
     group_code: str,
     body: DiscountGroupCreateOrUpdateSchema,
 ):
+    field_visibility.require_admin(request.user)
     group = stock_product_service.create_discount_group(
         group_code=group_code,
         name=body.name,
@@ -474,6 +481,7 @@ def update_discount_group(
     group_code: str,
     body: DiscountGroupCreateOrUpdateSchema,
 ):
+    field_visibility.require_admin(request.user)
     group = stock_product_service.update_discount_group(
         group_code=group_code,
         name=body.name,
@@ -490,6 +498,7 @@ def delete_discount_group(
     request: HttpRequest,
     group_code: str,
 ):
+    field_visibility.require_admin(request.user)
     stock_product_service.delete_discount_group(group_code)
     groups = stock_product_service.list_discount_groups()
     return GetDiscountGroupsResponse(
@@ -504,6 +513,7 @@ def update_product_dynamic_price(
     price_id: int,
     body: DynamicProductPriceUpdateSchema,
 ):
+    field_visibility.require_admin(request.user)
     return GetProductResponse(
         data=stock_product_service.update_dynamic_price(product_code, price_id, body)
     )
@@ -515,6 +525,7 @@ def delete_product_dynamic_price(
     product_code: str,
     price_id: int,
 ):
+    field_visibility.require_admin(request.user)
     return GetProductResponse(
         data=stock_product_service.delete_dynamic_price(product_code, price_id)
     )

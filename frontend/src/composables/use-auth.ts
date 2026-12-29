@@ -7,7 +7,7 @@ import {
 import { configureApiClient } from '@/utils/api-client'
 import { isNativePlatform } from '@/utils/api-base-url'
 import { useLocalStorage } from '@vueuse/core'
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useApi } from './use-api'
 
@@ -16,6 +16,8 @@ const expiryDate = ref<Date>()
 const user = useLocalStorage<Partial<AuthData>>('session-user', {})
 const accessToken = ref<string>()
 const refreshToken = useLocalStorage('refresh-token', '')
+
+export const isAdmin = computed(() => ['admin', 'superuser'].includes(user.value?.group ?? ''))
 
 export const useAuth = () => {
   const { onResponse } = useApi()

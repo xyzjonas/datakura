@@ -12,10 +12,10 @@ export type OrderTotalsSource = {
   document_currency?: string
   items?: {
     amount: number
-    unit_price: number
-    total_price?: number
+    unit_price?: number | null
+    total_price?: number | null
     document_total_price?: number
-    pricing_details?: { avg_purchase_price: number } | null
+    pricing_details?: { avg_purchase_price?: number | null } | null
     product?: { unit_weight?: number | null }
     /** Goods taken back from the customer: subtracted from the totals. */
     is_returned?: boolean
