@@ -174,7 +174,7 @@ describe('CustomerCard group', () => {
     [null, 'Žádná skupina'],
   ])('renders group %j as "%s"', (group, label) => {
     const wrapper = mount(CustomerCard, {
-      props: { customer: makeCustomer({ group } as Partial<CustomerSchema>) },
+      props: { customer: makeCustomer({ group } as Partial<CustomerSchema>), title: 'T' },
     })
     expect(wrapper.text()).toContain(label)
   })
