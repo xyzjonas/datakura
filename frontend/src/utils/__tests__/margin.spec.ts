@@ -75,3 +75,13 @@ describe('formatMarkupPercent', () => {
     expect(formatMarkupPercent({ amount: 0, percent: 0, markupPercent })).toBe(expected)
   })
 })
+
+describe('calculateOrderMargin without cost data (non-admin)', () => {
+  it('returns null when avg_purchase_price is omitted', () => {
+    expect(calculateOrderMargin([{ amount: 2, unit_price: 10, pricing_details: {} }])).toBeNull()
+  })
+
+  it('does not crash on omitted prices', () => {
+    expect(calculateOrderMargin([{ amount: 2, unit_price: null }])).toBeNull()
+  })
+})

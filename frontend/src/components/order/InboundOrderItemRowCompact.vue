@@ -4,7 +4,7 @@
     :item="item"
     :currency="currency"
     :readonly="readonly"
-    :purchase-price="Number(item.unit_price)"
+    :purchase-price="Number(item.unit_price ?? 0)"
     :requires-certification="item.requires_certification"
     :certification="item.certification"
     @edit="editDialog = true"
@@ -45,17 +45,19 @@
         </div>
 
         <!-- Purchase price -->
-        <div class="flex flex-col" data-test="item-purchase-price">
+        <div v-if="canSeeCosts" class="flex flex-col" data-test="item-purchase-price">
           <span class="tabular-nums font-semibold">{{ unitPrice }}</span>
           <span>{{ currency }}</span>
           <span class="text-xs text-muted">za {{ item.product.unit }}</span>
         </div>
+        <div v-else />
 
         <!-- Total price -->
-        <div class="flex flex-col" data-test="item-total-price">
+        <div v-if="canSeeCosts" class="flex flex-col" data-test="item-total-price">
           <span class="text-lg font-bold tabular-nums">{{ totalPrice }}</span>
           <span>{{ currency }}</span>
         </div>
+        <div v-else />
 
         <!-- Actions -->
         <div class="flex gap-1 justify-end">
@@ -85,6 +87,7 @@
 </template>
 
 <script setup lang="ts">
+import { useCostVisibility } from '@/composables/use-cost-visibility'
 import {
   warehouseApiRoutesInboundOrdersUpdateItemInInboundOrder,
   type InboundOrderItemCreateSchema,
@@ -105,6 +108,7 @@ import ConfirmDialog from '../ConfirmDialog.vue'
 import IndexRectangle from '../IndexRectangle.vue'
 import InboundOrderItemUpsertDialog from './InboundOrderItemUpsertDialog.vue'
 
+const { canSeeCosts } = useCostVisibility()
 const props = defineProps<{
   currency: string
   readonly?: boolean

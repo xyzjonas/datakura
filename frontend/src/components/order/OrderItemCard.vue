@@ -65,7 +65,7 @@
 
     <div class="pt-1 flex flex-col gap-1.5 border-0 border-t border-solid light:border-slate-100">
       <div class="flex items-center justify-between text-xs text-slate-500">
-        <div data-test="item-purchase-price">
+        <div v-if="canSeeCosts" data-test="item-purchase-price">
           Nákupní / {{ item.product.unit }}:
           <span class="font-medium">{{ money(purchasePrice, baseCurrency ?? currency) }}</span>
         </div>
@@ -76,7 +76,11 @@
       </div>
 
       <div class="flex items-end justify-between mt-0.5">
-        <div v-if="margin && !incognitoMode" class="flex flex-col" data-test="item-margin">
+        <div
+          v-if="canSeeCosts && margin && !incognitoMode"
+          class="flex flex-col"
+          data-test="item-margin"
+        >
           <span class="text-[11px] text-slate-500">Marže položky</span>
           <span
             :class="[
@@ -104,6 +108,7 @@
 </template>
 
 <script setup lang="ts">
+import { useCostVisibility } from '@/composables/use-cost-visibility'
 import { useAppSettings } from '@/composables/use-app-settings'
 import { computed } from 'vue'
 import { formatDecimal } from '@/utils/format-number'
@@ -116,12 +121,13 @@ import MissingOwnCodeBadge from './MissingOwnCodeBadge.vue'
 import NonPhysicalBadge from './NonPhysicalBadge.vue'
 import ReturnedBadge from './ReturnedBadge.vue'
 
+const { canSeeCosts } = useCostVisibility()
 const { incognitoMode } = useAppSettings()
 const props = defineProps<{
   item: {
     index: number
     amount: number
-    total_price: number
+    total_price?: number | null
     document_total_price?: number
     /** Sales rows with goods taken back: what the customer keeps (not for returned rows). */
     kept_amount?: number
@@ -138,7 +144,7 @@ const props = defineProps<{
   requiresCertification?: boolean
   /** Inbound only. */
   certification?: { code: string } | null
-  purchasePrice: number
+  purchasePrice?: number
   /** Outbound only. */
   sellingPrice?: number
   /** Outbound only. */
@@ -155,7 +161,7 @@ const props = defineProps<{
 
 defineEmits<{ (e: 'edit'): void; (e: 'remove'): void }>()
 
-const money = (value: number, currency = props.currency) =>
+const money = (value: number | undefined, currency = props.currency) =>
   `${formatDecimal(Number(value))} ${currency}`
 
 // a sold row shows what the customer keeps, a returned row its own cost
@@ -164,9 +170,10 @@ const shownAmount = computed(() =>
 )
 const shownTotal = computed(() =>
   props.returned
-    ? (props.item.document_total_price ?? props.item.total_price)
+    ? (props.item.document_total_price ?? props.item.total_price ?? 0)
     : (props.item.kept_document_total_price ??
       props.item.document_total_price ??
-      props.item.total_price),
+      props.item.total_price ??
+      0),
 )
 </script>

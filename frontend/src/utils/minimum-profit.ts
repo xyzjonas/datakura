@@ -33,9 +33,9 @@ export const isBelowMinimumProfit = (
 
 type GuardedItem = {
   amount: number
-  unit_price: number
-  total_price?: number
-  pricing_details?: { avg_purchase_price?: number } | null
+  unit_price?: number | null
+  total_price?: number | null
+  pricing_details?: { avg_purchase_price?: number | null } | null
   product?: { purchase_price?: number | null }
   /** Goods taken back were not sold - there is no profit to guard. */
   is_returned?: boolean

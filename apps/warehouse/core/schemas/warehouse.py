@@ -137,7 +137,8 @@ class InboundWarehouseOrderItemSchema(BaseSchema):
     amount: Decimal
     tracking_level: TrackingLevel
     package: PackageSchema | None
-    unit_price_at_receipt: Decimal
+    # purchase prices, omitted for non-admins
+    unit_price_at_receipt: Decimal | None = None
     index: int
     batch_barcode: str | None
     certification: CertificationRefSchema | None = None
@@ -161,7 +162,7 @@ class InboundWarehouseOrderSchema(InboundWarehouseOrderBaseSchema):
     completed_items_count: int
     total_amount: float
     remaining_amount: float
-    total_price_at_receipt: Decimal
+    total_price_at_receipt: Decimal | None = None
     # manufacturing receipt of an external order whose rows lack the contractor price
     prices_missing: bool = False
     currency: str
@@ -178,7 +179,7 @@ class OutboundWarehouseOrderSchema(OutboundWarehouseOrderBaseSchema):
     completed_items_count: int
     total_amount: float
     remaining_amount: float
-    total_price_at_shipment: Decimal
+    total_price_at_shipment: Decimal | None = None
     order: BaseOrder
 
 

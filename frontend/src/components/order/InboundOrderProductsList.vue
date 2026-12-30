@@ -8,8 +8,8 @@
   >
     <template #header>
       <div>Množství</div>
-      <div>Nákupní cena</div>
-      <div>Celkem</div>
+      <div>{{ canSeeCosts ? 'Nákupní cena' : '' }}</div>
+      <div>{{ canSeeCosts ? 'Celkem' : '' }}</div>
       <div>Akce</div>
     </template>
     <template #row="{ item, index }">
@@ -25,10 +25,12 @@
 </template>
 
 <script setup lang="ts">
+import { useCostVisibility } from '@/composables/use-cost-visibility'
 import type { InboundOrderItemSchema } from '@/client'
 import InboundOrderItemRowCompact from './InboundOrderItemRowCompact.vue'
 import OrderItemsList from './OrderItemsList.vue'
 
+const { canSeeCosts } = useCostVisibility()
 const emit = defineEmits<{
   (e: 'removeItem', itemIndex: number): void
   (e: 'addItem'): void

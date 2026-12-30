@@ -18,7 +18,7 @@ const accessToken = ref<string>()
 const refreshToken = useLocalStorage('refresh-token', '')
 
 /** Admin = superuser or staff (the backend reports both as group `admin` / `superuser`). */
-const isAdmin = computed(
+export const isAdmin = computed(
   () =>
     !!user.value?.is_superuser || user.value?.group === 'admin' || user.value?.group === 'superuser',
 )

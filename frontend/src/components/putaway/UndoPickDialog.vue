@@ -21,7 +21,11 @@
                 preview.location_code
               }}</span>
             </div>
-            <div v-if="preview.location_fallback" class="text-negative" data-test="undo-pick-fallback">
+            <div
+              v-if="preview.location_fallback"
+              class="text-negative"
+              data-test="undo-pick-fallback"
+            >
               Původní pozice již neexistuje, položka se vrátí na první příjmovou pozici.
             </div>
           </template>

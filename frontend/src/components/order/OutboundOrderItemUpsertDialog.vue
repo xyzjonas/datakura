@@ -300,10 +300,10 @@ const initDraft = () => {
   pricing.value = {
     base_price: details?.base_price,
     final_price: details?.suggested_unit_price,
-    avg_purchase_price: details?.avg_purchase_price,
-    discount_percent: details?.discount_percent,
-    reason: details?.reason,
-    source: details?.source,
+    avg_purchase_price: details?.avg_purchase_price ?? undefined,
+    discount_percent: details?.discount_percent ?? undefined,
+    reason: details?.reason ?? undefined,
+    source: details?.source ?? undefined,
   }
   showNote.value = !!current.note
 }

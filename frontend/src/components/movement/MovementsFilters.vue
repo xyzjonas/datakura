@@ -45,6 +45,7 @@
       data-test="movement-order"
     />
     <q-select
+      v-if="isAdmin"
       v-model="workerId"
       :options="users"
       option-value="id"
@@ -80,11 +81,13 @@ import StockProductSearchSelect from '@/components/selects/StockProductSearchSel
 import WarehouseLocationSearchSelect from '@/components/selects/WarehouseLocationSearchSelect.vue'
 import { emptyMovementFilters, type MovementFilters } from '@/composables/query/use-movements-query'
 import { useApi } from '@/composables/use-api'
+import { useAuth } from '@/composables/use-auth'
 import { computed, onMounted, ref } from 'vue'
 
 const filters = defineModel<MovementFilters>({ required: true })
 
 const { onResponse } = useApi()
+const { isAdmin } = useAuth()
 
 const hasFilters = computed(
   () => JSON.stringify(filters.value) !== JSON.stringify(emptyMovementFilters()),
@@ -114,6 +117,8 @@ const workerId = field('workerId')
 const users = ref<UserSchema[]>([])
 
 onMounted(async () => {
+  // the users list is admin-only (403 otherwise)
+  if (!isAdmin.value) return
   const data = onResponse(await warehouseApiRoutesUsersGetUsers())
   users.value = data?.data ?? []
 })

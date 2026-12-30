@@ -39,3 +39,6 @@ for (const name of ['localStorage', 'sessionStorage'] as const) {
     Object.defineProperty(target, name, { value: storage, configurable: true, writable: true })
   }
 }
+
+// tests run as an admin by default (cost data visible); specs mock `isAdmin` for non-admins
+globalThis.localStorage.setItem('session-user', JSON.stringify({ group: 'admin' }))

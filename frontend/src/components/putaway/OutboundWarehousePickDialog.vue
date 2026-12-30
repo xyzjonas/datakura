@@ -703,10 +703,7 @@ import {
   warehouseApiRoutesProductGetProductWarehouseInfo,
   warehouseApiRoutesWarehouseAssignOutboundWarehouseOrderItem,
 } from '@/client'
-import {
-  getPickErrorMessage,
-  useApi,
-} from '@/composables/use-api'
+import { getPickErrorMessage, useApi } from '@/composables/use-api'
 import { useAppSettings } from '@/composables/use-app-settings'
 import { useBarcodeLookup } from '@/composables/use-barcode-lookup'
 import { computed, nextTick, ref, watch } from 'vue'

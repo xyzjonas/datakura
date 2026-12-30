@@ -106,6 +106,8 @@ describe('SettingsBackupsPanel', () => {
     await flushPromises()
 
     expect(mocks.getJob).toHaveBeenCalledWith({ path: { job_id: JOB_ID } })
-    expect(wrapper.findComponent({ name: 'BackupsTable' }).props('job')).toMatchObject({ state: 'running' })
+    expect(wrapper.findComponent({ name: 'BackupsTable' }).props('job')).toMatchObject({
+      state: 'running',
+    })
   })
 })

@@ -105,7 +105,10 @@ export const inboundFlow: HelpFlow = {
       icon: 'sym_o_local_shipping',
       description:
         'Pracovník potvrdí příjezd zboží a vybere příjmové místo. Poškozené nebo chybějící zboží se přesune do dobropisu dodavateli. Část zboží lze odštěpit do podpříjemky a zpracovat rychleji.',
-      sideEffects: ['Příjemka: Na cestě → Koncept.', 'Vzniká dobropis dodavateli (čeká na potvrzení).'],
+      sideEffects: [
+        'Příjemka: Na cestě → Koncept.',
+        'Vzniká dobropis dodavateli (čeká na potvrzení).',
+      ],
     },
     {
       id: 'tracking',
@@ -150,7 +153,9 @@ export const inboundFlow: HelpFlow = {
       icon: 'sym_o_move_item',
       description:
         'Pracovník přesouvá zboží z příjmového místa na cílová skladová místa. Jakmile na příjmovém místě nic nezbývá, příjemka i OV se automaticky dokončí.',
-      sideEffects: ['Stav příjemky: Čeká → Probíhá → Dokončeno; OV se dokončí po dokončení všech příjemek.'],
+      sideEffects: [
+        'Stav příjemky: Čeká → Probíhá → Dokončeno; OV se dokončí po dokončení všech příjemek.',
+      ],
       settings: [
         {
           label: 'Skladová místa',
