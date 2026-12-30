@@ -55,7 +55,7 @@ const mountRow = (item: OutboundOrderItemSchema) =>
       stubs: {
         RouterLink: true,
         ProductAvailability: { template: '<i />' },
-        OutboundOrderItemEditDialog: true,
+        OutboundOrderItemUpsertDialog: true,
         QPopupProxy: true,
       },
     },
@@ -75,7 +75,7 @@ describe('OutboundOrderItemRowCompact remove', () => {
         stubs: {
           RouterLink: true,
           ProductAvailability: { template: '<i />' },
-          OutboundOrderItemEditDialog: true,
+          OutboundOrderItemUpsertDialog: true,
           QPopupProxy: true,
           ConfirmDialog: true,
         },
@@ -170,7 +170,7 @@ describe('OutboundOrderItemRowCompact foreign currency', () => {
         stubs: {
           RouterLink: true,
           ProductAvailability: { template: '<i />' },
-          OutboundOrderItemEditDialog: true,
+          OutboundOrderItemUpsertDialog: true,
           QPopupProxy: true,
         },
       },
@@ -277,7 +277,7 @@ describe('OutboundOrderItemRowCompact stock availability', () => {
           stubs: {
             RouterLink: true,
             ProductAvailability: { template: '<i data-test="availability" />' },
-            OutboundOrderItemEditDialog: true,
+            OutboundOrderItemUpsertDialog: true,
             QPopupProxy: true,
           },
         },
