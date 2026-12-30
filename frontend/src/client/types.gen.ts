@@ -11567,6 +11567,10 @@ export type WarehouseApiRoutesWarehouseGetOutboundWarehouseOrdersData = {
      */
     ordering?: string | null
     /**
+     * Show Completed
+     */
+    show_completed?: boolean
+    /**
      * Page
      */
     page?: number

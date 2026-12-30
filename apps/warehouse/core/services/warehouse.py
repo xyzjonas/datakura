@@ -339,6 +339,7 @@ WAREHOUSE_ORDERS_ORDERING: OrderingMap = {
     "created": "created",
     "state": "state",
     "order": "order__code",
+    "completed_date": "completed_date",
 }
 
 
@@ -707,7 +708,9 @@ class WarehouseService:
         hide_manufacturing: bool = False,
         hide_finished: bool = False,
         ordering: str | None = None,
+        show_completed: bool = False,
     ) -> QuerySet[OutboundWarehouseOrder]:
+        """Default hides COMPLETED+CANCELLED; `show_completed` keeps COMPLETED; `include_all` (or a search) keeps all."""
         qs = outbound_warehouse_orders_for_schema()
         if hide_manufacturing:
             qs = qs.filter(manufacturing_order__isnull=True)
@@ -719,9 +722,10 @@ class WarehouseService:
                 ]
             )
         if not include_all and not search_term:
-            qs = qs.exclude(order__state=OutboundOrderState.CANCELLED).exclude(
-                order__state=OutboundOrderState.COMPLETED
-            )
+            hidden = [OutboundWarehouseOrderState.CANCELLED]
+            if not show_completed:
+                hidden.append(OutboundWarehouseOrderState.COMPLETED)
+            qs = qs.exclude(state__in=hidden)
         if search_term:
             search_term = search_term.lower()
             qs = qs.filter(

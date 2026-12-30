@@ -1681,6 +1681,7 @@ def warehouse_outbound_order_orm_to_schema(
         order=base_order,
         state=OutboundWarehouseOrderState.get_label(w_order.state),
         is_quick=w_order.is_quick,
+        completed_date=w_order.completed_date,
         parent_order=(
             warehouse_outbound_order_to_base_schema(parent_order)
             if parent_order
