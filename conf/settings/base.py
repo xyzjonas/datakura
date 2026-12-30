@@ -97,6 +97,14 @@ ALLOWED_HOSTS: list[str] = _allowed_hosts_env("ALLOWED_HOSTS", "localhost,127.0.
 
 CSRF_TRUSTED_ORIGINS: list[str] = _csrf_trusted_origins_env("CSRF_TRUSTED_ORIGINS")
 
+# Buyer block of the printed purchase order (all optional, empty = not rendered)
+BUYER_NAME = config("BUYER_NAME", default="")
+BUYER_ADDRESS = config("BUYER_ADDRESS", default="")
+BUYER_ICO = config("BUYER_ICO", default="")
+BUYER_DIC = config("BUYER_DIC", default="")
+BUYER_DELIVERY_ADDRESS = config("BUYER_DELIVERY_ADDRESS", default="")
+BUYER_REGISTRATION_NOTE = config("BUYER_REGISTRATION_NOTE", default="")
+
 
 # Application definition
 

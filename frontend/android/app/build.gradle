@@ -1,10 +1,10 @@
 apply plugin: 'com.android.application'
 
 android {
-    namespace "cz.stemax.datakura"
+    namespace "app.datakura"
     compileSdk rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId "cz.stemax.datakura"
+        applicationId "app.datakura"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         // CI passes the frontend/package.json version and the workflow run number

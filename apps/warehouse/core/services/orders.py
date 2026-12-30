@@ -2,6 +2,7 @@ from calendar import monthrange
 from datetime import datetime
 from decimal import Decimal, ROUND_HALF_UP
 
+from django.conf import settings as django_settings
 from django.core.files.uploadedfile import UploadedFile
 from django.db import transaction
 from django.db.models import Q, QuerySet
@@ -441,6 +442,14 @@ class OrdersService:
                 "order": order_schema.model_dump(),
                 "bulma_css": vendored_assets.bulma_css(),
                 "logo_src": settings_service.get_logo_data_uri(),
+                "buyer": {
+                    "name": django_settings.BUYER_NAME,
+                    "address": django_settings.BUYER_ADDRESS,
+                    "ico": django_settings.BUYER_ICO,
+                    "dic": django_settings.BUYER_DIC,
+                    "delivery_address": django_settings.BUYER_DELIVERY_ADDRESS,
+                    "registration_note": django_settings.BUYER_REGISTRATION_NOTE,
+                },
             }
         )
 
