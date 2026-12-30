@@ -87,7 +87,7 @@
         .tax-summary tr:last-child td { font-weight: 700; border-bottom: 0; }
         .summaries div:last-child { font-size: 14px; font-weight: 700; border-bottom: 0; }
         .when-where { margin: 0; }
-        .text-block { white-space: pre-wrap; margin: 0; }
+        .text-block { white-space: normal; margin: 0; }
         .text-block.align-middle { text-align: center; }
         .text-block.align-right { text-align: right; }
         .when-where.middle { text-align: center; }
@@ -100,7 +100,7 @@
         .inspection th:first-child, .inspection td:first-child { width: 28px; padding-right: 0; }
         .signature { align-self: flex-end; text-align: left; break-inside: avoid; break-before: avoid; }
         .signature .signature-img { display: block; max-height: 90px; max-width: 220px; }
-        .footer { break-inside: avoid; margin-top: 6px; padding-top: 8px; border-top: 1px solid #d7dee7; color: #64748b; font-size: 9px; white-space: pre-wrap; text-align: center; }
+        .footer { break-inside: avoid; margin-top: 6px; padding-top: 8px; border-top: 1px solid #d7dee7; color: #64748b; font-size: 9px; text-align: center; }
         .footer-ship { display: flex; gap: 32px; text-align: left; white-space: normal; color: #132238; font-size: 10px; }
         .footer-ship .ship-col { flex: 1; min-width: 0; }
         .footer-ship .ship-title { color: #64748b; font-size: 9px; text-transform: uppercase; letter-spacing: .06em; }
@@ -174,14 +174,14 @@
 
     {% if conformity %}
     {% if conformity.title %}<div class="report-title"><h1 class="title">{{ conformity.title }}</h1></div>{% endif %}
-    {% if conformity.top %}<div class="text-block align-{{ conformity.top_align }}">{{ conformity.top }}</div>{% endif %}
+    {% if conformity.top %}<div class="text-block align-{{ conformity.top_align }}">{{ conformity.top|linebreaksbr }}</div>{% endif %}
     {% if conformity.signature %}
     <div class="signature">
         {% if conformity.signature.image %}<img class="signature-img" src="{{ conformity.signature.image }}" alt="">{% endif %}
         {% if conformity.signature.signee %}<div class="line">{{ conformity.signature.signee }}</div>{% endif %}
     </div>
     {% endif %}
-    {% if conformity.bottom %}<div class="text-block align-{{ conformity.bottom_align }}">{{ conformity.bottom }}</div>{% endif %}
+    {% if conformity.bottom %}<div class="text-block align-{{ conformity.bottom_align }}">{{ conformity.bottom|linebreaksbr }}</div>{% endif %}
     {% endif %}
 
     {% if items %}
@@ -225,7 +225,7 @@
         {% endfor %}
     </div>
     {% endif %}
-    {% if footer %}<div class="footer"{% if footer_gap and not shipping_footer %} style="margin-top: calc(6px + {{ footer_gap }}px)"{% endif %}>{{ footer }}</div>{% endif %}
+    {% if footer %}<div class="footer"{% if footer_gap and not shipping_footer %} style="margin-top: calc(6px + {{ footer_gap }}px)"{% endif %}>{{ footer|linebreaksbr }}</div>{% endif %}
 </div>
 </body>
 </html>
