@@ -28,6 +28,9 @@ from apps.warehouse.core.schemas.orders import (
     ReorderItemSchema,
 )
 from apps.warehouse.core.services.audit import audit_service
+from apps.warehouse.core.services.order_import_export import (
+    order_import_export_service,
+)
 from apps.warehouse.core.services.external_code_duplicates import (
     external_code_duplicates_service,
 )
@@ -97,6 +100,15 @@ def get_inbound_external_code_duplicates(
     )
     return GetExternalCodeDuplicatesResponse(
         data=[ExternalCodeDuplicateSchema(**asdict(d)) for d in found]
+    )
+
+
+@routes.post("/import", response={200: GetInboundOrderResponse})
+def import_inbound_order(request: HttpRequest, file: File[UploadedFile]):
+    return GetInboundOrderResponse(
+        data=order_import_export_service.import_inbound_order(
+            file.read(), context=RequestContext.from_django_request(request)
+        )
     )
 
 
@@ -243,6 +255,16 @@ def remove_inbound_order_item_certification(
     return CreateInboundOrderItemResponse(
         data=inbound_orders_service.remove_item_certification(order_code, item_index)
     )
+
+
+@routes.get("/{order_code}/export")
+def export_inbound_order(request: HttpRequest, order_code: str):
+    response = HttpResponse(
+        order_import_export_service.export_inbound_order(order_code),
+        content_type="application/json",
+    )
+    response["Content-Disposition"] = f'attachment; filename="{order_code}.json"'
+    return response
 
 
 @routes.post("/{order_code}/duplicate", response={200: GetInboundOrderResponse})

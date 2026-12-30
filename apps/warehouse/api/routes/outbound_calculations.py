@@ -1,5 +1,6 @@
-from django.http import HttpRequest
-from ninja import Router
+from django.http import HttpRequest, HttpResponse
+from ninja import File, Router
+from ninja.files import UploadedFile
 from apps.warehouse.core.auth import admin_auth
 from ninja.pagination import paginate
 
@@ -19,6 +20,9 @@ from apps.warehouse.core.schemas.orders import (
     ReorderItemSchema,
 )
 from apps.warehouse.core.services.audit import audit_service
+from apps.warehouse.core.services.order_import_export import (
+    order_import_export_service,
+)
 from apps.warehouse.core.services.outbound_calculations import (
     outbound_calculations_service,
 )
@@ -54,6 +58,15 @@ def create_outbound_calculation(
     return GetOutboundCalculationResponse(
         data=outbound_calculations_service.update_or_create(
             params, context=RequestContext.from_django_request(request)
+        )
+    )
+
+
+@routes.post("/import", response={200: GetOutboundCalculationResponse})
+def import_outbound_calculation(request: HttpRequest, file: File[UploadedFile]):
+    return GetOutboundCalculationResponse(
+        data=order_import_export_service.import_outbound_calculation(
+            file.read(), context=RequestContext.from_django_request(request)
         )
     )
 
@@ -167,6 +180,16 @@ def remove_item_from_outbound_calculation(
     return GetOutboundCalculationResponse(
         data=outbound_calculations_service.remove_item(calculation_code, item_index)
     )
+
+
+@routes.get("/{calculation_code}/export")
+def export_outbound_calculation(request: HttpRequest, calculation_code: str):
+    response = HttpResponse(
+        order_import_export_service.export_outbound_calculation(calculation_code),
+        content_type="application/json",
+    )
+    response["Content-Disposition"] = f'attachment; filename="{calculation_code}.json"'
+    return response
 
 
 @routes.post(
