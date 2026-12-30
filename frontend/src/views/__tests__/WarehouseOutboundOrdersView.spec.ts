@@ -26,7 +26,7 @@ const row = (code: string, completed: string | null) => ({
   remaining_amount: 1,
   total_amount: 2,
   total_price_at_shipment: '0',
-  order: { code: `P-${code}`, type: 'Outbound', state: 'submitted', customer: { name: 'Cust' } },
+  order: { code: `P-${code}`, type: 'Outbound', state: 'submitted', customer: { code: 'C-1', name: 'Cust' } },
 })
 
 const mountView = async (query = '') => {
@@ -41,6 +41,7 @@ const mountView = async (query = '') => {
       },
       { path: '/o/:code', name: 'outboundOrderDetail', component: { template: '<div />' } },
       { path: '/m/:code', name: 'manufacturingOrderDetail', component: { template: '<div />' } },
+      { path: '/c/:customerCode', name: 'customerDetail', component: { template: '<div />' } },
     ],
   })
   await router.push(`/${query}`)
@@ -73,9 +74,9 @@ describe('WarehouseOutboundOrdersView', () => {
     expect(headers).toEqual([
       'Kód',
       'Objednávka',
-      'Stav',
       'Odběratel',
       'Datum vytvoření',
+      'Stav',
       'Expedováno',
       'Cena výdeje',
       'Datum ukončení výdeje',
