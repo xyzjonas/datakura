@@ -179,6 +179,7 @@ PACKAGE_TYPE = F("package_type", "Typ balení")
 
 ITEMS_COUNT = F("items_count", "Počet položek", Kind.QUANTITY)
 TOTAL_QUANTITY = F("total_quantity", "Celkové množství", Kind.QUANTITY)
+WEIGHT = F("weight", "Hmotnost", Kind.QUANTITY)
 TOTAL_WEIGHT = F("total_weight", "Celková hmotnost", Kind.QUANTITY)
 TOTAL_AMOUNT = F("total_amount", "Celkem", Kind.MONEY)
 TOTAL_AMOUNT_WITH_TAX = F("total_amount_with_tax", "Celkem s DPH", Kind.MONEY)
@@ -186,6 +187,7 @@ TOTAL_AMOUNT_WITH_TAX = F("total_amount_with_tax", "Celkem s DPH", Kind.MONEY)
 # English captions of the attributes (documents in English; the keys are the same)
 EN_LABELS = {
     "name": "Name",
+    "weight": "Weight",
     "total_weight": "Total weight",
     "address": "Address",
     "street": "Street",
@@ -1174,6 +1176,12 @@ def _build_issue_note(code: str, *, aggregate: bool = True) -> DocumentData:
             item,
             position,
             delivery_code=customer_codes.get(item.product.code) or item.product.code,
+            # kg; non-physical rows and products without a weight weigh nothing
+            weight=(
+                0
+                if item.product.non_physical
+                else _dec(item.amount) * _dec(item.product.unit_weight)
+            ),
             batch=item.desired_batch_code,
             origin_country=item.required_origin_country,
             item_barcode=_issued_item_barcode(item),
@@ -1288,6 +1296,7 @@ _PRICED_ITEMS = [
     TAX_RATE,
     TOTAL_PRICE,
     TOTAL_PRICE_WITH_TAX,
+    WEIGHT,
     ORIGIN,
     ORIGIN_NAME,
     F("note", "Poznámka"),
@@ -1427,8 +1436,9 @@ SPECS: dict[DocumentTarget, DocumentSpec] = {
             CERTIFICATION,
             PACKAGE_TYPE,
             ORIGIN_NAME,
+            WEIGHT,
         ],
-        summaries=[ITEMS_COUNT, TOTAL_QUANTITY],
+        summaries=[ITEMS_COUNT, TOTAL_QUANTITY, TOTAL_WEIGHT],
         list_records=_list_issue_notes,
         build=_build_issue_note,
         get_record=_record_getter(OutboundWarehouseOrder),
