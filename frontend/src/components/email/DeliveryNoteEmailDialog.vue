@@ -23,8 +23,9 @@ const { onResponse } = useApi()
 const available = defineModel<boolean>('available', { default: false })
 const open = defineModel<boolean>('open', { default: false })
 
-// the gate applies to personal pickups only, the server decides
-const check = async (): Promise<boolean> => {
+// the manual button is offered for every shipping type, the popup on completion
+// only for personal pickups (`automatic`) - the server decides
+const check = async (): Promise<{ offered: boolean; automatic: boolean }> => {
   const response = onResponse(
     await warehouseApiRoutesGateEmailsGetEmailDraft({
       path: { gate: 'delivery_note', record_code: props.orderCode },
@@ -34,7 +35,7 @@ const check = async (): Promise<boolean> => {
   // not read back from the model: a controlled parent only updates it on the next tick
   const offered = !!response?.data?.applies && !!response.data.smtp_configured
   available.value = offered
-  return offered
+  return { offered, automatic: offered && response?.data?.automatic !== false }
 }
 
 // already completed on arrival: only offer the button, no popup
@@ -48,7 +49,10 @@ watch(
       available.value = false
       return
     }
-    if (!wasCompleted && (await check()) && !props.quick) open.value = true
+    if (!wasCompleted) {
+      const { automatic } = await check()
+      if (automatic && !props.quick) open.value = true
+    }
   },
 )
 </script>

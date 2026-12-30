@@ -126,8 +126,10 @@ GATES: dict[EmailGate, GateSpec] = {
         gate=EmailGate.DELIVERY_NOTE,
         model=OutboundOrder,
         trigger=(
-            "Po dokončení výdejky přijaté objednávky (OP) - jen když si zákazník "
-            "zboží vyzvedává osobně (druh dopravy s příznakem „osobní odběr“)."
+            "Po dokončení výdejky přijaté objednávky (OP) - automaticky jen když si "
+            "zákazník zboží vyzvedává osobně (druh dopravy s příznakem „osobní "
+            "odběr“). Tlačítkem „Odeslat e-mailem“ na výdejce lze dodací list "
+            "poslat při jakémkoli druhu dopravy."
         ),
         default_subject="Dodací list {code}",
         default_body="Dobrý den,\n\nv příloze zasíláme dodací list k objednávce {code}."
@@ -335,8 +337,13 @@ class GateEmailService:
         }
 
     @classmethod
-    def _applies(cls, spec: GateSpec, context: _Context) -> str | None:
-        """None = the gate applies, otherwise why it does not (UI language)"""
+    def _applies(
+        cls, spec: GateSpec, context: _Context, manual: bool = False
+    ) -> str | None:
+        """None = the gate applies, otherwise why it does not (UI language)
+
+        `manual`: the user presses the button - the automatic-only restrictions
+        (personal pickup of the delivery note) are lifted"""
         record = context.record
         if spec.gate == EmailGate.INBOUND_ORDER:
             if record.state != InboundOrderState.DRAFT:
@@ -346,7 +353,7 @@ class GateEmailService:
         if spec.gate == EmailGate.OUTBOUND_ORDER:
             if record.state != OutboundOrderState.SUBMITTED:
                 return "Objednávka už byla potvrzena."
-        if spec.gate == EmailGate.DELIVERY_NOTE:
+        if spec.gate == EmailGate.DELIVERY_NOTE and not manual:
             shipping = getattr(record, "shipping", None)
             if not (shipping and shipping.shipping_type.is_personal_pickup):
                 return "Zákazník si zboží nevyzvedává osobně."
@@ -395,13 +402,15 @@ class GateEmailService:
         context = cls._context(spec, code)
         template = cls._effective(spec)
         values = cls._placeholder_values(context, request)
-        reason = cls._applies(spec, context)
+        reason = cls._applies(spec, context, manual=True)
         return EmailDraftSchema(
             gate=spec.gate,
             record_code=code,
             label=spec.label,
             applies=reason is None,
             reason=reason,
+            # applies to the automatic flow too, not just to the manual button
+            automatic=cls._applies(spec, context) is None,
             confirms=spec.confirms,
             smtp_configured=email_service.any_configured(),
             # invoices go to all billing addresses, the rest to the main one only

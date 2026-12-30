@@ -48,6 +48,9 @@ class EmailDraftSchema(Schema):
     # the caller carries on with its plain action (`reason` says why not)
     applies: bool
     reason: str | None = None
+    # the gate applies also without a user decision (auto send / auto-open dialog),
+    # False = only the manual button is offered (e.g. delivery note, no pickup)
+    automatic: bool = True
     # the e-mail is sent as part of confirming the record (vs. just mailing it)
     confirms: bool
     smtp_configured: bool
