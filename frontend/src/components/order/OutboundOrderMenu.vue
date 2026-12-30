@@ -7,6 +7,7 @@
       :disable="duplicating"
       @click="emit('duplicate')"
     />
+    <OrderFileMenuItems kind="outbound_order" :code="order.code" />
     <template v-if="editable" #danger>
       <DocumentMenuItem
         danger
@@ -34,6 +35,7 @@ import DocumentMenuItem from '@/components/document/DocumentMenuItem.vue'
 import { useApi } from '@/composables/use-api'
 import { useQuasar } from 'quasar'
 import { ref } from 'vue'
+import OrderFileMenuItems from './OrderFileMenuItems.vue'
 import OutboundOrderStateBadge from './OutboundOrderStateBadge.vue'
 
 defineProps<{ editable: boolean; duplicating?: boolean }>()

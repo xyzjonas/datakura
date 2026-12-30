@@ -220,6 +220,8 @@ import type {
   WarehouseApiRoutesInboundOrdersCreateInboundOrderResponses,
   WarehouseApiRoutesInboundOrdersDuplicateInboundOrderData,
   WarehouseApiRoutesInboundOrdersDuplicateInboundOrderResponses,
+  WarehouseApiRoutesInboundOrdersExportInboundOrderData,
+  WarehouseApiRoutesInboundOrdersExportInboundOrderResponses,
   WarehouseApiRoutesInboundOrdersGetInboundExternalCodeDuplicatesData,
   WarehouseApiRoutesInboundOrdersGetInboundExternalCodeDuplicatesResponses,
   WarehouseApiRoutesInboundOrdersGetInboundOrderAuditsData,
@@ -232,6 +234,8 @@ import type {
   WarehouseApiRoutesInboundOrdersGetInboundOrderResponses,
   WarehouseApiRoutesInboundOrdersGetInboundOrdersData,
   WarehouseApiRoutesInboundOrdersGetInboundOrdersResponses,
+  WarehouseApiRoutesInboundOrdersImportInboundOrderData,
+  WarehouseApiRoutesInboundOrdersImportInboundOrderResponses,
   WarehouseApiRoutesInboundOrdersRemoveInboundOrderItemCertificationData,
   WarehouseApiRoutesInboundOrdersRemoveInboundOrderItemCertificationResponses,
   WarehouseApiRoutesInboundOrdersRemoveItemsFromInboundOrderData,
@@ -358,12 +362,16 @@ import type {
   WarehouseApiRoutesOutboundCalculationsDeleteOutboundCalculationResponses,
   WarehouseApiRoutesOutboundCalculationsDuplicateOutboundCalculationData,
   WarehouseApiRoutesOutboundCalculationsDuplicateOutboundCalculationResponses,
+  WarehouseApiRoutesOutboundCalculationsExportOutboundCalculationData,
+  WarehouseApiRoutesOutboundCalculationsExportOutboundCalculationResponses,
   WarehouseApiRoutesOutboundCalculationsGetOutboundCalculationAuditsData,
   WarehouseApiRoutesOutboundCalculationsGetOutboundCalculationAuditsResponses,
   WarehouseApiRoutesOutboundCalculationsGetOutboundCalculationData,
   WarehouseApiRoutesOutboundCalculationsGetOutboundCalculationResponses,
   WarehouseApiRoutesOutboundCalculationsGetOutboundCalculationsData,
   WarehouseApiRoutesOutboundCalculationsGetOutboundCalculationsResponses,
+  WarehouseApiRoutesOutboundCalculationsImportOutboundCalculationData,
+  WarehouseApiRoutesOutboundCalculationsImportOutboundCalculationResponses,
   WarehouseApiRoutesOutboundCalculationsRemoveItemFromOutboundCalculationData,
   WarehouseApiRoutesOutboundCalculationsRemoveItemFromOutboundCalculationResponses,
   WarehouseApiRoutesOutboundCalculationsReorderItemInOutboundCalculationData,
@@ -386,6 +394,8 @@ import type {
   WarehouseApiRoutesOutboundOrdersCreateQuickOrderResponses,
   WarehouseApiRoutesOutboundOrdersDuplicateOutboundOrderData,
   WarehouseApiRoutesOutboundOrdersDuplicateOutboundOrderResponses,
+  WarehouseApiRoutesOutboundOrdersExportOutboundOrderData,
+  WarehouseApiRoutesOutboundOrdersExportOutboundOrderResponses,
   WarehouseApiRoutesOutboundOrdersGetOutboundExternalCodeDuplicatesData,
   WarehouseApiRoutesOutboundOrdersGetOutboundExternalCodeDuplicatesResponses,
   WarehouseApiRoutesOutboundOrdersGetOutboundOrderAuditsData,
@@ -394,6 +404,8 @@ import type {
   WarehouseApiRoutesOutboundOrdersGetOutboundOrderResponses,
   WarehouseApiRoutesOutboundOrdersGetOutboundOrdersData,
   WarehouseApiRoutesOutboundOrdersGetOutboundOrdersResponses,
+  WarehouseApiRoutesOutboundOrdersImportOutboundOrderData,
+  WarehouseApiRoutesOutboundOrdersImportOutboundOrderResponses,
   WarehouseApiRoutesOutboundOrdersRemoveItemsFromOutboundOrderData,
   WarehouseApiRoutesOutboundOrdersRemoveItemsFromOutboundOrderResponses,
   WarehouseApiRoutesOutboundOrdersReorderItemInOutboundOrderData,
@@ -3512,6 +3524,36 @@ export const warehouseApiRoutesInboundOrdersGetInboundExternalCodeDuplicates = <
 }
 
 /**
+ * Import Inbound Order
+ */
+export const warehouseApiRoutesInboundOrdersImportInboundOrder = <
+  ThrowOnError extends boolean = false,
+>(
+  options: Options<WarehouseApiRoutesInboundOrdersImportInboundOrderData, ThrowOnError>,
+) => {
+  return (options.client ?? client).post<
+    WarehouseApiRoutesInboundOrdersImportInboundOrderResponses,
+    unknown,
+    ThrowOnError
+  >({
+    ...formDataBodySerializer,
+    security: [
+      {
+        in: 'cookie',
+        name: 'sessionid',
+        type: 'apiKey',
+      },
+    ],
+    url: '/api/v1/orders/import',
+    ...options,
+    headers: {
+      'Content-Type': null,
+      ...options.headers,
+    },
+  })
+}
+
+/**
  * Get Inbound Order
  * Retrieve a single incoming order by code.
  */
@@ -3835,6 +3877,31 @@ export const warehouseApiRoutesInboundOrdersSetInboundOrderItemCertification = <
 }
 
 /**
+ * Export Inbound Order
+ */
+export const warehouseApiRoutesInboundOrdersExportInboundOrder = <
+  ThrowOnError extends boolean = false,
+>(
+  options: Options<WarehouseApiRoutesInboundOrdersExportInboundOrderData, ThrowOnError>,
+) => {
+  return (options.client ?? client).get<
+    WarehouseApiRoutesInboundOrdersExportInboundOrderResponses,
+    unknown,
+    ThrowOnError
+  >({
+    security: [
+      {
+        in: 'cookie',
+        name: 'sessionid',
+        type: 'apiKey',
+      },
+    ],
+    url: '/api/v1/orders/{order_code}/export',
+    ...options,
+  })
+}
+
+/**
  * Duplicate Inbound Order
  */
 export const warehouseApiRoutesInboundOrdersDuplicateInboundOrder = <
@@ -4127,6 +4194,36 @@ export const warehouseApiRoutesOutboundOrdersGetOutboundExternalCodeDuplicates =
 }
 
 /**
+ * Import Outbound Order
+ */
+export const warehouseApiRoutesOutboundOrdersImportOutboundOrder = <
+  ThrowOnError extends boolean = false,
+>(
+  options: Options<WarehouseApiRoutesOutboundOrdersImportOutboundOrderData, ThrowOnError>,
+) => {
+  return (options.client ?? client).post<
+    WarehouseApiRoutesOutboundOrdersImportOutboundOrderResponses,
+    unknown,
+    ThrowOnError
+  >({
+    ...formDataBodySerializer,
+    security: [
+      {
+        in: 'cookie',
+        name: 'sessionid',
+        type: 'apiKey',
+      },
+    ],
+    url: '/api/v1/orders-outgoing/import',
+    ...options,
+    headers: {
+      'Content-Type': null,
+      ...options.headers,
+    },
+  })
+}
+
+/**
  * Get Outbound Order
  */
 export const warehouseApiRoutesOutboundOrdersGetOutboundOrder = <
@@ -4364,6 +4461,31 @@ export const warehouseApiRoutesOutboundOrdersSetOutboundOrderOriginCountry = <
 }
 
 /**
+ * Export Outbound Order
+ */
+export const warehouseApiRoutesOutboundOrdersExportOutboundOrder = <
+  ThrowOnError extends boolean = false,
+>(
+  options: Options<WarehouseApiRoutesOutboundOrdersExportOutboundOrderData, ThrowOnError>,
+) => {
+  return (options.client ?? client).get<
+    WarehouseApiRoutesOutboundOrdersExportOutboundOrderResponses,
+    unknown,
+    ThrowOnError
+  >({
+    security: [
+      {
+        in: 'cookie',
+        name: 'sessionid',
+        type: 'apiKey',
+      },
+    ],
+    url: '/api/v1/orders-outgoing/{order_code}/export',
+    ...options,
+  })
+}
+
+/**
  * Duplicate Outbound Order
  */
 export const warehouseApiRoutesOutboundOrdersDuplicateOutboundOrder = <
@@ -4525,6 +4647,39 @@ export const warehouseApiRoutesOutboundCalculationsCreateOutboundCalculation = <
     ...options,
     headers: {
       'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  })
+}
+
+/**
+ * Import Outbound Calculation
+ */
+export const warehouseApiRoutesOutboundCalculationsImportOutboundCalculation = <
+  ThrowOnError extends boolean = false,
+>(
+  options: Options<
+    WarehouseApiRoutesOutboundCalculationsImportOutboundCalculationData,
+    ThrowOnError
+  >,
+) => {
+  return (options.client ?? client).post<
+    WarehouseApiRoutesOutboundCalculationsImportOutboundCalculationResponses,
+    unknown,
+    ThrowOnError
+  >({
+    ...formDataBodySerializer,
+    security: [
+      {
+        in: 'cookie',
+        name: 'sessionid',
+        type: 'apiKey',
+      },
+    ],
+    url: '/api/v1/calculations-outgoing/import',
+    ...options,
+    headers: {
+      'Content-Type': null,
       ...options.headers,
     },
   })
@@ -4798,6 +4953,34 @@ export const warehouseApiRoutesOutboundCalculationsReorderItemInOutboundCalculat
       'Content-Type': 'application/json',
       ...options.headers,
     },
+  })
+}
+
+/**
+ * Export Outbound Calculation
+ */
+export const warehouseApiRoutesOutboundCalculationsExportOutboundCalculation = <
+  ThrowOnError extends boolean = false,
+>(
+  options: Options<
+    WarehouseApiRoutesOutboundCalculationsExportOutboundCalculationData,
+    ThrowOnError
+  >,
+) => {
+  return (options.client ?? client).get<
+    WarehouseApiRoutesOutboundCalculationsExportOutboundCalculationResponses,
+    unknown,
+    ThrowOnError
+  >({
+    security: [
+      {
+        in: 'cookie',
+        name: 'sessionid',
+        type: 'apiKey',
+      },
+    ],
+    url: '/api/v1/calculations-outgoing/{calculation_code}/export',
+    ...options,
   })
 }
 
