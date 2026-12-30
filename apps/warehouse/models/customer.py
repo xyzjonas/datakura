@@ -122,7 +122,11 @@ class Customer(BaseModel):
         related_name="responsible_for",
     )
     customer_group = models.ForeignKey(
-        CustomerGroup, on_delete=models.PROTECT, related_name="customers"
+        CustomerGroup,
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="customers",
     )
     discount_group = models.ForeignKey(
         "warehouse.PriceGroup",

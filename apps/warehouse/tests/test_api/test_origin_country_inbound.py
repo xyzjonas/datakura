@@ -175,7 +175,7 @@ def test_customer_requires_origin_country_flag_roundtrip(db) -> None:
         "code": customer.code,
         "customer_type": customer.customer_type,
         "price_type": customer.price_type,
-        "customer_group_code": customer.customer_group.code,
+        "customer_group_code": customer.customer_group.code,  # type: ignore[union-attr]
         "state": "VN",
         "requires_origin_country": True,
     }

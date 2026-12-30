@@ -32,7 +32,7 @@ def _payload(customer: Customer, **extra) -> dict:
         "name": customer.name,
         "customer_type": customer.customer_type,
         "price_type": customer.price_type,
-        "customer_group_code": customer.customer_group.code,
+        "customer_group_code": customer.customer_group.code,  # type: ignore[union-attr]
         **extra,
     }
 
