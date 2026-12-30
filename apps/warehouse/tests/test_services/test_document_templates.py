@@ -652,6 +652,30 @@ def test_footer_with_long_unbroken_text_renders_html_and_pdf(records, length) ->
     assert pdf.startswith(b"%PDF")
 
 
+@pytest.mark.parametrize(
+    "text",
+    [
+        "**Platnost zaslané nabídky je 7 dnů.** **Uvádějte číslo.**\nDruhý řádek. \nTřetí řádek.",
+        "line one\n\nline three <b>",
+        "trailing newline\n",
+    ],
+)
+def test_multiline_footer_uses_br_not_pre_wrap(records, text) -> None:
+    # pre-wrap + inline tags + newlines crashed WeasyPrint's layout (AssertionError)
+    target = DocumentTarget.OFFER
+    layout, _ = service.get_layout(target)
+    layout.footer.enabled = True
+    layout.footer.text = text
+
+    html = service.render_record_html(target, records[target], layout)
+    pdf = service.render_record_pdf(target, records[target], layout)
+
+    assert "pre-wrap" not in html
+    assert "<br>" in html or "\n" not in text.strip()
+    assert "\nDruhý" not in html
+    assert pdf.startswith(b"%PDF")
+
+
 def test_numeric_cells_stay_on_one_line(records) -> None:
     html = service.render_record_html(
         DocumentTarget.OFFER, records[DocumentTarget.OFFER]
