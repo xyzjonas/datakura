@@ -46,7 +46,7 @@ api = NinjaAPI(
     auth=django_auth,
     renderer=RedactingRenderer(),
     urls_namespace="api/v1",
-    version="0.1.3",
+    version="0.1.4",
     title="DATAKURA",
     description="Datakura system API",
 )

@@ -7,10 +7,39 @@ export type ChangelogEntry = {
   rows: string[]
 }
 
-export const APP_VERSION = '0.1.3'
+export const APP_VERSION = '0.1.4'
 export const STORAGE_KEY = 'app-last-acknowledged-version'
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
+  {
+    version: '0.1.4',
+    releaseDate: '2026-12-30',
+    rows: [
+      'Nabídka tisku/PDF v detailu nabídky',
+      'Ruční odeslání e-mailu s dodacím listem pro jakýkoli typ dopravy',
+      'Sjednocení šablon dodacího listu a výdejky',
+      'Sloupec s hmotností položky u odchozích dokladů',
+      'Skrytí nákupních cen, marží a slev před uživateli bez role administrátora',
+      'Dodací adresa a kontakt v patičce dodacího listu',
+      'Zřetelná indikace stavu při mazání hesla SMTP',
+      'Tisk nefyzických řádků objednávky na dodacím listu',
+      'Seznam výdejek: přepínač zobrazení dokončených, sloupec s datem dokončení',
+      'Skupina zákazníků je nově nepovinná',
+      'Role: nabídky, fakturace a dobropisy jen pro administrátory',
+      'Štítek skladové dostupnosti u řádků položek vydané objednávky',
+      'Zelený indikátor uložené ceny zákazníka',
+      'Souhrn celkové hmotnosti objednávky na tiscích s cenami',
+      'Zobrazení dalších umístění položky při skladovém přesunu',
+      'Stránka se seznamem skladových pohybů',
+      'Nastavitelná priorita skladů pro návrhy vychystávání',
+      'Formulář zákazníka: předvyplnění z ARES podle IČO',
+      'Nové pořadí sloupců v seznamu přijatých objednávek, přidáno datum dodání',
+      'Nové pořadí sloupců u vydaných objednávek, přidáno číslo faktury dodavatele a datum dodání',
+      'Kaskádové mazání prázdných umístění spolu se skladem',
+      'Rychlý prodej: typ osobní odběr + automatický dodací list',
+      'Stránka nápovědy s časovými osami procesů',
+    ],
+  },
   {
     version: '0.1.3',
     releaseDate: '2026-12-21',
