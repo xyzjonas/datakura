@@ -1,21 +1,24 @@
 import { installQuasarPlugin } from '@quasar/quasar-app-extension-testing-unit-vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { reactive } from 'vue'
+import { reactive, ref } from 'vue'
 import MovementsTable from '../MovementsTable.vue'
+
+const isAdmin = ref(true)
 
 const mocks = vi.hoisted(() => ({
   getMovements: vi.fn(),
+  getUsers: vi.fn(),
   push: vi.fn(),
   route: { query: {} as Record<string, string> },
 }))
 
 vi.mock('@/client', () => ({
   warehouseApiRoutesAnalyticsGetWarehouseMovements: mocks.getMovements,
-  warehouseApiRoutesUsersGetUsers: vi.fn().mockResolvedValue({
-    data: { data: [{ id: 7, username: 'alice' }] },
-    response: new Response(null, { status: 200 }),
-  }),
+  warehouseApiRoutesUsersGetUsers: mocks.getUsers,
+}))
+vi.mock('@/composables/use-auth', () => ({
+  useAuth: () => ({ isAdmin }),
 }))
 vi.mock('@/composables/use-api', () => ({
   useApi: () => ({
@@ -68,6 +71,11 @@ describe('MovementsTable', () => {
   beforeEach(() => {
     mocks.getMovements.mockReset()
     mocks.push.mockReset()
+    isAdmin.value = true
+    mocks.getUsers.mockReset().mockResolvedValue({
+      data: { data: [{ id: 7, username: 'alice' }] },
+      response: new Response(null, { status: 200 }),
+    })
     mocks.route.query = reactive({})
   })
 
@@ -155,4 +163,19 @@ describe('MovementsTable', () => {
 
     expect(mocks.push.mock.calls.at(-1)![0].query).toMatchObject({ order: 'PRJ-1' })
   })
+
+  it.each([
+    [true, 1, 1],
+    [false, 0, 0],
+  ])(
+    'admin=%s: worker select count=%i, users requests=%i',
+    async (admin, selects, userCalls) => {
+      isAdmin.value = admin
+      mocks.getMovements.mockResolvedValue(reply([movement()]))
+      const wrapper = await mountTable()
+
+      expect(wrapper.findAll('[data-test="movement-worker"]')).toHaveLength(selects)
+      expect(mocks.getUsers).toHaveBeenCalledTimes(userCalls)
+    },
+  )
 })
