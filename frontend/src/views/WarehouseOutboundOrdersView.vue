@@ -99,6 +99,11 @@
           <OrderProgress :order="props.row" height="16px" />
         </q-td>
       </template>
+      <template #body-cell-customer="props">
+        <q-td>
+          <CustomerLink v-if="props.row.order?.customer" :customer="props.row.order.customer" />
+        </q-td>
+      </template>
     </q-table>
   </div>
 </template>
@@ -124,6 +129,7 @@ import { useAppSettings } from '@/composables/use-app-settings'
 import { type QTableColumn, type QTableProps } from 'quasar'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
+import CustomerLink from '@/components/links/CustomerLink.vue'
 
 const { page, pageSize, search, hideManufacturing, includeAll, showCompleted } = useQueryProducts()
 const { scannerMode } = useAppSettings()
@@ -226,7 +232,6 @@ const columns: QTableColumn[] = [
     label: 'Objednávka',
     align: 'left',
   },
-  { name: 'state', field: 'state', label: 'Stav', align: 'left' },
   {
     name: 'customer',
     field: (order: OutboundWarehouseOrderSchema) => order.order.customer.name,
@@ -240,6 +245,7 @@ const columns: QTableColumn[] = [
     format: dateTime,
     align: 'left',
   },
+  { name: 'state', field: 'state', label: 'Stav', align: 'left' },
   {
     name: 'completedCount',
     field: (order: OutboundWarehouseOrderSchema) => 1 - order.remaining_amount / order.total_amount,
