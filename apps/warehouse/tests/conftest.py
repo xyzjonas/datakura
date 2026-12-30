@@ -15,7 +15,7 @@ def use_utc_timezone(settings):
 
 @pytest.fixture
 def user(db) -> User:
-    return UserFactory()  # type: ignore
+    return UserFactory(staff=True)  # type: ignore  # admin: invoicing/offers are admin-only
 
 
 @pytest.fixture

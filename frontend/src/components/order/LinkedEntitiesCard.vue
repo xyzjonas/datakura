@@ -234,7 +234,7 @@
       </div>
     </template>
 
-    <template v-if="showInvoice">
+    <template v-if="showInvoice && isAdmin">
       <q-separator
         v-if="
           showInboundWarehouseOrders ||
@@ -261,7 +261,7 @@
       <span v-else class="text-gray-5">Žádná Faktura</span>
     </template>
 
-    <template v-if="showCreditNote">
+    <template v-if="showCreditNote && isAdmin">
       <q-separator
         v-if="
           showInboundWarehouseOrders ||
@@ -298,6 +298,7 @@
 </template>
 
 <script setup lang="ts">
+import { useAuth } from '@/composables/use-auth'
 import type {
   BaseOrder,
   CreditNoteBaseSchema,
@@ -349,6 +350,7 @@ const props = defineProps<{
   creditNotes?: Optional<CreditNoteBaseSchema[]>
 }>()
 
+const { isAdmin } = useAuth()
 const { goToInvoice, goToWarehouseOrderOut, goToWarehouseOrderIn, goToCreditNote } = useAppRouter()
 
 const inboundWarehouseOrdersToRender = computed(() => {

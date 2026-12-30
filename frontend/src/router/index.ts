@@ -164,17 +164,20 @@ const router = createRouter({
     {
       path: '/credit-notes',
       name: 'creditNotes',
+      meta: { adminOnly: true },
       component: CreditNotesView,
     },
     {
       path: '/credit-notes/issued/:code',
       name: 'creditNoteIssuedDetail',
+      meta: { adminOnly: true },
       component: CreditNoteView,
       props: (route) => ({ code: route.params.code, direction: 'issued' }),
     },
     {
       path: '/credit-notes/received/:code',
       name: 'creditNoteReceivedDetail',
+      meta: { adminOnly: true },
       component: CreditNoteView,
       props: (route) => ({ code: route.params.code, direction: 'received' }),
     },
@@ -187,11 +190,13 @@ const router = createRouter({
     {
       path: '/outbound-calculations',
       name: 'outboundCalculations',
+      meta: { adminOnly: true },
       component: OutboundCalculationsView,
     },
     {
       path: '/outbound-calculations/:code',
       name: 'outboundCalculationDetail',
+      meta: { adminOnly: true },
       component: OutboundCalculationView,
       props: true,
     },
@@ -204,11 +209,13 @@ const router = createRouter({
     {
       path: '/invoices',
       name: 'invoices',
+      meta: { adminOnly: true },
       component: InvoicesView,
     },
     {
       path: '/invoices/:code',
       name: 'invoiceDetail',
+      meta: { adminOnly: true },
       component: InvoiceView,
       props: true,
     },
@@ -246,10 +253,12 @@ router.beforeEach(async (to, from, next) => {
   }
 
   const { isLoading } = useGlobalLoading()
-  const { whoami, loginVerified } = useAuth()
+  const { whoami, loginVerified, isAdmin } = useAuth()
+  // offers, invoices and credit notes are admin-only: send everybody else home
+  const allow = () => (to.meta.adminOnly && !isAdmin.value ? next({ name: 'home' }) : next())
 
   if (loginVerified.value) {
-    next()
+    allow()
     return
   }
 
@@ -257,7 +266,7 @@ router.beforeEach(async (to, from, next) => {
     isLoading.value = true
     const user = await whoami()
     if (user) {
-      next()
+      allow()
     } else {
       next({ name: 'login' })
     }
