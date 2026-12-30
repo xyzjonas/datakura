@@ -322,7 +322,7 @@ def test_backfill_job_reports_result(http):
             "product_code": "BAD-1",
             "key": "a",
             "value": "nonsense",
-            "reason": "no known norm (DIN / CSN / ISO) recognised",
+            "reason": "no known norm (DIN / CSN / ISO / EN) recognised",
         }
     ]
     p.refresh_from_db()

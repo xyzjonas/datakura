@@ -14,7 +14,7 @@ from apps.warehouse.core.schemas.norm import NormCreateOrUpdateSchema
 from apps.warehouse.models.product import Norm, NormType
 
 # When a product carries several norms, the first of these becomes its default one
-PRIMARY_NORM_PRIORITY = (NormType.DIN, NormType.CSN, NormType.ISO)
+PRIMARY_NORM_PRIORITY = (NormType.DIN, NormType.CSN, NormType.ISO, NormType.EN)
 
 # "DIN 84", "DIN_84", "DIN84", "CSN_021131", "ISO 4017-A", "DIN EN ISO 4017"
 _NORM_TOKEN = re.compile(
@@ -54,6 +54,34 @@ def parse_norms(value: str | None) -> list[ParsedNorm]:
             if code and norm not in found:
                 found.append(norm)
     return found
+
+
+def _fold(value: str) -> str:
+    text = unicodedata.normalize("NFKD", value)
+    return "".join(c for c in text if not unicodedata.combining(c)).upper()
+
+
+MAX_META_CODE_LENGTH = 64
+
+
+def parse_meta_norms(key: str, value: str | None) -> list[ParsedNorm]:
+    """
+    Norms of a legacy meta entry. When the key is a norm type (`{"DIN": "1B"}`) the
+    value is the bare code (no format validation); otherwise it is free text.
+    """
+    if not value or not value.strip():
+        return []
+    norm_type = _fold(key).strip()
+    if norm_type not in NormType.values:
+        return parse_norms(value)
+    parsed = parse_norms(value)
+    if any(n.type == norm_type for n in parsed):
+        return parsed
+    code = re.sub(r"\s+", " ", _fold(value)).strip()
+    code = re.sub(rf"^{norm_type}[\s_\-]*", "", code)
+    if not code or len(code) > MAX_META_CODE_LENGTH:
+        return []
+    return [ParsedNorm(NormType(norm_type), code)]
 
 
 def pick_primary(norms: list[ParsedNorm]) -> ParsedNorm:
