@@ -43,7 +43,7 @@ SAMPLE = {
     "PriceTypeCode": "FIRMY",
     "InvoiceDueDays": 60,
     "BlockAfterDueDays": 30,
-    "ResponsibleUserEmail": "infomohelnice@stemax.cz",
+    "ResponsibleUserEmail": "info@example.com",
     "CustomerTypeCode": "COMPANY",
     "CustomerGroupCode": "ODBĚRATEL-STANDARD",
     "People": [
@@ -108,7 +108,7 @@ def test_import_sample_blank_database():
     assert customer.customer_group.name == "ODBĚRATEL-STANDARD"
     # unknown responsible user is created without a usable password
     user = customer.responsible_user
-    assert user.email == user.username == "infomohelnice@stemax.cz"
+    assert user.email == user.username == "info@example.com"
     assert not user.has_usable_password()
     assert summary.users_created == 1
     assert summary.warnings == []
@@ -123,9 +123,9 @@ def test_import_sample_blank_database():
 
 @pytest.mark.django_db
 def test_responsible_user_is_matched_by_email_ignoring_case():
-    user = UserFactory(email="infomohelnice@stemax.cz")
+    user = UserFactory(email="info@example.com")
 
-    summary = run(sample(ResponsibleUserEmail="InfoMohelnice@Stemax.cz"))
+    summary = run(sample(ResponsibleUserEmail="info@Example.com"))
 
     assert customers().get().responsible_user == user
     assert summary.users_created == 0

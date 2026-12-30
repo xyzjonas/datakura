@@ -34,10 +34,10 @@
     <div class="columns my-3 is-mobile">
       <div class="column">
           <div><strong>Odběratel</strong></div>
-          <div>STEMAX TRADE CZ s.r.o.</div>
-          <div>Husitská 107/3, 13000 Praha 3 - Žižkov</div>
-          <div>IČO: 24800317</div>
-          <div>DIČ: CZ24800317</div>
+          {% if buyer.name %}<div>{{ buyer.name }}</div>{% endif %}
+          {% if buyer.address %}<div>{{ buyer.address }}</div>{% endif %}
+          {% if buyer.ico %}<div>IČO: {{ buyer.ico }}</div>{% endif %}
+          {% if buyer.dic %}<div>DIČ: {{ buyer.dic }}</div>{% endif %}
       </div>
             <div class="column">
           <div><strong>Dodavatel</strong></div>
@@ -48,14 +48,16 @@
       </div>
     </div>
 
+    {% if buyer.delivery_address %}
     <article class="message is-warning mb-2">
       <div class="message-body">
           Dodací adresa:
-          <strong>Na Zámečku 825/13, 789 85 Mohelnice</strong>
+          <strong>{{ buyer.delivery_address }}</strong>
       </div>
     </article>
+    {% endif %}
 
-    <div style="font-size: 10px" class="has-text-grey ml-2">Zapsáno u Městského soudu v Praze pod spisovou značkou C 175394</div>
+    {% if buyer.registration_note %}<div style="font-size: 10px" class="has-text-grey ml-2">{{ buyer.registration_note }}</div>{% endif %}
 
     <table class="table is-striped is-fullwidth is-narrow mt-5">
         <thead class="has-background-grey-lighter">

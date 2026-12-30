@@ -1,4 +1,5 @@
 from datetime import timedelta
+from html import escape
 from io import BytesIO
 from typing import Any
 
@@ -442,7 +443,6 @@ def test_get_inbound_order_html_is_self_contained(db, settings, tmp_path) -> Non
     assert order.code in html
     # nothing fetched from a CDN / third-party host
     assert "cdn.jsdelivr.net" not in html
-    assert "stemax.cz" not in html
     assert 'href="http' not in html
     assert 'src="http' not in html
     # the configured logo is inlined
@@ -458,6 +458,43 @@ def test_get_inbound_order_html_without_logo(db) -> None:
 
     assert order.code in html
     assert "<img" not in html
+
+
+@pytest.mark.parametrize(
+    "buyer",
+    [
+        {},
+        {
+            "BUYER_NAME": "Acme Buyer s.r.o.",
+            "BUYER_ADDRESS": "Main St 1, Prague",
+            "BUYER_ICO": "12345678",
+            "BUYER_DIC": "CZ12345678",
+            "BUYER_DELIVERY_ADDRESS": "Dock 7, Brno",
+            "BUYER_REGISTRATION_NOTE": "Registered at court X",
+        },
+        {"BUYER_NAME": "Only Name", "BUYER_ICO": "<b>1</b>"},
+    ],
+    ids=["unset", "all-set", "partial-escaped"],
+)
+def test_get_inbound_order_html_buyer_block(db, settings, buyer) -> None:
+    for key in (
+        "BUYER_NAME",
+        "BUYER_ADDRESS",
+        "BUYER_ICO",
+        "BUYER_DIC",
+        "BUYER_DELIVERY_ADDRESS",
+        "BUYER_REGISTRATION_NOTE",
+    ):
+        setattr(settings, key, buyer.get(key, ""))
+    order = InboundOrderFactory.it()
+
+    html = TestClient(routes).get(f"/{order.code}/html").content.decode()
+
+    for key, value in buyer.items():
+        assert escape(value) in html
+    assert ("Dodací adresa" in html) == bool(buyer.get("BUYER_DELIVERY_ADDRESS"))
+    assert ("IČO: 12345678" in html) == bool(buyer.get("BUYER_ICO") == "12345678")
+    assert "<b>1</b>" not in html
 
 
 def _png_bytes() -> bytes:

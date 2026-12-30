@@ -1,4 +1,4 @@
-package cz.stemax.datakura;
+package app.datakura;
 
 import com.getcapacitor.BridgeActivity;
 

@@ -1,7 +1,7 @@
 import type { CapacitorConfig } from '@capacitor/cli'
 
 const config: CapacitorConfig = {
-  appId: 'cz.stemax.datakura',
+  appId: 'app.datakura',
   appName: 'Datakura',
   webDir: 'dist-capacitor',
   server: {
