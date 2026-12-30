@@ -17,7 +17,7 @@ queue_size() {
     | jq -e '[.[]
               | [.labels[].name] as $l
               | select(($l | index("needs input")) == null)
-              | select(($l | index("new")) or ($l | index("refined")) or ($l | index("in review")))]
+              | select(($l | index("new")) or ($l | index("refined")))]
              | length'
 }
 
