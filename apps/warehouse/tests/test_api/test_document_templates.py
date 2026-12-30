@@ -2508,3 +2508,25 @@ def test_preview_prints_total_order_weight(admin_client) -> None:
     html = response.json()["data"]
     assert "WEIGHTROW" in html
     assert "10" in html
+
+
+@pytest.mark.parametrize(
+    "target",
+    [
+        "outbound_invoice",
+        "credit_note_issued",
+        "delivery_note",
+        "outbound_order",
+        "offer",
+        "issue_note",
+    ],
+)
+def test_catalog_offers_item_weight_column(admin_client, target) -> None:
+    columns = {
+        f["key"]: f["label"]
+        for f in admin_client.get(f"{URL}/{target}").json()["data"]["catalog"][
+            "item_columns"
+        ]
+    }
+
+    assert columns["weight"] == "Hmotnost"

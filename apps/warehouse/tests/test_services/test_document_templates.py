@@ -37,7 +37,10 @@ from apps.warehouse.tests.factories.manufacturing import (
     ManufacturingOrderItemFactory,
     ManufacturingOrderItemInspectionFactory,
 )
-from apps.warehouse.tests.factories.product import StockProductFactory
+from apps.warehouse.tests.factories.product import (
+    ProductTypeFactory,
+    StockProductFactory,
+)
 from apps.warehouse.tests.factories.order import (
     CreditNoteCustomerFactory,
     CreditNoteCustomerItemFactory,
@@ -3370,3 +3373,69 @@ def test_order_total_weight_excludes_returned_goods() -> None:
 def test_total_weight_is_an_optional_summary_not_in_default_layout(target) -> None:
     assert "total_weight" in {s.key for s in SPECS[target].summaries}
     assert "total_weight" not in {f.key for f in default_layout(target).items.summaries}
+
+
+# --- item weight column -------------------------------------------------------------
+
+OUTGOING_TARGETS = [
+    DocumentTarget.OUTBOUND_INVOICE,
+    DocumentTarget.CREDIT_NOTE_ISSUED,
+    DocumentTarget.DELIVERY_NOTE,
+    DocumentTarget.OUTBOUND_ORDER,
+    DocumentTarget.OFFER,
+    DocumentTarget.ISSUE_NOTE,
+]
+
+
+@pytest.mark.parametrize("target", OUTGOING_TARGETS)
+def test_weight_is_offered_as_an_item_column(target) -> None:
+    assert SPECS[target].fields_of("items")["weight"].label == "Hmotnost"
+
+
+@pytest.mark.parametrize("target", OUTGOING_TARGETS)
+def test_weight_is_not_in_the_default_layout(target) -> None:
+    assert "weight" not in {c.key for c in default_layout(target).items.columns}
+
+
+def test_goods_receipt_has_no_weight_column() -> None:
+    assert "weight" not in SPECS[DocumentTarget.GOODS_RECEIPT].fields_of("items")
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "amount, unit_weight, non_physical, expected",
+    [
+        ("2", "1.5", False, Decimal("3")),
+        ("4", "0.25", False, Decimal("1")),
+        ("5", "0", False, Decimal("0")),
+        ("2", "3", True, Decimal("0")),
+    ],
+)
+def test_issue_note_rows_carry_the_weight(
+    amount, unit_weight, non_physical, expected
+) -> None:
+    order = OutboundOrderFactory.it(currency="CZK")
+    product = StockProductFactory.it(
+        unit_weight=Decimal(unit_weight),
+        type=ProductTypeFactory(name=f"t{non_physical}", non_physical=non_physical),
+    )
+    order_item = OutboundOrderItemFactory(
+        order=order, stock_product=product, amount=Decimal(amount)
+    )
+    note = WarehouseOrderOutFactory.it(order=order)
+    OutboundWarehouseOrderItemFactory.it(
+        warehouse_order=note, source_order_item=order_item, amount=Decimal(amount)
+    )
+
+    data = SPECS[DocumentTarget.ISSUE_NOTE].build(note.code)
+
+    assert data.items[0]["weight"] == expected
+    assert data.summaries["total_weight"] == expected
+
+
+def test_issue_note_total_weight_is_an_optional_summary(db) -> None:
+    spec = SPECS[DocumentTarget.ISSUE_NOTE]
+    assert "total_weight" in {s.key for s in spec.summaries}
+    assert "total_weight" not in {
+        f.key for f in default_layout(DocumentTarget.ISSUE_NOTE).items.summaries
+    }
