@@ -28,6 +28,7 @@ from apps.warehouse.tests.factories.product import StockProductFactory
 from apps.warehouse.tests.factories.user import UserFactory
 from apps.warehouse.tests.factories.warehouse import (
     InboundWarehouseOrderFactory,
+    WarehouseFactory,
     WarehouseItemFactory,
     WarehouseLocationFactory,
 )
@@ -612,6 +613,67 @@ def test_lowering_op_amount_replans_reservation(product, inbound, context) -> No
 
     (row,) = rows(v)
     assert (row.amount, row.reserved_amount, row.reserved_item) == (4, 4, item)
+
+
+def stock_in(product, inbound, priority, amount) -> WarehouseItem:
+    return WarehouseItemFactory.it(
+        stock_product=product,
+        order_in=inbound,
+        amount=amount,
+        location=WarehouseLocationFactory(
+            warehouse=WarehouseFactory(priority=priority), is_putaway=False
+        ),
+    )
+
+
+def test_v_creation_prefers_priority_warehouse_and_splits_over_warehouses(
+    product, inbound, client, context
+) -> None:
+    n = stock_in(product, inbound, 3, 50)
+    c = stock_in(product, inbound, 1, 4)
+    p = stock_in(product, inbound, 2, 3)
+
+    v = make_v(product, 9, context)
+
+    assert [(r.reserved_item, r.amount) for r in rows(v)] == [(c, 4), (p, 3), (n, 2)]
+    data = client.get(f"/orders-outgoing/{v.code}").json()["data"]
+    assert data["order_items"][0]["suggested_item"]["id"] == c.pk
+
+
+def test_v_creation_uses_next_warehouse_when_priority_one_is_empty(
+    product, inbound, context
+) -> None:
+    stock_in(product, inbound, 1, 5)
+    other = stock_in(product, inbound, 2, 20)
+    first = WarehouseItem.objects.filter(location__warehouse__priority=1).get()
+    first_row = make_v(product, 5, context)  # drains C by reservation
+
+    v = make_v(product, 8, context)
+
+    assert rows(first_row)[0].reserved_item == first
+    assert [(r.reserved_item, r.amount) for r in rows(v)] == [(other, 8)]
+
+
+def test_reoptimize_prefers_priority_warehouse_after_new_stock(
+    product, inbound, client, context
+) -> None:
+    low = stock_in(product, inbound, 3, 5)
+    v = make_v(product, 5, context)
+    assert rows(v)[0].reserved_item == low
+    best = stock_in(product, inbound, 1, 20)
+
+    res = client.post(f"/orders-outgoing/{v.code}/reoptimize")
+
+    assert res.status_code == 200
+    assert rows(v)[0].reserved_item == best
+
+
+def test_warehouse_list_exposes_priority(client) -> None:
+    WarehouseFactory(name="PRIO", priority=7)
+
+    data = client.get("/warehouses").json()["data"]
+
+    assert {w["name"]: w["priority"] for w in data}["PRIO"] == 7
 
 
 # --- reoptimize -----------------------------------------------------------

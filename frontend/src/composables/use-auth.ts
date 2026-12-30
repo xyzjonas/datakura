@@ -17,7 +17,11 @@ const user = useLocalStorage<Partial<AuthData>>('session-user', {})
 const accessToken = ref<string>()
 const refreshToken = useLocalStorage('refresh-token', '')
 
-export const isAdmin = computed(() => ['admin', 'superuser'].includes(user.value?.group ?? ''))
+/** Admin = superuser or staff (the backend reports both as group `admin` / `superuser`). */
+const isAdmin = computed(
+  () =>
+    !!user.value?.is_superuser || user.value?.group === 'admin' || user.value?.group === 'superuser',
+)
 
 export const useAuth = () => {
   const { onResponse } = useApi()
@@ -86,6 +90,7 @@ export const useAuth = () => {
 
   return {
     user,
+    isAdmin,
     accessToken,
     loginVerified,
     expiryDate,

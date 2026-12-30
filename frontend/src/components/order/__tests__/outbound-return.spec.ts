@@ -71,7 +71,7 @@ const withSelection = (child: ReturnType<typeof defineComponent>, active = true)
 const stubs = {
   RouterLink: true,
   ProductAvailability: true,
-  OutboundOrderItemEditDialog: true,
+  OutboundOrderItemUpsertDialog: true,
   ReturnItemDialog: true,
   QPopupProxy: true,
 }

@@ -36,6 +36,7 @@ class WarehouseFactory(DjangoModelFactory):
 
     name = factory.Sequence(lambda n: f"Warehouse {n}")
     description = factory.Faker("text", max_nb_chars=200)
+    priority = 100
 
 
 class WarehouseLocationFactory(DjangoModelFactory):

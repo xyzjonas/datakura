@@ -36,8 +36,8 @@ const mountRow = (item: OutboundOrderItemSchema) =>
     global: {
       stubs: {
         RouterLink: true,
-        ProductAvailability: true,
-        OutboundOrderItemEditDialog: true,
+        ProductAvailability: { template: '<i />' },
+        OutboundOrderItemUpsertDialog: true,
         QPopupProxy: true,
       },
     },
@@ -70,7 +70,10 @@ describe('order totals profit guard', () => {
 
   it('turns marže, přirážka and zisk red below the minimum', () => {
     setMinimumMarkupPercent(30)
-    const wrapper = mount(OrderTotalsHeader, { props: { order: order(110, 100) as never } })
+    const wrapper = mount(OrderTotalsHeader, {
+      props: { order: order(110, 100) as never },
+      global: { stubs: { RouterLink: true, ProductAvailability: true } },
+    })
     for (const test of ['order-margin-percent', 'order-markup-percent', 'order-profit']) {
       expect(wrapper.get(`[data-test="${test}"]`).find('.text-red').exists()).toBe(true)
     }
@@ -78,7 +81,10 @@ describe('order totals profit guard', () => {
 
   it('stays green above the minimum', () => {
     setMinimumMarkupPercent(30)
-    const wrapper = mount(OrderTotalsHeader, { props: { order: order(140, 100) as never } })
+    const wrapper = mount(OrderTotalsHeader, {
+      props: { order: order(140, 100) as never },
+      global: { stubs: { RouterLink: true, ProductAvailability: true } },
+    })
     expect(wrapper.get('[data-test="order-profit"]').find('.text-green').exists()).toBe(true)
   })
 })

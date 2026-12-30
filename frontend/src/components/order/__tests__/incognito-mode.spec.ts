@@ -1,6 +1,6 @@
 import { installQuasarPlugin } from '@quasar/quasar-app-extension-testing-unit-vitest'
 import { mount } from '@vue/test-utils'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { OutboundOrderItemSchema } from '@/client'
 import { useAppSettings } from '@/composables/use-app-settings'
 import { setMinimumMarkupPercent } from '@/composables/use-minimum-profit'
@@ -14,6 +14,11 @@ import MinimumProfitBanner from '../MinimumProfitBanner.vue'
 import OrderTotalsHeader from '../OrderTotalsHeader.vue'
 import OutboundOrderItemRowCompact from '../OutboundOrderItemRowCompact.vue'
 import OutboundOrderProductsList from '../OutboundOrderProductsList.vue'
+
+// the item rows show a stock chip that would hit the API
+vi.mock('@/components/product/ProductAvailability.vue', () => ({
+  default: { template: '<i data-test="availability" />' },
+}))
 
 installQuasarPlugin()
 
@@ -71,7 +76,7 @@ const mounters: Record<string, () => ReturnType<typeof mount>> = {
         stubs: {
           RouterLink: true,
           ProductAvailability: true,
-          OutboundOrderItemEditDialog: true,
+          OutboundOrderItemUpsertDialog: true,
           QPopupProxy: true,
         },
       },
@@ -165,7 +170,7 @@ describe('incognito mode', () => {
         stubs: {
           RouterLink: true,
           ProductAvailability: true,
-          OutboundOrderItemEditDialog: true,
+          OutboundOrderItemUpsertDialog: true,
           QPopupProxy: true,
         },
       },

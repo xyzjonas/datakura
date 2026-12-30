@@ -1,5 +1,6 @@
 from django.http import HttpRequest
 from ninja import Router
+from apps.warehouse.core.auth import admin_auth
 from ninja.pagination import paginate
 
 from apps.warehouse.api.pagination import OutboundCalculationsPagination
@@ -23,7 +24,7 @@ from apps.warehouse.core.services.outbound_calculations import (
 )
 from apps.warehouse.models.orders import OutboundCalculation
 
-routes = Router(tags=["outbound_calculation"])
+routes = Router(tags=["outbound_calculation"], auth=admin_auth)
 
 
 @routes.get("", response={200: list[OutboundCalculationSchema]})

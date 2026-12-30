@@ -74,6 +74,7 @@ def get_warehouses(request: HttpRequest):
                 id=warehouse.pk,
                 name=warehouse.name,
                 description=warehouse.description,
+                priority=warehouse.priority,
                 created=warehouse.created,
                 changed=warehouse.changed,
                 locations=[
@@ -198,6 +199,7 @@ def get_outbound_warehouse_orders(
     hide_manufacturing: bool = False,
     hide_finished: bool = False,
     ordering: str | None = None,
+    show_completed: bool = False,
 ):
     return warehouse_service.list_outbound_warehouse_orders(
         search_term=search_term,
@@ -205,6 +207,7 @@ def get_outbound_warehouse_orders(
         hide_manufacturing=hide_manufacturing,
         hide_finished=hide_finished,
         ordering=ordering,
+        show_completed=show_completed,
     )
 
 

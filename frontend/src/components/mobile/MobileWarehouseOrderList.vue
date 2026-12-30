@@ -3,6 +3,7 @@
     <div class="flex items-center justify-between gap-2">
       <h1 class="text-2xl font-bold">{{ title }}</h1>
       <div class="flex items-center gap-2">
+        <ShowCompletedToggle v-if="kind === 'outbound'" v-model="showCompleted" />
         <IncludeAllToggle v-model="includeAll" />
         <HideManufacturingToggle v-model="hideManufacturing" />
       </div>
@@ -46,6 +47,7 @@
 <script setup lang="ts">
 import type { InboundWarehouseOrderSchema, OutboundWarehouseOrderSchema } from '@/client'
 import IncludeAllToggle from '../common/IncludeAllToggle.vue'
+import ShowCompletedToggle from '../common/ShowCompletedToggle.vue'
 import HideManufacturingToggle from '../warehouse/HideManufacturingToggle.vue'
 import MobilePager from './MobilePager.vue'
 import MobileWarehouseOrderCard from './MobileWarehouseOrderCard.vue'
@@ -64,4 +66,5 @@ const page = defineModel<number>('page', { required: true })
 const search = defineModel<string>('search', { required: true })
 const hideManufacturing = defineModel<boolean>('hideManufacturing', { default: false })
 const includeAll = defineModel<boolean>('includeAll', { default: false })
+const showCompleted = defineModel<boolean>('showCompleted', { default: false })
 </script>

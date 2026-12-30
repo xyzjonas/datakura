@@ -3,6 +3,7 @@ import { mount } from '@vue/test-utils'
 import { describe, expect, it } from 'vitest'
 import type { OutboundWarehouseOrderSchema } from '@/client'
 import IncludeAllToggle from '../../common/IncludeAllToggle.vue'
+import ShowCompletedToggle from '../../common/ShowCompletedToggle.vue'
 import MobilePager from '../MobilePager.vue'
 import MobileWarehouseOrderCard from '../MobileWarehouseOrderCard.vue'
 import MobileWarehouseOrderList from '../MobileWarehouseOrderList.vue'
@@ -84,5 +85,17 @@ describe('MobileWarehouseOrderList', () => {
     expect(toggle.props('modelValue')).toBe(false)
     await toggle.find('[data-test="include-all"]').trigger('click')
     expect(wrapper.emitted('update:includeAll')).toEqual([[true]])
+  })
+
+  it('toggles show-completed through the model for outbound orders', async () => {
+    const wrapper = mountList({ showCompleted: false })
+    const toggle = wrapper.findComponent(ShowCompletedToggle)
+    expect(toggle.props('modelValue')).toBe(false)
+    await toggle.find('[data-test="show-completed"]').trigger('click')
+    expect(wrapper.emitted('update:showCompleted')).toEqual([[true]])
+  })
+
+  it('has no show-completed toggle for inbound orders', () => {
+    expect(mountList({ kind: 'inbound' }).findComponent(ShowCompletedToggle).exists()).toBe(false)
   })
 })

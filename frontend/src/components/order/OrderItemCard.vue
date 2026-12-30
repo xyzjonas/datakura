@@ -40,6 +40,7 @@
             :certification="certification"
           />
           <slot name="requirements" />
+          <slot name="availability" />
         </div>
       </div>
       <div class="flex items-center gap-1 shrink-0">

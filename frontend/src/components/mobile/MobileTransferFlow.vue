@@ -20,6 +20,13 @@
       </div>
     </div>
 
+    <OtherLocationsList
+      v-if="productCode && step !== 'item' && step !== 'done'"
+      :product-code="productCode"
+      :exclude-location-code="sourceCode"
+      :batch-id="batchId"
+    />
+
     <ScanInput
       v-if="step === 'item'"
       v-model:error="error"
@@ -121,6 +128,7 @@ import {
   validateTransferAmount,
 } from '@/utils/transfer-flow'
 import { computed, ref } from 'vue'
+import OtherLocationsList from '@/components/movement/OtherLocationsList.vue'
 import MobileAmountInput from './MobileAmountInput.vue'
 import ScanInput from './ScanInput.vue'
 import TransferStepper from './TransferStepper.vue'
@@ -142,6 +150,14 @@ const productCode = ref<string | null>(null)
 const sourceCode = ref<string | null>(null)
 const amount = ref<number | null>(null)
 const destinationCode = ref<string | null>(null)
+
+const batchId = computed(() => {
+  const ids = new Set(
+    (selected.value ? [selected.value] : candidates.value).map((i) => i.batch?.id),
+  )
+  const [only] = [...ids]
+  return ids.size === 1 && only != null ? only : null
+})
 
 const stepLabels = computed(() =>
   unique.value ? ['Položka', 'Cíl'] : ['Položka', 'Zdroj', 'Množství', 'Cíl'],

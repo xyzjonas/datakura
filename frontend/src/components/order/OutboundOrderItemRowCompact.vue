@@ -19,6 +19,10 @@
       <OutboundItemReturnControl :item="item" />
     </template>
 
+    <template v-if="showAvailability" #availability>
+      <ProductAvailability class="mt-1" :product-code="item.product.code" />
+    </template>
+
     <template #requirements>
       <OutboundItemRequirementBadges
         class="mt-1"
@@ -61,6 +65,11 @@
         <MissingOwnCodeBadge v-if="ownCodeMissing" class="mt-1" />
         <NonPhysicalBadge v-if="item.product.non_physical" class="mt-1" />
         <BelowMinimumProfitBadge v-if="belowMinimumProfit" class="mt-1" />
+        <ProductAvailability
+          v-if="showAvailability"
+          class="mt-1"
+          :product-code="item.product.code"
+        />
         <OutboundItemRequirementBadges
           class="mt-1"
           :package-type="item.desired_package_type_name"
@@ -110,6 +119,7 @@
             </div>
             <span>{{ currency }}</span>
           </div>
+          <CustomerPriceBadge v-if="isCustomerPrice" />
           <div class="text-xs text-muted">za {{ item.product.unit }}</div>
           <div v-if="foreign" class="text-xs text-muted" data-test="item-unit-price-base">
             ≈ {{ Number(item.unit_price).toFixed(2) }} {{ baseCurrency }}
@@ -162,29 +172,37 @@
     >?
   </ConfirmDialog>
 
-  <OutboundOrderItemEditDialog
+  <OutboundOrderItemUpsertDialog
     v-model:show="editDialog"
-    v-model:item="item"
+    :item="item"
     :currency="currency"
     :base-currency="baseCurrency"
     :exchange-rate="exchangeRate"
-    :order-code="orderCode"
     :customer-code="customerCode"
     :requires-own-codes="requiresOwnCodes"
+    :saving="saving"
+    @save="saveItem"
   />
 </template>
 
 <script setup lang="ts">
 import { useCostVisibility } from '@/composables/use-cost-visibility'
 import { useAppSettings } from '@/composables/use-app-settings'
-import type { OutboundOrderItemSchema } from '@/client'
+import type { OutboundOrderItemCreateSchema, OutboundOrderItemSchema } from '@/client'
+import { useApi } from '@/composables/use-api'
+import { useQuasar } from 'quasar'
 import { useOrderItemCardLayout } from '@/composables/use-order-item-card-layout'
 import { useMinimumProfit } from '@/composables/use-minimum-profit'
+import {
+  useOutboundDocumentApi,
+  useOutboundDocumentKind,
+} from '@/composables/use-outbound-document-api'
 import { useReturnSelection } from '@/composables/use-return-selection'
 import { calculateMargin } from '@/utils/margin'
 import { itemIsBelowMinimumProfit } from '@/utils/minimum-profit'
 import { computed, defineEmits, defineModel, defineProps, ref } from 'vue'
 import CommentCard from '../CommentCard.vue'
+import ProductAvailability from '../product/ProductAvailability.vue'
 import OrderItemCard from './OrderItemCard.vue'
 import CloseIconButton from '../common/buttons/CloseIconButton.vue'
 import EditIconButton from '../common/buttons/EditIconButton.vue'
@@ -198,7 +216,8 @@ import OutboundItemReturnControl from './OutboundItemReturnControl.vue'
 import ReturnedBadge from './ReturnedBadge.vue'
 import MarginPercent from './MarginPercent.vue'
 import MarginText from './MarginText.vue'
-import OutboundOrderItemEditDialog from './OutboundOrderItemEditDialog.vue'
+import OutboundOrderItemUpsertDialog from './OutboundOrderItemUpsertDialog.vue'
+import CustomerPriceBadge from './CustomerPriceBadge.vue'
 import PriceExplanationButton from './PriceExplanationButton.vue'
 
 const { canSeeCosts } = useCostVisibility()
@@ -230,8 +249,35 @@ const belowMinimumProfit = computed(() =>
 
 const returnSelection = useReturnSelection()
 
+// stock status only makes sense on orders (not on calculations) and for physical goods
+const showAvailability = computed(
+  () => useOutboundDocumentKind() === 'order' && !item.value.product.non_physical,
+)
+
 const cardLayout = useOrderItemCardLayout()
 const editDialog = ref(false)
+const saving = ref(false)
+
+const $q = useQuasar()
+const { onResponse } = useApi()
+const outboundDocumentApi = useOutboundDocumentApi()
+
+// the edit dialog works on a draft - nothing is sent before it is saved
+const saveItem = async (payload: OutboundOrderItemCreateSchema) => {
+  saving.value = true
+  try {
+    const data = onResponse(
+      await outboundDocumentApi.updateItem(props.orderCode, item.value.index, payload),
+    )
+    if (data?.data) {
+      item.value = data.data
+      editDialog.value = false
+      $q.notify({ type: 'positive', message: 'Položka aktualizována' })
+    }
+  } finally {
+    saving.value = false
+  }
+}
 const removeDialog = ref(false)
 
 const foreign = computed(() => props.currency !== props.baseCurrency)
@@ -261,6 +307,12 @@ const pricing = computed(() => {
     source: details?.source ?? 'BASE_PRICE',
   }
 })
+
+const isCustomerPrice = computed(
+  () =>
+    pricing.value.source === 'CUSTOMER_OVERRIDE' &&
+    Math.abs(Number(item.value.unit_price) - pricing.value.suggestedPrice) < 0.01,
+)
 
 const margin = computed(() =>
   calculateMargin(shownBaseTotal.value, Number(shownAmount.value) * pricing.value.avgPurchasePrice),

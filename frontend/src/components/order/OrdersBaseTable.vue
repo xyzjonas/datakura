@@ -121,6 +121,7 @@ import SearchInput from '@/components/SearchInput.vue'
 import StockProductSearchSelect from '@/components/selects/StockProductSearchSelect.vue'
 import { useQueryProducts } from '@/composables/query/use-products-query'
 import { useTableSort } from '@/composables/use-table-sort'
+import { formatDateWithYear } from '@/utils/date'
 import { calculateTotalPrice } from '@/utils/total-price'
 import { type QTableColumn, type QTableProps } from 'quasar'
 import { computed, onMounted, ref, watch, type Ref } from 'vue'
@@ -220,17 +221,42 @@ const columns: QTableColumn[] = [
     align: 'left',
   },
   {
+    name: 'partner',
+    field: (order: Order) =>
+      partnerField === 'supplier'
+        ? ((order as InboundOrderSchema).supplier?.name ?? '')
+        : ((order as OutboundOrderSchema).customer?.name ?? ''),
+    label: partnerLabel,
+    align: 'left',
+  },
+  ...(orderType === 'inbound'
+    ? [
+        {
+          name: 'supplierInvoiceNumber',
+          field: (order: InboundOrderSchema) => order.invoice?.external_code ?? '',
+          label: 'Číslo faktury dodavatele',
+          align: 'left',
+        } as QTableColumn,
+        {
+          name: 'deliveryDate',
+          field: (order: InboundOrderSchema) => order.requested_delivery_date,
+          format: (val?: string | null) => formatDateWithYear(val),
+          label: 'Datum dodání',
+          align: 'left',
+        } as QTableColumn,
+      ]
+    : []),
+  {
     name: 'state',
     field: 'state',
     label: 'Stav',
     align: 'left',
   },
   {
-    name: 'description',
-    field: (order: Order) => order.description ?? '',
-    label: 'Popis',
+    name: 'itemsCount',
+    field: (order: InboundOrderSchema) => order.items?.length ?? 0,
+    label: 'Počet položek',
     align: 'left',
-    style: 'max-width: 20rem; white-space: normal',
   },
   {
     name: 'warehouseOrder',
@@ -247,24 +273,16 @@ const columns: QTableColumn[] = [
     align: 'left',
   },
   {
+    name: 'description',
+    field: (order: Order) => order.description ?? '',
+    label: 'Popis',
+    align: 'left',
+    style: 'max-width: 20rem; white-space: normal',
+  },
+  {
     name: 'externalCode',
     field: 'external_code',
     label: 'Číslo objednávky zákazníka',
-    align: 'left',
-  },
-  {
-    name: 'itemsCount',
-    field: (order: InboundOrderSchema) => order.items?.length ?? 0,
-    label: 'Počet položek',
-    align: 'left',
-  },
-  {
-    name: 'partner',
-    field: (order: Order) =>
-      partnerField === 'supplier'
-        ? ((order as InboundOrderSchema).supplier?.name ?? '')
-        : ((order as OutboundOrderSchema).customer?.name ?? ''),
-    label: partnerLabel,
     align: 'left',
   },
   {

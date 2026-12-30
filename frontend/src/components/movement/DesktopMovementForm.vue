@@ -29,6 +29,13 @@
     </template>
 
     <template v-if="selectedItem">
+      <OtherLocationsList
+        :product-code="selectedProductCode"
+        :exclude-location-code="selectedItem.location?.code"
+        :batch-id="selectedItem.batch?.id"
+        class="mb-3"
+      />
+
       <!-- Unpack option for packages -->
       <template v-if="isPackage">
         <q-toggle v-model="doUnpack" label="Rozbalit (přesunout jen část balení)" class="mb-3" />
@@ -102,6 +109,7 @@ import {
 import WarehouseLocationSearchSelect from '@/components/selects/WarehouseLocationSearchSelect.vue'
 import StockProductSearchSelect from '@/components/selects/StockProductSearchSelect.vue'
 import { rules } from '@/utils/rules'
+import OtherLocationsList from './OtherLocationsList.vue'
 import { computed, nextTick, onMounted, ref, useTemplateRef, watch } from 'vue'
 
 const props = defineProps<{ itemId?: number }>()

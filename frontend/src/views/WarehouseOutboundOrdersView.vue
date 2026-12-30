@@ -5,6 +5,7 @@
     v-model:search="search"
     v-model:hide-manufacturing="hideManufacturing"
     v-model:include-all="includeAll"
+    v-model:show-completed="showCompleted"
     kind="outbound"
     title="Výdejky"
     search-placeholder="Vyhledat výdejku"
@@ -48,6 +49,7 @@
           class="min-w-[260px] flex-1"
         ></SearchInput>
         <HideManufacturingToggle v-model="hideManufacturing" class="ml-4" />
+        <ShowCompletedToggle v-model="showCompleted" class="ml-4" />
         <IncludeAllToggle v-model="includeAll" class="ml-4" />
       </template>
       <template #body-cell-code="props">
@@ -113,6 +115,7 @@ import OutboundWarehouseOrderGridCard from '@/components/putaway/OutboundWarehou
 import OutboundWarehouseOrderStateBadge from '@/components/putaway/OutboundWarehouseOrderStateBadge.vue'
 import SearchInput from '@/components/SearchInput.vue'
 import IncludeAllToggle from '@/components/common/IncludeAllToggle.vue'
+import ShowCompletedToggle from '@/components/common/ShowCompletedToggle.vue'
 import HideManufacturingToggle from '@/components/warehouse/HideManufacturingToggle.vue'
 import MobileWarehouseOrderList from '@/components/mobile/MobileWarehouseOrderList.vue'
 import { useQueryProducts } from '@/composables/query/use-products-query'
@@ -122,7 +125,7 @@ import { type QTableColumn, type QTableProps } from 'quasar'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 
-const { page, pageSize, search, hideManufacturing, includeAll } = useQueryProducts()
+const { page, pageSize, search, hideManufacturing, includeAll, showCompleted } = useQueryProducts()
 const { scannerMode } = useAppSettings()
 
 const pagination = ref<NonNullable<QTableProps['pagination']>>({
@@ -132,7 +135,13 @@ const pagination = ref<NonNullable<QTableProps['pagination']>>({
 })
 
 const { ordering, onRequest, withSortable } = useTableSort(
-  { code: 'code', state: 'state', order: 'order', created: 'created' },
+  {
+    code: 'code',
+    state: 'state',
+    order: 'order',
+    created: 'created',
+    completedDate: 'completed_date',
+  },
   pagination,
 )
 
@@ -147,7 +156,7 @@ const fetchOrders = async () => {
         page_size: pageSize.value,
         search_term: search.value,
         hide_manufacturing: hideManufacturing.value,
-        hide_finished: scannerMode.value || undefined,
+        show_completed: showCompleted.value || undefined,
         include_all: includeAll.value || undefined,
         ordering: ordering.value,
       },
@@ -195,7 +204,7 @@ const pages = computed(() =>
   Math.max(1, Math.ceil(Number(pagination.value.rowsNumber ?? 0) / pageSize.value)),
 )
 
-watch([search, hideManufacturing, includeAll, scannerMode], () => {
+watch([search, hideManufacturing, includeAll, showCompleted, scannerMode], () => {
   // a new search starts on the first page (the route watcher above then refetches)
   if (scannerMode.value && page.value !== 1) {
     page.value = 1
@@ -206,31 +215,29 @@ watch([search, hideManufacturing, includeAll, scannerMode], () => {
 
 watch(ordering, fetchOrders)
 
+const dateTime = (val: string | null) =>
+  val ? `${new Date(val).toLocaleDateString()} - ${new Date(val).toLocaleTimeString()}` : '—'
+
 const columns: QTableColumn[] = [
-  {
-    name: 'code',
-    field: 'code',
-    label: 'Kód',
-    align: 'left',
-  },
-  {
-    name: 'state',
-    field: 'state',
-    label: 'Stav',
-    align: 'left',
-  },
+  { name: 'code', field: 'code', label: 'Kód', align: 'left' },
   {
     name: 'order',
     field: (order: OutboundWarehouseOrderSchema) => order.order.code,
     label: 'Objednávka',
     align: 'left',
   },
+  { name: 'state', field: 'state', label: 'Stav', align: 'left' },
+  {
+    name: 'customer',
+    field: (order: OutboundWarehouseOrderSchema) => order.order.customer.name,
+    label: 'Odběratel',
+    align: 'left',
+  },
   {
     name: 'created',
     field: 'created',
     label: 'Datum vytvoření',
-    format: (val: string) =>
-      `${new Date(val).toLocaleDateString()} - ${new Date(val).toLocaleTimeString()}`,
+    format: dateTime,
     align: 'left',
   },
   {
@@ -249,9 +256,10 @@ const columns: QTableColumn[] = [
     align: 'right',
   },
   {
-    name: 'customer',
-    field: (order: OutboundWarehouseOrderSchema) => order.order.customer.name,
-    label: 'Odběratel',
+    name: 'completedDate',
+    field: 'completed_date',
+    label: 'Datum ukončení výdeje',
+    format: dateTime,
     align: 'left',
   },
 ]

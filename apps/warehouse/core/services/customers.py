@@ -113,7 +113,9 @@ class CustomerService:
             return None
 
     @staticmethod
-    def _get_customer_group(code: str):
+    def _get_customer_group(code: str | None):
+        if not code:
+            return None
         try:
             return CustomerGroup.objects.get(code=code)
         except CustomerGroup.DoesNotExist:

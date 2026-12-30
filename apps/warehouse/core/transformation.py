@@ -538,7 +538,9 @@ def customer_orm_to_base_schema(customer: Customer) -> CustomerBaseSchema:
         customer_type=customer.customer_type,
         state=customer.state,
         requires_origin_country=customer.requires_origin_country,
-        group=customer_group_orm_to_schema(customer.customer_group),
+        group=customer_group_orm_to_schema(customer.customer_group)
+        if customer.customer_group
+        else None,
         discount_group=(
             discount_group_orm_to_schema(customer.discount_group)
             if customer.discount_group
@@ -622,7 +624,9 @@ def customer_orm_to_schema(customer: Customer) -> CustomerSchema:
         responsible_user=customer.responsible_user.username
         if customer.responsible_user
         else None,
-        group=CustomerGroupSchema.from_orm(customer.customer_group),
+        group=CustomerGroupSchema.from_orm(customer.customer_group)
+        if customer.customer_group
+        else None,
         discount_group=DiscountGroupSchema(
             created=customer.discount_group.created,
             changed=customer.discount_group.changed,
@@ -1680,6 +1684,7 @@ def warehouse_outbound_order_orm_to_schema(
         order=base_order,
         state=OutboundWarehouseOrderState.get_label(w_order.state),
         is_quick=w_order.is_quick,
+        completed_date=w_order.completed_date,
         parent_order=(
             warehouse_outbound_order_to_base_schema(parent_order)
             if parent_order

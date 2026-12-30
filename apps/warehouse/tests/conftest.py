@@ -15,8 +15,7 @@ def use_utc_timezone(settings):
 
 @pytest.fixture
 def user(db) -> User:
-    # staff = admin: sees cost data (purchase prices, margins); non-admins are tested explicitly
-    return UserFactory(is_staff=True)  # type: ignore
+    return UserFactory(staff=True)  # type: ignore  # admin: invoicing/offers are admin-only
 
 
 @pytest.fixture

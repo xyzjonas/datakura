@@ -19,6 +19,7 @@ from apps.warehouse.models.warehouse import (
     WarehouseMovement,
 )
 from apps.warehouse.tests.factories.snapshot import InventorySnapshotFactory
+from apps.warehouse.tests.factories.packaging import BatchFactory
 from apps.warehouse.tests.factories.product import StockProductFactory
 from apps.warehouse.tests.factories.warehouse import (
     InboundWarehouseOrderFactory,
@@ -26,6 +27,7 @@ from apps.warehouse.tests.factories.warehouse import (
     WarehouseItemFactory,
     WarehouseLocationFactory,
     WarehouseMovementFactory,
+    WarehouseOrderOutFactory,
 )
 from apps.warehouse.tests.factories.user import UserFactory
 
@@ -608,3 +610,141 @@ def test_next_snapshot_after_delete_uses_previous_captured_at_as_period_start(
     new = inventory_snapshot_service.create_snapshot()
 
     assert new.period_start == previous.captured_at
+
+
+def _movement_ids(response) -> set[int]:
+    assert response.status_code == 200
+    return {m["id"] for m in response.json()["data"]}
+
+
+def test_get_warehouse_movements_api_filters_by_order_code_inbound_and_outbound(
+    db, client
+):
+    inbound = InboundWarehouseOrderFactory.it(code="PRJ-IN-1")
+    outbound = WarehouseOrderOutFactory(code="VYD-OUT-9")
+    m_in = WarehouseMovementFactory(inbound_order_code=inbound)
+    m_out = WarehouseMovementFactory(outbound_order_code=outbound)
+    m_none = WarehouseMovementFactory()
+
+    assert _movement_ids(client.get("warehouse-movements?order_code=PRJ-IN-1")) == {
+        m_in.pk
+    }
+    # case-insensitive partial match on the outbound code
+    assert _movement_ids(client.get("warehouse-movements?order_code=out-9")) == {
+        m_out.pk
+    }
+    assert m_none.pk not in _movement_ids(
+        client.get("warehouse-movements?order_code=-")
+    )
+
+
+@pytest.mark.parametrize(
+    ("term", "expected"),
+    [
+        ("ABC-1", {"a"}),
+        ("abc", {"a", "b"}),  # code, case-insensitive
+        ("hammer", {"a"}),  # name
+        ("  Saw  ", {"b"}),  # surrounding whitespace trimmed
+        ("nothing-like-this", set()),
+        ("", {"a", "b"}),  # empty search = no filter
+    ],
+)
+def test_get_warehouse_movements_api_search_by_product(db, client, term, expected):
+    moves = {
+        "a": WarehouseMovementFactory(
+            stock_product=StockProductFactory(code="ABC-1", name="Hammer")
+        ),
+        "b": WarehouseMovementFactory(
+            stock_product=StockProductFactory(code="ABC-2", name="Saw")
+        ),
+    }
+
+    response = client.get("warehouse-movements", query_params={"search": term})
+
+    assert _movement_ids(response) == {moves[k].pk for k in expected}
+
+
+def test_get_warehouse_movements_api_filters_by_batch_and_worker(db, client):
+    worker = UserFactory(username="alice")
+    batch = BatchFactory()
+    match = WarehouseMovementFactory(worker=worker, batch=batch)
+    WarehouseMovementFactory(worker=worker)
+    WarehouseMovementFactory(batch=batch)
+
+    response = client.get(
+        f"warehouse-movements?worker_id={worker.pk}&batch_id={batch.pk}"
+    )
+
+    assert _movement_ids(response) == {match.pk}
+
+
+def test_get_warehouse_movements_api_combined_filters_sorted_desc(db, client):
+    product = StockProductFactory(code="COMB-1")
+    old = WarehouseMovementFactory(stock_product=product)
+    new = WarehouseMovementFactory(stock_product=product)
+    WarehouseMovement.objects.filter(pk=old.pk).update(
+        moved_at=timezone.now() - timedelta(days=2)
+    )
+    WarehouseMovementFactory()  # other product
+
+    response = client.get(
+        f"warehouse-movements?stock_product_id={product.pk}&search=comb"
+    )
+
+    assert response.status_code == 200
+    assert [m["id"] for m in response.json()["data"]] == [new.pk, old.pk]
+
+
+def test_get_warehouse_movements_api_page_beyond_range_is_empty(db, client):
+    WarehouseMovementFactory()
+
+    response = client.get("warehouse-movements?page=5&page_size=20")
+
+    assert response.status_code == 200
+    assert response.json()["data"] == []
+    assert response.json()["count"] == 1
+
+
+@pytest.mark.parametrize(
+    ("param", "value", "expected"),
+    [
+        ("stock_product_code", "P-1", {"a"}),
+        ("stock_product_code", "P", set()),  # exact match only
+        ("location_from_code", "FROM-1", {"a"}),
+        ("location_to_code", "TO-2", {"b"}),
+        ("location_to_code", "NOPE", set()),
+        ("batch_code", "lot-77", {"a"}),  # icontains on batch barcode
+        ("batch_code", "other", set()),
+    ],
+)
+def test_get_warehouse_movements_api_code_filters(db, client, param, value, expected):
+    batch = BatchFactory.it()
+    batch.attach_barcode("LOT-77", is_primary=True)
+    moves = {
+        "a": WarehouseMovementFactory(
+            stock_product=StockProductFactory(code="P-1"),
+            location_from=WarehouseLocationFactory(code="FROM-1"),
+            batch=batch,
+        ),
+        "b": WarehouseMovementFactory(
+            stock_product=StockProductFactory(code="P-2"),
+            location_to=WarehouseLocationFactory(code="TO-2"),
+        ),
+    }
+
+    response = client.get("warehouse-movements", query_params={param: value})
+
+    assert _movement_ids(response) == {moves[k].pk for k in expected}
+
+
+def test_get_warehouse_movements_api_batch_code_with_several_barcodes_no_duplicates(
+    db, client
+):
+    batch = BatchFactory.it()
+    batch.attach_barcode("LOT-1", is_primary=True)
+    batch.attach_barcode("LOT-2")
+    move = WarehouseMovementFactory(batch=batch)
+
+    response = client.get("warehouse-movements", query_params={"batch_code": "LOT"})
+
+    assert [m["id"] for m in response.json()["data"]] == [move.pk]

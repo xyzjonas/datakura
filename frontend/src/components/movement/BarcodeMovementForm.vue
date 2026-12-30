@@ -11,6 +11,12 @@
           Šarže {{ resolvedItem.batch.primary_barcode?.code ?? resolvedItem.batch.id }}
         </span>
       </div>
+      <OtherLocationsList
+        class="mt-2"
+        :product-code="resolvedItem.product.code"
+        :exclude-location-code="resolvedItem.location?.code"
+        :batch-id="resolvedItem.batch?.id"
+      />
       <q-separator class="mt-3" />
     </div>
 
@@ -142,6 +148,7 @@ import { useBarcodeLookup } from '@/composables/use-barcode-lookup'
 import { locationMatchesCode } from '@/utils/scan-classifier'
 import { computed, nextTick, onUnmounted, ref, watch } from 'vue'
 import StockProductLink from '../links/StockProductLink.vue'
+import OtherLocationsList from './OtherLocationsList.vue'
 
 type Step = 'scan-item' | 'scan-source-location' | 'pick-item' | 'enter-amount' | 'scan-location'
 type ProductInfo = NonNullable<BarcodeLookupResponse['product']>

@@ -37,6 +37,7 @@ from apps.warehouse.tests.factories.manufacturing import (
     ManufacturingOrderItemFactory,
     ManufacturingOrderItemInspectionFactory,
 )
+from apps.warehouse.tests.factories.product import StockProductFactory
 from apps.warehouse.tests.factories.order import (
     CreditNoteCustomerFactory,
     CreditNoteCustomerItemFactory,
@@ -3186,3 +3187,62 @@ def test_base_font_size_applies_to_every_target(records, target, size) -> None:
     html = service.render_record_html(target, records[target], layout)
 
     assert f"font-size: {size}px;\n            line-height: 1.45" in html
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "rows, expected",
+    [
+        ([], Decimal("0")),
+        ([("2", "1.5")], Decimal("3.00")),
+        ([("2", "1.5"), ("4", "0.25")], Decimal("4.00")),
+        # items without weight weigh nothing
+        ([("5", "0"), ("2", "3")], Decimal("6")),
+        ([("5", "0"), ("7", "0")], Decimal("0")),
+    ],
+)
+def test_order_total_weight_sums_amount_times_unit_weight(rows, expected) -> None:
+    order = OutboundOrderFactory.it(customer=CustomerFactory(), currency="CZK")
+    for amount, weight in rows:
+        OutboundOrderItemFactory(
+            order=order,
+            amount=Decimal(amount),
+            total_price=10,
+            unit_price=10,
+            stock_product=StockProductFactory.it(unit_weight=Decimal(weight)),
+        )
+
+    data = SPECS[DocumentTarget.OUTBOUND_ORDER].build(order.code)
+
+    assert data.summaries["total_weight"] == expected
+
+
+@pytest.mark.django_db
+def test_order_total_weight_excludes_returned_goods() -> None:
+    order = OutboundOrderFactory.it(customer=CustomerFactory(), currency="CZK")
+    product = StockProductFactory.it(unit_weight=Decimal("2"))
+    sold = OutboundOrderItemFactory(
+        order=order, amount=10, total_price=100, unit_price=10, stock_product=product
+    )
+    OutboundOrderItemFactory(
+        order=order,
+        amount=3,
+        total_price=30,
+        unit_price=10,
+        is_returned=True,
+        returned_from=sold,
+        stock_product=product,
+    )
+
+    data = SPECS[DocumentTarget.OUTBOUND_ORDER].build(order.code)
+
+    assert data.summaries["total_weight"] == Decimal("14")
+
+
+@pytest.mark.parametrize(
+    "target",
+    [DocumentTarget.OUTBOUND_ORDER, DocumentTarget.DELIVERY_NOTE, DocumentTarget.OFFER],
+)
+def test_total_weight_is_an_optional_summary_not_in_default_layout(target) -> None:
+    assert "total_weight" in {s.key for s in SPECS[target].summaries}
+    assert "total_weight" not in {f.key for f in default_layout(target).items.summaries}

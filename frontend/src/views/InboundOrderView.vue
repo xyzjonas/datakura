@@ -189,6 +189,7 @@
       />
       <q-btn
         v-else-if="workflowStep.key === 'attach-invoice'"
+        v-show="isAdmin"
         unelevated
         color="positive"
         label="Připojit fakturu"
@@ -214,6 +215,7 @@
 </template>
 
 <script setup lang="ts">
+import { useAuth } from '@/composables/use-auth'
 import {
   warehouseApiRoutesInboundOrdersAddItemToInboundOrder,
   warehouseApiRoutesInboundOrdersDuplicateInboundOrder,
@@ -281,6 +283,7 @@ const receiptDocuments = computed(() =>
 )
 
 const { onResponse } = useApi()
+const { isAdmin } = useAuth()
 const attachCertification = useItemCertification()
 
 const response = await warehouseApiRoutesInboundOrdersGetInboundOrder({

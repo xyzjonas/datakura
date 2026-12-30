@@ -85,7 +85,7 @@ class CustomerBaseSchema(BaseSchema):
     name: str
     code: str
     customer_type: str
-    group: CustomerGroupSchema
+    group: CustomerGroupSchema | None = None
     discount_group: DiscountGroupSchema | None = None
     default_payment_method: CustomerDefaultPaymentMethodSchema | None = None
     default_shipping_type: ShippingTypeSchema | None = None
@@ -265,7 +265,7 @@ class CustomerCreateOrUpdateSchema(Schema):
     is_deleted: bool = False
 
     # Relationships - use group code
-    customer_group_code: str
+    customer_group_code: str | None = None
 
     # Optional relationships
     owner: Optional[str] = None
@@ -283,3 +283,19 @@ class CustomerCreateOrUpdateSchema(Schema):
         if len(normalized) > 500:
             raise ValueError("Billing e-mails are too long (max 500 characters)")
         return normalized
+
+
+class AresCompanySchema(Schema):
+    """Company data loaded from ARES, used to prefill the customer form"""
+
+    name: str
+    identification: str
+    tax_identification: Optional[str] = None
+    street: Optional[str] = None
+    city: Optional[str] = None
+    postal_code: Optional[str] = None
+    state: str = "CZ"
+
+
+class GetAresCompanyResponse(BaseResponse):
+    data: AresCompanySchema

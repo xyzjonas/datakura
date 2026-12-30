@@ -179,12 +179,14 @@ PACKAGE_TYPE = F("package_type", "Typ balení")
 
 ITEMS_COUNT = F("items_count", "Počet položek", Kind.QUANTITY)
 TOTAL_QUANTITY = F("total_quantity", "Celkové množství", Kind.QUANTITY)
+TOTAL_WEIGHT = F("total_weight", "Celková hmotnost", Kind.QUANTITY)
 TOTAL_AMOUNT = F("total_amount", "Celkem", Kind.MONEY)
 TOTAL_AMOUNT_WITH_TAX = F("total_amount_with_tax", "Celkem s DPH", Kind.MONEY)
 
 # English captions of the attributes (documents in English; the keys are the same)
 EN_LABELS = {
     "name": "Name",
+    "total_weight": "Total weight",
     "address": "Address",
     "street": "Street",
     "city": "City",
@@ -468,6 +470,12 @@ def _price_item(item: dict[str, Any], *, unit_price: Any, total_price: Any) -> d
         "product_name": product["name"] + (RETURNED_SUFFIX if returned else ""),
         "norm": (product.get("norm") or {}).get("label"),
         "amount": item["amount"],
+        # kg; rows without a known product weight weigh nothing
+        "weight": (
+            0
+            if product.get("non_physical")
+            else _dec(item["amount"]) * _dec(product.get("unit_weight")) * sign
+        ),
         "unit": product.get("unit"),
         "unit_price": unit_price,
         "unit_price_with_tax": _with_tax(unit_price, product.get("tax_rate")),
@@ -478,6 +486,7 @@ def _price_item(item: dict[str, Any], *, unit_price: Any, total_price: Any) -> d
         or item.get("origin_country"),
         "customer_product_code": item.get("customer_product_code"),
         "note": item.get("note"),
+        "non_physical": bool(product.get("non_physical")),
     }
 
 
@@ -485,6 +494,7 @@ def _priced_summaries(items: list[dict[str, Any]]) -> dict[str, Any]:
     return {
         "items_count": len(items),
         "total_quantity": _sum(items, "amount"),
+        "total_weight": _sum(items, "weight"),
         "total_amount": _sum(items, "total_price"),
         "total_amount_with_tax": _total_with_tax(items),
     }
@@ -808,6 +818,27 @@ def _get_delivery_note_record(code: str) -> Model:
     return _record_getter(OutboundWarehouseOrder)(code)
 
 
+def _non_physical_indexes(note: Any) -> set[int]:
+    """
+    Indexes of the parent order rows that are never picked (fees, packaging, services).
+    They print on the first (non-cancelled) výdejka of the order only - no duplicates
+    on split orders.
+    """
+    first = (
+        OutboundWarehouseOrder.objects.filter(order__code=note.order.code)
+        .exclude(state=OutboundWarehouseOrderState.CANCELLED)
+        .order_by("created", "pk")
+        .first()
+    )
+    if first is None or first.code != note.code:
+        return set()
+    return set(
+        OutboundOrderItem.objects.filter(
+            order__code=note.order.code, stock_product__type__non_physical=True
+        ).values_list("index", flat=True)
+    )
+
+
 def _build_delivery_note(code: str) -> DocumentData:
     """
     Delivery note = what ships with one výdejka: the parent order rows still attached
@@ -827,6 +858,7 @@ def _build_delivery_note(code: str) -> DocumentData:
             "index", flat=True
         )
     )
+    indexes |= _non_physical_indexes(note)
     order = outbound_orders_service.get_outbound_order(note.order.code)
     data = _build_outbound_document(
         order, {"fulfilled_date": order.fulfilled_date}, indexes
@@ -1075,7 +1107,7 @@ def _stock_item(item: Any, position: int, **extra: Any) -> dict[str, Any]:
     }
 
 
-_SUMMED = ("amount", "total_price", "total_price_with_tax")
+_SUMMED = ("amount", "weight", "total_price", "total_price_with_tax")
 
 
 def _aggregate(rows: list[dict[str, Any]], *keys: str) -> list[dict[str, Any]]:
@@ -1265,6 +1297,7 @@ _PRICED_SUMMARIES = [
     TOTAL_AMOUNT_WITH_TAX,
     ITEMS_COUNT,
     TOTAL_QUANTITY,
+    TOTAL_WEIGHT,
 ]
 _ORDER_HEADER_FIELDS = [
     F("order_code", "Objednávka"),

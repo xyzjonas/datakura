@@ -14,6 +14,12 @@ const ERROR_CODES: { [key: string]: { title: string; caption?: string } } = {
     title: 'Chybné balení',
     caption: 'Položka nelze rozdělit do požadovaného balení beze zbytku!',
   },
+  ARES_0001: { title: 'Neplatné IČO', caption: 'IČO musí mít 8 číslic a platný kontrolní součet.' },
+  ARES_0002: { title: 'Firma nenalezena', caption: 'IČO nebylo v registru ARES nalezeno.' },
+  ARES_0003: {
+    title: 'ARES je nedostupný',
+    caption: 'Registr ARES neodpovídá, zkuste to později nebo údaje vyplňte ručně.',
+  },
   NOT_FOUND_0002: {
     title: 'Vlastní firma není nastavena',
     caption:

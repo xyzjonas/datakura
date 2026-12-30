@@ -6,6 +6,7 @@ from django.core.files.uploadedfile import UploadedFile as DjangoUploadedFile
 from django.db.models import QuerySet
 from django.http import HttpRequest
 from ninja import File, Form, Router
+from apps.warehouse.core.auth import admin_auth
 from ninja.files import UploadedFile
 from ninja.pagination import paginate
 
@@ -163,7 +164,9 @@ def upsert_outbound_order_shipping(
     )
 
 
-@routes.post("/{order_code}/invoice", response={200: GetOutboundOrderResponse})
+@routes.post(
+    "/{order_code}/invoice", response={200: GetOutboundOrderResponse}, auth=admin_auth
+)
 def store_outbound_order_invoice(
     request: HttpRequest,
     order_code: str,

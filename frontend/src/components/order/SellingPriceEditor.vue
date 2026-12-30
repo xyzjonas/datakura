@@ -35,6 +35,7 @@
         <span class="text-xs">{{ currency }} / {{ unit }}</span>
       </template>
     </q-input>
+    <CustomerPriceBadge v-if="isCustomerPrice" class="mt-1" />
     <div v-if="baseHint" class="text-xs text-muted mt-1" data-test="base-price-hint">
       {{ baseHint }}
     </div>
@@ -85,6 +86,7 @@ import { useCostVisibility } from '@/composables/use-cost-visibility'
 import { useAppSettings } from '@/composables/use-app-settings'
 import { calculateMargin } from '@/utils/margin'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import CustomerPriceBadge from './CustomerPriceBadge.vue'
 import MarginPercent from './MarginPercent.vue'
 import PriceExplanationButton from './PriceExplanationButton.vue'
 
@@ -159,6 +161,10 @@ const margin = computed(() => calculateMargin(resolvedModelValue.value, props.av
 
 const isOverridden = computed(
   () => Math.abs(resolvedModelValue.value - props.suggestedPrice) >= 0.01,
+)
+
+const isCustomerPrice = computed(
+  () => props.priceSource === 'CUSTOMER_OVERRIDE' && !isOverridden.value,
 )
 
 const onInputChange = (value: number | string | null) => {

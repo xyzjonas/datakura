@@ -110,6 +110,7 @@ class WarehouseLocationDetailSchema(WarehouseLocationSchema):
 class WarehouseBaseSchema(BaseSchema):
     name: str
     description: str | None
+    priority: int
 
 
 class WarehouseSchema(WarehouseBaseSchema):

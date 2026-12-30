@@ -14,6 +14,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('@/client', () => ({
   warehouseApiRoutesOutboundOrdersGetOutboundOrders: mocks.getOutboundOrders,
+  warehouseApiRoutesOutboundCalculationsGetOutboundCalculations: vi.fn().mockResolvedValue({ data: { data: [], count: 0 } }),
 }))
 
 vi.mock('@/composables/query/use-products-query', async () => {
@@ -197,5 +198,97 @@ describe('OutboundOrdersTable', () => {
     await wrapper.get('button[aria-label="Filtrovat odberatele"]').trigger('click')
 
     expect(mocks.customerFilter.value).toEqual(customer)
+  })
+
+  describe('column order', () => {
+    const stubs = {
+      SearchInput: true,
+      CustomerSearchSelect: true,
+      StockProductSearchSelect: true,
+      OutboundOrderGridCard: true,
+      OutboundOrderStateBadge: true,
+      OutboundWarehouseOrderStateBadge: true,
+      CustomerLink: { template: '<span>{{ customer.name }}</span>', props: ['customer'] },
+      QTooltip: { template: '<span><slot /></span>' },
+    }
+
+    const headers = (wrapper: ReturnType<typeof mount>) =>
+      wrapper
+        .findAll('thead th')
+        .map((th) => th.text().replace('arrow_upward', ''))
+        .slice(0, -1) // trailing actions column
+
+    it.each<{ name: string; props: Record<string, boolean>; expected: string[] }>([
+      {
+        name: 'orders',
+        props: {},
+        expected: [
+          'Kod',
+          'Odberatel',
+          'Externi kod',
+          'Datum expedice',
+          'Datum dodani',
+          'Stav',
+          'Pocet polozek',
+          'Celkova castka',
+          'Dodaci list / Vydejka',
+          'Kalkulace',
+          'Popis',
+          'Datum vytvoreni',
+        ],
+      },
+      {
+        name: 'invoice mode (select column first)',
+        props: { invoiceMode: true },
+        expected: [
+          '',
+          'Kod',
+          'Odberatel',
+          'Externi kod',
+          'Datum expedice',
+          'Datum dodani',
+          'Stav',
+          'Pocet polozek',
+          'Celkova castka',
+          'Dodaci list / Vydejka',
+          'Kalkulace',
+          'Popis',
+          'Datum vytvoreni',
+        ],
+      },
+      {
+        name: 'calculations',
+        props: { calculations: true },
+        expected: [
+          'Kod',
+          'Odberatel',
+          'Externi kod',
+          'Datum dodani',
+          'Stav',
+          'Pocet polozek',
+          'Celkova castka',
+          'Popis',
+          'Datum vytvoreni',
+        ],
+      },
+    ])('renders headers in requested order: $name', async ({ props, expected }) => {
+      const wrapper = mount(OutboundOrdersTable, { props, global: { stubs } })
+      await flushPromises()
+      expect(headers(wrapper)).toEqual(expected)
+    })
+
+    it.each([
+      { date: null, expected: '-' },
+      { date: '2026-05-03', expected: new Date('2026-05-03').toLocaleDateString('cs-CZ') },
+    ])('renders delivery date $date', async ({ date, expected }) => {
+      mocks.getOutboundOrders.mockResolvedValue({
+        data: { data: [{ ...order, requested_delivery_date: date }], count: 1 },
+      })
+      const wrapper = mount(OutboundOrdersTable, { global: { stubs } })
+      await flushPromises()
+      const idx = headers(wrapper).indexOf('Datum dodani')
+      const cells = wrapper.findAll('tbody tr:first-child td')
+      expect(cells[idx]!.text()).toBe(expected)
+    })
   })
 })
