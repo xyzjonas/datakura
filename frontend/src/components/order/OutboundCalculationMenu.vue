@@ -14,6 +14,7 @@
       :disable="duplicating"
       @click="emit('duplicate')"
     />
+    <OrderFileMenuItems kind="outbound_calculation" :code="calculation.code" />
     <DocumentMenuItem
       v-if="editable"
       icon="sym_o_lock"
@@ -60,6 +61,7 @@ import { useApi } from '@/composables/use-api'
 import { useAppRouter } from '@/composables/use-app-router'
 import { useQuasar } from 'quasar'
 import { ref } from 'vue'
+import OrderFileMenuItems from './OrderFileMenuItems.vue'
 
 defineProps<{ editable: boolean; duplicating?: boolean }>()
 const emit = defineEmits<{ (e: 'duplicate'): void }>()

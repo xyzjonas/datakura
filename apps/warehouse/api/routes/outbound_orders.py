@@ -4,7 +4,7 @@ from typing import cast
 
 from django.core.files.uploadedfile import UploadedFile as DjangoUploadedFile
 from django.db.models import QuerySet
-from django.http import HttpRequest
+from django.http import HttpRequest, HttpResponse
 from ninja import File, Form, Router
 from apps.warehouse.core.auth import admin_auth
 from ninja.files import UploadedFile
@@ -32,6 +32,9 @@ from apps.warehouse.core.schemas.orders import (
 )
 from apps.warehouse.core.schemas.shipping import OutboundOrderShippingUpsertSchema
 from apps.warehouse.core.services.audit import audit_service
+from apps.warehouse.core.services.order_import_export import (
+    order_import_export_service,
+)
 from apps.warehouse.core.services.external_code_duplicates import (
     external_code_duplicates_service,
 )
@@ -127,6 +130,15 @@ def get_outbound_external_code_duplicates(
     )
     return GetExternalCodeDuplicatesResponse(
         data=[ExternalCodeDuplicateSchema(**asdict(d)) for d in found]
+    )
+
+
+@routes.post("/import", response={200: GetOutboundOrderResponse})
+def import_outbound_order(request: HttpRequest, file: File[UploadedFile]):
+    return GetOutboundOrderResponse(
+        data=order_import_export_service.import_outbound_order(
+            file.read(), context=RequestContext.from_django_request(request)
+        )
     )
 
 
@@ -232,6 +244,16 @@ def set_outbound_order_origin_country(
             context=RequestContext.from_django_request(request),
         )
     )
+
+
+@routes.get("/{order_code}/export")
+def export_outbound_order(request: HttpRequest, order_code: str):
+    response = HttpResponse(
+        order_import_export_service.export_outbound_order(order_code),
+        content_type="application/json",
+    )
+    response["Content-Disposition"] = f'attachment; filename="{order_code}.json"'
+    return response
 
 
 @routes.post("/{order_code}/duplicate", response={200: GetOutboundOrderResponse})

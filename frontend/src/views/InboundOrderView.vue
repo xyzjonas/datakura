@@ -53,6 +53,7 @@
               data-test="duplicate"
               @click="duplicateOrder"
             />
+            <OrderFileMenuItems kind="inbound_order" :code="order.code" />
             <template v-if="order.state !== 'cancelled'" #danger>
               <DocumentMenuItem
                 danger
@@ -242,6 +243,7 @@ import DocumentActionsMenu from '@/components/document/DocumentActionsMenu.vue'
 import PrintRecordMenu from '@/components/PrintRecordMenu.vue'
 import DocumentHeaderActions from '@/components/document/DocumentHeaderActions.vue'
 import DocumentMenuItem from '@/components/document/DocumentMenuItem.vue'
+import OrderFileMenuItems from '@/components/order/OrderFileMenuItems.vue'
 import WorkflowActionBar from '@/components/document/WorkflowActionBar.vue'
 import CommentCard from '@/components/CommentCard.vue'
 import ConfirmDialog from '@/components/ConfirmDialog.vue'

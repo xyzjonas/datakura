@@ -13709,6 +13709,31 @@ export type WarehouseApiRoutesInboundOrdersGetInboundExternalCodeDuplicatesRespo
 export type WarehouseApiRoutesInboundOrdersGetInboundExternalCodeDuplicatesResponse =
   WarehouseApiRoutesInboundOrdersGetInboundExternalCodeDuplicatesResponses[keyof WarehouseApiRoutesInboundOrdersGetInboundExternalCodeDuplicatesResponses]
 
+export type WarehouseApiRoutesInboundOrdersImportInboundOrderData = {
+  /**
+   * FileParams
+   */
+  body: {
+    /**
+     * File
+     */
+    file: Blob | File
+  }
+  path?: never
+  query?: never
+  url: '/api/v1/orders/import'
+}
+
+export type WarehouseApiRoutesInboundOrdersImportInboundOrderResponses = {
+  /**
+   * OK
+   */
+  200: GetInboundOrderResponse
+}
+
+export type WarehouseApiRoutesInboundOrdersImportInboundOrderResponse =
+  WarehouseApiRoutesInboundOrdersImportInboundOrderResponses[keyof WarehouseApiRoutesInboundOrdersImportInboundOrderResponses]
+
 export type WarehouseApiRoutesInboundOrdersGetInboundOrderData = {
   body?: never
   path: {
@@ -14065,6 +14090,25 @@ export type WarehouseApiRoutesInboundOrdersSetInboundOrderItemCertificationRespo
 export type WarehouseApiRoutesInboundOrdersSetInboundOrderItemCertificationResponse =
   WarehouseApiRoutesInboundOrdersSetInboundOrderItemCertificationResponses[keyof WarehouseApiRoutesInboundOrdersSetInboundOrderItemCertificationResponses]
 
+export type WarehouseApiRoutesInboundOrdersExportInboundOrderData = {
+  body?: never
+  path: {
+    /**
+     * Order Code
+     */
+    order_code: string
+  }
+  query?: never
+  url: '/api/v1/orders/{order_code}/export'
+}
+
+export type WarehouseApiRoutesInboundOrdersExportInboundOrderResponses = {
+  /**
+   * OK
+   */
+  200: unknown
+}
+
 export type WarehouseApiRoutesInboundOrdersDuplicateInboundOrderData = {
   body?: never
   path: {
@@ -14354,6 +14398,31 @@ export type WarehouseApiRoutesOutboundOrdersGetOutboundExternalCodeDuplicatesRes
 export type WarehouseApiRoutesOutboundOrdersGetOutboundExternalCodeDuplicatesResponse =
   WarehouseApiRoutesOutboundOrdersGetOutboundExternalCodeDuplicatesResponses[keyof WarehouseApiRoutesOutboundOrdersGetOutboundExternalCodeDuplicatesResponses]
 
+export type WarehouseApiRoutesOutboundOrdersImportOutboundOrderData = {
+  /**
+   * FileParams
+   */
+  body: {
+    /**
+     * File
+     */
+    file: Blob | File
+  }
+  path?: never
+  query?: never
+  url: '/api/v1/orders-outgoing/import'
+}
+
+export type WarehouseApiRoutesOutboundOrdersImportOutboundOrderResponses = {
+  /**
+   * OK
+   */
+  200: GetOutboundOrderResponse
+}
+
+export type WarehouseApiRoutesOutboundOrdersImportOutboundOrderResponse =
+  WarehouseApiRoutesOutboundOrdersImportOutboundOrderResponses[keyof WarehouseApiRoutesOutboundOrdersImportOutboundOrderResponses]
+
 export type WarehouseApiRoutesOutboundOrdersGetOutboundOrderData = {
   body?: never
   path: {
@@ -14621,6 +14690,25 @@ export type WarehouseApiRoutesOutboundOrdersSetOutboundOrderOriginCountryRespons
 export type WarehouseApiRoutesOutboundOrdersSetOutboundOrderOriginCountryResponse =
   WarehouseApiRoutesOutboundOrdersSetOutboundOrderOriginCountryResponses[keyof WarehouseApiRoutesOutboundOrdersSetOutboundOrderOriginCountryResponses]
 
+export type WarehouseApiRoutesOutboundOrdersExportOutboundOrderData = {
+  body?: never
+  path: {
+    /**
+     * Order Code
+     */
+    order_code: string
+  }
+  query?: never
+  url: '/api/v1/orders-outgoing/{order_code}/export'
+}
+
+export type WarehouseApiRoutesOutboundOrdersExportOutboundOrderResponses = {
+  /**
+   * OK
+   */
+  200: unknown
+}
+
 export type WarehouseApiRoutesOutboundOrdersDuplicateOutboundOrderData = {
   body?: never
   path: {
@@ -14775,6 +14863,31 @@ export type WarehouseApiRoutesOutboundCalculationsCreateOutboundCalculationRespo
 
 export type WarehouseApiRoutesOutboundCalculationsCreateOutboundCalculationResponse =
   WarehouseApiRoutesOutboundCalculationsCreateOutboundCalculationResponses[keyof WarehouseApiRoutesOutboundCalculationsCreateOutboundCalculationResponses]
+
+export type WarehouseApiRoutesOutboundCalculationsImportOutboundCalculationData = {
+  /**
+   * FileParams
+   */
+  body: {
+    /**
+     * File
+     */
+    file: Blob | File
+  }
+  path?: never
+  query?: never
+  url: '/api/v1/calculations-outgoing/import'
+}
+
+export type WarehouseApiRoutesOutboundCalculationsImportOutboundCalculationResponses = {
+  /**
+   * OK
+   */
+  200: GetOutboundCalculationResponse
+}
+
+export type WarehouseApiRoutesOutboundCalculationsImportOutboundCalculationResponse =
+  WarehouseApiRoutesOutboundCalculationsImportOutboundCalculationResponses[keyof WarehouseApiRoutesOutboundCalculationsImportOutboundCalculationResponses]
 
 export type WarehouseApiRoutesOutboundCalculationsDeleteOutboundCalculationData = {
   body?: never
@@ -14985,6 +15098,25 @@ export type WarehouseApiRoutesOutboundCalculationsReorderItemInOutboundCalculati
 
 export type WarehouseApiRoutesOutboundCalculationsReorderItemInOutboundCalculationResponse =
   WarehouseApiRoutesOutboundCalculationsReorderItemInOutboundCalculationResponses[keyof WarehouseApiRoutesOutboundCalculationsReorderItemInOutboundCalculationResponses]
+
+export type WarehouseApiRoutesOutboundCalculationsExportOutboundCalculationData = {
+  body?: never
+  path: {
+    /**
+     * Calculation Code
+     */
+    calculation_code: string
+  }
+  query?: never
+  url: '/api/v1/calculations-outgoing/{calculation_code}/export'
+}
+
+export type WarehouseApiRoutesOutboundCalculationsExportOutboundCalculationResponses = {
+  /**
+   * OK
+   */
+  200: unknown
+}
 
 export type WarehouseApiRoutesOutboundCalculationsDuplicateOutboundCalculationData = {
   body?: never
