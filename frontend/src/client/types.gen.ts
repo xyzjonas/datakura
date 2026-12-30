@@ -1320,7 +1320,7 @@ export type CustomerBaseSchema = {
    * Customer Type
    */
   customer_type: string
-  group: CustomerGroupSchema
+  group?: CustomerGroupSchema | null
   discount_group?: DiscountGroupSchema | null
   default_payment_method?: CustomerDefaultPaymentMethodSchema | null
   default_shipping_type?: ShippingTypeSchema | null
@@ -3510,7 +3510,7 @@ export type CustomerSchema = {
    * Customer Type
    */
   customer_type: string
-  group: CustomerGroupSchema
+  group?: CustomerGroupSchema | null
   discount_group?: DiscountGroupSchema | null
   default_payment_method?: CustomerDefaultPaymentMethodSchema | null
   default_shipping_type?: ShippingTypeSchema | null
@@ -3810,7 +3810,7 @@ export type CustomerCreateOrUpdateSchema = {
   /**
    * Customer Group Code
    */
-  customer_group_code: string
+  customer_group_code?: string | null
   /**
    * Owner
    */
@@ -11566,6 +11566,10 @@ export type WarehouseApiRoutesWarehouseGetOutboundWarehouseOrdersData = {
      * Ordering
      */
     ordering?: string | null
+    /**
+     * Show Completed
+     */
+    show_completed?: boolean
     /**
      * Page
      */

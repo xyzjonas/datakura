@@ -170,24 +170,30 @@
     >?
   </ConfirmDialog>
 
-  <OutboundOrderItemEditDialog
+  <OutboundOrderItemUpsertDialog
     v-model:show="editDialog"
-    v-model:item="item"
+    :item="item"
     :currency="currency"
     :base-currency="baseCurrency"
     :exchange-rate="exchangeRate"
-    :order-code="orderCode"
     :customer-code="customerCode"
     :requires-own-codes="requiresOwnCodes"
+    :saving="saving"
+    @save="saveItem"
   />
 </template>
 
 <script setup lang="ts">
 import { useAppSettings } from '@/composables/use-app-settings'
-import type { OutboundOrderItemSchema } from '@/client'
+import type { OutboundOrderItemCreateSchema, OutboundOrderItemSchema } from '@/client'
+import { useApi } from '@/composables/use-api'
+import { useQuasar } from 'quasar'
 import { useOrderItemCardLayout } from '@/composables/use-order-item-card-layout'
 import { useMinimumProfit } from '@/composables/use-minimum-profit'
-import { useOutboundDocumentKind } from '@/composables/use-outbound-document-api'
+import {
+  useOutboundDocumentApi,
+  useOutboundDocumentKind,
+} from '@/composables/use-outbound-document-api'
 import { useReturnSelection } from '@/composables/use-return-selection'
 import { calculateMargin } from '@/utils/margin'
 import { itemIsBelowMinimumProfit } from '@/utils/minimum-profit'
@@ -207,7 +213,7 @@ import OutboundItemReturnControl from './OutboundItemReturnControl.vue'
 import ReturnedBadge from './ReturnedBadge.vue'
 import MarginPercent from './MarginPercent.vue'
 import MarginText from './MarginText.vue'
-import OutboundOrderItemEditDialog from './OutboundOrderItemEditDialog.vue'
+import OutboundOrderItemUpsertDialog from './OutboundOrderItemUpsertDialog.vue'
 import CustomerPriceBadge from './CustomerPriceBadge.vue'
 import PriceExplanationButton from './PriceExplanationButton.vue'
 
@@ -246,6 +252,28 @@ const showAvailability = computed(
 
 const cardLayout = useOrderItemCardLayout()
 const editDialog = ref(false)
+const saving = ref(false)
+
+const $q = useQuasar()
+const { onResponse } = useApi()
+const outboundDocumentApi = useOutboundDocumentApi()
+
+// the edit dialog works on a draft - nothing is sent before it is saved
+const saveItem = async (payload: OutboundOrderItemCreateSchema) => {
+  saving.value = true
+  try {
+    const data = onResponse(
+      await outboundDocumentApi.updateItem(props.orderCode, item.value.index, payload),
+    )
+    if (data?.data) {
+      item.value = data.data
+      editDialog.value = false
+      $q.notify({ type: 'positive', message: 'Položka aktualizována' })
+    }
+  } finally {
+    saving.value = false
+  }
+}
 const removeDialog = ref(false)
 
 const foreign = computed(() => props.currency !== props.baseCurrency)

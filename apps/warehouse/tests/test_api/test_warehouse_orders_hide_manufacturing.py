@@ -114,7 +114,8 @@ def test_outbound_include_all_combines_with_hide_manufacturing(
 ):
     regular, linked = outbound
     finished = WarehouseOrderOutFactory.it(
-        order=OutboundOrderFactory.it(state=parent_state)
+        order=OutboundOrderFactory.it(state=parent_state),
+        state=OutboundWarehouseOrderState.COMPLETED,
     )
 
     res = client.get(

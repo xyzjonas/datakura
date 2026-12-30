@@ -21,7 +21,7 @@
         <CustomerInboundOrdersWidget v-if="customer.is_supplier" :customer-code="customer.code" />
         <CustomerOutboundOrdersWidget v-else :customer-code="customer.code" />
       </q-tab-panel>
-      <q-tab-panel v-if="!customer.is_supplier" name="quotes" class="p-3">
+      <q-tab-panel v-if="!customer.is_supplier && isAdmin" name="quotes" class="p-3">
         <CustomerOutboundOrdersWidget :customer-code="customer.code" calculations />
       </q-tab-panel>
       <q-tab-panel name="contacts" class="p-3">
@@ -38,8 +38,10 @@ import CustomerContactsTab from '@/components/customer/CustomerContactsTab.vue'
 import CustomerInboundOrdersWidget from '@/components/customer/CustomerInboundOrdersWidget.vue'
 import CustomerOutboundOrdersWidget from '@/components/customer/CustomerOutboundOrdersWidget.vue'
 import ForegroundPanel from '@/components/ForegroundPanel.vue'
+import { useAuth } from '@/composables/use-auth'
 import { computed, watch } from 'vue'
 
+const { isAdmin } = useAuth()
 const props = defineProps<{ customer: CustomerSchema }>()
 const contacts = defineModel<ContactEditor[]>('contacts', { required: true })
 const tab = defineModel<string>('tab', { default: 'orders' })
@@ -47,7 +49,7 @@ const tab = defineModel<string>('tab', { default: 'orders' })
 // suppliers have inbound orders only, no quotes
 const tabs = computed(() => [
   { name: 'orders', label: 'Historie objednávek' },
-  ...(props.customer.is_supplier ? [] : [{ name: 'quotes', label: 'Nabídky' }]),
+  ...(props.customer.is_supplier || !isAdmin.value ? [] : [{ name: 'quotes', label: 'Nabídky' }]),
   { name: 'contacts', label: `Kontaktní osoby (${contacts.value.length})` },
 ])
 

@@ -14,6 +14,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('@/client', () => ({
   warehouseApiRoutesOutboundOrdersGetOutboundOrders: mocks.getOutboundOrders,
+  warehouseApiRoutesOutboundCalculationsGetOutboundCalculations: vi.fn().mockResolvedValue({ data: { data: [], count: 0 } }),
 }))
 
 vi.mock('@/composables/query/use-products-query', async () => {
@@ -212,9 +213,12 @@ describe('OutboundOrdersTable', () => {
     }
 
     const headers = (wrapper: ReturnType<typeof mount>) =>
-      wrapper.findAll('thead th').map((th) => th.text())
+      wrapper
+        .findAll('thead th')
+        .map((th) => th.text().replace('arrow_upward', ''))
+        .slice(0, -1) // trailing actions column
 
-    it.each([
+    it.each<{ name: string; props: Record<string, boolean>; expected: string[] }>([
       {
         name: 'orders',
         props: {},

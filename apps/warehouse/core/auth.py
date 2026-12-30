@@ -82,3 +82,18 @@ class SuperuserSessionAuth(SessionAuth):
 
 
 superuser_auth = SuperuserSessionAuth()
+
+
+class AdminSessionAuth(SessionAuth):
+    """Session auth: anonymous => 401, authenticated non-admin (superuser/staff) => 403."""
+
+    def authenticate(self, request, key):
+        user = super().authenticate(request, key)
+        if user is None:
+            return None
+        if not (user.is_superuser or user.is_staff):
+            raise ForbiddenException("Admin permissions required")
+        return user
+
+
+admin_auth = AdminSessionAuth()

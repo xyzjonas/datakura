@@ -189,10 +189,10 @@
       @add-item="addItemDialog = true"
     />
 
-    <NewOutboundOrderItemDialog
+    <OutboundOrderItemUpsertDialog
       ref="addItemDialogComponent"
       v-model:show="addItemDialog"
-      @add-item="addItem"
+      @save="addItem"
       :currency="order.document_currency"
       :base-currency="order.currency"
       :exchange-rate="order.exchange_rate"
@@ -261,7 +261,7 @@ import { itemsMissingOwnCode } from '@/utils/own-codes'
 import CustomerCard from '@/components/customer/CustomerCard.vue'
 import ForegroundPanel from '@/components/ForegroundPanel.vue'
 import LinkedEntitiesCard from '@/components/order/LinkedEntitiesCard.vue'
-import NewOutboundOrderItemDialog from '@/components/order/NewOutboundOrderItemDialog.vue'
+import OutboundOrderItemUpsertDialog from '@/components/order/OutboundOrderItemUpsertDialog.vue'
 import BulkOriginCountryButton from '@/components/order/BulkOriginCountryButton.vue'
 import BulkOriginCountryDialog from '@/components/order/BulkOriginCountryDialog.vue'
 import OrderItemsHeader from '@/components/order/OrderItemsHeader.vue'
@@ -428,7 +428,7 @@ const applyReturn = async () => {
 }
 
 const addItemDialog = ref(false)
-const addItemDialogComponent = ref<InstanceType<typeof NewOutboundOrderItemDialog>>()
+const addItemDialogComponent = ref<InstanceType<typeof OutboundOrderItemUpsertDialog>>()
 const addItem = async (item: OutboundOrderItemCreateSchema, keepOpen = false) => {
   if (!order.value) {
     return

@@ -1,7 +1,9 @@
 import { installQuasarPlugin } from '@quasar/quasar-app-extension-testing-unit-vitest'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { ref } from 'vue'
 import type { CustomerSchema } from '@/client'
+import CustomerCard from '../CustomerCard.vue'
 import CustomerFlagsPanel from '../CustomerFlagsPanel.vue'
 import CustomerIdentityPanel from '../CustomerIdentityPanel.vue'
 import CustomerProfileHeader from '../CustomerProfileHeader.vue'
@@ -167,6 +169,18 @@ describe('read-only panels', () => {
   })
 })
 
+describe('CustomerCard group', () => {
+  it.each([
+    [{ code: 'G', name: 'Skupina' }, 'Skupina'],
+    [null, 'Žádná skupina'],
+  ])('renders group %j as "%s"', (group, label) => {
+    const wrapper = mount(CustomerCard, {
+      props: { customer: makeCustomer({ group } as Partial<CustomerSchema>), title: 'T' },
+    })
+    expect(wrapper.text()).toContain(label)
+  })
+})
+
 describe('CustomerFlagsPanel toggles', () => {
   beforeEach(() => {
     patchFlags.mockReset()
@@ -249,7 +263,14 @@ describe('CustomerUpsertDialog', () => {
   })
 })
 
+const isAdmin = ref(true)
+vi.mock('@/composables/use-auth', () => ({ useAuth: () => ({ isAdmin }) }))
+
 describe('CustomerWorkspaceTabs', () => {
+  beforeEach(() => {
+    isAdmin.value = true
+  })
+
   const tabNames = (customer: CustomerSchema) =>
     mount(CustomerWorkspaceTabs, {
       props: { customer, contacts: [] },
@@ -260,6 +281,11 @@ describe('CustomerWorkspaceTabs', () => {
 
   it('buyers get orders, quotes and contacts', () => {
     expect(tabNames(makeCustomer())).toEqual(['tab-orders', 'tab-quotes', 'tab-contacts'])
+  })
+
+  it('non-admin buyers get no quotes tab', () => {
+    isAdmin.value = false
+    expect(tabNames(makeCustomer())).toEqual(['tab-orders', 'tab-contacts'])
   })
 
   it('suppliers have no quotes tab', () => {

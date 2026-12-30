@@ -37,7 +37,7 @@ const mountRow = (item: OutboundOrderItemSchema) =>
       stubs: {
         RouterLink: true,
         ProductAvailability: { template: '<i />' },
-        OutboundOrderItemEditDialog: true,
+        OutboundOrderItemUpsertDialog: true,
         QPopupProxy: true,
       },
     },

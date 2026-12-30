@@ -3,6 +3,7 @@ from typing import cast
 import pytest
 from ninja.testing import TestClient
 
+from apps.warehouse.core.exceptions import WarehouseGenericError
 from apps.warehouse.core.schemas.customer import GetCustomersResponse
 from apps.warehouse.models.customer import Customer
 from apps.warehouse.tests.factories.product import PriceGroupFactory
@@ -243,7 +244,7 @@ def test_update_customer(db, client) -> None:
             "name": "Updated Customer Name",
             "customer_type": customer.customer_type,
             "price_type": customer.price_type,
-            "customer_group_code": customer.customer_group.code,
+            "customer_group_code": customer.customer_group.code,  # type: ignore[union-attr]
             "email": "newemail@example.com",
             "phone": "+999999999",
             "is_self": True,
@@ -407,7 +408,9 @@ def _customer_payload(customer: Customer, **overrides) -> dict:
         "name": customer.name,
         "customer_type": customer.customer_type,
         "price_type": customer.price_type,
-        "customer_group_code": customer.customer_group.code,
+        "customer_group_code": (
+            customer.customer_group.code if customer.customer_group else None
+        ),
         **overrides,
     }
 
@@ -750,3 +753,90 @@ def test_assign_discount_group_unknown_group(db, client) -> None:
         client.patch(
             f"/{customer.code}/discount-group", json={"discount_group_code": "ZZZ"}
         )
+
+
+@pytest.mark.parametrize("group_code", [None, ""])
+def test_create_customer_without_group(db, client, group_code) -> None:
+    payload = {
+        "code": "NOGRP001",
+        "name": "No Group Inc.",
+        "customer_type": "FIRMA",
+        "price_type": "FIRMY",
+        "customer_group_code": group_code,
+    }
+    if group_code is None:
+        payload.pop("customer_group_code")  # omitted entirely
+
+    res = client.post("/", json=payload)
+
+    assert res.status_code == 200
+    assert res.json()["data"]["group"] is None
+    assert Customer.objects.get(code="NOGRP001").customer_group is None
+
+
+def test_create_customer_unknown_group_fails(db, client) -> None:
+    with pytest.raises(WarehouseGenericError):
+        client.post(
+            "/",
+            json={
+                "code": "BADGRP001",
+                "name": "Bad Group",
+                "customer_type": "FIRMA",
+                "price_type": "FIRMY",
+                "customer_group_code": "does-not-exist",
+            },
+        )
+
+    assert not Customer.objects.filter(code="BADGRP001").exists()
+
+
+@pytest.mark.parametrize("group_code", [None, ""])
+def test_update_customer_clears_group(db, client, group_code) -> None:
+    customer = cast(Customer, CustomerFactoryWithContacts())
+    assert customer.customer_group is not None
+
+    res = client.put(
+        f"/{customer.code}",
+        json=_customer_payload(customer, customer_group_code=group_code),
+    )
+
+    assert res.status_code == 200
+    assert res.json()["data"]["group"] is None
+    customer.refresh_from_db()
+    assert customer.customer_group is None
+
+
+def test_update_customer_sets_group_on_groupless_customer(db, client) -> None:
+    from apps.warehouse.tests.factories.customer import CustomerGroupFactory
+
+    customer = cast(Customer, CustomerFactoryWithContacts(customer_group=None))
+    group = CustomerGroupFactory()
+
+    res = client.put(
+        f"/{customer.code}",
+        json=_customer_payload(customer, customer_group_code=group.code),
+    )
+
+    assert res.status_code == 200
+    assert res.json()["data"]["group"]["code"] == group.code
+
+
+def test_get_customers_with_and_without_group(db, client) -> None:
+    CustomerFactoryWithContacts(customer_group=None)
+    CustomerFactoryWithContacts()
+
+    res = client.get("/")
+
+    assert res.status_code == 200
+    groups = [c["group"] for c in res.json()["data"]]
+    assert len(groups) == 2
+    assert groups.count(None) == 1
+
+
+def test_get_customer_detail_without_group(db, client) -> None:
+    customer = cast(Customer, CustomerFactoryWithContacts(customer_group=None))
+
+    res = client.get(f"/{customer.code}")
+
+    assert res.status_code == 200
+    assert res.json()["data"]["group"] is None
