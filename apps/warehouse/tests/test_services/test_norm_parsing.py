@@ -1,9 +1,14 @@
 import pytest
 
-from apps.warehouse.core.services.norms import ParsedNorm, parse_norms, pick_primary
+from apps.warehouse.core.services.norms import (
+    ParsedNorm,
+    parse_meta_norms,
+    parse_norms,
+    pick_primary,
+)
 from apps.warehouse.models.product import NormType
 
-DIN, CSN, ISO = NormType.DIN, NormType.CSN, NormType.ISO
+DIN, CSN, ISO, EN = NormType.DIN, NormType.CSN, NormType.ISO, NormType.EN
 
 
 @pytest.mark.parametrize(
@@ -52,3 +57,32 @@ def test_parse_norms_unrecognised(value):
 def test_pick_primary_prefers_din(norms, expected):
     parsed = [ParsedNorm(t, c) for t, c in norms]
     assert pick_primary(parsed) == ParsedNorm(*expected)
+
+
+@pytest.mark.parametrize(
+    ("key", "value", "expected"),
+    [
+        ("DIN", "1B", [(DIN, "1B")]),
+        ("DIN", "125A", [(DIN, "125A")]),
+        ("ISO", "10511", [(ISO, "10511")]),
+        ("EN", "foobarbaz", [(EN, "FOOBARBAZ")]),
+        ("ČSN", "02 1131", [(CSN, "02 1131")]),
+        ("din", "  7089 ", [(DIN, "7089")]),
+        ("DIN", "DIN 84", [(DIN, "84")]),
+        ("DIN", "DIN_1B", [(DIN, "1B")]),
+        ("DIN", "DIN EN ISO 4017", [(DIN, "4017"), (ISO, "4017")]),
+        ("A", "DIN 84, ISO 1207", [(DIN, "84"), (ISO, "1207")]),
+        ("A", "GOST 123", []),
+        ("A", "1B", []),
+        ("DIN", "", []),
+        ("DIN", "   ", []),
+        ("DIN", None, []),
+        ("DIN", "X" * 65, []),
+    ],
+)
+def test_parse_meta_norms(key, value, expected):
+    assert parse_meta_norms(key, value) == [ParsedNorm(*e) for e in expected]
+
+
+def test_pick_primary_en_is_last():
+    assert pick_primary([ParsedNorm(EN, "1"), ParsedNorm(ISO, "2")]).type == ISO

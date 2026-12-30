@@ -156,3 +156,33 @@ def test_progress_is_reported():
 
     assert snapshots[-1].percent == 100
     assert any(s.stage_total == 3 and s.stage_done == 2 for s in snapshots)
+
+
+@pytest.mark.parametrize(
+    ("attributes", "expected"),
+    [
+        ({"DIN": "1B"}, ("DIN", "1B")),
+        ({"ISO": "10511"}, ("ISO", "10511")),
+        ({"DIN": "125A"}, ("DIN", "125A")),
+        ({"EN": "foobarbaz"}, ("EN", "FOOBARBAZ")),
+    ],
+)
+def test_type_as_key_bare_code_is_linked(attributes, expected):
+    p = product(attributes)
+
+    result = norm_backfill_service.run()
+
+    p.refresh_from_db()
+    assert (p.norm.type, p.norm.code) == expected
+    assert result.invalid_count == 0
+    assert norm_backfill_service.run().norms_created == 0
+
+
+def test_bare_codes_alias_across_types_and_din_wins():
+    p = product({"EN": "10088", "ISO": "4017", "DIN": "933"})
+
+    norm_backfill_service.run()
+
+    p.refresh_from_db()
+    assert p.norm.label == "DIN 933"
+    assert {n.label for n in p.norm.equivalents.all()} == {"ISO 4017", "EN 10088"}

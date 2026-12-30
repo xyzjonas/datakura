@@ -20,7 +20,11 @@ from apps.warehouse.core.schemas.norm import (
     NormBackfillResultSchema,
 )
 from apps.warehouse.core.services.data_import.progress import ImportProgress
-from apps.warehouse.core.services.norms import ParsedNorm, parse_norms, pick_primary
+from apps.warehouse.core.services.norms import (
+    ParsedNorm,
+    parse_meta_norms,
+    pick_primary,
+)
 from apps.warehouse.models.product import Norm, StockProduct
 
 CUSTOMS_META_KEY = "CUSTOMS_DECLARATION_GROUP"
@@ -96,7 +100,7 @@ class NormBackfillService:
         for key, value in attributes.items():
             if key == CUSTOMS_META_KEY:
                 continue
-            found = parse_norms(str(value))
+            found = parse_meta_norms(key, str(value))
             if not found:
                 self._flag(run, product, key, value)
             parsed.extend(n for n in found if n not in parsed)
@@ -131,7 +135,7 @@ class NormBackfillService:
                     reason=(
                         "empty value"
                         if not str(value).strip()
-                        else "no known norm (DIN / CSN / ISO) recognised"
+                        else "no known norm (DIN / CSN / ISO / EN) recognised"
                     ),
                 )
             )
