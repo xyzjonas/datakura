@@ -32,8 +32,8 @@ const mountButton = (completed: boolean, quick = false) => {
   return wrapper
 }
 
-const draft = (applies: boolean, smtp = true) => ({
-  data: { data: { applies, smtp_configured: smtp } },
+const draft = (applies: boolean, smtp = true, automatic = true) => ({
+  data: { data: { applies, smtp_configured: smtp, automatic } },
 })
 
 describe('DeliveryNoteEmailDialog', () => {
@@ -59,6 +59,17 @@ describe('DeliveryNoteEmailDialog', () => {
     expect(wrapper.find('[data-test="dialog"]').attributes('data-open')).toBe('true')
   })
 
+  it('offers the entry point but does not pop up for a non-pickup', async () => {
+    mocks.draft.mockResolvedValue(draft(true, true, false))
+    const wrapper = mountButton(false)
+
+    await wrapper.setProps({ completed: true })
+    await flushPromises()
+
+    expect(wrapper.props('available')).toBe(true)
+    expect(wrapper.find('[data-test="dialog"]').attributes('data-open')).toBe('false')
+  })
+
   it('does not pop up for a quick sell, the entry point stays', async () => {
     mocks.draft.mockResolvedValue(draft(true))
     const wrapper = mountButton(false, true)
@@ -71,7 +82,7 @@ describe('DeliveryNoteEmailDialog', () => {
   })
 
   it.each([
-    ['not a personal pickup', draft(false)],
+    ['not applicable', draft(false)],
     ['no SMTP server', draft(true, false)],
     ['failed request', { data: undefined }],
   ])('stays hidden: %s', async (_name, response) => {

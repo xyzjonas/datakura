@@ -158,7 +158,8 @@ const TRIGGERS: Record<EmailGate, string> = {
   inbound_order: 'E-mail se nabízí při potvrzení objednávky dodavatele, který ho má zapnutý.',
   offer: 'E-mail s nabídkou odešlete kdykoli tlačítkem v hlavičce stránky.',
   outbound_order: 'E-mail s potvrzením se nabízí při potvrzení přijaté objednávky.',
-  delivery_note: 'Dodací list se e-mailem posílá, když si zákazník zboží vyzvedává osobně.',
+  delivery_note:
+    'Dodací list se nabízí po dokončení výdejky při osobním odběru, ručně ho lze poslat vždy.',
   invoice: 'E-mail s fakturou odešlete kdykoli tlačítkem na stránce faktury.',
 }
 

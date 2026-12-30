@@ -9253,6 +9253,10 @@ export type EmailDraftSchema = {
    */
   reason?: string | null
   /**
+   * Automatic
+   */
+  automatic?: boolean
+  /**
    * Confirms
    */
   confirms: boolean

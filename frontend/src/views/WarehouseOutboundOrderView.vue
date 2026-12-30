@@ -39,9 +39,7 @@
               data-test="delivery-note-send-email"
               @click="deliveryNoteDialog = true"
             >
-              <q-tooltip :offset="[0, 10]">
-                Zákazník si zboží vyzvedává osobně - pošlete mu dodací list
-              </q-tooltip>
+              <q-tooltip :offset="[0, 10]"> Pošlete zákazníkovi dodací list e-mailem </q-tooltip>
             </DocumentMenuItem>
           </DocumentActionsMenu>
         </template>

@@ -12,7 +12,9 @@ from django.test import Client
 from PIL import Image
 
 from apps.warehouse.core.email_html import html_to_text, wrap_html_document
-from apps.warehouse.models.settings import EmailTemplate, GlobalSettings
+from apps.warehouse.core.schemas.context import RequestContext
+from apps.warehouse.core.services.gate_emails import gate_email_service
+from apps.warehouse.models.settings import EmailGate, EmailTemplate, GlobalSettings
 
 from apps.warehouse.models.audit import AuditLog
 from apps.warehouse.models.orders import (
@@ -357,9 +359,9 @@ def test_confirmed_order_gates_do_not_apply_again(client, smtp):
 
 @pytest.mark.django_db
 @pytest.mark.parametrize(
-    ("pickup", "applies"), [(True, True), (False, False)], ids=["pickup", "carrier"]
+    ("pickup", "automatic"), [(True, True), (False, False)], ids=["pickup", "carrier"]
 )
-def test_delivery_note_only_for_personal_pickup(client, smtp, pickup, applies):
+def test_delivery_note_manual_for_any_shipping_type(client, smtp, pickup, automatic):
     order = OutboundOrderFactory(state=OutboundOrderState.SENT)
     OutboundOrderShippingFactory(
         order=order,
@@ -369,18 +371,21 @@ def test_delivery_note_only_for_personal_pickup(client, smtp, pickup, applies):
 
     data = client.get(f"{URL}/delivery_note/{order.code}/draft").json()["data"]
 
-    assert data["applies"] is applies
+    # the manual button is always offered, the automatic flow only for pickups
+    assert data["applies"] is True
+    assert data["automatic"] is automatic
     # the shipping address wins over the customer's one
     assert data["to"][0] == "pickup@example.com"
 
 
 @pytest.mark.django_db
-def test_delivery_note_without_shipping_type_does_not_apply(client, smtp):
+def test_delivery_note_without_shipping_manual_only(client, smtp):
     order = OutboundOrderFactory()
 
     data = client.get(f"{URL}/delivery_note/{order.code}/draft").json()["data"]
 
-    assert data["applies"] is False
+    assert data["applies"] is True
+    assert data["automatic"] is False
 
 
 # ---------------------------------------------------------------------- preview
@@ -610,6 +615,45 @@ def test_delivery_note_send(client, smtp):
     assert [a[0] for a in mail.outbox[0].attachments] == [f"{order.code}.pdf"]
     order.refresh_from_db()
     assert order.state == OutboundOrderState.SENT
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("pickup", "sent"), [(True, True), (False, False)], ids=["pickup", "carrier"]
+)
+def test_delivery_note_auto_send_stays_pickup_only(client, smtp, pickup, sent):
+    order = OutboundOrderFactory(state=OutboundOrderState.SENT)
+    OutboundOrderShippingFactory(
+        order=order,
+        shipping_type=ShippingTypeFactory(is_personal_pickup=pickup),
+        email="pickup@example.com",
+    )
+
+    result = gate_email_service.auto_send(
+        EmailGate.DELIVERY_NOTE, order.code, RequestContext(username="x", user_id=None)
+    )
+
+    assert result is sent
+    assert len(mail.outbox) == (1 if sent else 0)
+
+
+@pytest.mark.django_db
+def test_delivery_note_send_for_carrier_order(client, smtp):
+    order = OutboundOrderFactory(state=OutboundOrderState.SENT)
+    OutboundOrderShippingFactory(
+        order=order,
+        shipping_type=ShippingTypeFactory(is_personal_pickup=False),
+        email="carrier@example.com",
+    )
+
+    data = client.post(
+        f"{URL}/delivery_note/{order.code}/send",
+        send_body(),
+        content_type="application/json",
+    ).json()["data"]
+
+    assert data["confirmed"] is False
+    assert len(mail.outbox) == 1
 
 
 # ------------------------------------------------------- flags feeding the gates
