@@ -113,6 +113,18 @@
       />
     </LayoutBlock>
 
+    <LayoutBlock
+      v-if="catalog.has_ship_to"
+      v-model:enabled="model.ship_to.enabled"
+      title="Adresa doručení a kontakt"
+      toggleable
+      data-test="ship-to-block"
+    >
+      <p class="m-0 text-xs text-muted">
+        Adresa doručení a kontakt ze zásilky se vytiskne nad patičkou (jen když jsou vyplněné).
+      </p>
+    </LayoutBlock>
+
     <LayoutBlock v-model:enabled="model.footer.enabled" title="Patička" toggleable>
       <FooterTextEditor v-model="model.footer.text" />
     </LayoutBlock>

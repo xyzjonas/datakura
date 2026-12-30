@@ -9812,6 +9812,10 @@ export type DocumentCatalogSchema = {
    */
   has_tax_summary?: boolean
   /**
+   * Has Ship To
+   */
+  has_ship_to?: boolean
+  /**
    * Report Fields
    */
   report_fields?: Array<CatalogFieldSchema>
@@ -9834,6 +9838,7 @@ export type DocumentLayoutSchema = {
   customer?: PartyBlockSchema
   supplier?: PartyBlockSchema
   items?: ItemsBlockSchema
+  ship_to?: ShipToBlockSchema
   footer?: FooterBlockSchema
   pagination?: PaginationSchema
   page?: PageSchema
@@ -10127,6 +10132,17 @@ export type ReportBlockSchema = {
    * Right
    */
   right?: Array<LayoutFieldSchema>
+}
+
+/**
+ * ShipToBlockSchema
+ * Ship-to address and contact above the footer (outgoing documents only).
+ */
+export type ShipToBlockSchema = {
+  /**
+   * Enabled
+   */
+  enabled?: boolean
 }
 
 /**

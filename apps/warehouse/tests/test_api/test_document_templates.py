@@ -339,7 +339,7 @@ def test_logo_is_selectable_in_every_party_and_header_block(
         ("outbound_order", True),
         ("offer", True),
         ("goods_receipt", True),
-        ("issue_note", False),
+        ("issue_note", True),
     ],
 )
 def test_tax_rate_is_selectable_item_column(admin_client, target, offered) -> None:
@@ -2470,7 +2470,14 @@ def test_delivery_note_preview_has_the_ship_to_block(
     order.shipping.city = "Praha" if with_address else ""
     order.shipping.save()
 
-    html = _rendered(admin_client, "delivery_note", order.code)
+    layout = _layout("delivery_note")
+    layout["ship_to"] = {"enabled": True}
+    html = _send(
+        admin_client,
+        "post",
+        f"{URL}/delivery_note/preview",
+        {"record_code": order.code, "layout": layout},
+    ).json()["data"]
 
     assert ('class="footer footer-ship"' in html) is with_address
     assert ("Dlouha 5" in html) is with_address
@@ -2530,3 +2537,73 @@ def test_catalog_offers_item_weight_column(admin_client, target) -> None:
     }
 
     assert columns["weight"] == "Hmotnost"
+
+
+@pytest.mark.parametrize(
+    "target, offered",
+    [
+        ("delivery_note", True),
+        ("issue_note", True),
+        ("outbound_order", False),
+        ("offer", False),
+        ("outbound_invoice", False),
+    ],
+)
+def test_catalog_offers_the_ship_to_block_on_outgoing_stock_documents(
+    admin_client, target, offered
+) -> None:
+    template = admin_client.get(f"{URL}/{target}").json()["data"]
+
+    assert template["catalog"]["has_ship_to"] is offered
+    assert template["layout"]["ship_to"] == {"enabled": False}
+
+
+@pytest.mark.parametrize("target", ["delivery_note", "issue_note"])
+@pytest.mark.parametrize("enabled", [True, False])
+def test_ship_to_toggle_is_persisted(admin_client, target, enabled) -> None:
+    layout = _layout(target)
+    layout["ship_to"] = {"enabled": enabled}
+
+    saved = _send(admin_client, "put", f"{URL}/{target}", {"layout": layout})
+
+    assert saved.status_code == 200
+    loaded = admin_client.get(f"{URL}/{target}").json()["data"]
+    assert loaded["layout"]["ship_to"] == {"enabled": enabled}
+
+
+def test_saved_layout_without_ship_to_has_it_off(admin_client) -> None:
+    layout = _layout("delivery_note")
+    del layout["ship_to"]
+    DocumentTemplate.objects.create(target="delivery_note", layout=layout)
+
+    loaded = admin_client.get(f"{URL}/delivery_note").json()["data"]
+
+    assert loaded["layout"]["ship_to"] == {"enabled": False}
+
+
+@pytest.mark.parametrize("target", ["delivery_note", "issue_note"])
+def test_shipping_fields_are_selectable_and_printed(admin_client, target) -> None:
+    order = OutboundOrderFactory.it(currency="CZK")
+    OutboundOrderItemFactory(order=order, index=0)
+    note = WarehouseOrderOutFactory.it(order=order)
+    order.shipping.package_number = "PKG-777"
+    order.shipping.save()
+    layout = _layout(target)
+    layout["header"]["left"] = [
+        {"key": "package_number"},
+        {"key": "shipped_date"},
+        {"key": "shipping_type"},
+    ]
+    layout["customer"]["fields"] = [{"key": "package_number"}]
+
+    saved = _send(admin_client, "put", f"{URL}/{target}", {"layout": layout})
+    html = _send(
+        admin_client,
+        "post",
+        f"{URL}/{target}/preview",
+        {"record_code": note.code, "layout": layout},
+    )
+
+    assert saved.status_code == 200
+    assert html.status_code == 200
+    assert "PKG-777" in html.json()["data"]

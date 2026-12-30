@@ -197,6 +197,12 @@ class FooterBlockSchema(Schema):
     text: Annotated[str, Field(max_length=1000)] = ""
 
 
+class ShipToBlockSchema(Schema):
+    """Ship-to address and contact above the footer (outgoing documents only)."""
+
+    enabled: bool = False
+
+
 class WhenWhereBlockSchema(Schema):
     """One line "<place>, <date of the print>" (report documents only)."""
 
@@ -238,6 +244,7 @@ class DocumentLayoutSchema(Schema):
     customer: PartyBlockSchema = Field(default_factory=PartyBlockSchema)
     supplier: PartyBlockSchema = Field(default_factory=PartyBlockSchema)
     items: ItemsBlockSchema = Field(default_factory=ItemsBlockSchema)
+    ship_to: ShipToBlockSchema = Field(default_factory=ShipToBlockSchema)
     footer: FooterBlockSchema = Field(default_factory=FooterBlockSchema)
     pagination: PaginationSchema = Field(default_factory=PaginationSchema)
     page: PageSchema = Field(default_factory=PageSchema)
@@ -269,6 +276,8 @@ class DocumentCatalogSchema(Schema):
     order_header_fields: list[CatalogFieldSchema] = Field(default_factory=list)
     # the document may print the VAT recap table (`items.tax_summary`; invoices and credit notes)
     has_tax_summary: bool = False
+    # the document may print the ship-to block (`ship_to`; delivery note and výdejka)
+    has_ship_to: bool = False
     # attributes of a report section (empty = not a report document)
     report_fields: list[CatalogFieldSchema] = Field(default_factory=list)
     # `{{placeholders}}` of the text blocks (empty = the document has no text blocks)

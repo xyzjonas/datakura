@@ -28,6 +28,7 @@ const layout = (): DocumentLayout =>
       order_header: { enabled: false, fields: [], align: 'left' },
       tax_summary: false,
     },
+    ship_to: { enabled: false },
     footer: { enabled: false, text: '' },
     pagination: { enabled: false, position: 'bottom-right' },
     page: { signature: null },
@@ -43,6 +44,7 @@ const catalog = (
   report = false,
   conformity = false,
   taxSummary = false,
+  shipTo = false,
 ): DocumentCatalogSchema => ({
   header_fields: [],
   supplier_fields: [],
@@ -51,6 +53,7 @@ const catalog = (
   summaries: [],
   fonts: [],
   has_tax_summary: taxSummary,
+  has_ship_to: shipTo,
   order_header_fields: orderHeader ? [{ key: 'order_code', label: 'Objednávka' }] : [],
   report_fields: report ? [{ key: 'part_number', label: 'Číslo dílu' }] : [],
   text_placeholders: conformity ? [{ key: 'issue_notes', label: 'Seznam výdejek' }] : [],
@@ -61,12 +64,21 @@ const mountEditor = (
   report = false,
   conformity = false,
   taxSummary = false,
+  shipTo = false,
 ) =>
   mount(LayoutEditor, {
-    props: { modelValue: layout(), catalog: catalog(orderHeader, report, conformity, taxSummary) },
+    props: {
+      modelValue: layout(),
+      catalog: catalog(orderHeader, report, conformity, taxSummary, shipTo),
+    },
     global: {
       stubs: {
-        LayoutBlock: { template: '<div><slot /></div>' },
+        LayoutBlock: {
+          props: ['enabled'],
+          emits: ['update:enabled'],
+          template:
+            '<div><button data-test="block-enabled" @click="$emit(\'update:enabled\', !enabled)" /><slot /></div>',
+        },
         FieldListEditor: true,
         PartyBlockEditor: { template: '<div data-test="party" />' },
         SectionFieldsEditor: true,
@@ -106,6 +118,23 @@ describe('LayoutEditor', () => {
     const wrapper = mountEditor(false, false, false, offered)
 
     expect(wrapper.find('[data-test="items-tax-summary"]').exists()).toBe(shown)
+  })
+
+  it.each([
+    [true, true],
+    [false, false],
+  ])('catalog with ship-to=%s -> ship-to block shown=%s', (offered, shown) => {
+    const wrapper = mountEditor(false, false, false, false, offered)
+
+    expect(wrapper.find('[data-test="ship-to-block"]').exists()).toBe(shown)
+  })
+
+  it('ship-to block toggle writes into the layout', async () => {
+    const wrapper = mountEditor(false, false, false, false, true)
+
+    await wrapper.find('[data-test="ship-to-block"] [data-test="block-enabled"]').trigger('click')
+
+    expect(wrapper.props('modelValue').ship_to.enabled).toBe(true)
   })
 
   it('tax summary toggle writes into the layout', async () => {
