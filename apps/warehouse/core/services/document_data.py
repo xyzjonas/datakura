@@ -60,6 +60,7 @@ from apps.warehouse.models.orders import (
     OutboundOrder,
     OutboundOrderItem,
 )
+from apps.warehouse.models.shipping import OutboundOrderShipping
 from apps.warehouse.models.product import DEFAULT_TAX_RATE, StockProduct
 from apps.warehouse.models.warehouse import (
     InboundWarehouseOrder,
@@ -110,6 +111,8 @@ class DocumentData:
     text_values: dict[str, Any] = field(default_factory=dict)
     # VAT recap per tax rate ({tax_rate, base, tax, total}), invoice only
     tax_summary: list[dict[str, Any]] = field(default_factory=list)
+    # delivery note: ship-to address / contact lines, `{"address": [...], "contact": [...]}`
+    shipping_footer: dict[str, list[str]] | None = None
 
     def __post_init__(self) -> None:
         add_base_units(self.items)
@@ -807,6 +810,36 @@ def _build_outbound_order(code: str) -> DocumentData:
     return _build_outbound_document(order, {"fulfilled_date": order.fulfilled_date})
 
 
+def _clean(*parts: str | None) -> list[str]:
+    return [p.strip() for p in parts if p and p.strip()]
+
+
+def _shipping_footer(order_code: str, lang: str = "cs") -> dict[str, list[str]] | None:
+    """Ship-to address and contact lines of the order's shipping snapshot (None when
+    there is nothing to print). Without a separate contact the address set doubles as one."""
+    shipping = OutboundOrderShipping.objects.filter(order__code=order_code).first()
+    if shipping is None:
+        return None
+    address = _clean(
+        shipping.name,
+        shipping.street,
+        " ".join(_clean(shipping.postal_code, shipping.city)),
+        country_name(shipping.state, lang) if shipping.state else None,
+    )
+    if shipping.has_separate_contact:
+        contact = _clean(
+            shipping.contact_name, shipping.contact_phone, shipping.contact_email
+        )
+    else:
+        contact = _clean(shipping.name, shipping.phone, shipping.email)
+    # the country alone is no address
+    if len(address) == 1 and not shipping.street and not shipping.city:
+        address = []
+    if not address and not contact:
+        return None
+    return {"address": address, "contact": contact}
+
+
 def _list_delivery_notes(q: str | None) -> list[DocumentRecordSchema]:
     return _list_issue_notes(q)
 
@@ -846,7 +879,9 @@ def _build_delivery_note(code: str) -> DocumentData:
     order (the pickup e-mail).
     """
     if OutboundOrder.objects.filter(code=code).exists():
-        return _build_outbound_order(code)
+        return replace(
+            _build_outbound_order(code), shipping_footer=_shipping_footer(code)
+        )
     note = warehouse_service.get_outbound_warehouse_order(code)
     source_ids = {
         item.source_order_item_id
@@ -863,7 +898,9 @@ def _build_delivery_note(code: str) -> DocumentData:
     data = _build_outbound_document(
         order, {"fulfilled_date": order.fulfilled_date}, indexes
     )
-    return replace(data, code=note.code)
+    return replace(
+        data, code=note.code, shipping_footer=_shipping_footer(note.order.code)
+    )
 
 
 def _build_offer(code: str) -> DocumentData:

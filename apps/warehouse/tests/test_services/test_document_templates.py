@@ -3189,6 +3189,130 @@ def test_base_font_size_applies_to_every_target(records, target, size) -> None:
     assert f"font-size: {size}px;\n            line-height: 1.45" in html
 
 
+# --- delivery note: ship-to block in the footer -------------------------------------
+
+
+def _ship_to_order(**shipping):
+    order = OutboundOrderFactory.it(currency="CZK")
+    OutboundOrderItemFactory(order=order, total_price=100, unit_price=100)
+    for key, value in shipping.items():
+        setattr(order.shipping, key, value)
+    order.shipping.save()
+    return order
+
+
+def _ship_html(code, target=DocumentTarget.DELIVERY_NOTE, layout=None) -> str:
+    return service.render_record_html(target, code, layout)
+
+
+@pytest.mark.django_db
+def test_ship_to_address_and_contact_fallback_to_the_address_set() -> None:
+    order = _ship_to_order(
+        name="Jan Novak",
+        street="Dlouha 5",
+        postal_code="11000",
+        city="Praha",
+        state="CZ",
+        phone="+420123456789",
+        email="jan@example.com",
+        has_separate_contact=False,
+    )
+
+    html = _ship_html(order.code)
+
+    assert 'class="footer footer-ship"' in html
+    for text in (
+        "Jan Novak",
+        "Dlouha 5",
+        "11000 Praha",
+        "+420123456789",
+        "jan@example.com",
+    ):
+        assert text in html
+
+
+@pytest.mark.django_db
+def test_ship_to_separate_contact_is_used_for_the_contact_column() -> None:
+    order = _ship_to_order(
+        name="Warehouse B",
+        street="Skladova 1",
+        city="Brno",
+        phone="111",
+        email="addr@example.com",
+        has_separate_contact=True,
+        contact_name="Eva Contact",
+        contact_phone="222",
+        contact_email="eva@example.com",
+    )
+
+    html = _ship_html(order.code)
+
+    assert "Eva Contact" in html and "eva@example.com" in html and ">222<" in html
+    assert "addr@example.com" not in html and ">111<" not in html
+    assert "Warehouse B" in html
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "shipping",
+    [
+        {"name": "", "street": "", "city": "", "postal_code": "", "state": "CZ"},
+        {"name": "  ", "street": " ", "city": "", "postal_code": "", "state": ""},
+    ],
+)
+def test_ship_to_block_is_skipped_when_there_is_nothing_to_print(shipping) -> None:
+    order = _ship_to_order(**shipping)
+
+    assert 'class="footer footer-ship"' not in _ship_html(order.code)
+
+
+@pytest.mark.django_db
+def test_ship_to_values_are_escaped() -> None:
+    order = _ship_to_order(name="<script>x</script>", street="A & B")
+
+    html = _ship_html(order.code)
+
+    assert "&lt;script&gt;x&lt;/script&gt;" in html and "<script>x" not in html
+    assert "A &amp; B" in html
+
+
+@pytest.mark.django_db
+def test_ship_to_for_a_vydejka_code_and_with_custom_footer() -> None:
+    order = _ship_to_order(name="Jan Novak", street="Dlouha 5", city="Praha")
+    note = WarehouseOrderOutFactory.it(order=order)
+    layout = default_layout(DocumentTarget.DELIVERY_NOTE)
+    layout.footer.enabled = True
+    layout.footer.text = "Custom footer text"
+
+    html = _ship_html(note.code, layout=layout)
+
+    assert "Dlouha 5" in html and "Custom footer text" in html
+    assert html.index('class="footer footer-ship"') < html.index("Custom footer text")
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "target", [DocumentTarget.OUTBOUND_ORDER, DocumentTarget.ISSUE_NOTE]
+)
+def test_ship_to_block_is_only_on_the_delivery_note(target) -> None:
+    order = _ship_to_order(name="Jan Novak", street="Dlouha 5", city="Praha")
+    code = order.code
+    if target == DocumentTarget.ISSUE_NOTE:
+        code = WarehouseOrderOutFactory.it(order=order).code
+
+    assert 'class="footer footer-ship"' not in _ship_html(code, target)
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("length", [10, 400])
+def test_delivery_note_pdf_with_ship_to_renders(length) -> None:
+    order = _ship_to_order(name="N" * length, street="S" * length, city="Praha")
+
+    pdf = service.render_record_pdf(DocumentTarget.DELIVERY_NOTE, order.code)
+
+    assert pdf.startswith(b"%PDF")
+
+
 @pytest.mark.django_db
 @pytest.mark.parametrize(
     "rows, expected",

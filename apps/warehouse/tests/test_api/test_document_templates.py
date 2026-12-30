@@ -2459,6 +2459,23 @@ def test_other_documents_ignore_the_tax_summary_flag(admin_client) -> None:
     assert TAX_TABLE not in html
 
 
+@pytest.mark.parametrize("with_address", [True, False])
+def test_delivery_note_preview_has_the_ship_to_block(
+    admin_client, with_address
+) -> None:
+    order = OutboundOrderFactory.it(currency="CZK")
+    OutboundOrderItemFactory(order=order, index=0)
+    order.shipping.name = "Jan Novak" if with_address else ""
+    order.shipping.street = "Dlouha 5" if with_address else ""
+    order.shipping.city = "Praha" if with_address else ""
+    order.shipping.save()
+
+    html = _rendered(admin_client, "delivery_note", order.code)
+
+    assert ('class="footer footer-ship"' in html) is with_address
+    assert ("Dlouha 5" in html) is with_address
+
+
 def test_catalog_offers_total_weight_summary(admin_client) -> None:
     summaries = {
         f["key"]: f["label"]
