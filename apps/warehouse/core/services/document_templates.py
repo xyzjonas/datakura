@@ -884,6 +884,7 @@ class DocumentTemplateService:
                 summaries=_catalog(list(spec.fields_of("summaries").values())),
                 order_header_fields=_catalog(spec.order_header_fields),
                 has_tax_summary=spec.has_tax_summary,
+                has_ship_to=spec.has_shipping,
                 report_fields=_catalog(spec.report_fields),
                 text_placeholders=[
                     CatalogFieldSchema(key=key, label=en if spec.lang == "en" else cs)
@@ -1159,7 +1160,7 @@ class DocumentTemplateService:
             "report": _report(spec, layout, data, printed) if spec.is_report else None,
             "conformity": _conformity(layout, data) if spec.has_text_blocks else None,
             "shipping_footer": _shipping_footer(data)
-            if spec.target == DocumentTarget.DELIVERY_NOTE
+            if spec.has_shipping and layout.ship_to.enabled
             else None,
             "footer": render_inline_markup(layout.footer.text.strip())
             if layout.footer.enabled and layout.footer.text.strip()

@@ -42,6 +42,8 @@ from apps.warehouse.tests.factories.product import (
     StockProductFactory,
 )
 from apps.warehouse.tests.factories.order import (
+    OutboundOrderShippingFactory,
+    ShippingTypeFactory,
     CreditNoteCustomerFactory,
     CreditNoteCustomerItemFactory,
     CreditNoteSupplierFactory,
@@ -241,11 +243,8 @@ def _with(**changes) -> DocumentLayoutSchema:
             _with(header__middle=[LayoutFieldSchema(parts=parts("name", "nope"))]),
             "Unknown attribute.*nope",
         ),
-        (
-            _with(items__columns=fields("unit_price")),
-            "Unknown attribute",
-        ),  # not on issue note
-        (_with(items__summaries=fields("total_amount")), "Unknown attribute"),
+        (_with(items__columns=fields("nope")), "Unknown attribute"),
+        (_with(items__summaries=fields("nope")), "Unknown attribute"),
         (_with(items__columns=[]), "at least 1 column"),
     ],
 )
@@ -400,10 +399,13 @@ def test_tax_rate_column_is_offered_but_not_in_default_layout(target) -> None:
     assert "tax_rate" not in {c.key for c in default_layout(target).items.columns}
 
 
-def test_issue_note_has_no_tax_rate_column() -> None:
-    assert "tax_rate" not in {
-        f.key for f in SPECS[DocumentTarget.ISSUE_NOTE].item_columns
-    }
+def test_issue_note_offers_everything_the_delivery_note_does() -> None:
+    issue, delivery = (
+        SPECS[t] for t in (DocumentTarget.ISSUE_NOTE, DocumentTarget.DELIVERY_NOTE)
+    )
+
+    for block in ("header", "customer", "items", "summaries"):
+        assert set(delivery.fields_of(block)) <= set(issue.fields_of(block)), block
 
 
 def test_invoice_order_code_column_position_is_unchanged() -> None:
@@ -3205,6 +3207,9 @@ def _ship_to_order(**shipping):
 
 
 def _ship_html(code, target=DocumentTarget.DELIVERY_NOTE, layout=None) -> str:
+    if layout is None:
+        layout = default_layout(target)
+        layout.ship_to.enabled = True
     return service.render_record_html(target, code, layout)
 
 
@@ -3284,6 +3289,7 @@ def test_ship_to_for_a_vydejka_code_and_with_custom_footer() -> None:
     order = _ship_to_order(name="Jan Novak", street="Dlouha 5", city="Praha")
     note = WarehouseOrderOutFactory.it(order=order)
     layout = default_layout(DocumentTarget.DELIVERY_NOTE)
+    layout.ship_to.enabled = True
     layout.footer.enabled = True
     layout.footer.text = "Custom footer text"
 
@@ -3295,15 +3301,27 @@ def test_ship_to_for_a_vydejka_code_and_with_custom_footer() -> None:
 
 @pytest.mark.django_db
 @pytest.mark.parametrize(
-    "target", [DocumentTarget.OUTBOUND_ORDER, DocumentTarget.ISSUE_NOTE]
+    "target, enabled",
+    [
+        (DocumentTarget.OUTBOUND_ORDER, True),
+        (DocumentTarget.DELIVERY_NOTE, False),
+        (DocumentTarget.ISSUE_NOTE, False),
+        (DocumentTarget.ISSUE_NOTE, True),
+    ],
 )
-def test_ship_to_block_is_only_on_the_delivery_note(target) -> None:
+def test_ship_to_block_is_off_by_default_and_not_on_the_order(target, enabled) -> None:
     order = _ship_to_order(name="Jan Novak", street="Dlouha 5", city="Praha")
     code = order.code
     if target == DocumentTarget.ISSUE_NOTE:
         code = WarehouseOrderOutFactory.it(order=order).code
+    layout = default_layout(target)
+    layout.ship_to.enabled = enabled
 
-    assert 'class="footer footer-ship"' not in _ship_html(code, target)
+    html = _ship_html(code, target, layout)
+
+    assert ('class="footer footer-ship"' in html) is (
+        enabled and target == DocumentTarget.ISSUE_NOTE
+    )
 
 
 @pytest.mark.django_db
@@ -3311,7 +3329,10 @@ def test_ship_to_block_is_only_on_the_delivery_note(target) -> None:
 def test_delivery_note_pdf_with_ship_to_renders(length) -> None:
     order = _ship_to_order(name="N" * length, street="S" * length, city="Praha")
 
-    pdf = service.render_record_pdf(DocumentTarget.DELIVERY_NOTE, order.code)
+    layout = default_layout(DocumentTarget.DELIVERY_NOTE)
+    layout.ship_to.enabled = True
+
+    pdf = service.render_record_pdf(DocumentTarget.DELIVERY_NOTE, order.code, layout)
 
     assert pdf.startswith(b"%PDF")
 
@@ -3439,3 +3460,183 @@ def test_issue_note_total_weight_is_an_optional_summary(db) -> None:
     assert "total_weight" not in {
         f.key for f in default_layout(DocumentTarget.ISSUE_NOTE).items.summaries
     }
+
+
+# --- shipping fields, shipped date, výdejka parity (#258) ---------------------------
+
+
+SHIPPING_KEYS = [
+    "shipping_type",
+    "package_number",
+    "dimensions",
+    "shipping_price",
+    "shipping_price_with_vat",
+]
+OUTGOING = [DocumentTarget.DELIVERY_NOTE, DocumentTarget.ISSUE_NOTE]
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("target", OUTGOING)
+def test_shipping_fields_are_offered_in_header_and_customer(target) -> None:
+    spec = SPECS[target]
+
+    for key in [*SHIPPING_KEYS, "shipped_date"]:
+        assert key in spec.fields_of("header")
+    for key in SHIPPING_KEYS:
+        assert key in spec.fields_of("customer")
+
+
+@pytest.mark.parametrize(
+    "target", [DocumentTarget.OUTBOUND_ORDER, DocumentTarget.OFFER]
+)
+def test_other_documents_offer_no_shipping_fields(target) -> None:
+    assert not set(SHIPPING_KEYS) & set(SPECS[target].fields_of("customer"))
+    assert "shipped_date" not in SPECS[target].fields_of("header")
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("target", OUTGOING)
+@pytest.mark.parametrize(
+    "sizes, dimensions",
+    [
+        ((Decimal("10"), Decimal("20.50"), Decimal("30")), "10 x 20.5 x 30"),
+        ((Decimal("10"), None, Decimal("30")), None),
+        ((None, None, None), None),
+    ],
+)
+def test_shipping_values_in_header_and_customer(target, sizes, dimensions) -> None:
+    order = OutboundOrderFactory.it(currency="CZK")
+    OutboundOrderItemFactory(order=order, index=0)
+    note = WarehouseOrderOutFactory.it(order=order)
+    OutboundOrderShippingFactory.it(
+        order=order,
+        shipping_type=ShippingTypeFactory(name="Balik PPL"),
+        package_number="PKG-1",
+        width=sizes[0],
+        height=sizes[1],
+        depth=sizes[2],
+        price=Decimal("100"),
+        price_with_vat=Decimal("121"),
+    )
+
+    data = SPECS[target].build(note.code)
+
+    assert data.customer is not None
+    for block in (data.header, data.customer):
+        assert block["shipping_type"] == "Balik PPL"
+        assert block["package_number"] == "PKG-1"
+        assert block["dimensions"] == dimensions
+        assert block["shipping_price"] == Decimal("100")
+        assert block["shipping_price_with_vat"] == Decimal("121")
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("target", OUTGOING)
+def test_shipping_values_are_empty_for_an_unshipped_order(target) -> None:
+    order = OutboundOrderFactory.it(currency="CZK")
+    OutboundOrderItemFactory(order=order, index=0)
+    note = WarehouseOrderOutFactory.it(order=order)
+
+    data = SPECS[target].build(note.code)
+
+    assert data.shipping_footer is None or isinstance(data.shipping_footer, dict)
+    for key in ("shipping_type", "package_number", "dimensions", "shipping_price"):
+        assert data.header[key] is None
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("target", OUTGOING)
+def test_shipped_date_is_the_completion_of_the_vydejka(target) -> None:
+    order = OutboundOrderFactory.it(currency="CZK")
+    OutboundOrderItemFactory(order=order, index=0)
+    done = datetime(2026, 5, 4, 10, 0, tzinfo=timezone.utc)
+    completed = WarehouseOrderOutFactory.it(order=order, completed_date=done)
+    open_note = WarehouseOrderOutFactory.it(order=order)
+
+    assert SPECS[target].build(completed.code).header["shipped_date"] == done
+    assert SPECS[target].build(open_note.code).header["shipped_date"] is None
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "dates, expected",
+    [
+        ([], None),
+        ([None], None),
+        (
+            [datetime(2026, 5, 4, tzinfo=timezone.utc)],
+            datetime(2026, 5, 4, tzinfo=timezone.utc),
+        ),
+        (
+            [
+                datetime(2026, 5, 4, tzinfo=timezone.utc),
+                None,
+                datetime(2026, 5, 9, tzinfo=timezone.utc),
+            ],
+            datetime(2026, 5, 9, tzinfo=timezone.utc),
+        ),
+    ],
+)
+def test_shipped_date_of_the_whole_order_is_the_latest_completed_vydejka(
+    dates, expected
+) -> None:
+    order = OutboundOrderFactory.it(currency="CZK")
+    OutboundOrderItemFactory(order=order, index=0)
+    for completed in dates:
+        WarehouseOrderOutFactory.it(order=order, completed_date=completed)
+
+    data = SPECS[DocumentTarget.DELIVERY_NOTE].build(order.code)
+
+    assert data.header["shipped_date"] == expected
+
+
+@pytest.mark.django_db
+def test_issue_note_rows_are_priced_from_the_parent_order() -> None:
+    order = OutboundOrderFactory.it(currency="CZK")
+    product = StockProductFactory()
+    parent = OutboundOrderItemFactory(
+        order=order,
+        stock_product=product,
+        index=0,
+        amount=10,
+        unit_price=50,
+        total_price=500,
+        document_unit_price=50,
+        document_total_price=500,
+    )
+    note = WarehouseOrderOutFactory.it(order=order)
+    OutboundWarehouseOrderItemFactory(
+        warehouse_order=note,
+        stock_product=product,
+        source_order_item=parent,
+        index=0,
+        amount=4,
+    )
+
+    data = SPECS[DocumentTarget.ISSUE_NOTE].build(note.code)
+
+    row = data.items[0]
+    assert row["unit_price"] == 50
+    assert row["total_price"] == Decimal("200")
+    assert row["total_price_with_tax"] == Decimal("242.00")
+    assert data.summaries["total_amount"] == Decimal("200")
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("target", OUTGOING)
+def test_ship_to_is_off_in_the_default_layouts(target) -> None:
+    assert default_layout(target).ship_to.enabled is False
+
+
+@pytest.mark.django_db
+def test_issue_note_prints_the_ship_to_block_when_enabled() -> None:
+    order = _ship_to_order(name="Jan Novak", street="Dlouha 5", city="Praha")
+    note = WarehouseOrderOutFactory.it(order=order)
+    layout = default_layout(DocumentTarget.ISSUE_NOTE)
+
+    off = service.render_record_html(DocumentTarget.ISSUE_NOTE, note.code, layout)
+    layout.ship_to.enabled = True
+    on = service.render_record_html(DocumentTarget.ISSUE_NOTE, note.code, layout)
+
+    assert "Dlouha 5" not in off
+    assert "Dlouha 5" in on

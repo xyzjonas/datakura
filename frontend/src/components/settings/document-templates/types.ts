@@ -7,6 +7,7 @@ import type {
   PaginationSchema,
   PartyBlockSchema,
   ReportBlockSchema,
+  ShipToBlockSchema,
   SignatureBlockSchema,
   TextBlockSchema,
   WhenWhereBlockSchema,
@@ -20,6 +21,7 @@ export interface DocumentLayout {
   items: Required<Omit<ItemsBlockSchema, 'order_header'>> & {
     order_header: Required<OrderHeaderBlockSchema>
   }
+  ship_to: Required<ShipToBlockSchema>
   footer: Required<FooterBlockSchema>
   pagination: Required<PaginationSchema>
   page: Required<PageSchema>

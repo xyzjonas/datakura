@@ -17,7 +17,7 @@ from enum import StrEnum
 from typing import Any
 
 from django.core.exceptions import ObjectDoesNotExist
-from django.db.models import Model, Prefetch, Q
+from django.db.models import Max, Model, Prefetch, Q
 from django.forms.models import model_to_dict
 from django.utils import timezone
 
@@ -147,6 +147,15 @@ CONTACT_FIELDS = [
     F("contact_country", "Kontakt - země"),
     F("contact_note", "Kontakt - poznámka"),
 ]
+# "Způsob dopravy": the shipping snapshot of the outbound order (see `_shipping_values`)
+SHIPPING_FIELDS = [
+    F("shipping_type", "Způsob dopravy"),
+    F("package_number", "Číslo balíku"),
+    F("dimensions", "Rozměry (Š x V x H)"),
+    F("shipping_price", "Cena dopravy", Kind.MONEY),
+    F("shipping_price_with_vat", "Cena dopravy s DPH", Kind.MONEY),
+]
+SHIPPED_DATE = F("shipped_date", "Datum odeslání", Kind.DATETIME)
 DOCUMENT_CODE = F("code", "Kód dokladu")
 # evaluated when the document is printed (not stored)
 PRINTED_AT = F("printed_at", "Vytištěno", Kind.DATETIME)
@@ -233,6 +242,8 @@ class DocumentSpec:
     has_text_blocks: bool = False
     # the items table may be followed by a VAT recap table (invoice only)
     has_tax_summary: bool = False
+    # outgoing documents: shipping snapshot fields (header + customer) and the ship-to block
+    has_shipping: bool = False
 
     @property
     def build_for_labels(self) -> Callable[[str], DocumentData]:
@@ -256,6 +267,7 @@ class DocumentSpec:
         return [
             *PARTY_FIELDS,
             *(CONTACT_FIELDS if self.has_contact else []),
+            *(SHIPPING_FIELDS if self.has_shipping else []),
             PRINTED_AT,
             LOGO,
         ]
@@ -842,6 +854,64 @@ def _shipping_footer(order_code: str, lang: str = "cs") -> dict[str, list[str]] 
     return {"address": address, "contact": contact}
 
 
+def _dimension(value: Any) -> str:
+    return f"{_dec(value).normalize():f}"
+
+
+def _shipping_values(order_code: str) -> dict[str, Any]:
+    """Shipping type, package number, dimensions and price of the order (empty values
+    when the order has no shipping snapshot)."""
+    shipping = (
+        OutboundOrderShipping.objects.filter(order__code=order_code)
+        .select_related("shipping_type")
+        .first()
+    )
+    if shipping is None:
+        return dict.fromkeys(f.key for f in SHIPPING_FIELDS)
+    sizes = (shipping.width, shipping.height, shipping.depth)
+    return {
+        "shipping_type": (
+            None if shipping.shipping_type.is_unknown else shipping.shipping_type.name
+        ),
+        "package_number": shipping.package_number or None,
+        "dimensions": (
+            " x ".join(_dimension(v) for v in sizes)
+            if all(v is not None for v in sizes)
+            else None
+        ),
+        "shipping_price": shipping.price,
+        "shipping_price_with_vat": shipping.price_with_vat,
+    }
+
+
+def _shipped_date(order_code: str, note_code: str | None = None) -> Any:
+    """When the goods left: completion of the výdejka, or the latest completed one of the order."""
+    notes = OutboundWarehouseOrder.objects.filter(
+        order__code=order_code, completed_date__isnull=False
+    )
+    if note_code is not None:
+        notes = notes.filter(code=note_code)
+    return notes.aggregate(latest=Max("completed_date"))["latest"]
+
+
+def _with_shipping(
+    data: DocumentData, order_code: str, note_code: str | None = None
+) -> DocumentData:
+    """The outgoing document with the shipping values (header + customer), the shipped
+    date and the ship-to block."""
+    shipping = _shipping_values(order_code)
+    return replace(
+        data,
+        header={
+            **data.header,
+            **shipping,
+            "shipped_date": _shipped_date(order_code, note_code),
+        },
+        customer={**data.customer, **shipping} if data.customer is not None else None,
+        shipping_footer=_shipping_footer(order_code, data.lang),
+    )
+
+
 def _list_delivery_notes(q: str | None) -> list[DocumentRecordSchema]:
     return _list_issue_notes(q)
 
@@ -881,9 +951,7 @@ def _build_delivery_note(code: str) -> DocumentData:
     order (the pickup e-mail).
     """
     if OutboundOrder.objects.filter(code=code).exists():
-        return replace(
-            _build_outbound_order(code), shipping_footer=_shipping_footer(code)
-        )
+        return _with_shipping(_build_outbound_order(code), code)
     note = warehouse_service.get_outbound_warehouse_order(code)
     source_ids = {
         item.source_order_item_id
@@ -900,9 +968,7 @@ def _build_delivery_note(code: str) -> DocumentData:
     data = _build_outbound_document(
         order, {"fulfilled_date": order.fulfilled_date}, indexes
     )
-    return replace(
-        data, code=note.code, shipping_footer=_shipping_footer(note.order.code)
-    )
+    return _with_shipping(replace(data, code=note.code), note.order.code, note.code)
 
 
 def _build_offer(code: str) -> DocumentData:
@@ -1208,10 +1274,12 @@ def _build_issue_note(code: str, *, aggregate: bool = True) -> DocumentData:
     note = warehouse_service.get_outbound_warehouse_order(code)
     external_code = _external_code(OutboundOrder, note.order.code)
     customer_codes = _parent_customer_codes(note.order.code)
+    parents = _parent_rows(note)
     items = [
         _stock_item(
             item,
             position,
+            **_parent_pricing(item, parents),
             delivery_code=customer_codes.get(item.product.code) or item.product.code,
             # kg; non-physical rows and products without a weight weigh nothing
             weight=(
@@ -1240,13 +1308,23 @@ def _build_issue_note(code: str, *, aggregate: bool = True) -> DocumentData:
         "package_type",
         "certification",
     )
-    return DocumentData(
+    order = outbound_orders_service.get_outbound_order(note.order.code)
+    data = DocumentData(
         code=note.code,
-        currency=None,
+        currency=order.document_currency,
         header={
             "order_code": note.order_code,
             "state": note.state,
             "created": note.created,
+            "external_code": order.external_code,
+            "requested_delivery_date": order.requested_delivery_date,
+            "currency": order.document_currency,
+            "contact": _contact_name(
+                order.contact.model_dump() if order.contact else None
+            ),
+            "description": order.description,
+            "note": order.note,
+            "fulfilled_date": order.fulfilled_date,
         },
         customer=_party(note.order.customer.code, _order_contact(note.order.code)),
         supplier=_party(note.order.supplier.code),
@@ -1254,6 +1332,39 @@ def _build_issue_note(code: str, *, aggregate: bool = True) -> DocumentData:
         summaries=_warehouse_summaries(rows),
         hide_origin_country=_hides_origin(note.order.customer.code),
     )
+    return _with_shipping(data, note.order.code, note.code)
+
+
+def _parent_rows(note: Any) -> dict[int, Any]:
+    """Parent order rows (the priced ones) by the pk of the order item they are picked for."""
+    pks = {
+        i.source_order_item_id
+        for i in note.order_items
+        if i.source_order_item_id is not None
+    }
+    indexes = dict(
+        OutboundOrderItem.objects.filter(pk__in=pks).values_list("pk", "index")
+    )
+    order = outbound_orders_service.get_outbound_order(note.order.code)
+    by_index = {row.index: row for row in order.items}
+    return {pk: by_index[i] for pk, i in indexes.items() if i in by_index}
+
+
+def _parent_pricing(item: Any, parents: dict[int, Any]) -> dict[str, Any]:
+    """Price columns of a picked row: the parent row's document price x the picked amount."""
+    parent = parents.get(item.source_order_item_id)
+    if parent is None:
+        return {}
+    unit_price = parent.document_unit_price
+    total = _dec(item.amount) * _dec(unit_price)
+    return {
+        "unit_price": unit_price,
+        "unit_price_with_tax": _with_tax(unit_price, item.product.tax_rate),
+        "total_price": total,
+        "total_price_with_tax": _with_tax(total, item.product.tax_rate),
+        "customer_product_code": parent.customer_product_code,
+        "note": parent.note,
+    }
 
 
 def _own_item_barcodes(item_ids: list[int]) -> dict[int, str | None]:
@@ -1362,6 +1473,13 @@ _OUTBOUND_HEADER = [
     F("description", "Popis"),
     F("note", "Poznámka"),
 ]
+# shared by the documents that leave the warehouse (delivery note, výdejka)
+_SHIPPED_HEADER = [
+    *_OUTBOUND_HEADER,
+    F("fulfilled_date", "Vyřízeno", Kind.DATETIME),
+    SHIPPED_DATE,
+    *SHIPPING_FIELDS,
+]
 
 SPECS: dict[DocumentTarget, DocumentSpec] = {
     DocumentTarget.OUTBOUND_INVOICE: DocumentSpec(
@@ -1417,16 +1535,14 @@ SPECS: dict[DocumentTarget, DocumentSpec] = {
     ),
     DocumentTarget.DELIVERY_NOTE: DocumentSpec(
         target=DocumentTarget.DELIVERY_NOTE,
-        header_fields=[
-            *_OUTBOUND_HEADER,
-            F("fulfilled_date", "Vyřízeno", Kind.DATETIME),
-        ],
+        header_fields=_SHIPPED_HEADER,
         item_columns=_PRICED_ITEMS,
         summaries=_PRICED_SUMMARIES,
         list_records=_list_delivery_notes,
         build=_build_delivery_note,
         get_record=_get_delivery_note_record,
         has_contact=True,
+        has_shipping=True,
     ),
     DocumentTarget.OUTBOUND_ORDER: DocumentSpec(
         target=DocumentTarget.OUTBOUND_ORDER,
@@ -1453,11 +1569,7 @@ SPECS: dict[DocumentTarget, DocumentSpec] = {
     ),
     DocumentTarget.ISSUE_NOTE: DocumentSpec(
         target=DocumentTarget.ISSUE_NOTE,
-        header_fields=[
-            F("order_code", "Objednávka"),
-            F("state", "Stav"),
-            F("created", "Vytvořeno", Kind.DATETIME),
-        ],
+        header_fields=[F("order_code", "Objednávka"), *_SHIPPED_HEADER],
         item_columns=[
             ITEM_INDEX,
             PRODUCT_CODE,
@@ -1473,13 +1585,21 @@ SPECS: dict[DocumentTarget, DocumentSpec] = {
             CERTIFICATION,
             PACKAGE_TYPE,
             ORIGIN_NAME,
+            UNIT_PRICE,
+            UNIT_PRICE_WITH_TAX,
+            TAX_RATE,
+            TOTAL_PRICE,
+            TOTAL_PRICE_WITH_TAX,
             WEIGHT,
+            F("customer_product_code", "Kód zákazníka"),
+            F("note", "Poznámka"),
         ],
-        summaries=[ITEMS_COUNT, TOTAL_QUANTITY, TOTAL_WEIGHT],
+        summaries=_PRICED_SUMMARIES,
         list_records=_list_issue_notes,
         build=_build_issue_note,
         get_record=_record_getter(OutboundWarehouseOrder),
         has_contact=True,
+        has_shipping=True,
         label_columns=[ITEM_BARCODE, ORDER_EXTERNAL_CODE, CERTIFICATION],
         build_items=partial(_build_issue_note, aggregate=False),
     ),
