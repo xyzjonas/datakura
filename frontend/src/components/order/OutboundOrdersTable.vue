@@ -151,7 +151,7 @@
 
     <template #body-cell-customer="props">
       <q-td>
-        <div class="flex items-center gap-1">
+        <div class="flex items-center gap-1 flex-nowrap">
           <q-btn
             flat
             round
