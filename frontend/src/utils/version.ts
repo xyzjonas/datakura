@@ -7,10 +7,17 @@ export type ChangelogEntry = {
   rows: string[]
 }
 
-export const APP_VERSION = '0.1.4'
+export const APP_VERSION = '0.1.5'
 export const STORAGE_KEY = 'app-last-acknowledged-version'
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
+  {
+    version: '0.1.5',
+    releaseDate: '2026-12-30',
+    rows: [
+      'update balíčku weasyprint -> v0.70',
+    ],
+  },
   {
     version: '0.1.4',
     releaseDate: '2026-12-30',
