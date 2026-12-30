@@ -6,3 +6,8 @@ export const OUTBOUND_ORDER_PRINT_DOCUMENTS: { target: DocumentTarget; label: st
   { target: 'conformity_declaration_cs', label: 'Prohlášení o shodě (CS)' },
   { target: 'conformity_declaration_en', label: 'Prohlášení o shodě (EN)' },
 ]
+
+/** Documents printable from a calculation (nabídka) */
+export const OUTBOUND_CALCULATION_PRINT_DOCUMENTS: { target: DocumentTarget; label: string }[] = [
+  { target: 'offer', label: 'Nabídka' },
+]

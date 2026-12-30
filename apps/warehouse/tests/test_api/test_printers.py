@@ -15,7 +15,11 @@ from apps.warehouse.tests.factories.printer import (
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import Client
 from apps.warehouse.models.printer import Printer, UserAppSettings
-from apps.warehouse.tests.factories.order import InvoiceFactory, OutboundOrderFactory
+from apps.warehouse.tests.factories.order import (
+    InvoiceFactory,
+    OutboundCalculationFactory,
+    OutboundOrderFactory,
+)
 from apps.warehouse.core.schemas.document_templates import LayoutFieldSchema
 from apps.warehouse.core.services.label_templates import default_layout
 from apps.warehouse.models.label_template import LabelGate, LabelTarget
@@ -439,6 +443,7 @@ RENDER = (
 RECORD_FACTORIES = {
     "delivery_note": OutboundOrderFactory,
     "outbound_order": OutboundOrderFactory,
+    "offer": OutboundCalculationFactory,
     "issue_note": WarehouseOrderOutFactory,
     "goods_receipt": InboundWarehouseOrderFactory,
     "outbound_invoice": InvoiceFactory,
