@@ -6,7 +6,7 @@
       no-caps
       color="primary"
       icon="sym_o_tune"
-      label="specifikovat typ zboží"
+      label="požadovek na typ zboží nebo zemi původu"
       :disable="!productCode"
       data-test="specify-requirements"
       @click="dialog = true"
