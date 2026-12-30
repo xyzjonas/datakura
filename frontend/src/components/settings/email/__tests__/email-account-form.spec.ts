@@ -129,4 +129,63 @@ describe('EmailAccountForm', () => {
     expect(wrapper.emitted('update:dirty')?.at(-1) ?? [false]).toEqual([!disabled])
     wrapper.unmount()
   })
+
+  const stateOf = (wrapper: ReturnType<typeof mountForm>) =>
+    wrapper.find('[data-test="email-password-state"]').attributes('data-state')
+
+  it.each([
+    ['stored', { has_password: true }, 'stored', 'Uloženo – nechte prázdné pro ponechání'],
+    ['unset', { has_password: false }, 'unset', 'Heslo nenastaveno'],
+    ['new account', null, 'unset', 'Heslo nenastaveno'],
+  ])('shows the %s password state', (_name, overrides, state, hint) => {
+    const wrapper = mountForm(overrides)
+
+    expect(stateOf(wrapper)).toBe(state)
+    expect(wrapper.text()).toContain(hint)
+    wrapper.unmount()
+  })
+
+  it('shows a masked placeholder only when a password is stored', () => {
+    const stored = mountForm({ has_password: true })
+    const unset = mountForm({ has_password: false })
+
+    expect(stored.find('[data-test="email-password"]').attributes('placeholder')).toBe('••••••••')
+    expect(unset.find('[data-test="email-password"]').attributes('placeholder')).toBeUndefined()
+    stored.unmount()
+    unset.unmount()
+  })
+
+  it.each([true, false])('switches to replace when typing (stored=%s) and back', async (stored) => {
+    const wrapper = mountForm({ has_password: stored })
+    const input = wrapper.find('[data-test="email-password"]')
+    await input.setValue('secret')
+    expect(stateOf(wrapper)).toBe('replace')
+    expect(wrapper.text()).toContain('Bude nahrazeno novým heslem')
+
+    await input.setValue('')
+    expect(stateOf(wrapper)).toBe(stored ? 'stored' : 'unset')
+    wrapper.unmount()
+  })
+
+  it('toggles the delete-pending state', async () => {
+    const wrapper = mountForm({ has_password: true })
+    const button = wrapper.find('[data-test="email-clear-password"]')
+    await button.trigger('click')
+    expect(stateOf(wrapper)).toBe('clear')
+    expect(wrapper.text()).toContain('Uložené heslo bude smazáno')
+
+    await button.trigger('click')
+    expect(stateOf(wrapper)).toBe('stored')
+    wrapper.unmount()
+  })
+
+  it('resets the password state when switching account', async () => {
+    const wrapper = mountForm({ has_password: true })
+    await wrapper.find('[data-test="email-clear-password"]').trigger('click')
+    expect(stateOf(wrapper)).toBe('clear')
+
+    await wrapper.setProps({ modelValue: { ...account, id: 8, has_password: false } as never })
+    expect(stateOf(wrapper)).toBe('unset')
+    wrapper.unmount()
+  })
 })

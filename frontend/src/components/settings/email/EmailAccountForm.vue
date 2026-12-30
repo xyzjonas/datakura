@@ -70,9 +70,21 @@
           class="flex-1"
           hide-bottom-space
           autocomplete="new-password"
-          :hint="passwordHint"
+          :placeholder="passwordState === 'stored' ? '••••••••' : undefined"
+          :hint="passwordUi.hint"
           data-test="email-password"
         >
+          <template #prepend>
+            <q-icon
+              :name="passwordUi.icon"
+              :color="passwordUi.color"
+              size="xs"
+              data-test="email-password-state"
+              :data-state="passwordState"
+            >
+              <q-tooltip>{{ passwordUi.tooltip }}</q-tooltip>
+            </q-icon>
+          </template>
           <template v-if="model?.has_password" #append>
             <q-btn
               flat
@@ -228,10 +240,45 @@ watch(
   { immediate: true },
 )
 
-const passwordHint = computed(() => {
-  if (clearPassword.value) return 'Uložené heslo bude smazáno'
-  return model.value?.has_password ? 'Uložené - nechte prázdné pro ponechání' : undefined
+type PasswordState = 'stored' | 'unset' | 'replace' | 'clear'
+
+const passwordState = computed<PasswordState>(() => {
+  if (clearPassword.value) return 'clear'
+  if (password.value !== '') return 'replace'
+  return model.value?.has_password ? 'stored' : 'unset'
 })
+
+const PASSWORD_UI: Record<
+  PasswordState,
+  { icon: string; color: string; tooltip: string; hint: string }
+> = {
+  stored: {
+    icon: 'sym_o_lock',
+    color: 'positive',
+    tooltip: 'Heslo je uloženo',
+    hint: 'Uloženo – nechte prázdné pro ponechání',
+  },
+  unset: {
+    icon: 'sym_o_lock_open',
+    color: 'grey',
+    tooltip: 'Heslo není nastaveno',
+    hint: 'Heslo nenastaveno',
+  },
+  replace: {
+    icon: 'sym_o_lock_reset',
+    color: 'primary',
+    tooltip: 'Bude nahrazeno novým heslem',
+    hint: 'Bude nahrazeno novým heslem',
+  },
+  clear: {
+    icon: 'sym_o_lock_open',
+    color: 'negative',
+    tooltip: 'Uložené heslo bude smazáno',
+    hint: 'Uložené heslo bude smazáno',
+  },
+}
+
+const passwordUi = computed(() => PASSWORD_UI[passwordState.value])
 
 const changed = computed(
   () =>
