@@ -94,17 +94,6 @@ def transition_credit_note(
     )
 
 
-@routes.get("/{direction}/{code}/pdf")
-def get_credit_note_pdf(
-    request: HttpRequest, direction: CreditNoteDirection, code: str
-):
-    response = HttpResponse(
-        credit_notes_service.get_pdf(direction, code), content_type="application/pdf"
-    )
-    response["Content-Disposition"] = f'attachment; filename="{code}.pdf"'
-    return response
-
-
 @routes.get("/{direction}/{code}/html")
 def get_credit_note_html(
     request: HttpRequest, direction: CreditNoteDirection, code: str

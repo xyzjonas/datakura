@@ -446,16 +446,6 @@ class InvoicesService:
         )
 
     @classmethod
-    def get_pdf(cls, invoice_code: str) -> bytes:
-        from apps.warehouse.core.services.document_templates import (
-            document_template_service,
-        )
-
-        return document_template_service.render_record_pdf(
-            DocumentTarget.OUTBOUND_INVOICE, invoice_code
-        )
-
-    @classmethod
     def create_outbound_invoice(
         cls,
         params: OutboundInvoiceCreateSchema,

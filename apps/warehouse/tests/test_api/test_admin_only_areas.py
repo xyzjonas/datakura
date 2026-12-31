@@ -21,7 +21,6 @@ ADMIN_ONLY_ROUTES = [
     ("get", "/invoices/X1"),
     ("put", "/invoices/X1"),
     ("post", "/invoices/X1/mark-paid"),
-    ("get", "/invoices/X1/pdf"),
     ("get", "/credit-notes/outbound"),
     ("get", "/credit-notes/outbound/X1"),
     ("put", "/credit-notes/outbound/X1"),

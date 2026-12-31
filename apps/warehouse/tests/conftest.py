@@ -67,6 +67,7 @@ def celery_inline(settings, tmp_path, monkeypatch):
         run_warehouse_value_correction,
         run_product_spreadsheet_import,
         run_warehouse_purge,
+        render_pdf,
         send_email_task,
     )
 
@@ -81,6 +82,7 @@ def celery_inline(settings, tmp_path, monkeypatch):
         run_warehouse_value_correction,
         run_product_spreadsheet_import,
         run_warehouse_purge,
+        render_pdf,
         send_email_task,
     ):
         monkeypatch.setattr(task, "store_eager_result", True)

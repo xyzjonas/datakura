@@ -391,23 +391,6 @@ def test_delivery_note_without_shipping_manual_only(client, smtp):
 # ---------------------------------------------------------------------- preview
 
 
-@pytest.mark.django_db
-def test_document_preview_is_the_pdf(client, pdf):
-    invoice = InvoiceFactory()
-
-    response = client.get(f"{URL}/invoice/{invoice.code}/document")
-
-    assert response.status_code == 200
-    assert response["Content-Type"] == "application/pdf"
-    assert response.content.startswith(b"%PDF")
-    pdf.assert_called_once()
-
-
-@pytest.mark.django_db
-def test_document_preview_of_unknown_record_is_404(client):
-    assert client.get(f"{URL}/invoice/NOPE/document").status_code == 404
-
-
 # --------------------------------------------------------------------- dispatch
 
 

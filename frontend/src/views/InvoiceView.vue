@@ -36,7 +36,7 @@
         <template #print>
           <PrintDropdownButton
             :items="[
-              { label: 'Stáhnout PDF', onClick: openPdf },
+              { label: 'Stáhnout PDF', onClick: openInvoicePdf },
               { label: 'Vytisknout', onClick: printPdf },
             ]"
           />
@@ -235,7 +235,6 @@ import {
   warehouseApiRoutesInvoicesGetInvoice,
   warehouseApiRoutesInvoicesUpdateInvoiceItems,
   warehouseApiRoutesInvoicesExportInvoice,
-  warehouseApiRoutesInvoicesGetInvoicePdf,
   warehouseApiRoutesInvoicesGetInvoicePreview,
   type PaymentQrIssueSchema,
   type InvoiceDetailSchema,
@@ -268,6 +267,7 @@ import PrintDropdownButton from '@/components/PrintDropdownButton.vue'
 import { useEmailJobWatcher } from '@/composables/use-email-job-watcher'
 import { usePrint } from '@/composables/use-print'
 import { useApi } from '@/composables/use-api'
+import { usePdfJob } from '@/composables/use-pdf-job'
 import { useAppRouter } from '@/composables/use-app-router'
 import { useQuasar } from 'quasar'
 import { computed, ref, watch } from 'vue'
@@ -307,6 +307,7 @@ const invoiceForm = ref<InvoiceStoreSchema>({
 })
 
 const { onResponse } = useApi()
+const { openPdf } = usePdfJob()
 const { goToInvoice, goToOrderIn, goToOrderOut } = useAppRouter()
 const $q = useQuasar()
 const { printRecord } = usePrint()
@@ -492,21 +493,11 @@ const exportInvoice = () =>
     parseAs: 'blob',
   })
 
-const fetchPdf = () =>
-  warehouseApiRoutesInvoicesGetInvoicePdf({
-    path: { invoice_code: invoice.value?.code ?? props.code },
-  })
-
 const printPdf = async () => {
   await printRecord('outbound_invoice', invoice.value?.code ?? props.code)
 }
 
-const openPdf = async () => {
-  const response = await fetchPdf()
-  if (!response.error) {
-    const blobUrl = URL.createObjectURL(response.data as unknown as Blob)
-    window.open(blobUrl, '_blank')
-    setTimeout(() => URL.revokeObjectURL(blobUrl), 100)
-  }
+const openInvoicePdf = async () => {
+  await openPdf({ kind: 'invoice', record_code: invoice.value?.code ?? props.code })
 }
 </script>

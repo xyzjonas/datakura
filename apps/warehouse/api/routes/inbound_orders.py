@@ -165,15 +165,6 @@ def store_inbound_order_invoice(
     return GetInboundOrderResponse(data=updated_order)
 
 
-@routes.get("/{order_code}/pdf")
-def get_inbound_order_pdf(request: HttpRequest, order_code: str):
-    response = HttpResponse(
-        inbound_orders_service.get_pdf(order_code), content_type="application/pdf"
-    )
-    response["Content-Disposition"] = 'attachment; filename="document.pdf"'
-    return response
-
-
 @routes.get("/{order_code}/html")
 def get_inbound_order_html(request: HttpRequest, order_code: str):
     response = HttpResponse(

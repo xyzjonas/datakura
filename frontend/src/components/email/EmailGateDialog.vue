@@ -128,7 +128,6 @@
 
 <script setup lang="ts">
 import {
-  warehouseApiRoutesGateEmailsGetEmailDocument,
   warehouseApiRoutesGateEmailsGetEmailDraft,
   warehouseApiRoutesGateEmailsSendGateEmail,
   type EmailDraftSchema,
@@ -137,6 +136,7 @@ import {
 } from '@/client'
 import RichTextEditor from '@/components/common/RichTextEditor.vue'
 import { useApi } from '@/composables/use-api'
+import { usePdfJob } from '@/composables/use-pdf-job'
 import { useQuasar } from 'quasar'
 import { computed, reactive, ref } from 'vue'
 import EmailAccountSelect from './EmailAccountSelect.vue'
@@ -152,6 +152,7 @@ const emit = defineEmits<{ done: [result: EmailGateDispatchSchema] }>()
 const show = defineModel<boolean>('show', { default: false })
 
 const { onResponse } = useApi()
+const { openPdf } = usePdfJob()
 const $q = useQuasar()
 
 const TRIGGERS: Record<EmailGate, string> = {
@@ -222,11 +223,7 @@ const load = async () => {
 const openPreview = async () => {
   previewing.value = true
   try {
-    const response = await warehouseApiRoutesGateEmailsGetEmailDocument({
-      path: { gate: props.gate, record_code: props.recordCode },
-    })
-    const data = onResponse(response)
-    if (data) window.open(URL.createObjectURL(data as unknown as Blob), '_blank')
+    await openPdf({ kind: 'gate_email', gate: props.gate, record_code: props.recordCode })
   } finally {
     previewing.value = false
   }

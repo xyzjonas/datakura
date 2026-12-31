@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from django.http import HttpRequest, HttpResponse
+from django.http import HttpRequest
 from ninja import Router
 
 from apps.warehouse.core.auth import superuser_auth
@@ -53,17 +53,6 @@ def get_email_draft(request: HttpRequest, gate: EmailGate, record_code: str):
             gate, record_code, RequestContext.from_django_request(request)
         )
     )
-
-
-@routes.get("/{gate}/{record_code}/document")
-def get_email_document(request: HttpRequest, gate: EmailGate, record_code: str):
-    """PDF attached to the e-mail (preview link of the dialog)"""
-    response = HttpResponse(
-        gate_email_service.get_document(gate, record_code),
-        content_type="application/pdf",
-    )
-    response["Content-Disposition"] = f'inline; filename="{record_code}.pdf"'
-    return response
 
 
 @routes.post("/{gate}/{record_code}/send", response={200: EmailGateDispatchResponse})

@@ -108,15 +108,3 @@ def preview_document(
             target, body.record_code, body.layout
         )
     )
-
-
-@routes.post("/{target}/pdf")
-def export_document_pdf(
-    request: HttpRequest, target: DocumentTarget, body: DocumentRenderSchema
-):
-    pdf = document_template_service.render_record_pdf(
-        target, body.record_code, body.layout
-    )
-    response = HttpResponse(pdf, content_type="application/pdf")
-    response["Content-Disposition"] = f'attachment; filename="{body.record_code}.pdf"'
-    return response

@@ -1550,7 +1550,7 @@ def test_pdf_footer_gap_is_measured_and_applied(records, free, expected_margin) 
     target = DocumentTarget.OFFER
     printed: list[str] = []
 
-    def fake_print(content_html: str) -> bytes:
+    def fake_print(content_html: str, label: str = "") -> bytes:
         printed.append(content_html)
         return b"%PDF"
 

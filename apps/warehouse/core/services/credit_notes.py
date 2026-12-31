@@ -199,16 +199,6 @@ class CreditNotesService:
             _kind(direction).target, code
         )
 
-    @classmethod
-    def get_pdf(cls, direction: CreditNoteDirection, code: str) -> bytes:
-        from apps.warehouse.core.services.document_templates import (
-            document_template_service,
-        )
-
-        return document_template_service.render_record_pdf(
-            _kind(direction).target, code
-        )
-
     @staticmethod
     def create_credit_note(
         direction: CreditNoteDirection,

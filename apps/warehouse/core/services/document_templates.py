@@ -1211,12 +1211,16 @@ class DocumentTemplateService:
         html = cls.render_record_html(target, record_code, layout)
         # the footer sticks to the bottom of the page it lands on: measure the free
         # space below it, then print again with that much space above it
-        gap = free_space_below(html, FOOTER_CSS_CLASS)
+        gap = free_space_below(
+            html, FOOTER_CSS_CLASS, label=f"{target.value} {record_code}"
+        )
         if gap > FOOTER_GAP_TOLERANCE:
             html = cls.render_record_html(
                 target, record_code, layout, footer_gap=gap - FOOTER_GAP_TOLERANCE
             )
-        return print_html_to_pdf(content_html=html)
+        return print_html_to_pdf(
+            content_html=html, label=f"{target.value} {record_code}"
+        )
 
 
 document_template_service = DocumentTemplateService()

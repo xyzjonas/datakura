@@ -93,7 +93,6 @@
 <script setup lang="ts">
 import {
   warehouseApiRoutesDocumentTemplatesApplyPageSettings,
-  warehouseApiRoutesDocumentTemplatesExportDocumentPdf,
   warehouseApiRoutesDocumentTemplatesGetDocumentRecords,
   warehouseApiRoutesDocumentTemplatesGetDocumentTargets,
   warehouseApiRoutesDocumentTemplatesGetDocumentTemplate,
@@ -105,6 +104,7 @@ import {
   type DocumentTemplateSchema,
 } from '@/client'
 import { useApi } from '@/composables/use-api'
+import { usePdfJob } from '@/composables/use-pdf-job'
 import { useDocumentPreview } from '@/composables/use-document-preview'
 import { useUnsavedChangesGuard } from '@/composables/use-unsaved-changes-guard'
 import { useQuasar } from 'quasar'
@@ -115,6 +115,7 @@ import TemplatesTransferButtons from './document-templates/TemplatesTransferButt
 import type { DocumentLayout } from './document-templates/types'
 
 const { onResponse } = useApi()
+const { openPdf } = usePdfJob()
 const $q = useQuasar()
 
 const targets = ref<DocumentTargetSchema[]>([])
@@ -274,17 +275,12 @@ const exportPdf = async () => {
   exporting.value = true
   try {
     // exports the draft in the editor, not only the saved layout
-    const response = await warehouseApiRoutesDocumentTemplatesExportDocumentPdf({
-      path: { target: target.value },
-      body: { record_code: recordCode.value, layout: layout.value },
+    await openPdf({
+      kind: 'document_template',
+      target: target.value,
+      record_code: recordCode.value,
+      layout: layout.value,
     })
-    if (response.error) {
-      onResponse(response)
-      return
-    }
-    const blobUrl = URL.createObjectURL(response.data as unknown as Blob)
-    window.open(blobUrl, '_blank')
-    setTimeout(() => URL.revokeObjectURL(blobUrl), 60_000)
   } finally {
     exporting.value = false
   }
