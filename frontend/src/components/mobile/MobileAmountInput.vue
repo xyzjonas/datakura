@@ -90,15 +90,18 @@ const props = withDefaults(
     unit?: string
     /** the amount the order asks for - one tap to use it */
     suggested?: number
+    /** the minimum itself is a valid value (e.g. a counted amount of 0) */
+    allowMin?: boolean
   }>(),
-  { max: undefined, min: 0, step: 1, unit: undefined, suggested: undefined },
+  { max: undefined, min: 0, step: 1, unit: undefined, suggested: undefined, allowMin: false },
 )
 
 const current = computed(() => Number(model.value) || 0)
 
 const message = computed(() => {
   if (model.value === null || (model.value as unknown) === '') return null
-  if (current.value <= props.min) return 'Množství musí být kladné'
+  if (current.value < props.min || (!props.allowMin && current.value === props.min))
+    return 'Množství musí být kladné'
   if (props.max !== undefined && current.value > props.max) return `Maximálně ${props.max}`
   return null
 })

@@ -60,3 +60,15 @@ describe('MobileAmountInput', () => {
     expect(wrapper.props('modelValue')).toBe(8)
   })
 })
+
+describe('MobileAmountInput allow-min', () => {
+  it.each([
+    [false, 'Množství musí být kladné'],
+    [true, undefined],
+  ])('allowMin=%s with 0 at the minimum', (allowMin, message) => {
+    const w = mount(MobileAmountInput, { props: { modelValue: 0, min: 0, allowMin } })
+    const text = w.find('[data-test="amount-error"]')
+    expect(text.exists()).toBe(message !== undefined)
+    if (message) expect(text.text()).toBe(message)
+  })
+})

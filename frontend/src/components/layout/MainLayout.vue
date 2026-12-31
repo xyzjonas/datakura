@@ -112,6 +112,11 @@
                   routeName: 'warehouseTransfer',
                 },
                 {
+                  label: 'Korekce zásob',
+                  icon: 'sym_o_fact_check',
+                  routeName: 'stockAdjustments',
+                },
+                {
                   label: 'Pohyby',
                   icon: 'sym_o_swap_vert',
                   routeName: 'warehouseMovements',

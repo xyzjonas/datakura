@@ -40,6 +40,12 @@ const tiles = [
     color: 'bg-accent',
   },
   {
+    label: 'Korekce zásob',
+    routeName: 'stockAdjust',
+    icon: 'sym_o_fact_check',
+    color: 'bg-teal-7',
+  },
+  {
     label: 'Rychlý prodej',
     routeName: 'quickSell',
     icon: 'sym_o_bolt',

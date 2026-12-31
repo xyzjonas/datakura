@@ -32,6 +32,8 @@ import WarehouseOutboundOrdersView from '@/views/WarehouseOutboundOrdersView.vue
 import WarehouseOutboundOrderView from '@/views/WarehouseOutboundOrderView.vue'
 import WarehouseItemView from '@/views/WarehouseItemView.vue'
 import WarehouseMovementsView from '@/views/WarehouseMovementsView.vue'
+import StockAdjustView from '@/views/StockAdjustView.vue'
+import StockAdjustmentsView from '@/views/StockAdjustmentsView.vue'
 import WarehouseTransferView from '@/views/WarehouseTransferView.vue'
 import WarehouseView from '@/views/WarehouseView.vue'
 import { createRouter, createWebHashHistory, createWebHistory } from 'vue-router'
@@ -84,6 +86,16 @@ const router = createRouter({
       path: '/warehouse/movements',
       name: 'warehouseMovements',
       component: WarehouseMovementsView,
+    },
+    {
+      path: '/warehouse/adjustments',
+      name: 'stockAdjustments',
+      component: StockAdjustmentsView,
+    },
+    {
+      path: '/warehouse/adjust',
+      name: 'stockAdjust',
+      component: StockAdjustView,
     },
     {
       path: '/warehouse/transfer',

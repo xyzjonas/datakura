@@ -38,6 +38,12 @@
             label="Administrátor (správa uživatelů)"
             :disable="isSelf"
           />
+          <q-toggle
+            v-model="form.can_confirm_stock_adjustment"
+            label="Schvalování korekcí zásob"
+            :disable="form.is_superuser"
+            data-test="can-confirm-stock-adjustment"
+          />
           <q-toggle v-model="form.is_active" label="Aktivní účet" :disable="isSelf" />
           <p v-if="isSelf" class="text-xs text-muted">
             Vlastní účet nelze deaktivovat ani odebrat administrátorská práva.
