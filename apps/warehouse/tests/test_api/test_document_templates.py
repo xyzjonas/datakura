@@ -4,11 +4,13 @@ import re
 import zipfile
 from datetime import date
 from decimal import Decimal
+from pathlib import Path
 from typing import cast
 
 import pytest
 from ninja.testing import TestClient
 from django.contrib.auth.models import User
+from django.conf import settings
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import Client
 
@@ -63,7 +65,7 @@ PIXEL = (
 
 
 @pytest.fixture
-def admin_client(db) -> Client:
+def admin_client(db, celery_inline) -> Client:
     client = Client()
     client.force_login(cast(User, UserFactory(superuser=True)))
     return client
@@ -85,6 +87,35 @@ def _send(client: Client, method: str, url: str, body: dict | None = None):
     )
 
 
+class _PdfResult:
+    """The outcome of a PDF job as if the PDF came back from a single request"""
+
+    def __init__(self, status_code: int, content: bytes = b"") -> None:
+        self.status_code = status_code
+        self.content = content
+
+
+def _pdf(client: Client, target: str, body: dict) -> _PdfResult:
+    """Renders through the PDF job API: start, check the state, read the file"""
+    started = _send(
+        client,
+        "post",
+        "/api/v1/pdf-jobs",
+        {"kind": "document_template", "target": target, **body},
+    )
+    if started.status_code != 202:
+        return _PdfResult(started.status_code)
+    job = client.get(f"/api/v1/pdf-jobs/{started.json()['data']['job_id']}").json()
+    assert job["data"]["state"] == "succeeded", job
+    return _PdfResult(
+        200,
+        (
+            Path(settings.MEDIA_ROOT)
+            / job["data"]["url"].removeprefix(settings.MEDIA_URL)
+        ).read_bytes(),
+    )
+
+
 def _layout(target: str = "offer") -> dict:
     return default_layout(DocumentTarget(target)).model_dump(mode="json")
 
@@ -101,7 +132,6 @@ def _layout(target: str = "offer") -> dict:
         ("delete", "/offer"),
         ("get", "/offer/records"),
         ("post", "/offer/preview"),
-        ("post", "/offer/pdf"),
         ("post", "/apply-page"),
         ("get", "/export"),
         ("post", "/import"),
@@ -118,7 +148,6 @@ def test_anonymous_is_unauthorized(db, method, path) -> None:
         ("get", ""),
         ("put", "/offer"),
         ("delete", "/offer"),
-        ("post", "/offer/pdf"),
         ("post", "/apply-page"),
         ("get", "/export"),
         ("post", "/import"),
@@ -578,17 +607,14 @@ def test_preview_of_an_invalid_draft_is_rejected(admin_client, invoice_code) -> 
 
 
 def test_pdf_of_the_draft(admin_client, invoice_code) -> None:
-    response = _send(
+    response = _pdf(
         admin_client,
-        "post",
-        f"{URL}/outbound_invoice/pdf",
+        "outbound_invoice",
         {"record_code": invoice_code, "layout": _layout("outbound_invoice")},
     )
 
     assert response.status_code == 200
-    assert response["Content-Type"] == "application/pdf"
     assert response.content.startswith(b"%PDF")
-    assert invoice_code in response["Content-Disposition"]
 
 
 def _record_code(target: str) -> str:
@@ -605,21 +631,17 @@ def _record_code(target: str) -> str:
 def test_pdf_of_a_record_with_the_saved_layout(admin_client, target) -> None:
     code = _record_code(target)
 
-    response = _send(admin_client, "post", f"{URL}/{target}/pdf", {"record_code": code})
+    response = _pdf(admin_client, target, {"record_code": code})
 
     assert response.status_code == 200
-    assert response["Content-Type"] == "application/pdf"
     assert response.content.startswith(b"%PDF")
-    assert code in response["Content-Disposition"]
 
 
 @pytest.mark.parametrize(
     "target", ["issue_note", "goods_receipt", "delivery_note", "outbound_order"]
 )
 def test_pdf_of_an_unknown_record_is_404(admin_client, target) -> None:
-    response = _send(
-        admin_client, "post", f"{URL}/{target}/pdf", {"record_code": "NOPE-1"}
-    )
+    response = _pdf(admin_client, target, {"record_code": "NOPE-1"})
 
     assert response.status_code == 404
 
@@ -1326,10 +1348,9 @@ def test_order_header_round_trips_through_save_and_export(admin_client) -> None:
 def test_pdf_of_a_multi_order_invoice(admin_client) -> None:
     code = _invoice_with_orders("ORD-1", "ORD-2", None)
 
-    response = _send(
+    response = _pdf(
         admin_client,
-        "post",
-        f"{URL}/outbound_invoice/pdf",
+        "outbound_invoice",
         {"record_code": code, "layout": _layout("outbound_invoice")},
     )
 
@@ -1718,11 +1739,8 @@ def test_pdf_renders_with_origin_column_for_any_customer_flag(
     layout = _layout("outbound_order")
     layout["items"]["columns"] = [{"key": "origin_country", "label": "ORIGINCOL"}]
 
-    response = _send(
-        admin_client,
-        "post",
-        f"{URL}/outbound_order/pdf",
-        {"record_code": order.code, "layout": layout},
+    response = _pdf(
+        admin_client, "outbound_order", {"record_code": order.code, "layout": layout}
     )
 
     assert response.status_code == 200
@@ -2115,26 +2133,19 @@ def test_report_preview_in_english(admin_client, manufacturing_code) -> None:
 
 @pytest.mark.parametrize("target", REPORT_TARGETS)
 def test_report_pdf(admin_client, manufacturing_code, target) -> None:
-    response = _send(
-        admin_client,
-        "post",
-        f"{URL}/{target}/pdf",
-        {"record_code": manufacturing_code},
-    )
+    response = _pdf(admin_client, target, {"record_code": manufacturing_code})
 
     assert response.status_code == 200
-    assert response["Content-Type"] == "application/pdf"
     assert response.content.startswith(b"%PDF")
-    assert manufacturing_code in response["Content-Disposition"]
 
 
 @pytest.mark.parametrize("target", REPORT_TARGETS)
 def test_report_of_unknown_manufacturing_order_is_404(admin_client, target) -> None:
-    for action in ("preview", "pdf"):
-        response = _send(
-            admin_client, "post", f"{URL}/{target}/{action}", {"record_code": "nope"}
-        )
-        assert response.status_code == 404
+    response = _send(
+        admin_client, "post", f"{URL}/{target}/preview", {"record_code": "nope"}
+    )
+    assert response.status_code == 404
+    assert _pdf(admin_client, target, {"record_code": "nope"}).status_code == 404
 
 
 def test_report_survives_export_and_import(admin_client) -> None:
@@ -2333,12 +2344,7 @@ def test_conformity_preview_of_unknown_record_is_404(admin_client, db) -> None:
 
 @pytest.mark.parametrize("target", CONFORMITY_TARGETS)
 def test_conformity_pdf(admin_client, conformity_code, target) -> None:
-    response = _send(
-        admin_client,
-        "post",
-        f"{URL}/{target}/pdf",
-        {"record_code": conformity_code},
-    )
+    response = _pdf(admin_client, target, {"record_code": conformity_code})
 
     assert response.status_code == 200
     assert response.content.startswith(b"%PDF")

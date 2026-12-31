@@ -6,7 +6,8 @@ const mocks = vi.hoisted(() => ({
   printBarcode: vi.fn(),
   printDocument: vi.fn(),
   printRecord: vi.fn(),
-  exportPdf: vi.fn(),
+  startPdf: vi.fn(),
+  getPdf: vi.fn(),
   testLabel: vi.fn(),
   notify: vi.fn(),
   dialog: vi.fn(),
@@ -17,7 +18,8 @@ vi.mock('@/client', () => ({
   warehouseApiRoutesPrintersPrintBarcode: mocks.printBarcode,
   warehouseApiRoutesPrintersPrintDocument: mocks.printDocument,
   warehouseApiRoutesPrintersPrintRecord: mocks.printRecord,
-  warehouseApiRoutesDocumentTemplatesExportDocumentPdf: mocks.exportPdf,
+  warehouseApiRoutesPdfJobsStartPdfJob: mocks.startPdf,
+  warehouseApiRoutesPdfJobsGetPdfJob: mocks.getPdf,
   warehouseApiRoutesLabelTemplatesTestPrintLabel: mocks.testLabel,
 }))
 
@@ -218,27 +220,33 @@ describe('usePrint', () => {
   })
 
   it('opens the rendered PDF of a record in a new tab', async () => {
-    const open = vi.spyOn(window, 'open').mockReturnValue(null)
-    URL.createObjectURL = vi.fn(() => 'blob:pdf')
-    URL.revokeObjectURL = vi.fn()
-    mocks.exportPdf.mockResolvedValue({ data: new Blob(['%PDF']) })
+    const tab = { location: { href: '' }, close: vi.fn() }
+    const open = vi.spyOn(window, 'open').mockReturnValue(tab as unknown as Window)
+    mocks.startPdf.mockResolvedValue({ data: { data: { job_id: 'j1' } } })
+    mocks.getPdf.mockResolvedValue({
+      data: { data: { state: 'succeeded', url: 'http://x/media/rendered-pdfs/a.pdf' } },
+    })
 
     await expect(usePrint().openRecordPdf('issue_note', 'V-1')).resolves.toBe(true)
 
-    expect(mocks.exportPdf).toHaveBeenCalledWith(
-      expect.objectContaining({ path: { target: 'issue_note' }, body: { record_code: 'V-1' } }),
-    )
-    expect(open).toHaveBeenCalledWith('blob:pdf', '_blank')
+    expect(mocks.startPdf).toHaveBeenCalledWith({
+      body: { kind: 'document_template', target: 'issue_note', record_code: 'V-1' },
+    })
+    expect(tab.location.href).toContain('rendered-pdfs/a.pdf')
     open.mockRestore()
   })
 
-  it('opens no tab when the PDF request fails', async () => {
-    const open = vi.spyOn(window, 'open').mockReturnValue(null)
-    mocks.exportPdf.mockResolvedValue({ error: 'boom' })
+  it('opens no tab when the PDF job fails', async () => {
+    const tab = { location: { href: '' }, close: vi.fn() }
+    const open = vi.spyOn(window, 'open').mockReturnValue(tab as unknown as Window)
+    mocks.startPdf.mockResolvedValue({ data: { data: { job_id: 'j1' } } })
+    mocks.getPdf.mockResolvedValue({ data: { data: { state: 'failed', error: 'boom' } } })
 
     await expect(usePrint().openRecordPdf('goods_receipt', 'P-1')).resolves.toBe(false)
 
-    expect(open).not.toHaveBeenCalled()
+    expect(tab.close).toHaveBeenCalled()
+    expect(tab.location.href).toBe('')
+    expect(mocks.notify).toHaveBeenCalledWith(expect.objectContaining({ message: 'boom' }))
     open.mockRestore()
   })
 

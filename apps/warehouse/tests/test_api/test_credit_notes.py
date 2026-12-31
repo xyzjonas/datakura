@@ -899,15 +899,3 @@ def test_html(db, client, direction) -> None:
 @pytest.mark.parametrize("direction", DIRECTIONS)
 def test_html_unknown_code_is_404(db, client, direction) -> None:
     assert client.get(f"/credit-notes/{direction}/NOPE/html").status_code == 404
-
-
-@pytest.mark.parametrize("direction", DIRECTIONS)
-def test_pdf(db, client, direction) -> None:
-    note = make_note(direction)
-
-    response = client.get(f"/credit-notes/{direction}/{note.code}/pdf")
-
-    assert response.status_code == 200
-    assert response["Content-Type"] == "application/pdf"
-    assert response.content.startswith(b"%PDF")
-    assert note.code in response["Content-Disposition"]

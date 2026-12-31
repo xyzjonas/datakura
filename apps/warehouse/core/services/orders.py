@@ -457,7 +457,9 @@ class OrdersService:
 
     @classmethod
     def get_pdf(cls, code: str) -> bytes:
-        return print_html_to_pdf(content_html=cls.get_html(code))
+        return print_html_to_pdf(
+            content_html=cls.get_html(code), label=f"inbound order {code}"
+        )
 
     @classmethod
     def duplicate_inbound_order(

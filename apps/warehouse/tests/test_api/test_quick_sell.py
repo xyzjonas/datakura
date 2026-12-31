@@ -545,7 +545,7 @@ RENDER = "apps.warehouse.core.services.gate_emails.GateEmailService._render_pdf"
 
 
 @pytest.fixture
-def pdf():
+def pdf(celery_inline):
     with mock.patch(RENDER, return_value=b"%PDF-1.4 test") as render:
         yield render
 

@@ -1,5 +1,4 @@
 import {
-  warehouseApiRoutesDocumentTemplatesExportDocumentPdf,
   warehouseApiRoutesLabelTemplatesTestPrintLabel,
   warehouseApiRoutesPrintersPrintBarcode,
   warehouseApiRoutesPrintersPrintDocument,
@@ -14,6 +13,7 @@ import {
 import PrinterPickDialog from '@/components/selects/PrinterPickDialog.vue'
 import { useQuasar } from 'quasar'
 import { useApi } from './use-api'
+import { usePdfJob } from './use-pdf-job'
 import { useAuth } from './use-auth'
 
 type PrinterType = NonNullable<PrinterSchema['printer_type']>
@@ -41,6 +41,7 @@ export const usePrint = () => {
   const $q = useQuasar()
   const { user } = useAuth()
   const { onResponse } = useApi()
+  const { openPdf } = usePdfJob()
 
   // undefined = let the server use the default, null = user cancelled the dialog
   const pickPrinter = (type: PrinterType): Promise<string | undefined | null> => {
@@ -148,20 +149,8 @@ export const usePrint = () => {
   }
 
   /** Renders the record with its saved template and opens the PDF in a new tab */
-  const openRecordPdf = async (target: DocumentTarget, recordCode: string) => {
-    const pdf = onResponse(
-      await warehouseApiRoutesDocumentTemplatesExportDocumentPdf({
-        path: { target },
-        body: { record_code: recordCode },
-        parseAs: 'blob',
-      }),
-    )
-    if (!pdf) return false
-    const blobUrl = URL.createObjectURL(pdf as unknown as Blob)
-    window.open(blobUrl, '_blank')
-    setTimeout(() => URL.revokeObjectURL(blobUrl), 100)
-    return true
-  }
+  const openRecordPdf = (target: DocumentTarget, recordCode: string) =>
+    openPdf({ kind: 'document_template', target, record_code: recordCode })
 
   /** One test label of a (draft) layout over an item of a real record, printed right away */
   const printTestLabel = async (

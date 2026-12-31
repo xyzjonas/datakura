@@ -108,8 +108,6 @@ import type {
   WarehouseApiRoutesCreditNotesGetCreditNoteData,
   WarehouseApiRoutesCreditNotesGetCreditNoteHtmlData,
   WarehouseApiRoutesCreditNotesGetCreditNoteHtmlResponses,
-  WarehouseApiRoutesCreditNotesGetCreditNotePdfData,
-  WarehouseApiRoutesCreditNotesGetCreditNotePdfResponses,
   WarehouseApiRoutesCreditNotesGetCreditNoteResponses,
   WarehouseApiRoutesCreditNotesGetCreditNotesData,
   WarehouseApiRoutesCreditNotesGetCreditNotesResponses,
@@ -160,8 +158,6 @@ import type {
   WarehouseApiRoutesDataImportStartDataImportResponses,
   WarehouseApiRoutesDocumentTemplatesApplyPageSettingsData,
   WarehouseApiRoutesDocumentTemplatesApplyPageSettingsResponses,
-  WarehouseApiRoutesDocumentTemplatesExportDocumentPdfData,
-  WarehouseApiRoutesDocumentTemplatesExportDocumentPdfResponses,
   WarehouseApiRoutesDocumentTemplatesExportDocumentTemplatesData,
   WarehouseApiRoutesDocumentTemplatesExportDocumentTemplatesResponses,
   WarehouseApiRoutesDocumentTemplatesGetDocumentRecordsData,
@@ -196,8 +192,6 @@ import type {
   WarehouseApiRoutesEmailTestEmailSendResponses,
   WarehouseApiRoutesEmailUpdateEmailAccountData,
   WarehouseApiRoutesEmailUpdateEmailAccountResponses,
-  WarehouseApiRoutesGateEmailsGetEmailDocumentData,
-  WarehouseApiRoutesGateEmailsGetEmailDocumentResponses,
   WarehouseApiRoutesGateEmailsGetEmailDraftData,
   WarehouseApiRoutesGateEmailsGetEmailDraftResponses,
   WarehouseApiRoutesGateEmailsGetEmailTemplatesData,
@@ -229,8 +223,6 @@ import type {
   WarehouseApiRoutesInboundOrdersGetInboundOrderData,
   WarehouseApiRoutesInboundOrdersGetInboundOrderHtmlData,
   WarehouseApiRoutesInboundOrdersGetInboundOrderHtmlResponses,
-  WarehouseApiRoutesInboundOrdersGetInboundOrderPdfData,
-  WarehouseApiRoutesInboundOrdersGetInboundOrderPdfResponses,
   WarehouseApiRoutesInboundOrdersGetInboundOrderResponses,
   WarehouseApiRoutesInboundOrdersGetInboundOrdersData,
   WarehouseApiRoutesInboundOrdersGetInboundOrdersResponses,
@@ -275,8 +267,6 @@ import type {
   WarehouseApiRoutesInvoicesGetInvoiceData,
   WarehouseApiRoutesInvoicesGetInvoiceHtmlData,
   WarehouseApiRoutesInvoicesGetInvoiceHtmlResponses,
-  WarehouseApiRoutesInvoicesGetInvoicePdfData,
-  WarehouseApiRoutesInvoicesGetInvoicePdfResponses,
   WarehouseApiRoutesInvoicesGetInvoicePreviewData,
   WarehouseApiRoutesInvoicesGetInvoicePreviewResponses,
   WarehouseApiRoutesInvoicesGetInvoiceResponses,
@@ -456,6 +446,10 @@ import type {
   WarehouseApiRoutesPackagingUpdatePackageTypeResponses,
   WarehouseApiRoutesPackagingUpdateUnitData,
   WarehouseApiRoutesPackagingUpdateUnitResponses,
+  WarehouseApiRoutesPdfJobsGetPdfJobData,
+  WarehouseApiRoutesPdfJobsGetPdfJobResponses,
+  WarehouseApiRoutesPdfJobsStartPdfJobData,
+  WarehouseApiRoutesPdfJobsStartPdfJobResponses,
   WarehouseApiRoutesPrintersCheckPrintersStatusData,
   WarehouseApiRoutesPrintersCheckPrintersStatusResponses,
   WarehouseApiRoutesPrintersCreatePrinterData,
@@ -3665,31 +3659,6 @@ export const warehouseApiRoutesInboundOrdersStoreInboundOrderInvoice = <
 }
 
 /**
- * Get Inbound Order Pdf
- */
-export const warehouseApiRoutesInboundOrdersGetInboundOrderPdf = <
-  ThrowOnError extends boolean = false,
->(
-  options: Options<WarehouseApiRoutesInboundOrdersGetInboundOrderPdfData, ThrowOnError>,
-) => {
-  return (options.client ?? client).get<
-    WarehouseApiRoutesInboundOrdersGetInboundOrderPdfResponses,
-    unknown,
-    ThrowOnError
-  >({
-    security: [
-      {
-        in: 'cookie',
-        name: 'sessionid',
-        type: 'apiKey',
-      },
-    ],
-    url: '/api/v1/orders/{order_code}/pdf',
-    ...options,
-  })
-}
-
-/**
  * Get Inbound Order Html
  */
 export const warehouseApiRoutesInboundOrdersGetInboundOrderHtml = <
@@ -5636,29 +5605,6 @@ export const warehouseApiRoutesCreditNotesTransitionCreditNote = <
 }
 
 /**
- * Get Credit Note Pdf
- */
-export const warehouseApiRoutesCreditNotesGetCreditNotePdf = <ThrowOnError extends boolean = false>(
-  options: Options<WarehouseApiRoutesCreditNotesGetCreditNotePdfData, ThrowOnError>,
-) => {
-  return (options.client ?? client).get<
-    WarehouseApiRoutesCreditNotesGetCreditNotePdfResponses,
-    unknown,
-    ThrowOnError
-  >({
-    security: [
-      {
-        in: 'cookie',
-        name: 'sessionid',
-        type: 'apiKey',
-      },
-    ],
-    url: '/api/v1/credit-notes/{direction}/{code}/pdf',
-    ...options,
-  })
-}
-
-/**
  * Get Credit Note Html
  */
 export const warehouseApiRoutesCreditNotesGetCreditNoteHtml = <
@@ -6276,29 +6222,6 @@ export const warehouseApiRoutesInvoicesGetInvoicePreview = <ThrowOnError extends
       },
     ],
     url: '/api/v1/invoices/{invoice_code}/preview',
-    ...options,
-  })
-}
-
-/**
- * Get Invoice Pdf
- */
-export const warehouseApiRoutesInvoicesGetInvoicePdf = <ThrowOnError extends boolean = false>(
-  options: Options<WarehouseApiRoutesInvoicesGetInvoicePdfData, ThrowOnError>,
-) => {
-  return (options.client ?? client).get<
-    WarehouseApiRoutesInvoicesGetInvoicePdfResponses,
-    unknown,
-    ThrowOnError
-  >({
-    security: [
-      {
-        in: 'cookie',
-        name: 'sessionid',
-        type: 'apiKey',
-      },
-    ],
-    url: '/api/v1/invoices/{invoice_code}/pdf',
     ...options,
   })
 }
@@ -7846,6 +7769,58 @@ export const warehouseApiRoutesNormsUpdateNorm = <ThrowOnError extends boolean =
 }
 
 /**
+ * Start Pdf Job
+ * Queues the rendering of a document to a PDF. Poll `GET /{job_id}` - on success it
+ * holds the (media) `url` of the file.
+ */
+export const warehouseApiRoutesPdfJobsStartPdfJob = <ThrowOnError extends boolean = false>(
+  options: Options<WarehouseApiRoutesPdfJobsStartPdfJobData, ThrowOnError>,
+) => {
+  return (options.client ?? client).post<
+    WarehouseApiRoutesPdfJobsStartPdfJobResponses,
+    unknown,
+    ThrowOnError
+  >({
+    security: [
+      {
+        in: 'cookie',
+        name: 'sessionid',
+        type: 'apiKey',
+      },
+    ],
+    url: '/api/v1/pdf-jobs',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  })
+}
+
+/**
+ * Get Pdf Job
+ */
+export const warehouseApiRoutesPdfJobsGetPdfJob = <ThrowOnError extends boolean = false>(
+  options: Options<WarehouseApiRoutesPdfJobsGetPdfJobData, ThrowOnError>,
+) => {
+  return (options.client ?? client).get<
+    WarehouseApiRoutesPdfJobsGetPdfJobResponses,
+    unknown,
+    ThrowOnError
+  >({
+    security: [
+      {
+        in: 'cookie',
+        name: 'sessionid',
+        type: 'apiKey',
+      },
+    ],
+    url: '/api/v1/pdf-jobs/{job_id}',
+    ...options,
+  })
+}
+
+/**
  * Export Settings
  */
 export const warehouseApiRoutesSettingsBackupExportSettings = <
@@ -8333,30 +8308,6 @@ export const warehouseApiRoutesGateEmailsGetEmailDraft = <ThrowOnError extends b
       },
     ],
     url: '/api/v1/gate-emails/{gate}/{record_code}/draft',
-    ...options,
-  })
-}
-
-/**
- * Get Email Document
- * PDF attached to the e-mail (preview link of the dialog)
- */
-export const warehouseApiRoutesGateEmailsGetEmailDocument = <ThrowOnError extends boolean = false>(
-  options: Options<WarehouseApiRoutesGateEmailsGetEmailDocumentData, ThrowOnError>,
-) => {
-  return (options.client ?? client).get<
-    WarehouseApiRoutesGateEmailsGetEmailDocumentResponses,
-    unknown,
-    ThrowOnError
-  >({
-    security: [
-      {
-        in: 'cookie',
-        name: 'sessionid',
-        type: 'apiKey',
-      },
-    ],
-    url: '/api/v1/gate-emails/{gate}/{record_code}/document',
     ...options,
   })
 }
@@ -8950,35 +8901,6 @@ export const warehouseApiRoutesDocumentTemplatesPreviewDocument = <
       },
     ],
     url: '/api/v1/document-templates/{target}/preview',
-    ...options,
-    headers: {
-      'Content-Type': 'application/json',
-      ...options.headers,
-    },
-  })
-}
-
-/**
- * Export Document Pdf
- */
-export const warehouseApiRoutesDocumentTemplatesExportDocumentPdf = <
-  ThrowOnError extends boolean = false,
->(
-  options: Options<WarehouseApiRoutesDocumentTemplatesExportDocumentPdfData, ThrowOnError>,
-) => {
-  return (options.client ?? client).post<
-    WarehouseApiRoutesDocumentTemplatesExportDocumentPdfResponses,
-    unknown,
-    ThrowOnError
-  >({
-    security: [
-      {
-        in: 'cookie',
-        name: 'sessionid',
-        type: 'apiKey',
-      },
-    ],
-    url: '/api/v1/document-templates/{target}/pdf',
     ...options,
     headers: {
       'Content-Type': 'application/json',

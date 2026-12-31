@@ -8617,6 +8617,502 @@ export type DeleteNormResponse = {
 }
 
 /**
+ * PdfJobStartedResponse
+ */
+export type PdfJobStartedResponse = {
+  /**
+   * Success
+   */
+  success?: boolean
+  error?: ErrorInformation | null
+  data: PdfJobStartedSchema
+}
+
+/**
+ * PdfJobStartedSchema
+ */
+export type PdfJobStartedSchema = {
+  /**
+   * Job Id
+   */
+  job_id: string
+}
+
+/**
+ * DocumentLayoutSchema
+ * The customisable parts of a document - the base template places them.
+ */
+export type DocumentLayoutSchema = {
+  header?: HeaderBlockSchema
+  customer?: PartyBlockSchema
+  supplier?: PartyBlockSchema
+  items?: ItemsBlockSchema
+  ship_to?: ShipToBlockSchema
+  footer?: FooterBlockSchema
+  pagination?: PaginationSchema
+  page?: PageSchema
+  when_where?: WhenWhereBlockSchema
+  report?: ReportBlockSchema
+  signature?: SignatureBlockSchema
+  text_top?: TextBlockSchema
+  text_bottom?: TextBlockSchema
+}
+
+/**
+ * EmailGate
+ * Places of the app that send a document by e-mail (see `GateEmailService`)
+ */
+export type EmailGate = 'inbound_order' | 'offer' | 'outbound_order' | 'delivery_note' | 'invoice'
+
+/**
+ * FooterBlockSchema
+ * Footer text with basic formatting: **bold**, *italic*, __underline__.
+ */
+export type FooterBlockSchema = {
+  /**
+   * Enabled
+   */
+  enabled?: boolean
+  /**
+   * Text
+   */
+  text?: string
+}
+
+/**
+ * HeaderBlockSchema
+ */
+export type HeaderBlockSchema = {
+  /**
+   * Title
+   */
+  title?: string
+  /**
+   * Title Multi
+   */
+  title_multi?: string
+  /**
+   * Show Code In Title
+   */
+  show_code_in_title?: boolean
+  /**
+   * Logo Top Right
+   */
+  logo_top_right?: boolean
+  /**
+   * Logo Left
+   */
+  logo_left?: boolean
+  /**
+   * Title Border
+   */
+  title_border?: boolean
+  /**
+   * Left
+   */
+  left?: Array<LayoutFieldSchema>
+  /**
+   * Middle
+   */
+  middle?: Array<LayoutFieldSchema>
+  /**
+   * Right
+   */
+  right?: Array<LayoutFieldSchema>
+  /**
+   * Page Header
+   */
+  page_header?: Array<LayoutFieldSchema>
+}
+
+/**
+ * ItemsBlockSchema
+ */
+export type ItemsBlockSchema = {
+  /**
+   * Enabled
+   */
+  enabled?: boolean
+  /**
+   * Columns
+   */
+  columns?: Array<LayoutFieldSchema>
+  /**
+   * Summaries
+   */
+  summaries?: Array<LayoutFieldSchema>
+  order_header?: OrderHeaderBlockSchema
+  /**
+   * Tax Summary
+   */
+  tax_summary?: boolean
+}
+
+/**
+ * LayoutFieldSchema
+ * One printed line: a single attribute, a static text or a composite.
+ *
+ * Composite: `parts` are chained (`direction` row = one line joined by `separator`,
+ * column = one under another); each part has all the options of a single attribute.
+ * The options set on the composite itself are the defaults of its parts (size, bold,
+ * muted) and its caption - the barcode is chosen per part.
+ */
+export type LayoutFieldSchema = {
+  /**
+   * Key
+   */
+  key?: string
+  /**
+   * Text
+   */
+  text?: string
+  /**
+   * Label
+   */
+  label?: string
+  /**
+   * Show Label
+   */
+  show_label?: boolean
+  /**
+   * Barcode
+   */
+  barcode?: boolean
+  /**
+   * Barcode Text
+   */
+  barcode_text?: boolean
+  /**
+   * Font Size
+   */
+  font_size?: number | null
+  /**
+   * Qr Size
+   */
+  qr_size?: number | null
+  /**
+   * Bold
+   */
+  bold?: boolean
+  /**
+   * Muted
+   */
+  muted?: boolean
+  /**
+   * Parts
+   */
+  parts?: Array<LayoutPartSchema>
+  /**
+   * Direction
+   */
+  direction?: 'row' | 'column'
+  /**
+   * Separator
+   */
+  separator?: string
+  /**
+   * Underline
+   */
+  underline?: boolean
+  /**
+   * Margin Bottom
+   */
+  margin_bottom?: number
+}
+
+/**
+ * LayoutPartSchema
+ * A single attribute or a static text - also the building block of a composite.
+ */
+export type LayoutPartSchema = {
+  /**
+   * Key
+   */
+  key?: string
+  /**
+   * Text
+   */
+  text?: string
+  /**
+   * Label
+   */
+  label?: string
+  /**
+   * Show Label
+   */
+  show_label?: boolean
+  /**
+   * Barcode
+   */
+  barcode?: boolean
+  /**
+   * Barcode Text
+   */
+  barcode_text?: boolean
+  /**
+   * Font Size
+   */
+  font_size?: number | null
+  /**
+   * Qr Size
+   */
+  qr_size?: number | null
+  /**
+   * Bold
+   */
+  bold?: boolean
+  /**
+   * Muted
+   */
+  muted?: boolean
+}
+
+/**
+ * OrderHeaderBlockSchema
+ * Row printed before the items of each order (invoice only, ignored elsewhere).
+ */
+export type OrderHeaderBlockSchema = {
+  /**
+   * Enabled
+   */
+  enabled?: boolean
+  /**
+   * Fields
+   */
+  fields?: Array<LayoutFieldSchema>
+  /**
+   * Align
+   */
+  align?: 'left' | 'right' | 'between'
+}
+
+/**
+ * PageSchema
+ * Page-wide settings: margins in px (0 = no margin), font and the logo image.
+ *
+ * The logo is printed wherever the `logo` attribute is picked (nowhere by default).
+ * The signature / stamp image belongs to the document alone (see `SignatureBlockSchema`).
+ */
+export type PageSchema = {
+  /**
+   * Margin Top
+   */
+  margin_top?: number
+  /**
+   * Margin Right
+   */
+  margin_right?: number
+  /**
+   * Margin Bottom
+   */
+  margin_bottom?: number
+  /**
+   * Margin Left
+   */
+  margin_left?: number
+  /**
+   * Font
+   */
+  font?: string
+  /**
+   * Font Size
+   */
+  font_size?: number
+  /**
+   * Logo
+   */
+  logo?: string | null
+  /**
+   * Signature
+   */
+  signature?: string | null
+}
+
+/**
+ * PaginationSchema
+ * Page number printed in a corner of every page of the PDF.
+ */
+export type PaginationSchema = {
+  /**
+   * Enabled
+   */
+  enabled?: boolean
+  /**
+   * Position
+   */
+  position?:
+    | 'top-left'
+    | 'top-center'
+    | 'top-right'
+    | 'bottom-left'
+    | 'bottom-center'
+    | 'bottom-right'
+}
+
+/**
+ * PartyBlockSchema
+ */
+export type PartyBlockSchema = {
+  /**
+   * Enabled
+   */
+  enabled?: boolean
+  /**
+   * Fields
+   */
+  fields?: Array<LayoutFieldSchema>
+}
+
+/**
+ * PdfJobKind
+ */
+export type PdfJobKind =
+  | 'document_template'
+  | 'gate_email'
+  | 'invoice'
+  | 'credit_note'
+  | 'inbound_order'
+
+/**
+ * PdfJobStartSchema
+ */
+export type PdfJobStartSchema = {
+  kind: PdfJobKind
+  /**
+   * Record Code
+   */
+  record_code: string
+  target?: DocumentTarget | null
+  gate?: EmailGate | null
+  direction?: CreditNoteDirection | null
+  layout?: DocumentLayoutSchema | null
+}
+
+/**
+ * ReportBlockSchema
+ * Section printed per item (report documents only): attributes in three columns
+ * like the header, followed by the item's inspection table as it was entered.
+ */
+export type ReportBlockSchema = {
+  /**
+   * Left
+   */
+  left?: Array<LayoutFieldSchema>
+  /**
+   * Middle
+   */
+  middle?: Array<LayoutFieldSchema>
+  /**
+   * Right
+   */
+  right?: Array<LayoutFieldSchema>
+}
+
+/**
+ * ShipToBlockSchema
+ * Ship-to address and contact above the footer (outgoing documents only).
+ */
+export type ShipToBlockSchema = {
+  /**
+   * Enabled
+   */
+  enabled?: boolean
+}
+
+/**
+ * SignatureBlockSchema
+ * Signature / stamp (`page.signature`) and the signee under it, right-aligned,
+ * printed after the last report section (report documents only).
+ */
+export type SignatureBlockSchema = {
+  /**
+   * Enabled
+   */
+  enabled?: boolean
+  /**
+   * Signee
+   */
+  signee?: string
+}
+
+/**
+ * TextBlockSchema
+ * Rich text (**bold**, *italic*, __underline__) with `{{placeholders}}` of the
+ * record (declaration of conformity only).
+ */
+export type TextBlockSchema = {
+  /**
+   * Enabled
+   */
+  enabled?: boolean
+  /**
+   * Text
+   */
+  text?: string
+  /**
+   * Align
+   */
+  align?: 'left' | 'middle' | 'right'
+}
+
+/**
+ * WhenWhereBlockSchema
+ * One line "<place>, <date of the print>" (report documents only).
+ */
+export type WhenWhereBlockSchema = {
+  /**
+   * Enabled
+   */
+  enabled?: boolean
+  /**
+   * Place
+   */
+  place?: string
+  /**
+   * Align
+   */
+  align?: 'left' | 'middle' | 'right'
+}
+
+/**
+ * PdfJobStatusResponse
+ */
+export type PdfJobStatusResponse = {
+  /**
+   * Success
+   */
+  success?: boolean
+  error?: ErrorInformation | null
+  data: PdfJobStatusSchema
+}
+
+/**
+ * PdfJobStatusSchema
+ */
+export type PdfJobStatusSchema = {
+  /**
+   * Job Id
+   */
+  job_id: string
+  /**
+   * State
+   */
+  state: 'pending' | 'running' | 'succeeded' | 'failed'
+  /**
+   * Url
+   */
+  url?: string | null
+  /**
+   * Filename
+   */
+  filename?: string | null
+  /**
+   * Error
+   */
+  error?: string | null
+}
+
+/**
  * GetSettingsBackupResponse
  */
 export type GetSettingsBackupResponse = {
@@ -9120,12 +9616,6 @@ export type EmailJobStatusSchema = {
    */
   error?: string | null
 }
-
-/**
- * EmailGate
- * Places of the app that send a document by e-mail (see `GateEmailService`)
- */
-export type EmailGate = 'inbound_order' | 'offer' | 'outbound_order' | 'delivery_note' | 'invoice'
 
 /**
  * EmailTemplateSchema
@@ -9671,69 +10161,6 @@ export type DocumentPageSettingsSchema = {
 }
 
 /**
- * PageSchema
- * Page-wide settings: margins in px (0 = no margin), font and the logo image.
- *
- * The logo is printed wherever the `logo` attribute is picked (nowhere by default).
- * The signature / stamp image belongs to the document alone (see `SignatureBlockSchema`).
- */
-export type PageSchema = {
-  /**
-   * Margin Top
-   */
-  margin_top?: number
-  /**
-   * Margin Right
-   */
-  margin_right?: number
-  /**
-   * Margin Bottom
-   */
-  margin_bottom?: number
-  /**
-   * Margin Left
-   */
-  margin_left?: number
-  /**
-   * Font
-   */
-  font?: string
-  /**
-   * Font Size
-   */
-  font_size?: number
-  /**
-   * Logo
-   */
-  logo?: string | null
-  /**
-   * Signature
-   */
-  signature?: string | null
-}
-
-/**
- * PaginationSchema
- * Page number printed in a corner of every page of the PDF.
- */
-export type PaginationSchema = {
-  /**
-   * Enabled
-   */
-  enabled?: boolean
-  /**
-   * Position
-   */
-  position?:
-    | 'top-left'
-    | 'top-center'
-    | 'top-right'
-    | 'bottom-left'
-    | 'bottom-center'
-    | 'bottom-right'
-}
-
-/**
  * PreviewDocumentTemplatesImportResponse
  */
 export type PreviewDocumentTemplatesImportResponse = {
@@ -9834,26 +10261,6 @@ export type DocumentCatalogSchema = {
 }
 
 /**
- * DocumentLayoutSchema
- * The customisable parts of a document - the base template places them.
- */
-export type DocumentLayoutSchema = {
-  header?: HeaderBlockSchema
-  customer?: PartyBlockSchema
-  supplier?: PartyBlockSchema
-  items?: ItemsBlockSchema
-  ship_to?: ShipToBlockSchema
-  footer?: FooterBlockSchema
-  pagination?: PaginationSchema
-  page?: PageSchema
-  when_where?: WhenWhereBlockSchema
-  report?: ReportBlockSchema
-  signature?: SignatureBlockSchema
-  text_top?: TextBlockSchema
-  text_bottom?: TextBlockSchema
-}
-
-/**
  * DocumentTemplateSchema
  */
 export type DocumentTemplateSchema = {
@@ -9871,21 +10278,6 @@ export type DocumentTemplateSchema = {
 }
 
 /**
- * FooterBlockSchema
- * Footer text with basic formatting: **bold**, *italic*, __underline__.
- */
-export type FooterBlockSchema = {
-  /**
-   * Enabled
-   */
-  enabled?: boolean
-  /**
-   * Text
-   */
-  text?: string
-}
-
-/**
  * GetDocumentTemplateResponse
  */
 export type GetDocumentTemplateResponse = {
@@ -9895,313 +10287,6 @@ export type GetDocumentTemplateResponse = {
   success?: boolean
   error?: ErrorInformation | null
   data: DocumentTemplateSchema
-}
-
-/**
- * HeaderBlockSchema
- */
-export type HeaderBlockSchema = {
-  /**
-   * Title
-   */
-  title?: string
-  /**
-   * Title Multi
-   */
-  title_multi?: string
-  /**
-   * Show Code In Title
-   */
-  show_code_in_title?: boolean
-  /**
-   * Logo Top Right
-   */
-  logo_top_right?: boolean
-  /**
-   * Logo Left
-   */
-  logo_left?: boolean
-  /**
-   * Title Border
-   */
-  title_border?: boolean
-  /**
-   * Left
-   */
-  left?: Array<LayoutFieldSchema>
-  /**
-   * Middle
-   */
-  middle?: Array<LayoutFieldSchema>
-  /**
-   * Right
-   */
-  right?: Array<LayoutFieldSchema>
-  /**
-   * Page Header
-   */
-  page_header?: Array<LayoutFieldSchema>
-}
-
-/**
- * ItemsBlockSchema
- */
-export type ItemsBlockSchema = {
-  /**
-   * Enabled
-   */
-  enabled?: boolean
-  /**
-   * Columns
-   */
-  columns?: Array<LayoutFieldSchema>
-  /**
-   * Summaries
-   */
-  summaries?: Array<LayoutFieldSchema>
-  order_header?: OrderHeaderBlockSchema
-  /**
-   * Tax Summary
-   */
-  tax_summary?: boolean
-}
-
-/**
- * LayoutFieldSchema
- * One printed line: a single attribute, a static text or a composite.
- *
- * Composite: `parts` are chained (`direction` row = one line joined by `separator`,
- * column = one under another); each part has all the options of a single attribute.
- * The options set on the composite itself are the defaults of its parts (size, bold,
- * muted) and its caption - the barcode is chosen per part.
- */
-export type LayoutFieldSchema = {
-  /**
-   * Key
-   */
-  key?: string
-  /**
-   * Text
-   */
-  text?: string
-  /**
-   * Label
-   */
-  label?: string
-  /**
-   * Show Label
-   */
-  show_label?: boolean
-  /**
-   * Barcode
-   */
-  barcode?: boolean
-  /**
-   * Barcode Text
-   */
-  barcode_text?: boolean
-  /**
-   * Font Size
-   */
-  font_size?: number | null
-  /**
-   * Qr Size
-   */
-  qr_size?: number | null
-  /**
-   * Bold
-   */
-  bold?: boolean
-  /**
-   * Muted
-   */
-  muted?: boolean
-  /**
-   * Parts
-   */
-  parts?: Array<LayoutPartSchema>
-  /**
-   * Direction
-   */
-  direction?: 'row' | 'column'
-  /**
-   * Separator
-   */
-  separator?: string
-  /**
-   * Underline
-   */
-  underline?: boolean
-  /**
-   * Margin Bottom
-   */
-  margin_bottom?: number
-}
-
-/**
- * LayoutPartSchema
- * A single attribute or a static text - also the building block of a composite.
- */
-export type LayoutPartSchema = {
-  /**
-   * Key
-   */
-  key?: string
-  /**
-   * Text
-   */
-  text?: string
-  /**
-   * Label
-   */
-  label?: string
-  /**
-   * Show Label
-   */
-  show_label?: boolean
-  /**
-   * Barcode
-   */
-  barcode?: boolean
-  /**
-   * Barcode Text
-   */
-  barcode_text?: boolean
-  /**
-   * Font Size
-   */
-  font_size?: number | null
-  /**
-   * Qr Size
-   */
-  qr_size?: number | null
-  /**
-   * Bold
-   */
-  bold?: boolean
-  /**
-   * Muted
-   */
-  muted?: boolean
-}
-
-/**
- * OrderHeaderBlockSchema
- * Row printed before the items of each order (invoice only, ignored elsewhere).
- */
-export type OrderHeaderBlockSchema = {
-  /**
-   * Enabled
-   */
-  enabled?: boolean
-  /**
-   * Fields
-   */
-  fields?: Array<LayoutFieldSchema>
-  /**
-   * Align
-   */
-  align?: 'left' | 'right' | 'between'
-}
-
-/**
- * PartyBlockSchema
- */
-export type PartyBlockSchema = {
-  /**
-   * Enabled
-   */
-  enabled?: boolean
-  /**
-   * Fields
-   */
-  fields?: Array<LayoutFieldSchema>
-}
-
-/**
- * ReportBlockSchema
- * Section printed per item (report documents only): attributes in three columns
- * like the header, followed by the item's inspection table as it was entered.
- */
-export type ReportBlockSchema = {
-  /**
-   * Left
-   */
-  left?: Array<LayoutFieldSchema>
-  /**
-   * Middle
-   */
-  middle?: Array<LayoutFieldSchema>
-  /**
-   * Right
-   */
-  right?: Array<LayoutFieldSchema>
-}
-
-/**
- * ShipToBlockSchema
- * Ship-to address and contact above the footer (outgoing documents only).
- */
-export type ShipToBlockSchema = {
-  /**
-   * Enabled
-   */
-  enabled?: boolean
-}
-
-/**
- * SignatureBlockSchema
- * Signature / stamp (`page.signature`) and the signee under it, right-aligned,
- * printed after the last report section (report documents only).
- */
-export type SignatureBlockSchema = {
-  /**
-   * Enabled
-   */
-  enabled?: boolean
-  /**
-   * Signee
-   */
-  signee?: string
-}
-
-/**
- * TextBlockSchema
- * Rich text (**bold**, *italic*, __underline__) with `{{placeholders}}` of the
- * record (declaration of conformity only).
- */
-export type TextBlockSchema = {
-  /**
-   * Enabled
-   */
-  enabled?: boolean
-  /**
-   * Text
-   */
-  text?: string
-  /**
-   * Align
-   */
-  align?: 'left' | 'middle' | 'right'
-}
-
-/**
- * WhenWhereBlockSchema
- * One line "<place>, <date of the print>" (report documents only).
- */
-export type WhenWhereBlockSchema = {
-  /**
-   * Enabled
-   */
-  enabled?: boolean
-  /**
-   * Place
-   */
-  place?: string
-  /**
-   * Align
-   */
-  align?: 'left' | 'middle' | 'right'
 }
 
 /**
@@ -13883,25 +13968,6 @@ export type WarehouseApiRoutesInboundOrdersStoreInboundOrderInvoiceResponses = {
 export type WarehouseApiRoutesInboundOrdersStoreInboundOrderInvoiceResponse =
   WarehouseApiRoutesInboundOrdersStoreInboundOrderInvoiceResponses[keyof WarehouseApiRoutesInboundOrdersStoreInboundOrderInvoiceResponses]
 
-export type WarehouseApiRoutesInboundOrdersGetInboundOrderPdfData = {
-  body?: never
-  path: {
-    /**
-     * Order Code
-     */
-    order_code: string
-  }
-  query?: never
-  url: '/api/v1/orders/{order_code}/pdf'
-}
-
-export type WarehouseApiRoutesInboundOrdersGetInboundOrderPdfResponses = {
-  /**
-   * OK
-   */
-  200: unknown
-}
-
 export type WarehouseApiRoutesInboundOrdersGetInboundOrderHtmlData = {
   body?: never
   path: {
@@ -15715,29 +15781,6 @@ export type WarehouseApiRoutesCreditNotesTransitionCreditNoteResponses = {
 export type WarehouseApiRoutesCreditNotesTransitionCreditNoteResponse =
   WarehouseApiRoutesCreditNotesTransitionCreditNoteResponses[keyof WarehouseApiRoutesCreditNotesTransitionCreditNoteResponses]
 
-export type WarehouseApiRoutesCreditNotesGetCreditNotePdfData = {
-  body?: never
-  path: {
-    /**
-     * CreditNoteDirection
-     */
-    direction: 'issued' | 'received'
-    /**
-     * Code
-     */
-    code: string
-  }
-  query?: never
-  url: '/api/v1/credit-notes/{direction}/{code}/pdf'
-}
-
-export type WarehouseApiRoutesCreditNotesGetCreditNotePdfResponses = {
-  /**
-   * OK
-   */
-  200: unknown
-}
-
 export type WarehouseApiRoutesCreditNotesGetCreditNoteHtmlData = {
   body?: never
   path: {
@@ -16442,25 +16485,6 @@ export type WarehouseApiRoutesInvoicesGetInvoicePreviewResponses = {
 
 export type WarehouseApiRoutesInvoicesGetInvoicePreviewResponse =
   WarehouseApiRoutesInvoicesGetInvoicePreviewResponses[keyof WarehouseApiRoutesInvoicesGetInvoicePreviewResponses]
-
-export type WarehouseApiRoutesInvoicesGetInvoicePdfData = {
-  body?: never
-  path: {
-    /**
-     * Invoice Code
-     */
-    invoice_code: string
-  }
-  query?: never
-  url: '/api/v1/invoices/{invoice_code}/pdf'
-}
-
-export type WarehouseApiRoutesInvoicesGetInvoicePdfResponses = {
-  /**
-   * OK
-   */
-  200: unknown
-}
 
 export type WarehouseApiRoutesInvoicesGetInvoiceHtmlData = {
   body?: never
@@ -17816,6 +17840,45 @@ export type WarehouseApiRoutesNormsUpdateNormResponses = {
 export type WarehouseApiRoutesNormsUpdateNormResponse =
   WarehouseApiRoutesNormsUpdateNormResponses[keyof WarehouseApiRoutesNormsUpdateNormResponses]
 
+export type WarehouseApiRoutesPdfJobsStartPdfJobData = {
+  body: PdfJobStartSchema
+  path?: never
+  query?: never
+  url: '/api/v1/pdf-jobs'
+}
+
+export type WarehouseApiRoutesPdfJobsStartPdfJobResponses = {
+  /**
+   * Accepted
+   */
+  202: PdfJobStartedResponse
+}
+
+export type WarehouseApiRoutesPdfJobsStartPdfJobResponse =
+  WarehouseApiRoutesPdfJobsStartPdfJobResponses[keyof WarehouseApiRoutesPdfJobsStartPdfJobResponses]
+
+export type WarehouseApiRoutesPdfJobsGetPdfJobData = {
+  body?: never
+  path: {
+    /**
+     * Job Id
+     */
+    job_id: string
+  }
+  query?: never
+  url: '/api/v1/pdf-jobs/{job_id}'
+}
+
+export type WarehouseApiRoutesPdfJobsGetPdfJobResponses = {
+  /**
+   * OK
+   */
+  200: PdfJobStatusResponse
+}
+
+export type WarehouseApiRoutesPdfJobsGetPdfJobResponse =
+  WarehouseApiRoutesPdfJobsGetPdfJobResponses[keyof WarehouseApiRoutesPdfJobsGetPdfJobResponses]
+
 export type WarehouseApiRoutesSettingsBackupExportSettingsData = {
   body?: never
   path?: never
@@ -18232,30 +18295,6 @@ export type WarehouseApiRoutesGateEmailsGetEmailDraftResponses = {
 
 export type WarehouseApiRoutesGateEmailsGetEmailDraftResponse =
   WarehouseApiRoutesGateEmailsGetEmailDraftResponses[keyof WarehouseApiRoutesGateEmailsGetEmailDraftResponses]
-
-export type WarehouseApiRoutesGateEmailsGetEmailDocumentData = {
-  body?: never
-  path: {
-    /**
-     * EmailGate
-     * Places of the app that send a document by e-mail (see `GateEmailService`)
-     */
-    gate: 'inbound_order' | 'offer' | 'outbound_order' | 'delivery_note' | 'invoice'
-    /**
-     * Record Code
-     */
-    record_code: string
-  }
-  query?: never
-  url: '/api/v1/gate-emails/{gate}/{record_code}/document'
-}
-
-export type WarehouseApiRoutesGateEmailsGetEmailDocumentResponses = {
-  /**
-   * OK
-   */
-  200: unknown
-}
 
 export type WarehouseApiRoutesGateEmailsSendGateEmailData = {
   body: EmailGateSendSchema
@@ -18827,38 +18866,6 @@ export type WarehouseApiRoutesDocumentTemplatesPreviewDocumentResponses = {
 
 export type WarehouseApiRoutesDocumentTemplatesPreviewDocumentResponse =
   WarehouseApiRoutesDocumentTemplatesPreviewDocumentResponses[keyof WarehouseApiRoutesDocumentTemplatesPreviewDocumentResponses]
-
-export type WarehouseApiRoutesDocumentTemplatesExportDocumentPdfData = {
-  body: DocumentRenderSchema
-  path: {
-    /**
-     * DocumentTarget
-     * Printable document kinds - each has (at most) one customised layout
-     */
-    target:
-      | 'goods_receipt'
-      | 'issue_note'
-      | 'outbound_order'
-      | 'delivery_note'
-      | 'outbound_invoice'
-      | 'offer'
-      | 'credit_note_issued'
-      | 'credit_note_received'
-      | 'dimensional_report_cs'
-      | 'dimensional_report_en'
-      | 'conformity_declaration_cs'
-      | 'conformity_declaration_en'
-  }
-  query?: never
-  url: '/api/v1/document-templates/{target}/pdf'
-}
-
-export type WarehouseApiRoutesDocumentTemplatesExportDocumentPdfResponses = {
-  /**
-   * OK
-   */
-  200: unknown
-}
 
 export type WarehouseApiRoutesLabelTemplatesGetLabelTemplatesData = {
   body?: never

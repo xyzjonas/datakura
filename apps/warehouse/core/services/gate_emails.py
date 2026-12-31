@@ -378,11 +378,26 @@ class GateEmailService:
         return document_template_service.render_record_pdf(spec.target, code)
 
     @classmethod
+    def check_document(cls, gate: EmailGate, code: str) -> None:
+        """404 for an unknown gate / record"""
+        cls._context(cls._spec(gate), code)
+
+    @classmethod
     def get_document(cls, gate: EmailGate, code: str) -> bytes:
-        """PDF that goes out with the e-mail - for the preview link of the dialog"""
+        """PDF that goes out with the e-mail (rendered by the PDF job worker)"""
         spec = cls._spec(gate)
         cls._context(spec, code)  # 404 for an unknown record
         return cls._render_pdf(spec, code)
+
+    @classmethod
+    def _render_pdf_in_worker(cls, gate: EmailGate, code: str) -> bytes:
+        """The request never runs WeasyPrint itself - a worker does, with time limits"""
+        from apps.warehouse.core.schemas.pdf_jobs import PdfJobKind, PdfJobStartSchema
+        from apps.warehouse.core.services.pdf_jobs import pdf_job_service
+
+        return pdf_job_service.render_and_wait(
+            PdfJobStartSchema(kind=PdfJobKind.GATE_EMAIL, record_code=code, gate=gate)
+        )
 
     # ------------------------------------------------------------------- dialogs
 
@@ -448,7 +463,7 @@ class GateEmailService:
             attachments = [
                 EmailAttachment(
                     filename=f"{code}.pdf",
-                    content=cls._render_pdf(spec, code),
+                    content=cls._render_pdf_in_worker(gate, code),
                     mimetype="application/pdf",
                 )
             ]
@@ -533,7 +548,7 @@ class GateEmailService:
             attachments = [
                 EmailAttachment(
                     filename=f"{code}.pdf",
-                    content=cls._render_pdf(spec, code),
+                    content=cls._render_pdf_in_worker(gate, code),
                     mimetype="application/pdf",
                 ),
                 *logo,

@@ -23,6 +23,10 @@ from apps.warehouse.core.schemas.product_base_price import (
     ProductBasePriceRecalculationSchema,
 )
 from apps.warehouse.core.services.product_base_price import product_base_price_service
+from apps.warehouse.core.services.pdf_jobs import (
+    PDF_SOFT_TIME_LIMIT,
+    PDF_TIME_LIMIT,
+)
 from apps.warehouse.core.services.norm_backfill import norm_backfill_service
 from apps.warehouse.core.services.warehouse_purge import warehouse_purge_service
 from apps.warehouse.core.services.product_backups import product_backups_service
@@ -267,3 +271,23 @@ def check_printers_status() -> dict[str, int]:
     from apps.warehouse.core.services.printing.service import printing_service
 
     return printing_service.check_all()
+
+
+@shared_task(
+    name="documents.render_pdf",
+    soft_time_limit=PDF_SOFT_TIME_LIMIT,
+    time_limit=PDF_TIME_LIMIT,
+)
+def render_pdf(params: dict[str, Any]) -> str:
+    """Renders a document to a PDF in the media folder, returns the relative path"""
+    from apps.warehouse.core.services.pdf_jobs import pdf_job_service
+
+    return pdf_job_service.render_to_file(params)
+
+
+@shared_task(name="documents.cleanup_rendered_pdfs")
+def cleanup_rendered_pdfs() -> int:
+    """Periodic task (django-celery-beat): deletes day-old rendered PDFs"""
+    from apps.warehouse.core.services.pdf_jobs import pdf_job_service
+
+    return pdf_job_service.cleanup()

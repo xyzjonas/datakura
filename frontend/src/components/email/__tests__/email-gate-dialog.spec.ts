@@ -6,14 +6,16 @@ import EmailGateDialog from '@/components/email/EmailGateDialog.vue'
 const mocks = vi.hoisted(() => ({
   draft: vi.fn(),
   send: vi.fn(),
-  document: vi.fn(),
+  startPdf: vi.fn(),
+  getPdf: vi.fn(),
   notify: vi.fn(),
 }))
 
 vi.mock('@/client', () => ({
   warehouseApiRoutesGateEmailsGetEmailDraft: mocks.draft,
   warehouseApiRoutesGateEmailsSendGateEmail: mocks.send,
-  warehouseApiRoutesGateEmailsGetEmailDocument: mocks.document,
+  warehouseApiRoutesPdfJobsStartPdfJob: mocks.startPdf,
+  warehouseApiRoutesPdfJobsGetPdfJob: mocks.getPdf,
 }))
 
 vi.mock('@/composables/use-api', () => ({
@@ -233,17 +235,20 @@ describe('EmailGateDialog', () => {
 
   it('opens the rendered PDF in a new window', async () => {
     mocks.draft.mockResolvedValue(draft())
-    mocks.document.mockResolvedValue({ data: new Blob(['%PDF']) })
-    URL.createObjectURL = vi.fn(() => 'blob:pdf')
-    const open = vi.spyOn(window, 'open').mockReturnValue(null)
+    mocks.startPdf.mockResolvedValue({ data: { data: { job_id: 'j1' } } })
+    mocks.getPdf.mockResolvedValue({
+      data: { data: { state: 'succeeded', url: 'http://x/media/rendered-pdfs/a.pdf' } },
+    })
+    const tab = { location: { href: '' }, close: vi.fn() }
+    const open = vi.spyOn(window, 'open').mockReturnValue(tab as unknown as Window)
     const wrapper = await mountDialog()
 
     await wrapper.find('[data-test="email-gate-attachment"]').trigger('click')
-    await flushPromises()
+    await vi.waitFor(() => expect(tab.location.href).toContain('rendered-pdfs/a.pdf'))
 
-    expect(mocks.document).toHaveBeenCalledWith({
-      path: { gate: 'outbound_order', record_code: 'OP1' },
+    expect(mocks.startPdf).toHaveBeenCalledWith({
+      body: { kind: 'gate_email', gate: 'outbound_order', record_code: 'OP1' },
     })
-    expect(open).toHaveBeenCalledWith('blob:pdf', '_blank')
+    open.mockRestore()
   })
 })

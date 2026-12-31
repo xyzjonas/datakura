@@ -33,7 +33,7 @@
         <template #print>
           <PrintDropdownButton
             :items="[
-              { label: 'Stáhnout PDF', onClick: openPdf },
+              { label: 'Stáhnout PDF', onClick: openCreditNotePdf },
               { label: 'Vytisknout', onClick: printPdf },
             ]"
           />
@@ -125,7 +125,6 @@
 import {
   warehouseApiRoutesCreditNotesGetCreditNote,
   warehouseApiRoutesCreditNotesExportCreditNote,
-  warehouseApiRoutesCreditNotesGetCreditNotePdf,
   warehouseApiRoutesCreditNotesTransitionCreditNote,
   warehouseApiRoutesCreditNotesUpdateCreditNote,
   warehouseApiRoutesCreditNotesUpdateCreditNoteItems,
@@ -149,6 +148,7 @@ import LinkedEntitiesCard from '@/components/order/LinkedEntitiesCard.vue'
 import PrintDropdownButton from '@/components/PrintDropdownButton.vue'
 import AuditLogDialog from '@/components/warehouse/AuditLogDialog.vue'
 import { useApi } from '@/composables/use-api'
+import { usePdfJob } from '@/composables/use-pdf-job'
 import { usePrint } from '@/composables/use-print'
 import { useQuasar } from 'quasar'
 import { computed, ref, watch } from 'vue'
@@ -166,6 +166,7 @@ const transitionAction = ref<'confirmed' | 'rejected'>('confirmed')
 const transitionLoading = ref(false)
 
 const { onResponse } = useApi()
+const { openPdf } = usePdfJob()
 const { printRecord } = usePrint()
 const $q = useQuasar()
 
@@ -256,13 +257,8 @@ const transition = async (confirmedDate: string | undefined) => {
 const exportNote = () =>
   warehouseApiRoutesCreditNotesExportCreditNote({ path: path.value, parseAs: 'blob' })
 
-const openPdf = async () => {
-  const response = await warehouseApiRoutesCreditNotesGetCreditNotePdf({ path: path.value })
-  if (!response.error) {
-    const blobUrl = URL.createObjectURL(response.data as unknown as Blob)
-    window.open(blobUrl, '_blank')
-    setTimeout(() => URL.revokeObjectURL(blobUrl), 100)
-  }
+const openCreditNotePdf = async () => {
+  await openPdf({ kind: 'credit_note', direction: props.direction, record_code: props.code })
 }
 
 const printPdf = async () => {

@@ -146,15 +146,6 @@ def get_invoice_preview(request: HttpRequest, invoice_code: str):
     return GetInvoicePreviewResponse(data=invoice_service.get_preview(invoice_code))
 
 
-@routes.get("/{invoice_code}/pdf")
-def get_invoice_pdf(request: HttpRequest, invoice_code: str):
-    response = HttpResponse(
-        invoice_service.get_pdf(invoice_code), content_type="application/pdf"
-    )
-    response["Content-Disposition"] = f'attachment; filename="{invoice_code}.pdf"'
-    return response
-
-
 @routes.get("/{invoice_code}/html")
 def get_invoice_html(request: HttpRequest, invoice_code: str):
     return HttpResponse(

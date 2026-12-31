@@ -550,43 +550,6 @@ def test_get_invoice_returns_grouped_inbound_orders(db) -> None:
     assert data["inbound_orders"][0]["items"][0]["product"]["name"] == product.name
 
 
-def test_get_invoice_pdf_returns_pdf_document(db) -> None:
-    # weasyprint needs system libs (pango); skip where they are missing (slim CI image)
-    try:
-        import weasyprint  # type: ignore  # noqa: F401
-    except OSError as e:
-        pytest.skip(f"weasyprint system libraries missing: {e}")
-    client = TestClient(routes)
-    customer = CustomerFactory(
-        name="ACME s.r.o.",
-        street="Ulice 1",
-        postal_code="11000",
-        city="Praha",
-        identification="12345678",
-        tax_identification="CZ12345678",
-    )
-    supplier = CustomerFactory(
-        name="Dodavatel s.r.o.",
-        street="Dlouha 2",
-        postal_code="60200",
-        city="Brno",
-        identification="87654321",
-        tax_identification="CZ87654321",
-    )
-    invoice = InvoiceFactory.it(customer=customer, supplier=supplier, currency="CZK")
-    order = OutboundOrderFactory.it(customer=customer, currency="CZK", invoice=invoice)
-    product = StockProductFactory()
-    OutboundOrderItemFactory(
-        order=order, stock_product=product, total_price=100, unit_price=100
-    )
-
-    response = client.get(f"/{invoice.code}/pdf")
-
-    assert response.status_code == 200
-    assert response.headers["Content-Type"] == "application/pdf"
-    assert response.content.startswith(b"%PDF")
-
-
 @pytest.mark.parametrize(
     "extra",
     [

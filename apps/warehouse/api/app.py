@@ -28,6 +28,7 @@ from .routes.printers import routes as printer_routes
 from .routes.snapshot_schedules import routes as snapshot_schedule_routes
 from .routes.data_import import routes as data_import_routes
 from .routes.norms import routes as norm_routes
+from .routes.pdf_jobs import routes as pdf_job_routes
 from .routes.settings import routes as settings_routes
 from .routes.email import routes as email_routes
 from .routes.settings_backup import routes as settings_backup_routes
@@ -75,6 +76,7 @@ api.add_router(
 )
 api.add_router(router=data_import_routes, prefix="data-import")
 api.add_router(router=norm_routes, prefix="norms")
+api.add_router(router=pdf_job_routes, prefix="pdf-jobs")
 api.add_router(router=settings_backup_routes, prefix="settings/backup")
 api.add_router(router=settings_routes, prefix="settings")
 api.add_router(router=email_routes, prefix="email-accounts")
