@@ -161,6 +161,7 @@ const openEditForm = (row: UserSchema) => {
     last_name: row.last_name,
     is_active: row.is_active,
     is_superuser: row.is_superuser,
+    can_confirm_stock_adjustment: row.can_confirm_stock_adjustment ?? false,
   }
   showEditDialog.value = true
 }

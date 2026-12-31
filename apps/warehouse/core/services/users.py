@@ -4,7 +4,7 @@ from io import BytesIO
 from uuid import uuid4
 
 from django.contrib.auth import update_session_auth_hash
-from django.contrib.auth.models import User
+from django.contrib.auth.models import Permission, User
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
 from django.core.files.base import ContentFile
@@ -39,6 +39,9 @@ def user_orm_to_schema(user: User) -> UserSchema:
         last_name=user.last_name,
         is_active=user.is_active,
         is_superuser=user.is_superuser,
+        can_confirm_stock_adjustment=user.user_permissions.filter(
+            codename="confirm_stock_adjustment"
+        ).exists(),
         last_login=user.last_login,
         date_joined=user.date_joined,
     )
@@ -76,6 +79,16 @@ class UsersService:
             raise UserValidationError("User with this username already exists")
         return username
 
+    @staticmethod
+    def _set_stock_adjustment_permission(user: User, granted: bool) -> None:
+        permission = Permission.objects.get(
+            content_type__app_label="warehouse", codename="confirm_stock_adjustment"
+        )
+        if granted:
+            user.user_permissions.add(permission)
+        else:
+            user.user_permissions.remove(permission)
+
     @classmethod
     @transaction.atomic
     def create_user(cls, params: UserCreateSchema) -> UserSchema:
@@ -92,6 +105,7 @@ class UsersService:
         cls._validate_password(params.password, user)
         user.set_password(params.password)
         user.save()
+        cls._set_stock_adjustment_permission(user, params.can_confirm_stock_adjustment)
         return user_orm_to_schema(user)
 
     @classmethod
@@ -117,6 +131,7 @@ class UsersService:
             cls._validate_password(params.password, user)
             user.set_password(params.password)
         user.save()
+        cls._set_stock_adjustment_permission(user, params.can_confirm_stock_adjustment)
         return user_orm_to_schema(user)
 
     @staticmethod

@@ -97,3 +97,20 @@ class AdminSessionAuth(SessionAuth):
 
 
 admin_auth = AdminSessionAuth()
+
+
+class StockAdjustmentConfirmAuth(SessionAuth):
+    """Session auth: anonymous => 401, user without the confirm permission => 403."""
+
+    def authenticate(self, request, key):
+        from apps.warehouse.core.services.stock_adjustments import can_confirm
+
+        user = super().authenticate(request, key)
+        if user is None:
+            return None
+        if not can_confirm(user):
+            raise ForbiddenException("Stock adjustment confirmation not permitted")
+        return user
+
+
+stock_adjustment_confirm_auth = StockAdjustmentConfirmAuth()

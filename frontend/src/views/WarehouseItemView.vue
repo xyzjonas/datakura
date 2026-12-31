@@ -14,6 +14,15 @@
         <q-btn flat color="primary" icon="sym_o_swap_horiz" @click="movementDialogOpen = true">
           <q-tooltip :offset="[0, 10]">Přesunout položku</q-tooltip>
         </q-btn>
+        <q-btn
+          flat
+          color="primary"
+          icon="sym_o_fact_check"
+          data-test="adjust-stock"
+          @click="adjustDialogOpen = true"
+        >
+          <q-tooltip :offset="[0, 10]">Korekce zásob</q-tooltip>
+        </q-btn>
         <q-btn flat color="primary" icon-right="sym_o_query_stats" @click="auditDialog = true">
           <q-tooltip :offset="[0, 10]">Zobrazit historii</q-tooltip>
         </q-btn>
@@ -135,6 +144,13 @@
     </div>
 
     <MovementDialog v-model="movementDialogOpen" :item-id="item.id" />
+    <StockAdjustmentDialog
+      v-model="adjustDialogOpen"
+      :item-id="item.id"
+      :current-amount="item.amount"
+      :unit="item.unit_of_measure"
+      @saved="refresh"
+    />
 
     <RightSideDialog
       v-model:show="auditDialog"
@@ -163,6 +179,7 @@ import CountryBadge from '@/components/CountryBadge.vue'
 import ForegroundPanel from '@/components/ForegroundPanel.vue'
 import RightSideDialog from '@/components/layout/RightSideDialog.vue'
 import MovementDialog from '@/components/movement/MovementDialog.vue'
+import StockAdjustmentDialog from '@/components/stock-adjustment/StockAdjustmentDialog.vue'
 import WarehouseItemAmountBadge from '@/components/warehouse/WarehouseItemAmountBadge.vue'
 import ReservedBadge from '@/components/warehouse/ReservedBadge.vue'
 import WarehouseItemAuditTimeline from '@/components/warehouse/WarehouseItemAuditTimeline.vue'
@@ -174,17 +191,25 @@ const props = defineProps<{ itemId: string }>()
 
 const { onResponse } = useApi()
 
-const response = await warehouseApiRoutesWarehouseGetWarehouseItem({
-  path: { item_id: Number(props.itemId) },
-})
+const fetchItem = async () =>
+  onResponse(
+    await warehouseApiRoutesWarehouseGetWarehouseItem({
+      path: { item_id: Number(props.itemId) },
+    }),
+  )?.data
 
-const data = onResponse(response)
-const item = data?.data
+const item = ref(await fetchItem())
 
-const inboundOrderCode = item?.inbound_order_code ?? null
+const inboundOrderCode = item.value?.inbound_order_code ?? null
 
-const outboundOrderCode = item?.outbound_order_code ?? null
+const outboundOrderCode = item.value?.outbound_order_code ?? null
+
+// the amount changed (a confirmed adjustment)
+const refresh = async () => {
+  item.value = (await fetchItem()) ?? item.value
+}
 
 const auditDialog = ref(false)
 const movementDialogOpen = ref(false)
+const adjustDialogOpen = ref(false)
 </script>

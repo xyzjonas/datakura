@@ -54,6 +54,9 @@ class ErrorCode(enum.Enum):
         "OutboundOrder: goods were already picked, cannot be cancelled",
     )
 
+    STOCK_ADJUSTMENT_INVALID = ("WAR_0014", "StockAdjustment: bad request")
+    STOCK_ADJUSTMENT_CONFLICT = ("WAR_0015", "StockAdjustment: conflict")
+
     MISSING_PRODUCT_WEIGHT = ("WAR_0004", "Products without weight")
 
     DATA_IMPORT_FAILED = ("IMPORT_0001", "Data import failed")
@@ -174,6 +177,18 @@ class WarehouseItemNotFoundError(ApiBaseException):
 class WarehouseOrderNotEditableError(ApiBaseException):
     code = ErrorCode.WAREHOUSE_ITEM_NOT_EDITABLE
     http_status = 400
+
+
+class StockAdjustmentInvalidError(ApiBaseException):
+    code = ErrorCode.STOCK_ADJUSTMENT_INVALID
+    http_status = 400
+
+
+class StockAdjustmentConflictError(ApiBaseException):
+    """Wrong state (already decided), negative result, reserved goods, ..."""
+
+    code = ErrorCode.STOCK_ADJUSTMENT_CONFLICT
+    http_status = 409
 
 
 class MissingProductWeightError(ApiBaseException):

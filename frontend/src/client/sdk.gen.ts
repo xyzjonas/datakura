@@ -606,6 +606,22 @@ import type {
   WarehouseApiRoutesSnapshotSchedulesGetSnapshotSchedulesResponses,
   WarehouseApiRoutesSnapshotSchedulesUpdateSnapshotScheduleData,
   WarehouseApiRoutesSnapshotSchedulesUpdateSnapshotScheduleResponses,
+  WarehouseApiRoutesStockAdjustmentsApproveStockAdjustmentData,
+  WarehouseApiRoutesStockAdjustmentsApproveStockAdjustmentResponses,
+  WarehouseApiRoutesStockAdjustmentsCreateStockAdjustmentData,
+  WarehouseApiRoutesStockAdjustmentsCreateStockAdjustmentResponses,
+  WarehouseApiRoutesStockAdjustmentsCreateStockAdjustmentSnapshotData,
+  WarehouseApiRoutesStockAdjustmentsCreateStockAdjustmentSnapshotResponses,
+  WarehouseApiRoutesStockAdjustmentsDeleteStockAdjustmentSnapshotData,
+  WarehouseApiRoutesStockAdjustmentsDeleteStockAdjustmentSnapshotResponses,
+  WarehouseApiRoutesStockAdjustmentsGetStockAdjustmentPermissionData,
+  WarehouseApiRoutesStockAdjustmentsGetStockAdjustmentPermissionResponses,
+  WarehouseApiRoutesStockAdjustmentsListStockAdjustmentsData,
+  WarehouseApiRoutesStockAdjustmentsListStockAdjustmentSnapshotsData,
+  WarehouseApiRoutesStockAdjustmentsListStockAdjustmentSnapshotsResponses,
+  WarehouseApiRoutesStockAdjustmentsListStockAdjustmentsResponses,
+  WarehouseApiRoutesStockAdjustmentsRejectStockAdjustmentData,
+  WarehouseApiRoutesStockAdjustmentsRejectStockAdjustmentResponses,
   WarehouseApiRoutesUsersCreateUserData,
   WarehouseApiRoutesUsersCreateUserResponses,
   WarehouseApiRoutesUsersDeleteUserData,
@@ -1863,6 +1879,235 @@ export const warehouseApiRoutesWarehousePurgeGetWarehousePurgeJob = <
     ],
     url: '/api/v1/warehouse-purge/jobs/{job_id}',
     ...options,
+  })
+}
+
+/**
+ * List Stock Adjustments
+ */
+export const warehouseApiRoutesStockAdjustmentsListStockAdjustments = <
+  ThrowOnError extends boolean = false,
+>(
+  options?: Options<WarehouseApiRoutesStockAdjustmentsListStockAdjustmentsData, ThrowOnError>,
+) => {
+  return (options?.client ?? client).get<
+    WarehouseApiRoutesStockAdjustmentsListStockAdjustmentsResponses,
+    unknown,
+    ThrowOnError
+  >({
+    security: [
+      {
+        in: 'cookie',
+        name: 'sessionid',
+        type: 'apiKey',
+      },
+    ],
+    url: '/api/v1/stock-adjustments',
+    ...options,
+  })
+}
+
+/**
+ * Create Stock Adjustment
+ */
+export const warehouseApiRoutesStockAdjustmentsCreateStockAdjustment = <
+  ThrowOnError extends boolean = false,
+>(
+  options: Options<WarehouseApiRoutesStockAdjustmentsCreateStockAdjustmentData, ThrowOnError>,
+) => {
+  return (options.client ?? client).post<
+    WarehouseApiRoutesStockAdjustmentsCreateStockAdjustmentResponses,
+    unknown,
+    ThrowOnError
+  >({
+    security: [
+      {
+        in: 'cookie',
+        name: 'sessionid',
+        type: 'apiKey',
+      },
+    ],
+    url: '/api/v1/stock-adjustments',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  })
+}
+
+/**
+ * Get Stock Adjustment Permission
+ */
+export const warehouseApiRoutesStockAdjustmentsGetStockAdjustmentPermission = <
+  ThrowOnError extends boolean = false,
+>(
+  options?: Options<
+    WarehouseApiRoutesStockAdjustmentsGetStockAdjustmentPermissionData,
+    ThrowOnError
+  >,
+) => {
+  return (options?.client ?? client).get<
+    WarehouseApiRoutesStockAdjustmentsGetStockAdjustmentPermissionResponses,
+    unknown,
+    ThrowOnError
+  >({
+    security: [
+      {
+        in: 'cookie',
+        name: 'sessionid',
+        type: 'apiKey',
+      },
+    ],
+    url: '/api/v1/stock-adjustments/permission',
+    ...options,
+  })
+}
+
+/**
+ * List Stock Adjustment Snapshots
+ */
+export const warehouseApiRoutesStockAdjustmentsListStockAdjustmentSnapshots = <
+  ThrowOnError extends boolean = false,
+>(
+  options?: Options<
+    WarehouseApiRoutesStockAdjustmentsListStockAdjustmentSnapshotsData,
+    ThrowOnError
+  >,
+) => {
+  return (options?.client ?? client).get<
+    WarehouseApiRoutesStockAdjustmentsListStockAdjustmentSnapshotsResponses,
+    unknown,
+    ThrowOnError
+  >({
+    security: [
+      {
+        in: 'cookie',
+        name: 'sessionid',
+        type: 'apiKey',
+      },
+    ],
+    url: '/api/v1/stock-adjustments/snapshots',
+    ...options,
+  })
+}
+
+/**
+ * Create Stock Adjustment Snapshot
+ */
+export const warehouseApiRoutesStockAdjustmentsCreateStockAdjustmentSnapshot = <
+  ThrowOnError extends boolean = false,
+>(
+  options: Options<
+    WarehouseApiRoutesStockAdjustmentsCreateStockAdjustmentSnapshotData,
+    ThrowOnError
+  >,
+) => {
+  return (options.client ?? client).post<
+    WarehouseApiRoutesStockAdjustmentsCreateStockAdjustmentSnapshotResponses,
+    unknown,
+    ThrowOnError
+  >({
+    security: [
+      {
+        in: 'cookie',
+        name: 'sessionid',
+        type: 'apiKey',
+      },
+    ],
+    url: '/api/v1/stock-adjustments/snapshots',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  })
+}
+
+/**
+ * Delete Stock Adjustment Snapshot
+ * Only the latest snapshot can be deleted
+ */
+export const warehouseApiRoutesStockAdjustmentsDeleteStockAdjustmentSnapshot = <
+  ThrowOnError extends boolean = false,
+>(
+  options: Options<
+    WarehouseApiRoutesStockAdjustmentsDeleteStockAdjustmentSnapshotData,
+    ThrowOnError
+  >,
+) => {
+  return (options.client ?? client).delete<
+    WarehouseApiRoutesStockAdjustmentsDeleteStockAdjustmentSnapshotResponses,
+    unknown,
+    ThrowOnError
+  >({
+    security: [
+      {
+        in: 'cookie',
+        name: 'sessionid',
+        type: 'apiKey',
+      },
+    ],
+    url: '/api/v1/stock-adjustments/snapshots/{snapshot_id}',
+    ...options,
+  })
+}
+
+/**
+ * Approve Stock Adjustment
+ */
+export const warehouseApiRoutesStockAdjustmentsApproveStockAdjustment = <
+  ThrowOnError extends boolean = false,
+>(
+  options: Options<WarehouseApiRoutesStockAdjustmentsApproveStockAdjustmentData, ThrowOnError>,
+) => {
+  return (options.client ?? client).post<
+    WarehouseApiRoutesStockAdjustmentsApproveStockAdjustmentResponses,
+    unknown,
+    ThrowOnError
+  >({
+    security: [
+      {
+        in: 'cookie',
+        name: 'sessionid',
+        type: 'apiKey',
+      },
+    ],
+    url: '/api/v1/stock-adjustments/{adjustment_id}/approve',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+  })
+}
+
+/**
+ * Reject Stock Adjustment
+ */
+export const warehouseApiRoutesStockAdjustmentsRejectStockAdjustment = <
+  ThrowOnError extends boolean = false,
+>(
+  options: Options<WarehouseApiRoutesStockAdjustmentsRejectStockAdjustmentData, ThrowOnError>,
+) => {
+  return (options.client ?? client).post<
+    WarehouseApiRoutesStockAdjustmentsRejectStockAdjustmentResponses,
+    unknown,
+    ThrowOnError
+  >({
+    security: [
+      {
+        in: 'cookie',
+        name: 'sessionid',
+        type: 'apiKey',
+      },
+    ],
+    url: '/api/v1/stock-adjustments/{adjustment_id}/reject',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
   })
 }
 

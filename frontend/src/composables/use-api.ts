@@ -33,6 +33,8 @@ const ERROR_CODES: { [key: string]: { title: string; caption?: string } } = {
     title: 'Objednávku nelze zrušit',
     caption: 'Zboží již bylo vychystáno. Použijte vratku.',
   },
+  WAR_0014: { title: 'Neplatná korekce zásob' },
+  WAR_0015: { title: 'Korekci zásob nelze provést' },
   // the caption is the specific reason sent by the backend
   TEMPLATE_0001: { title: 'Neplatný vzhled dokladu' },
   TEMPLATE_0002: { title: 'Neplatný archiv šablon' },

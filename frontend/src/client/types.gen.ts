@@ -2375,6 +2375,294 @@ export type WarehousePurgeResultSchema = {
 }
 
 /**
+ * StockAdjustmentReason
+ */
+export type StockAdjustmentReason = 'inventory_correction'
+
+/**
+ * StockAdjustmentStatus
+ */
+export type StockAdjustmentStatus = 'pending' | 'confirmed' | 'rejected'
+
+/**
+ * StockAdjustmentListResponse
+ */
+export type StockAdjustmentListResponse = {
+  /**
+   * Success
+   */
+  success?: boolean
+  error?: ErrorInformation | null
+  data: StockAdjustmentListSchema
+}
+
+/**
+ * StockAdjustmentListSchema
+ */
+export type StockAdjustmentListSchema = {
+  /**
+   * Items
+   */
+  items: Array<StockAdjustmentSchema>
+  /**
+   * Count
+   */
+  count: number
+}
+
+/**
+ * StockAdjustmentSchema
+ */
+export type StockAdjustmentSchema = {
+  /**
+   * Id
+   */
+  id: number
+  /**
+   * Created
+   */
+  created: string
+  /**
+   * Item Id
+   */
+  item_id: number
+  /**
+   * Product Id
+   */
+  product_id: number
+  /**
+   * Product Code
+   */
+  product_code: string
+  /**
+   * Product Name
+   */
+  product_name: string
+  /**
+   * Unit Of Measure
+   */
+  unit_of_measure: string
+  /**
+   * Location Code
+   */
+  location_code?: string | null
+  /**
+   * Batch Id
+   */
+  batch_id?: number | null
+  /**
+   * Delta
+   */
+  delta: string
+  reason: StockAdjustmentReason
+  /**
+   * Note
+   */
+  note: string
+  status: StockAdjustmentStatus
+  /**
+   * Requested By
+   */
+  requested_by?: string | null
+  /**
+   * Decided By
+   */
+  decided_by?: string | null
+  /**
+   * Decided At
+   */
+  decided_at?: string | null
+  /**
+   * Decision Note
+   */
+  decision_note: string
+  /**
+   * Unit Price
+   */
+  unit_price?: string | null
+  /**
+   * Snapshot Id
+   */
+  snapshot_id?: number | null
+}
+
+/**
+ * StockAdjustmentResponse
+ */
+export type StockAdjustmentResponse = {
+  /**
+   * Success
+   */
+  success?: boolean
+  error?: ErrorInformation | null
+  data: StockAdjustmentSchema
+}
+
+/**
+ * StockAdjustmentCreateSchema
+ */
+export type StockAdjustmentCreateSchema = {
+  /**
+   * Item Id
+   */
+  item_id: number
+  /**
+   * Delta
+   */
+  delta: number | string
+  reason?: StockAdjustmentReason
+  /**
+   * Note
+   */
+  note?: string
+}
+
+/**
+ * StockAdjustmentPermissionResponse
+ */
+export type StockAdjustmentPermissionResponse = {
+  /**
+   * Success
+   */
+  success?: boolean
+  error?: ErrorInformation | null
+  data: StockAdjustmentPermissionSchema
+}
+
+/**
+ * StockAdjustmentPermissionSchema
+ */
+export type StockAdjustmentPermissionSchema = {
+  /**
+   * Can Confirm
+   */
+  can_confirm: boolean
+}
+
+/**
+ * StockAdjustmentSnapshotLineSchema
+ */
+export type StockAdjustmentSnapshotLineSchema = {
+  /**
+   * Product Id
+   */
+  product_id: number
+  /**
+   * Code
+   */
+  code: string
+  /**
+   * Name
+   */
+  name: string
+  /**
+   * Increase
+   */
+  increase: string
+  /**
+   * Decrease
+   */
+  decrease: string
+  /**
+   * Net
+   */
+  net: string
+  /**
+   * Value
+   */
+  value: string
+}
+
+/**
+ * StockAdjustmentSnapshotListResponse
+ */
+export type StockAdjustmentSnapshotListResponse = {
+  /**
+   * Success
+   */
+  success?: boolean
+  error?: ErrorInformation | null
+  /**
+   * Data
+   */
+  data: Array<StockAdjustmentSnapshotSchema>
+}
+
+/**
+ * StockAdjustmentSnapshotSchema
+ */
+export type StockAdjustmentSnapshotSchema = {
+  /**
+   * Id
+   */
+  id: number
+  /**
+   * Created
+   */
+  created: string
+  /**
+   * Period From
+   */
+  period_from: string
+  /**
+   * Period To
+   */
+  period_to: string
+  /**
+   * Created By
+   */
+  created_by?: string | null
+  /**
+   * Adjustments Count
+   */
+  adjustments_count: number
+  /**
+   * Total Value
+   */
+  total_value: string
+  /**
+   * Lines
+   */
+  lines: Array<StockAdjustmentSnapshotLineSchema>
+}
+
+/**
+ * StockAdjustmentSnapshotResponse
+ */
+export type StockAdjustmentSnapshotResponse = {
+  /**
+   * Success
+   */
+  success?: boolean
+  error?: ErrorInformation | null
+  data: StockAdjustmentSnapshotSchema
+}
+
+/**
+ * StockAdjustmentSnapshotCreateSchema
+ */
+export type StockAdjustmentSnapshotCreateSchema = {
+  /**
+   * Period From
+   */
+  period_from: string
+  /**
+   * Period To
+   */
+  period_to: string
+}
+
+/**
+ * StockAdjustmentDecisionSchema
+ */
+export type StockAdjustmentDecisionSchema = {
+  /**
+   * Note
+   */
+  note?: string
+}
+
+/**
  * PagedProductTypeSchema
  */
 export type PagedProductTypeSchema = {
@@ -9886,6 +10174,10 @@ export type UserSchema = {
    */
   is_superuser: boolean
   /**
+   * Can Confirm Stock Adjustment
+   */
+  can_confirm_stock_adjustment?: boolean
+  /**
    * Last Login
    */
   last_login?: string | null
@@ -9939,6 +10231,10 @@ export type UserCreateSchema = {
    * Is Superuser
    */
   is_superuser?: boolean
+  /**
+   * Can Confirm Stock Adjustment
+   */
+  can_confirm_stock_adjustment?: boolean
 }
 
 /**
@@ -9969,6 +10265,10 @@ export type UserUpdateSchema = {
    * Is Superuser
    */
   is_superuser?: boolean
+  /**
+   * Can Confirm Stock Adjustment
+   */
+  can_confirm_stock_adjustment?: boolean
   /**
    * Password
    */
@@ -12273,6 +12573,188 @@ export type WarehouseApiRoutesWarehousePurgeGetWarehousePurgeJobResponses = {
 
 export type WarehouseApiRoutesWarehousePurgeGetWarehousePurgeJobResponse =
   WarehouseApiRoutesWarehousePurgeGetWarehousePurgeJobResponses[keyof WarehouseApiRoutesWarehousePurgeGetWarehousePurgeJobResponses]
+
+export type WarehouseApiRoutesStockAdjustmentsListStockAdjustmentsData = {
+  body?: never
+  path?: never
+  query?: {
+    status?: StockAdjustmentStatus | null
+    reason?: StockAdjustmentReason | null
+    /**
+     * Product Id
+     */
+    product_id?: number | null
+    /**
+     * Product Code
+     */
+    product_code?: string | null
+    /**
+     * User Id
+     */
+    user_id?: number | null
+    /**
+     * Date From
+     */
+    date_from?: string | null
+    /**
+     * Date To
+     */
+    date_to?: string | null
+    /**
+     * Page
+     */
+    page?: number
+    /**
+     * Page Size
+     */
+    page_size?: number
+  }
+  url: '/api/v1/stock-adjustments'
+}
+
+export type WarehouseApiRoutesStockAdjustmentsListStockAdjustmentsResponses = {
+  /**
+   * OK
+   */
+  200: StockAdjustmentListResponse
+}
+
+export type WarehouseApiRoutesStockAdjustmentsListStockAdjustmentsResponse =
+  WarehouseApiRoutesStockAdjustmentsListStockAdjustmentsResponses[keyof WarehouseApiRoutesStockAdjustmentsListStockAdjustmentsResponses]
+
+export type WarehouseApiRoutesStockAdjustmentsCreateStockAdjustmentData = {
+  body: StockAdjustmentCreateSchema
+  path?: never
+  query?: never
+  url: '/api/v1/stock-adjustments'
+}
+
+export type WarehouseApiRoutesStockAdjustmentsCreateStockAdjustmentResponses = {
+  /**
+   * OK
+   */
+  200: StockAdjustmentResponse
+}
+
+export type WarehouseApiRoutesStockAdjustmentsCreateStockAdjustmentResponse =
+  WarehouseApiRoutesStockAdjustmentsCreateStockAdjustmentResponses[keyof WarehouseApiRoutesStockAdjustmentsCreateStockAdjustmentResponses]
+
+export type WarehouseApiRoutesStockAdjustmentsGetStockAdjustmentPermissionData = {
+  body?: never
+  path?: never
+  query?: never
+  url: '/api/v1/stock-adjustments/permission'
+}
+
+export type WarehouseApiRoutesStockAdjustmentsGetStockAdjustmentPermissionResponses = {
+  /**
+   * OK
+   */
+  200: StockAdjustmentPermissionResponse
+}
+
+export type WarehouseApiRoutesStockAdjustmentsGetStockAdjustmentPermissionResponse =
+  WarehouseApiRoutesStockAdjustmentsGetStockAdjustmentPermissionResponses[keyof WarehouseApiRoutesStockAdjustmentsGetStockAdjustmentPermissionResponses]
+
+export type WarehouseApiRoutesStockAdjustmentsListStockAdjustmentSnapshotsData = {
+  body?: never
+  path?: never
+  query?: never
+  url: '/api/v1/stock-adjustments/snapshots'
+}
+
+export type WarehouseApiRoutesStockAdjustmentsListStockAdjustmentSnapshotsResponses = {
+  /**
+   * OK
+   */
+  200: StockAdjustmentSnapshotListResponse
+}
+
+export type WarehouseApiRoutesStockAdjustmentsListStockAdjustmentSnapshotsResponse =
+  WarehouseApiRoutesStockAdjustmentsListStockAdjustmentSnapshotsResponses[keyof WarehouseApiRoutesStockAdjustmentsListStockAdjustmentSnapshotsResponses]
+
+export type WarehouseApiRoutesStockAdjustmentsCreateStockAdjustmentSnapshotData = {
+  body: StockAdjustmentSnapshotCreateSchema
+  path?: never
+  query?: never
+  url: '/api/v1/stock-adjustments/snapshots'
+}
+
+export type WarehouseApiRoutesStockAdjustmentsCreateStockAdjustmentSnapshotResponses = {
+  /**
+   * OK
+   */
+  200: StockAdjustmentSnapshotResponse
+}
+
+export type WarehouseApiRoutesStockAdjustmentsCreateStockAdjustmentSnapshotResponse =
+  WarehouseApiRoutesStockAdjustmentsCreateStockAdjustmentSnapshotResponses[keyof WarehouseApiRoutesStockAdjustmentsCreateStockAdjustmentSnapshotResponses]
+
+export type WarehouseApiRoutesStockAdjustmentsDeleteStockAdjustmentSnapshotData = {
+  body?: never
+  path: {
+    /**
+     * Snapshot Id
+     */
+    snapshot_id: number
+  }
+  query?: never
+  url: '/api/v1/stock-adjustments/snapshots/{snapshot_id}'
+}
+
+export type WarehouseApiRoutesStockAdjustmentsDeleteStockAdjustmentSnapshotResponses = {
+  /**
+   * OK
+   */
+  200: EmptyResponse
+}
+
+export type WarehouseApiRoutesStockAdjustmentsDeleteStockAdjustmentSnapshotResponse =
+  WarehouseApiRoutesStockAdjustmentsDeleteStockAdjustmentSnapshotResponses[keyof WarehouseApiRoutesStockAdjustmentsDeleteStockAdjustmentSnapshotResponses]
+
+export type WarehouseApiRoutesStockAdjustmentsApproveStockAdjustmentData = {
+  body?: StockAdjustmentDecisionSchema
+  path: {
+    /**
+     * Adjustment Id
+     */
+    adjustment_id: number
+  }
+  query?: never
+  url: '/api/v1/stock-adjustments/{adjustment_id}/approve'
+}
+
+export type WarehouseApiRoutesStockAdjustmentsApproveStockAdjustmentResponses = {
+  /**
+   * OK
+   */
+  200: StockAdjustmentResponse
+}
+
+export type WarehouseApiRoutesStockAdjustmentsApproveStockAdjustmentResponse =
+  WarehouseApiRoutesStockAdjustmentsApproveStockAdjustmentResponses[keyof WarehouseApiRoutesStockAdjustmentsApproveStockAdjustmentResponses]
+
+export type WarehouseApiRoutesStockAdjustmentsRejectStockAdjustmentData = {
+  body?: StockAdjustmentDecisionSchema
+  path: {
+    /**
+     * Adjustment Id
+     */
+    adjustment_id: number
+  }
+  query?: never
+  url: '/api/v1/stock-adjustments/{adjustment_id}/reject'
+}
+
+export type WarehouseApiRoutesStockAdjustmentsRejectStockAdjustmentResponses = {
+  /**
+   * OK
+   */
+  200: StockAdjustmentResponse
+}
+
+export type WarehouseApiRoutesStockAdjustmentsRejectStockAdjustmentResponse =
+  WarehouseApiRoutesStockAdjustmentsRejectStockAdjustmentResponses[keyof WarehouseApiRoutesStockAdjustmentsRejectStockAdjustmentResponses]
 
 export type WarehouseApiRoutesProductGetTypesData = {
   body?: never

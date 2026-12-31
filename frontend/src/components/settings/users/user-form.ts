@@ -6,6 +6,7 @@ export type UserFormData = {
   last_name: string
   is_active: boolean
   is_superuser: boolean
+  can_confirm_stock_adjustment: boolean
 }
 
 export const createDefaultUserForm = (): UserFormData => ({
@@ -16,4 +17,5 @@ export const createDefaultUserForm = (): UserFormData => ({
   last_name: '',
   is_active: true,
   is_superuser: false,
+  can_confirm_stock_adjustment: false,
 })
