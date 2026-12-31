@@ -336,3 +336,31 @@ class TestChangePassword:
         )
 
         assert response.status_code == 401
+
+
+def test_stock_adjustment_permission_grant_and_revoke(admin_client) -> None:
+    created = _post(admin_client, _payload(can_confirm_stock_adjustment=True))
+    assert created.status_code == 200
+    assert created.json()["data"]["can_confirm_stock_adjustment"] is True
+    target = User.objects.get(username="new_user")
+    assert target.has_perm("warehouse.confirm_stock_adjustment")
+
+    revoked = _put(
+        admin_client,
+        target.pk,
+        _update_payload(target, can_confirm_stock_adjustment=False),
+    )
+    assert revoked.json()["data"]["can_confirm_stock_adjustment"] is False
+    target = User.objects.get(pk=target.pk)
+    assert not target.has_perm("warehouse.confirm_stock_adjustment")
+
+    granted = _put(
+        admin_client,
+        target.pk,
+        _update_payload(target, can_confirm_stock_adjustment=True),
+    )
+    assert granted.json()["data"]["can_confirm_stock_adjustment"] is True
+    listed = admin_client.get(URL).json()["data"]
+    assert [
+        u["can_confirm_stock_adjustment"] for u in listed if u["id"] == target.pk
+    ] == [True]

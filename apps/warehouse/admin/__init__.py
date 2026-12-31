@@ -27,6 +27,10 @@ from apps.warehouse.models.value_correction import (  # noqa: F401
     WarehouseValueCorrection,
     WarehouseValueCorrectionLine,
 )
+from apps.warehouse.models.stock_adjustment import (  # noqa: F401
+    StockAdjustment,
+    StockAdjustmentSnapshot,
+)
 from apps.warehouse.models.packaging import PackageType
 from apps.warehouse.models.document_template import DocumentTemplate
 from apps.warehouse.models.label_template import LabelTemplate

@@ -15,6 +15,8 @@ class UserSchema(Schema):
     last_name: str
     is_active: bool
     is_superuser: bool
+    # explicit permission to confirm stock adjustments (superusers always can)
+    can_confirm_stock_adjustment: bool = False
     last_login: datetime | None = None
     date_joined: datetime
 
@@ -37,6 +39,7 @@ class UserCreateSchema(Schema):
     last_name: str = ""
     is_active: bool = True
     is_superuser: bool = False
+    can_confirm_stock_adjustment: bool = False
 
 
 class UserUpdateSchema(Schema):
@@ -46,6 +49,7 @@ class UserUpdateSchema(Schema):
     last_name: str = ""
     is_active: bool = True
     is_superuser: bool = False
+    can_confirm_stock_adjustment: bool = False
     # set only to reset the user's password
     password: str | None = None
 
